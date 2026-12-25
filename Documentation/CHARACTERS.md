@@ -65,7 +65,7 @@ Shapes are smooth unions of simple solids, described by a distance function. Qua
 
 1. `people/anatomy.py` builds the body and skeleton. Limb lengths follow Drillis and Contini (1966).
 2. `people/head.py` builds the face, eyes, teeth and blend shapes. `skin.py` paints colour and pores.
-3. `people/cloth.py` wraps clothing around the body with room for the fabric. `wardrobe.py`, `limbs.py`, `headgear.py` and `insignia.py` add garments and equipment.
+3. `people/cloth.py` wraps clothing around the body with room for the fabric. `hands.py` builds palm, webs, fingers and a bare forearm as one surface and paints its creases. `wardrobe.py`, `limbs.py`, `headgear.py` and `insignia.py` add garments and equipment.
 4. Skin weights depend on position alone, so layers of clothing move together. A vertex follows at most four bones.
 5. `people/hair.py` traces locks of hair over the head in the direction they are combed. Each lock is a strip with its own strand texture and takes its shading from the head below it, so that hundreds of strips light as one mass. Long locks are pushed out of the neck and shoulders.
 6. `blender.py` makes materials, the rig and animation clips, then exports GLB.
@@ -85,7 +85,7 @@ Blend shapes use the common facial-capture names (`jawOpen`, `eyeBlinkLeft`). Th
 - The 13 earlier ids are unchanged and still mean the same people.
 - The 23 earlier bones keep their names and parents. Thirty finger bones are new.
 - Animation clip names, sockets and file names are unchanged.
-- Files are larger: about 9 to 12 MB, 2.5 to 3.4 MB and 0.6 to 0.7 MB for the three levels. The full model was 0.6 MB before.
+- Files are larger: about 9 to 13 MB, 2.6 to 3.5 MB and 0.7 to 0.9 MB for the three levels. The full model was 0.6 MB before.
 - The light level now carries the animation clips too. The browser observer uses it for everyone and swaps in the LOD1 model, or LOD0 at high detail, only near the camera.
 - Nothing was checked in Unreal. The import script is unchanged and still has never been run.
 
@@ -107,6 +107,8 @@ Blend shapes use the common facial-capture names (`jawOpen`, `eyeBlinkLeft`). Th
 | Faces without area, broken weights, wrong winding | none | none |
 
 This caught a real fault: on wide trousers the inseam belonged to both legs and stretched ten times when walking. Looking at the renders caught three more that the numbers had missed: trouser hems that closed to a point, a skull standing out of the beret, and the foot of the neck showing through the upper back of most tops. Each now has a test.
+
+A later close look at the hands found one more: palms faced away from the body, which is a left hand on a right arm. That is corrected and has a test too. Other tests check that each hand is one closed surface, and that in every hand pose no finger sinks more than 2 mm into another or into the palm.
 
 Limits of these checks:
 
@@ -138,7 +140,11 @@ Judged from the renders on this page.
 - It does not move, apart from following the head and upper back. Other engines need a two-sided hair shader that does not reverse the shading on the back of a strip, or some locks turn black. The renders and the browser observer do this.
 
 **Hands**
-- Five jointed fingers, but knuckles, tendons and palm lines are missing. The hands hang open and stiff, with the thumb held away. No clip closes them.
+- Up close they look like good game models, not like skin. Knuckles, veins and creases are mostly painted, so they stay the same when a hand closes, and the fingers are a little too even and tube-like.
+- Every hand has the same proportions, scaled by height and build, with the same palm lines. Nails are plain plates without a cuticle.
+- Clips use a relaxed hand, a loose fist, a grip and a raised hand for the radio. Nothing is held yet: the working grip closes around empty air.
+- Fingers move with the clip as a group. The far level has no painted detail, and its thumb joins the wrist too high.
+- Gloves are a slightly thicker hand of one colour, without seams.
 
 ![Hands](../CityAssets/Renders/people_hands.jpg)
 
