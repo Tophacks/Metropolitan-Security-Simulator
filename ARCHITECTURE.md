@@ -32,11 +32,12 @@
 | `Simulation/Events` | incidents, dispatch, jurisdiction, investigations |
 | `Simulation/{Population,Transportation,Recovery,Economy}` | residents, traffic, repair, money and confidence |
 | `Simulation/Data` | scenarios and the incident catalogue |
-| `Intelligence` | officials' decisions and the interface for outside models |
+| `Intelligence` | officials' and officers' decisions, and the interface for outside models |
 | `Physics` | the abstract damage model, component layouts and bounded debris |
 | `CityAssets` | asset specifications, generators, validation, export and renders |
 | `Tools/metrosim` | command line and the `serve` protocol |
 | `Tools/command_centre` | web server, dashboard, 3D observer and, in `static/physical`, the physical layer |
+| `Tools/officer_adviser` | optional outside adviser for followed officers |
 | `Game` | the Unreal Engine project |
 | `Integrations` | notes on optional outside technology |
 | `Tests`, `Benchmarks` | tests and measurements |
@@ -46,6 +47,8 @@ Infrastructure is not a separate module: roads belong to Transportation and buil
 ## How a decision is made
 
 Officials work in three layers. Fixed rules state what is allowed. A utility score, shaped by personality, memory and the agency's situation, ranks the options. An optional `CognitionProvider` may shift a score by at most ±0.15, so an outside model can tip a close call but not overrule the situation. Slow or remote models must not be called from the core; they send an `AdviseOfficial` command, which is recorded, so a replay never needs the model.
+
+Officers use a state machine, utilities, a short plan and an estimate of what they do not know. See [Documentation/OFFICERS.md](Documentation/OFFICERS.md). Each officer has a random stream of their own, so one character never shifts another's.
 
 ## How damage works
 
@@ -63,6 +66,6 @@ All agents are simulated all the time at network level. `visibleAgents` ranks th
 
 ## Saves
 
-Saves are JSON with a version number. `Simulation::load` migrates version 1 saves and refuses a version it does not know. If you change the format, raise the version, extend `Simulation::migrate` and keep a stored save of the old version as a test.
+Saves are JSON with a version number. `Simulation::load` converts older saves and refuses a version it does not know. A converted city carries on under the present rules but cannot be replayed from its command log, because its past ran under other ones; `metrosim replay` says so. If you change the format, raise the version, extend `Simulation::migrate` and keep a stored save of the old version as a test.
 
 Reasons for the larger choices are in [Documentation/decisions](Documentation/decisions/README.md).

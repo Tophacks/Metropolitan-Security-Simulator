@@ -87,6 +87,106 @@ void dent(std::string& out, const Hit& h) {
     out += ']';
 }
 
+void officerSummary(const Simulation& sim, const Person& p, std::string& out) {
+    const Officer& o = sim.officer(p.id);
+    Obj j(out);
+    j.integer("id", p.id);
+    j.str("name", p.name);
+    j.integer("agency", p.agency);
+    j.integer("rank", p.rank);
+    j.str("status", nameOf(kPersonStatusNames, p.status));
+    j.str("mode", nameOf(kDutyModeNames, o.mode));
+    j.str("activity", nameOf(kActivityNames, o.activity));
+    j.num("experience", p.experience, 0);
+    j.num("stress", o.stress, 2);
+    j.num("fatigue", p.fatigue, 2);
+    j.num("morale", p.morale, 2);
+    j.num("health", o.health, 2);
+    j.flag("focus", o.focus);
+    j.flag("leads", sim.holdsPost(p));
+}
+
+/// What the files and colleagues know about an officer. A lapse nobody has noticed is not in here, on purpose.
+void officerDetail(const Simulation& sim, const Person& p, Obj& j, std::string& out) {
+    const World& w = sim.w;
+    const Officer& o = sim.officer(p.id);
+    const auto name = [&](Id x) { return x == kNone ? std::string() : at(w.people, x).name; };
+    const auto values = [&](const char* key, const auto& names, const auto& from) {
+        Obj q(j.key(key));
+        for (size_t i = 0; i < from.size(); ++i) q.num(names[i], from[i], 2);
+    };
+    const auto place = [&](Id d) { return d == kNone ? std::string() : at(w.districts, d).name; };
+    officerSummary(sim, p, j.key("officer"));
+    j.num("age", p.ageYears, 0);
+    j.num("integrity", p.integrity, 2);
+    j.num("performance", o.performance, 2);
+    j.num("ambition", o.ambition, 2);
+    j.num("retire_age", o.retireAge, 0);
+    j.num("mood", o.mood, 2);
+    j.str("goal", nameOf(kCareerGoalNames, o.goal));
+    j.str("supervisor", name(o.supervisor));
+    j.integer("commendations", p.commendations);
+    j.integer("scenes", o.scenes);
+    j.integer("contacts", o.contacts);
+    j.integer("reports_filed", o.filed);
+    j.integer("reports_due", sizeOf(o.reports));
+    values("traits", kTraitNames, o.traits);
+    values("craft", kCraftNames, o.craft);
+    values("practice", kSituationNames, o.practice);
+    list(j.key("plan"), o.plan, [&](Activity a) { appendQuoted(out, nameOf(kActivityNames, a)); });
+    if (o.choice != kNone) {
+        const auto label = [&](int k) {
+            return k == kNone        ? ""
+                   : o.choiceAtScene ? nameOf(kApproachNames, static_cast<Approach>(k))
+                                     : nameOf(kActivityNames, static_cast<Activity>(k));
+        };
+        Obj q(j.key("last_choice"));
+        q.flag("at_scene", o.choiceAtScene);
+        q.str("chosen", label(o.choice));
+        q.num("worth", o.choiceWorth);
+        q.str("runner_up", label(o.runnerUp));
+        q.num("runner_up_worth", o.runnerUpWorth);
+    }
+    for (const auto& s : w.scenes) {
+        if (s.lead != p.id) continue; // the officer's own estimate, not the facts
+        const Incident& inc = at(w.incidents, s.incident);
+        Obj q(j.key("scene"));
+        q.str("situation", nameOf(kSituationNames, sim.situationOf(inc)));
+        q.str("approach", nameOf(kApproachNames, s.approach));
+        q.num("believed_severity", s.belief, 2);
+        q.num("doubt", s.doubt, 2);
+        q.num("tension", s.tension, 2);
+        q.integer("assistance_requests", s.requests);
+        break;
+    }
+    list(j.key("relationships"), o.bonds, [&](const Bond& b) {
+        Obj q(out);
+        q.integer("id", b.other);
+        q.str("name", name(b.other));
+        q.num("trust", b.trust, 2);
+        q.flag("supervisor", b.other == o.supervisor);
+    });
+    list(j.key("memories"), o.memories, [&](const Episode& e) {
+        if (e.kind == MemoryKind::Mistake) return; // private until it comes to light
+        const bool resident = e.kind == MemoryKind::Thanked || e.kind == MemoryKind::Rebuffed;
+        Obj q(out);
+        q.str("clock", clockText(e.t));
+        q.str("kind", nameOf(kMemoryKindNames, e.kind));
+        q.num("valence", e.valence, 2);
+        q.str("who", resident ? "a resident" : name(e.other));
+        q.str("where", place(e.district));
+    });
+    list(j.key("conduct"), w.conduct, [&](const Conduct& c) {
+        if (c.person != p.id || !c.known) return;
+        const bool pending = c.closed == 0;
+        Obj q(out);
+        q.str("clock", clockText(c.t));
+        q.str("kind", c.kind == ConductKind::UnfoundedComplaint || pending ? "complaint" : nameOf(kConductKindNames, c.kind));
+        q.str("result", pending ? "under investigation" : !c.upheld ? "not upheld" : nameOf(kSanctionNames, c.sanction));
+        q.flag("self_reported", c.selfReported);
+    });
+}
+
 } // namespace
 
 std::string clockText(SimTime t) {
@@ -455,6 +555,8 @@ std::string mapJson(const Simulation& sim) {
         names("reforms", kReformNames);
         names("options", kOptionNames);
         names("stages", kRecoveryStageNames);
+        names("activities", kActivityNames);
+        names("approaches", kApproachNames);
         list(j.key("incident_types"), w.scenario.incidentTypes, [&](const IncidentTypeDef& t) {
             Obj o(out);
             o.str("key", t.key);
@@ -485,6 +587,10 @@ std::string stateJson(const Simulation& sim) {
         j.num("recovery_spent", w.recoverySpent, 0);
         j.num("materials", w.materials, 0);
         j.integer("reroutes", w.reroutes);
+        j.flag("individual_officers", sim.minds());
+        list(j.key("followed"), w.people, [&](const Person& p) {
+            if (sim.minds() && sim.officer(p.id).focus) officerSummary(sim, p, out);
+        });
         list(j.key("priorities"), w.priorities, [&](double v) { appendNumber(out, v); });
         list(j.key("trips"), w.tripsByMode, [&](int64_t v) { out += std::to_string(v); });
 
@@ -738,6 +844,12 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
                 q.num("km", c.metres / 1000, 0);
                 q.strings("history", c.history, 6);
             });
+        } else if (kind == "roster" && sim.minds() && valid(w.agencies)) {
+            list(j.key("officers"), w.people, [&](const Person& p) {
+                if (p.agency == id && p.status < PersonStatus::Retired) officerSummary(sim, p, out);
+            });
+        } else if (kind == "officer" && sim.minds() && valid(w.people)) {
+            officerDetail(sim, at(w.people, id), j, out);
         } else if (kind == "building" && valid(w.buildings)) {
             const Building& b = at(w.buildings, id);
             j.str("name", b.name);

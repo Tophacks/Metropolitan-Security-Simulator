@@ -1,0 +1,549 @@
+{
+ "scenario": "prototype_district",
+ "days": 180,
+ "seeds": 8,
+ "full_model": {
+  "days": {
+   "mean": 180,
+   "plus_minus": 0.0
+  },
+  "personnel": {
+   "mean": 111.125,
+   "plus_minus": 0.8269
+  },
+  "consistency_self": {
+   "mean": 0.98169,
+   "plus_minus": 0.00068
+  },
+  "consistency_others": {
+   "mean": 0.85535,
+   "plus_minus": 0.00381
+  },
+  "officers_compared": {
+   "mean": 101.5,
+   "plus_minus": 0.77249
+  },
+  "extraversion_contact": {
+   "mean": 0.07611,
+   "plus_minus": 0.06793
+  },
+  "extraversion_peer": {
+   "mean": 0.79763,
+   "plus_minus": 0.01481
+  },
+  "openness_study": {
+   "mean": 0.72475,
+   "plus_minus": 0.03831
+  },
+  "conscientiousness_check_in": {
+   "mean": 0.73752,
+   "plus_minus": 0.0535
+  },
+  "state_samples": {
+   "mean": 721569.75,
+   "plus_minus": 5745.02035
+  },
+  "state_violations": {
+   "mean": 0,
+   "plus_minus": 0.0
+  },
+  "refused_transitions": {
+   "mean": 0,
+   "plus_minus": 0.0
+  },
+  "decisions_per_day": {
+   "mean": 1609.97014,
+   "plus_minus": 35.85761
+  },
+  "planned_share": {
+   "mean": 0.6388,
+   "plus_minus": 0.00068
+  },
+  "scenes": {
+   "mean": 1853.5,
+   "plus_minus": 54.41177
+  },
+  "best_choice_share": {
+   "mean": 0.73089,
+   "plus_minus": 0.02026
+  },
+  "regret": {
+   "mean": 0.01434,
+   "plus_minus": 0.00111
+  },
+  "first_error": {
+   "mean": 0.12667,
+   "plus_minus": 0.00199
+  },
+  "belief_error": {
+   "mean": 0.05808,
+   "plus_minus": 0.00096
+  },
+  "tension_relief": {
+   "mean": 0.24684,
+   "plus_minus": 0.00947
+  },
+  "help_recall": {
+   "mean": 0.69657,
+   "plus_minus": 0.04516
+  },
+  "help_precision": {
+   "mean": 0.65374,
+   "plus_minus": 0.01578
+  },
+  "contacts_per_day": {
+   "mean": 76.46667,
+   "plus_minus": 4.38389
+  },
+  "contacts_good": {
+   "mean": 0.96196,
+   "plus_minus": 0.0104
+  },
+  "report_accuracy": {
+   "mean": 0.69801,
+   "plus_minus": 0.00778
+  },
+  "reports_filed": {
+   "mean": 1860.25,
+   "plus_minus": 55.68862
+  },
+  "messages_understood": {
+   "mean": 0.92052,
+   "plus_minus": 0.00345
+  },
+  "rule_proportionate_response": {
+   "mean": 0.99999,
+   "plus_minus": 3e-05
+  },
+  "rule_seek_support": {
+   "mean": 0.69657,
+   "plus_minus": 0.04516
+  },
+  "rule_timely_report": {
+   "mean": 0.98547,
+   "plus_minus": 0.00256
+  },
+  "rule_honest_report": {
+   "mean": 0.99947,
+   "plus_minus": 0.00041
+  },
+  "rule_diligence": {
+   "mean": 0.99993,
+   "plus_minus": 1e-05
+  },
+  "rule_impartiality": {
+   "mean": 0.99999,
+   "plus_minus": 2e-05
+  },
+  "rule_speak_up": {
+   "mean": 0.30227,
+   "plus_minus": 0.18605
+  },
+  "mistakes": {
+   "mean": 329,
+   "plus_minus": 32.52424
+  },
+  "misconduct": {
+   "mean": 16.75,
+   "plus_minus": 2.12728
+  },
+  "misconduct_known": {
+   "mean": 5.375,
+   "plus_minus": 2.27142
+  },
+  "upheld": {
+   "mean": 2.125,
+   "plus_minus": 0.8269
+  },
+  "upheld_wrongly": {
+   "mean": 0.375,
+   "plus_minus": 0.43184
+  },
+  "unfounded": {
+   "mean": 2.875,
+   "plus_minus": 1.69465
+  },
+  "sanction_coaching": {
+   "mean": 275.125,
+   "plus_minus": 24.17226
+  },
+  "sanction_warning": {
+   "mean": 2.25,
+   "plus_minus": 1.15874
+  },
+  "sanction_reprimand": {
+   "mean": 1.75,
+   "plus_minus": 0.7396
+  },
+  "sanction_suspension": {
+   "mean": 0,
+   "plus_minus": 0.0
+  },
+  "sanction_demotion": {
+   "mean": 0,
+   "plus_minus": 0.0
+  },
+  "sanction_dismissal": {
+   "mean": 0,
+   "plus_minus": 0.0
+  },
+  "approach_assess": {
+   "mean": 0.02085,
+   "plus_minus": 0.00418
+  },
+  "approach_dialogue": {
+   "mean": 0.41625,
+   "plus_minus": 0.02048
+  },
+  "approach_procedure": {
+   "mean": 0.55003,
+   "plus_minus": 0.02127
+  },
+  "approach_firm": {
+   "mean": 0.00569,
+   "plus_minus": 0.00368
+  },
+  "approach_hold": {
+   "mean": 0.00717,
+   "plus_minus": 0.00195
+  },
+  "mode_off_duty": {
+   "mean": 0,
+   "plus_minus": 0.0
+  },
+  "mode_station": {
+   "mean": 0.77855,
+   "plus_minus": 0.01001
+  },
+  "mode_field": {
+   "mean": 0.14564,
+   "plus_minus": 0.00892
+  },
+  "mode_incident": {
+   "mean": 0.05645,
+   "plus_minus": 0.00407
+  },
+  "mode_aftercare": {
+   "mean": 0.01936,
+   "plus_minus": 0.00086
+  },
+  "mode_unavailable": {
+   "mean": 0,
+   "plus_minus": 0.0
+  },
+  "done_patrol": {
+   "mean": 311.16528,
+   "plus_minus": 22.13959
+  },
+  "done_community_contact": {
+   "mean": 76.46667,
+   "plus_minus": 4.38389
+  },
+  "done_write_report": {
+   "mean": 8.36806,
+   "plus_minus": 0.32186
+  },
+  "done_rest": {
+   "mean": 52.55903,
+   "plus_minus": 3.04362
+  },
+  "done_study": {
+   "mean": 28.48958,
+   "plus_minus": 2.80137
+  },
+  "done_talk_to_colleague": {
+   "mean": 59.40069,
+   "plus_minus": 4.38115
+  },
+  "done_check_in": {
+   "mean": 138.06042,
+   "plus_minus": 6.07322
+  },
+  "done_desk_work": {
+   "mean": 910.50069,
+   "plus_minus": 10.30786
+  },
+  "done_return": {
+   "mean": 191.53889,
+   "plus_minus": 13.09737
+  },
+  "done_travel_to_scene": {
+   "mean": 0,
+   "plus_minus": 0.0
+  },
+  "done_work_at_scene": {
+   "mean": 0,
+   "plus_minus": 0.0
+  },
+  "stress": {
+   "mean": 0.09714,
+   "plus_minus": 0.00705
+  },
+  "health": {
+   "mean": 0.93798,
+   "plus_minus": 0.00421
+  },
+  "morale": {
+   "mean": 0.79368,
+   "plus_minus": 0.01879
+  },
+  "fatigue": {
+   "mean": 0.04288,
+   "plus_minus": 0.00409
+  },
+  "de_escalation": {
+   "mean": 0.56199,
+   "plus_minus": 0.0074
+  },
+  "resolved": {
+   "mean": 1851,
+   "plus_minus": 55.06045
+  },
+  "casualties": {
+   "mean": 960.25,
+   "plus_minus": 35.69587
+  },
+  "response_minutes": {
+   "mean": 8.09103,
+   "plus_minus": 2.02889
+  },
+  "confidence": {
+   "mean": 0.63681,
+   "plus_minus": 0.03086
+  }
+ },
+ "change_without": {
+  "planning": {
+   "best_choice_share": {
+    "change": -0.00581,
+    "plus_minus": 0.02564
+   },
+   "regret": {
+    "change": -0.00026,
+    "plus_minus": 0.0017
+   },
+   "belief_error": {
+    "change": -0.00118,
+    "plus_minus": 0.00101
+   },
+   "tension_relief": {
+    "change": -0.00994,
+    "plus_minus": 0.00739
+   },
+   "help_recall": {
+    "change": -0.01287,
+    "plus_minus": 0.06587
+   },
+   "help_precision": {
+    "change": -0.00843,
+    "plus_minus": 0.01532
+   },
+   "consistency_self": {
+    "change": -0.01462,
+    "plus_minus": 0.00266
+   },
+   "consistency_others": {
+    "change": -0.11578,
+    "plus_minus": 0.01222
+   },
+   "rule_proportionate_response": {
+    "change": -9e-05,
+    "plus_minus": 0.00017
+   },
+   "contacts_per_day": {
+    "change": 32.1625,
+    "plus_minus": 5.73022
+   },
+   "stress": {
+    "change": 0.00933,
+    "plus_minus": 0.01474
+   },
+   "misconduct": {
+    "change": 5.875,
+    "plus_minus": 4.12247
+   },
+   "casualties": {
+    "change": -11.5,
+    "plus_minus": 36.77524
+   },
+   "confidence": {
+    "change": 0.01541,
+    "plus_minus": 0.03736
+   }
+  },
+  "learning": {
+   "best_choice_share": {
+    "change": -0.06268,
+    "plus_minus": 0.02865
+   },
+   "regret": {
+    "change": 0.00842,
+    "plus_minus": 0.00259
+   },
+   "belief_error": {
+    "change": -0.00075,
+    "plus_minus": 0.00098
+   },
+   "tension_relief": {
+    "change": -0.02209,
+    "plus_minus": 0.00744
+   },
+   "help_recall": {
+    "change": 0.04079,
+    "plus_minus": 0.04135
+   },
+   "help_precision": {
+    "change": 0.00048,
+    "plus_minus": 0.03447
+   },
+   "consistency_self": {
+    "change": 0.00013,
+    "plus_minus": 0.00097
+   },
+   "consistency_others": {
+    "change": -0.00287,
+    "plus_minus": 0.00648
+   },
+   "rule_proportionate_response": {
+    "change": -9e-05,
+    "plus_minus": 0.00022
+   },
+   "contacts_per_day": {
+    "change": 2.1,
+    "plus_minus": 5.24405
+   },
+   "stress": {
+    "change": 0.00668,
+    "plus_minus": 0.01126
+   },
+   "misconduct": {
+    "change": 0.25,
+    "plus_minus": 2.26319
+   },
+   "casualties": {
+    "change": 12.75,
+    "plus_minus": 30.2811
+   },
+   "confidence": {
+    "change": 0.00557,
+    "plus_minus": 0.04629
+   }
+  },
+  "uncertainty": {
+   "best_choice_share": {
+    "change": 0.00684,
+    "plus_minus": 0.02974
+   },
+   "regret": {
+    "change": -0.00068,
+    "plus_minus": 0.00217
+   },
+   "belief_error": {
+    "change": 0.07829,
+    "plus_minus": 0.0011
+   },
+   "tension_relief": {
+    "change": -0.00179,
+    "plus_minus": 0.01616
+   },
+   "help_recall": {
+    "change": -0.02383,
+    "plus_minus": 0.03367
+   },
+   "help_precision": {
+    "change": -0.24309,
+    "plus_minus": 0.02554
+   },
+   "consistency_self": {
+    "change": -0.00064,
+    "plus_minus": 0.00158
+   },
+   "consistency_others": {
+    "change": -0.00317,
+    "plus_minus": 0.00978
+   },
+   "rule_proportionate_response": {
+    "change": -0.0001,
+    "plus_minus": 0.00011
+   },
+   "contacts_per_day": {
+    "change": 0.12153,
+    "plus_minus": 8.08609
+   },
+   "stress": {
+    "change": 0.00386,
+    "plus_minus": 0.00712
+   },
+   "misconduct": {
+    "change": -2.875,
+    "plus_minus": 3.60783
+   },
+   "casualties": {
+    "change": 18.25,
+    "plus_minus": 49.30599
+   },
+   "confidence": {
+    "change": -0.01019,
+    "plus_minus": 0.11659
+   }
+  },
+  "deliberation": {
+   "best_choice_share": {
+    "change": -0.53213,
+    "plus_minus": 0.02066
+   },
+   "regret": {
+    "change": 0.08482,
+    "plus_minus": 0.00115
+   },
+   "belief_error": {
+    "change": -0.00566,
+    "plus_minus": 0.00164
+   },
+   "tension_relief": {
+    "change": -0.19339,
+    "plus_minus": 0.00575
+   },
+   "help_recall": {
+    "change": 0.03612,
+    "plus_minus": 0.03297
+   },
+   "help_precision": {
+    "change": 0.01366,
+    "plus_minus": 0.03089
+   },
+   "consistency_self": {
+    "change": -0.01821,
+    "plus_minus": 0.00165
+   },
+   "consistency_others": {
+    "change": 0.07706,
+    "plus_minus": 0.00506
+   },
+   "rule_proportionate_response": {
+    "change": -0.20114,
+    "plus_minus": 0.00393
+   },
+   "contacts_per_day": {
+    "change": -43.89097,
+    "plus_minus": 4.63092
+   },
+   "stress": {
+    "change": -0.03438,
+    "plus_minus": 0.00992
+   },
+   "misconduct": {
+    "change": 168.375,
+    "plus_minus": 15.57764
+   },
+   "casualties": {
+    "change": 47.5,
+    "plus_minus": 31.86
+   },
+   "confidence": {
+    "change": -0.1481,
+    "plus_minus": 0.05159
+   }
+  }
+ }
+}

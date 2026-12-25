@@ -3,6 +3,7 @@
 #include "World/View.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -54,7 +55,7 @@ std::string open(const Options& o, Simulation& sim) {
     Scenario scenario;
     if (std::string problem = loadScenario(scenarioText, types, scenario); !problem.empty()) return problem;
     scenario.civilians = std::atoi(o.get("civilians", std::to_string(scenario.civilians)).c_str());
-    return sim.create(scenario, std::strtoull(o.get("seed", "1").c_str(), nullptr, 10));
+    return sim.create(scenario, std::strtoull(o.get("seed", "1").c_str(), nullptr, 10), o.get("officers", "on") != "off");
 }
 
 double seconds(std::chrono::steady_clock::time_point since) {
@@ -190,15 +191,165 @@ int serve(Simulation& sim) {
     return 0;
 }
 
+/// Runs a city while watching its officers, and prints one JSON object with what they did and how well.
+int evaluateOfficers(const Options& o, Simulation& sim, SimTime end) {
+    if (!sim.minds()) return fail("this city has no individual officers");
+    const std::string without = o.get("without", "");
+    OfficerModel& model = sim.w.officerModel;
+    if (without == "planning")
+        model.planning = false;
+    else if (without == "learning")
+        model.learning = false;
+    else if (without == "uncertainty")
+        model.uncertainty = false;
+    else if (without == "deliberation")
+        model.deliberate = false;
+    else if (!without.empty())
+        return fail("--without takes planning, learning, uncertainty or deliberation");
+
+    // Time spent on each activity, counted separately in even and odd weeks so that people can be compared with themselves.
+    using Profile = std::array<double, kActivityCount>;
+    std::vector<std::array<Profile, 2>> seen;
+    int64_t samples = 0, broken = 0;
+    std::array<int64_t, kDutyModeCount> modes{};
+    double seconds_ = 0;
+    while (sim.w.now < end) {
+        const auto start = std::chrono::steady_clock::now();
+        sim.advanceTo(std::min(end, sim.w.now + 10 * kMinute));
+        seconds_ += seconds(start);
+        seen.resize(sim.w.people.size());
+        for (const auto& p : sim.w.people) {
+            const Officer& m = sim.officer(p.id);
+            if (m.mode == DutyMode::OffDuty || m.mode == DutyMode::Unavailable) {
+                broken += m.activity != Activity::None || p.unit != kNone;
+                continue;
+            }
+            ++samples;
+            ++modes[idx(m.mode)];
+            const UnitStatus s = p.unit == kNone ? UnitStatus::Station : at(sim.w.units, p.unit).status;
+            const bool out = s == UnitStatus::Responding || s == UnitStatus::OnScene;
+            broken += !allowed(m.mode, m.activity) || out != (m.mode == DutyMode::Incident) || m.plan.size() >= kPlanSteps;
+            at(seen, p.id)[static_cast<size_t>(sim.w.now / (7 * kDay) % 2)][idx(m.activity)] += 1;
+        }
+    }
+
+    // Routine activities people choose for themselves. Similarity is 1 minus half the summed difference in shares.
+    constexpr Activity routine[] = {Activity::Contact, Activity::Rest,    Activity::Study,
+                                    Activity::Peer,    Activity::CheckIn, Activity::Desk};
+    std::vector<std::pair<Id, std::array<Profile, 2>>> shares;
+    for (Id i = 0; i < sizeOf(seen); ++i) {
+        std::array<Profile, 2> q = at(seen, i);
+        bool enough = true;
+        for (auto& half : q) {
+            double sum = 0;
+            for (Activity a : routine) sum += half[idx(a)];
+            enough &= sum >= 60;
+            for (double& v : half) v /= std::max(1.0, sum);
+        }
+        if (enough) shares.push_back({i, q});
+    }
+    const auto alike = [&](const Profile& a, const Profile& b) {
+        double d = 0;
+        for (Activity k : routine) d += std::abs(a[idx(k)] - b[idx(k)]);
+        return 1 - d / 2;
+    };
+    double self = 0, others = 0;
+    int64_t pairs = 0;
+    for (size_t i = 0; i < shares.size(); ++i) {
+        self += alike(shares[i].second[0], shares[i].second[1]);
+        for (size_t j = 0; j < shares.size(); ++j)
+            if (i != j) others += alike(shares[i].second[0], shares[j].second[1]), ++pairs;
+    }
+    const auto correlation = [&](Trait t, Activity a) {
+        double n = 0, x = 0, y = 0, xx = 0, yy = 0, xy = 0;
+        for (const auto& [id, q] : shares) {
+            const double u = sim.officer(id).trait(t), v = (q[0][idx(a)] + q[1][idx(a)]) / 2;
+            ++n, x += u, y += v, xx += u * u, yy += v * v, xy += u * v;
+        }
+        const double d = (n * xx - x * x) * (n * yy - y * y);
+        return d > 0 ? (n * xy - x * y) / std::sqrt(d) : 0.0;
+    };
+
+    const World& w = sim.w;
+    const OfficerStats& s = w.officerStats;
+    std::string out = "{";
+    const auto num = [&](const char* k, double v) {
+        if (out.size() > 1) out += ',';
+        appendQuoted(out, k);
+        out += ':';
+        appendNumber(out, std::isfinite(v) ? std::round(v * 1e5) / 1e5 : 0);
+    };
+    const auto ratio = [](double a, double b) { return b > 0 ? a / b : 0; };
+    const double days = static_cast<double>(w.now) / kDay;
+    num("days", days);
+    num("personnel", sizeOf(w.people));
+    num("seconds", seconds_);
+    num("consistency_self", ratio(self, static_cast<double>(shares.size())));
+    num("consistency_others", ratio(others, static_cast<double>(pairs)));
+    num("officers_compared", static_cast<double>(shares.size()));
+    num("extraversion_contact", correlation(Trait::Extraversion, Activity::Contact));
+    num("extraversion_peer", correlation(Trait::Extraversion, Activity::Peer));
+    num("openness_study", correlation(Trait::Openness, Activity::Study));
+    num("conscientiousness_check_in", correlation(Trait::Conscientiousness, Activity::CheckIn));
+    num("state_samples", static_cast<double>(samples));
+    num("state_violations", static_cast<double>(broken));
+    num("refused_transitions", static_cast<double>(s.refusedTransitions));
+    num("decisions_per_day", static_cast<double>(s.decisions) / days);
+    num("planned_share", ratio(s.planned, s.decisions));
+    num("scenes", static_cast<double>(s.scenes));
+    num("best_choice_share", ratio(s.bestChoices, s.sceneChoices));
+    num("regret", ratio(s.regret, s.sceneChoices));
+    num("first_error", ratio(s.firstError, s.scenes));
+    num("belief_error", ratio(s.beliefError, s.sceneChoices));
+    num("tension_relief", ratio(s.relief, s.scenes));
+    num("help_recall", ratio(s.helpAskedNeeded, s.helpNeeded));
+    num("help_precision", ratio(s.helpAskedNeeded, s.helpAsked));
+    num("contacts_per_day", static_cast<double>(s.contacts) / days);
+    num("contacts_good", ratio(s.contactsGood, s.contacts));
+    num("report_accuracy", ratio(s.reportAccuracy, s.reports));
+    num("reports_filed", static_cast<double>(s.reports));
+    num("messages_understood", 1 - ratio(s.garbled, s.messages));
+    for (size_t i = 0; i < kRuleCount; ++i)
+        num((std::string("rule_") + kRuleNames[i]).c_str(), 1 - ratio(s.breaches[i], s.occasions[i]));
+    num("mistakes", s.mistakes), num("misconduct", s.misconduct), num("misconduct_known", s.misconductKnown);
+    num("upheld", s.upheld), num("upheld_wrongly", s.upheldWrongly), num("unfounded", s.unfounded);
+    for (size_t i = 1; i < kSanctionCount; ++i) num((std::string("sanction_") + kSanctionNames[i]).c_str(), s.sanctions[i]);
+    for (size_t i = 0; i < kApproachCount; ++i)
+        num((std::string("approach_") + kApproachNames[i]).c_str(), ratio(s.approaches[i], s.sceneChoices));
+    for (size_t i = 0; i < kDutyModeCount; ++i) num((std::string("mode_") + kDutyModeNames[i]).c_str(), ratio(modes[i], samples));
+    for (size_t i = 1; i < kActivityCount; ++i)
+        num((std::string("done_") + kActivityNames[i]).c_str(), static_cast<double>(s.done[i]) / days);
+    double stress = 0, health = 0, morale = 0, fatigue = 0, serving = 0, deescalation = 0;
+    for (const auto& p : w.people)
+        if (p.status < PersonStatus::Retired)
+            ++serving, stress += sim.officer(p.id).stress, health += sim.officer(p.id).health, morale += p.morale,
+                fatigue += p.fatigue, deescalation += sim.officer(p.id).skill(Craft::DeEscalation);
+    num("stress", stress / serving), num("health", health / serving), num("morale", morale / serving);
+    num("fatigue", fatigue / serving), num("de_escalation", deescalation / serving);
+    int resolved = 0, casualties = 0;
+    double response = 0, answered = 0, confidence = 0;
+    for (const auto& a : w.agencies)
+        resolved += a.stats.resolved, response += a.stats.responseSeconds, answered += a.stats.responses;
+    for (const auto& i : w.incidents) casualties += i.casualties;
+    for (const auto& d : w.districts) confidence += d.confidence / static_cast<double>(w.districts.size());
+    num("resolved", resolved), num("casualties", casualties), num("response_minutes", ratio(response, answered) / 60);
+    num("confidence", confidence);
+    std::cout << out << "}\n";
+    return 0;
+}
+
 constexpr const char* kHelp = R"(metrosim <command> [--option value]...
 
   run     --days N [--commands file.json] [--save file]   simulate and print a report
   replay  --load file                                     rebuild a save from its seed and command log, compare hashes
   bench   --days N                                        measure throughput and memory
   log     --days N [--level 0|1|2]                        simulate and print the last log entries
+  officers --days N [--without planning|learning|uncertainty|deliberation]
+                                                          measure how officers behave and decide
   serve                                                   JSON line protocol on stdin/stdout
 
 Common options: --scenario file.json  --seed N  --civilians N  --load save.json
+                --officers off   a city without individual officers, as in version 1 saves
 )";
 
 } // namespace
@@ -242,12 +393,7 @@ int main(int argc, char** argv) {
     }
     if (command == "replay") {
         Simulation again;
-        if (std::string problem = again.create(sim.w.scenario, sim.w.seed); !problem.empty()) return fail(problem);
-        for (const auto& c : sim.w.commands) {
-            again.advanceTo(c.t);
-            if (std::string refused = again.apply(c); !refused.empty()) return fail("replay refused a command: " + refused);
-        }
-        again.advanceTo(sim.w.now);
+        if (std::string problem = again.rebuild(sim.w); !problem.empty()) return fail(problem);
         const bool same = again.stateHash() == sim.stateHash();
         std::printf("%s: %zu commands, %s\n", same ? "identical" : "DIFFERENT", sim.w.commands.size(),
                     clockText(sim.w.now).c_str());
@@ -271,6 +417,7 @@ int main(int argc, char** argv) {
                     days * 86400 / run, static_cast<double>(text.size()) / 1048576, save, seconds(loadStart), peakMemory());
         return 0;
     }
+    if (command == "officers") return evaluateOfficers(o, sim, end);
     if (command == "log") {
         sim.advanceTo(end);
         const int level = std::atoi(o.get("level", "0").c_str());

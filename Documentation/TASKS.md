@@ -15,6 +15,7 @@ These tasks are independent unless "needs" says otherwise. Open an issue to clai
 ## Core and institutions
 | # | Task | Size | Done when |
 |---|---|---|---|
+| 7 | Done: version 1 saves load, are converted and continue | | `test_a_stored_version_1_save_is_converted_and_continues` |
 | 8 | Profile the 12,000-resident region and remove the largest cost | M | before and after benchmark |
 | 9 | Courts: cases follow investigations | L | verdicts reach confidence and careers |
 | 10 | Legislature that votes on budgets and powers | L | the Director can lose a vote |
@@ -26,7 +27,7 @@ These tasks are independent unless "needs" says otherwise. Open an issue to clai
 |---|---|---|---|
 | 13 | Family and friendship ties between residents | M | opinions spread along ties |
 | 14 | Officials form factions | L | visible in appointments and leaks |
-| 15 | Example out-of-process adviser using `advise_official` | M | replay works with the adviser off |
+| 15 | Extend `Tools/officer_adviser` to officials, with `advise_official` | S | replay works with the adviser off |
 | 16 | Tool that compares policies over many seeds | M | table with spread, not a single run |
 
 ## Traffic and recovery

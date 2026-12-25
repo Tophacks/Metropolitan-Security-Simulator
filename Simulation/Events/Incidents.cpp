@@ -249,6 +249,7 @@ void Simulation::dispatch(Incident& inc) {
         const Capability cap = capabilityOf(n);
         const double caution = 0.15 * (effectOf(lead, Policy::Preparedness) - 0.5);
         int missing = unitsNeeded(n, clamp01((inc.arrived ? inc.severity : inc.reportedSeverity) + caution));
+        if (const Scene* s = i == 0 ? sceneOf(inc.id) : nullptr) missing += s->requests; // asked for by the crew on scene
         for (Id u : inc.units)
             if (provides(at(w.vehicles, at(w.units, u).vehicle).kind, cap) && at(w.agencies, at(w.units, u).agency).can[idx(cap)])
                 --missing;
@@ -299,6 +300,7 @@ void Simulation::incidentUpdate(Id id) {
         Incident& inc = at(w.incidents, id);
         const IncidentTypeDef& t = def(inc);
         bool unserved = false, finished = true, present = false, improvised = false;
+        const double pace = minds() ? sceneUpdate(inc) : 1;
         for (size_t i = 0; i < t.needs.size(); ++i) {
             const Capability cap = capabilityOf(t.needs[i]);
             double power = 0;
@@ -321,7 +323,7 @@ void Simulation::incidentUpdate(Id id) {
                     improvised = true;
                 }
             }
-            inc.work[i] -= power * static_cast<double>(kUpdate) / 60;
+            inc.work[i] -= pace * power * static_cast<double>(kUpdate) / 60;
             finished &= inc.work[i] <= 0;
         }
         if (present && inc.certainty < 1) { // the first crew corrects the picture
@@ -362,7 +364,11 @@ void Simulation::incidentUpdate(Id id) {
             return;
         }
         // Crews can be hurt when an incident is violent; restraint and preparation lower the risk.
-        if (present && !t.lawful && t.hazard.distrust > 0 && inc.severity > 0.4 && r.chance(0.004 * inc.severity)) {
+        const Scene* scene = sceneOf(id);
+        const double peril = !scene                              ? 1
+                             : scene->approach == Approach::Hold ? 0.3
+                                                                 : 0.4 + 1.1 * scene->tension; // a calmer scene is a safer one
+        if (present && !t.lawful && t.hazard.distrust > 0 && inc.severity > 0.4 && r.chance(0.004 * inc.severity * peril)) {
             const Unit& u = at(w.units, inc.units[0]);
             if (!u.crew.empty()) {
                 Person& p = at(w.people, u.crew[0]);
@@ -372,6 +378,10 @@ void Simulation::incidentUpdate(Id id) {
                     schedule(p.statusUntil, EventType::PersonRecovered, p.id);
                     log(LogCategory::Agency, 1, p.name + " of the " + at(w.agencies, u.agency).shortName + " is injured on duty.",
                         u.agency, id);
+                    if (minds()) {
+                        mind(p.id).health = clamp01(mind(p.id).health - r.range(0.1, 0.4));
+                        remember(p.id, MemoryKind::Injury, -0.8, 0.9, kNone, inc.district, static_cast<int>(situationOf(inc)));
+                    }
                 }
             }
         }
@@ -386,10 +396,12 @@ void Simulation::incidentUpdate(Id id) {
     const Agency& lead = at(w.agencies, inc.lead);
     double p = t.escalatesChance * static_cast<double>(kUpdate) / static_cast<double>(kHour) * (0.3 + inc.severity);
     p *= t.lawful ? 1.6 - 1.2 * effectOf(lead, Policy::ForceRestraint) - 0.4 * at(w.districts, inc.district).confidence : 1.0;
+    if (const Scene* s = sceneOf(id)) p *= 0.3 + 1.6 * s->tension; // how the officers handle it matters
     if (!r.chance(std::max(0.0, p))) return;
     const Id type = typeIndex(t.escalatesTo);
     for (Id a : w.activeIncidents)
         if (at(w.incidents, a).parent == id && at(w.incidents, a).type == type) return;
+    if (Scene* s = sceneOf(id)) s->escalated = true;
     const Id edge = inc.edge, building = inc.building, district = inc.district;
     const double severity = clamp01(0.25 + 0.6 * inc.severity * r.uniform());
     log(LogCategory::Incident, 2,
@@ -422,6 +434,8 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
     d.confidence = sway(d.confidence, change);
     lead.reputation = sway(lead.reputation, 0.4 * change);
 
+    if (minds()) sceneClosed(inc, good);
+
     // Vehicles at the scene of a serious violent incident or fire may be damaged.
     std::vector<Id> units;
     units.swap(inc.units);
@@ -432,7 +446,10 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
             Person& q = at(w.people, p);
             q.skill = clamp01(q.skill + 0.0006 * (1 - q.skill));
             q.fatigue = std::min(1.0, q.fatigue + 0.02);
-            if (good && inc.severity > 0.6 && r.chance(0.05)) ++q.commendations;
+            if (good && inc.severity > 0.6 && r.chance(0.05)) {
+                ++q.commendations;
+                if (minds()) remember(p, MemoryKind::Commended, 0.6, 0.7, kNone, inc.district);
+            }
         }
         if (rough && r.chance(0.05 * inc.severity))
             addDamage(TargetKind::Vehicle, at(w.units, u).vehicle, r.range(0.15, 1.0) * inc.severity, id);

@@ -30,10 +30,11 @@ def main():
     ap.add_argument("--name", required=True)
     ap.add_argument("--binary", default=str(ROOT / "build/metrosim"))
     ap.add_argument("--repeat", type=int, default=3)
+    ap.add_argument("--officers", choices=("on", "off"), default="on", help="off measures the rules of version 1 cities")
     a = ap.parse_args()
     rows = []
     for label, scenario, civilians, days in CASES:
-        runs = [json.loads(subprocess.run([a.binary, "bench", "--scenario", str(ROOT / f"Simulation/Data/{scenario}.json"), "--seed", "1", "--civilians", str(civilians), "--days", str(days)], capture_output=True, text=True, check=True).stdout) for _ in range(a.repeat)]
+        runs = [json.loads(subprocess.run([a.binary, "bench", "--scenario", str(ROOT / f"Simulation/Data/{scenario}.json"), "--seed", "1", "--civilians", str(civilians), "--days", str(days), "--officers", a.officers], capture_output=True, text=True, check=True).stdout) for _ in range(a.repeat)]
         t = [r["seconds"] for r in runs]
         row = {**sorted(runs, key=lambda r: r["seconds"])[len(runs) // 2], "case": label, "seconds": statistics.median(t), "seconds_min": min(t), "seconds_max": max(t)}
         rows.append(row)

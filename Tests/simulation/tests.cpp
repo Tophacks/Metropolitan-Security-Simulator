@@ -809,7 +809,7 @@ void save() {
     Simulation keep = a;
     CHECK(!a.load("").empty() && !a.load("{}").empty() && !a.load(text.substr(0, text.size() / 2)).empty());
     std::string newer = text;
-    newer.replace(newer.find("\"save_version\":2"), 16, "\"save_version\":9");
+    newer.replace(newer.find("\"save_version\":3"), 16, "\"save_version\":9");
     CHECK(a.load(newer).find("version 9") != std::string::npos);
     CHECK(a.stateHash() == keep.stateHash()); // a refused file leaves the running game alone
 }
@@ -844,6 +844,10 @@ void commands() {
                                cmd(C::AdviseOfficial, 0, 0, 0, 5),
                                cmd(C::TriggerIncident, 0, 5, 0, 0.5),
                                cmd(C::TriggerIncident, s.typeIndex("misconduct"), 0, 0, 0.5),
+                               cmd(C::EnableOfficers),
+                               cmd(C::FocusOfficer, -1, 1),
+                               cmd(C::FocusOfficer, 9999, 1),
+                               cmd(C::AdviseOfficer, 0, 0, 0, 0.5),
                                cmd(C::Count)})
         CHECK(!s.apply(bad).empty());
     CHECK(s.stateHash() == before); // refused commands change nothing
@@ -883,6 +887,260 @@ void commands() {
     bad = scenario();
     bad.facilities.clear();
     CHECK(!validate(bad).empty());
+}
+
+/// Lets a city run while somebody looks at every officer every ten minutes.
+void watch(Simulation& s, SimTime until, const std::function<void()>& look) {
+    while (s.w.now < until) s.advance(10 * kMinute), look();
+}
+double doneBy(const Simulation& s, Activity a) { return static_cast<double>(s.w.officerStats.done[idx(a)]); }
+
+void officers() {
+    // The tables themselves: every activity has a place, and the only way back from an incident leads through aftercare.
+    for (size_t a = 0; a < kActivityCount; ++a) {
+        int modes = 0;
+        for (size_t m = 0; m < kDutyModeCount; ++m) modes += allowed(static_cast<DutyMode>(m), static_cast<Activity>(a));
+        CHECK(modes >= 1);
+    }
+    CHECK(!canEnter(DutyMode::Incident, DutyMode::Station) && !canEnter(DutyMode::Incident, DutyMode::Field));
+    CHECK(canEnter(DutyMode::Incident, DutyMode::Aftercare) && canEnter(DutyMode::Aftercare, DutyMode::Station));
+    CHECK(!canEnter(DutyMode::OffDuty, DutyMode::Incident));
+
+    // Forty ordinary days. Nobody gives an order.
+    Simulation s;
+    CHECK(s.create(scenario(), 5).empty());
+    CHECK(s.w.officers.size() == s.w.people.size());
+    int wrong = 0, returned = 0, helped = 0;
+    std::vector<int> stage(s.w.people.size(), 0); // 1 at an incident, 2 in aftercare, back to 0 on routine duty
+    watch(s, 40 * kDay, [&] {
+        stage.resize(s.w.people.size(), 0);
+        for (const auto& p : s.w.people) {
+            const Officer& o = s.officer(p.id);
+            wrong += !allowed(o.mode, o.activity) || o.memories.size() > kOfficerMemories || o.bonds.size() > kOfficerRelations ||
+                     o.plan.size() >= kPlanSteps;
+            for (double v : {o.health, o.stress, o.deterrence, o.performance, o.ambition}) wrong += !(v >= 0 && v <= 1);
+            int& k = at(stage, p.id);
+            if (o.mode == DutyMode::Incident)
+                k = 1;
+            else if (k == 1 && o.mode == DutyMode::Aftercare)
+                k = 2;
+            else if (k == 2 && (o.mode == DutyMode::Station || o.mode == DutyMode::Field))
+                k = 0, ++returned;
+            else if (o.mode == DutyMode::OffDuty)
+                k = 0;
+        }
+        for (const auto& scene : s.w.scenes) helped += scene.helped;
+    });
+    const OfficerStats& st = s.w.officerStats;
+    CHECK(wrong == 0 && st.refusedTransitions == 0);
+    CHECK(returned > 50); // back to routine work after incidents
+    CHECK(helped > 0);    // colleagues came when asked
+    for (Activity a : {Activity::Patrol, Activity::Contact, Activity::Report, Activity::Rest, Activity::Study, Activity::Peer,
+                       Activity::CheckIn, Activity::Desk, Activity::Return})
+        CHECK(doneBy(s, a) > 0);
+    CHECK(st.reports > 0.9 * static_cast<double>(st.scenes));
+    CHECK(st.contactsGood > 0 && st.contactsGood < st.contacts);
+    CHECK(st.planned > 0 && st.garbled > 0 && st.garbled < st.messages / 2);
+    CHECK(st.beliefError / static_cast<double>(st.sceneChoices) < 0.75 * st.firstError / static_cast<double>(st.scenes));
+    int supervised = 0, bonded = 0, remembered = 0;
+    for (const auto& p : s.w.people) {
+        const Officer& o = s.officer(p.id);
+        if (o.supervisor != kNone) {
+            ++supervised;
+            CHECK(at(s.w.people, o.supervisor).agency == p.agency && at(s.w.people, o.supervisor).rank > p.rank);
+        }
+        bonded += !o.bonds.empty(), remembered += !o.memories.empty();
+    }
+    CHECK(supervised > 90 && bonded > 90 && remembered > 60);
+
+    // The same city with other people in it. Character shows in what they do.
+    const auto cityOf = [&](const std::function<void(Person&, Officer&)>& change, SimTime until, const Scenario& sc) {
+        Simulation c;
+        CHECK(c.create(sc, 8).empty());
+        for (auto& p : c.w.people) change(p, at(c.w.officers, p.id));
+        c.advanceTo(until);
+        return c;
+    };
+    const auto withTrait = [&](Trait t, double v) {
+        return cityOf([=](Person&, Officer& o) { o.traits[idx(t)] = v; }, 30 * kDay, scenario());
+    };
+    const Simulation outgoing = withTrait(Trait::Extraversion, 0.9), shy = withTrait(Trait::Extraversion, 0.1);
+    CHECK(doneBy(outgoing, Activity::Peer) > 1.5 * doneBy(shy, Activity::Peer));
+    CHECK(doneBy(outgoing, Activity::Contact) > doneBy(shy, Activity::Contact));
+    const Simulation curious = withTrait(Trait::Openness, 0.9), settled = withTrait(Trait::Openness, 0.1);
+    CHECK(doneBy(curious, Activity::Study) > 1.5 * doneBy(settled, Activity::Study));
+    const Simulation kind = withTrait(Trait::Agreeableness, 0.9), hard = withTrait(Trait::Agreeableness, 0.1);
+    const auto share = [](const Simulation& c, Approach a) {
+        return static_cast<double>(c.w.officerStats.approaches[idx(a)]) / static_cast<double>(c.w.officerStats.sceneChoices);
+    };
+    CHECK(share(kind, Approach::Dialogue) > 1.2 * share(hard, Approach::Dialogue));
+
+    // Learning: officers taught the wrong lesson unlearn it from results, and only if they can learn.
+    const auto lesson = [](const Simulation& c) {
+        double sum = 0;
+        for (size_t i = 0; i < 110; ++i)
+            sum += c.w.officers[i].lessons[idx(Situation::Service) * kApproachCount + idx(Approach::Hold)];
+        return sum / 110;
+    };
+    double after[2];
+    for (bool learning : {false, true}) {
+        Simulation c;
+        CHECK(c.create(scenario(), 8).empty());
+        c.w.officerModel.learning = learning;
+        for (auto& o : c.w.officers) o.lessons[idx(Situation::Service) * kApproachCount + idx(Approach::Hold)] = 0.95;
+        c.advanceTo(120 * kDay);
+        after[learning] = lesson(c);
+    }
+    CHECK(after[0] == 0.95 || std::abs(after[0] - 0.95) < 1e-9);
+    CHECK(after[1] < 0.9);
+
+    // Retirement is a personal decision.
+    const Simulation leaving = cityOf(
+        [](Person& p, Officer& o) {
+            p.ageYears = 58, p.morale = 0.7;
+            o.retireAge = p.id % 2 ? 55 : 64;
+        },
+        90 * kDay, quiet());
+    int early = 0, late = 0;
+    for (Id p = 0; p < 110; ++p)
+        if (at(leaving.w.people, p).status == PersonStatus::Retired) ++(p % 2 ? early : late);
+    CHECK(early > 10 && late == 0);
+}
+
+void accountability() {
+    // Mistakes happen to everybody. Misconduct follows from low integrity in a poor culture, and has consequences.
+    const auto withIntegrity = [&](double v) {
+        Simulation c;
+        CHECK(c.create(scenario(), 8).empty());
+        for (auto& p : c.w.people) p.integrity = v;
+        for (auto& ag : c.w.agencies) ag.culture = v;
+        c.advanceTo(240 * kDay);
+        return c;
+    };
+    const Simulation good = withIntegrity(0.95), poor = withIntegrity(0.15);
+    CHECK(good.w.officerStats.mistakes > 20);
+    CHECK(poor.w.officerStats.misconduct > 20 && poor.w.officerStats.misconduct > 5 * good.w.officerStats.misconduct);
+    CHECK(poor.w.officerStats.misconductKnown > 0 && poor.w.officerStats.misconductKnown < poor.w.officerStats.misconduct);
+    int punished = 0;
+    Id unnoticed = kNone;
+    for (const auto& c : poor.w.conduct) {
+        if (c.sanction != Sanction::None) CHECK(c.known && c.upheld && c.closed > 0);
+        if (isMisconduct(c.kind) && c.sanction >= Sanction::Warning) ++punished;
+        if (isMisconduct(c.kind) && !c.known) unnoticed = c.person;
+        CHECK(isMisconduct(c.kind) || c.kind == ConductKind::UnfoundedComplaint || c.sanction <= Sanction::Reprimand);
+    }
+    CHECK(punished > 0 && poor.w.officerStats.sanctions[idx(Sanction::Suspension)] > 0);
+    // The Director learns only what has come to light.
+    CHECK(unnoticed != kNone);
+    int onFile = 0, known = 0;
+    Json j;
+    std::string e;
+    CHECK(parseJson(detailJson(poor, "officer", unnoticed), j, e));
+    onFile = static_cast<int>(j.find("conduct")->items.size());
+    for (const auto& c : poor.w.conduct) known += c.person == unnoticed && c.known;
+    CHECK(onFile == known);
+    CHECK(parseJson(detailJson(poor, "roster", 0), j, e) && j.find("officers")->items.size() > 30);
+    // Whoever is already under investigation answers for everything in that one case.
+    std::set<Id> open;
+    int joined = 0;
+    for (const auto& i : poor.w.investigations) {
+        std::set<Id> people;
+        int n = 0;
+        for (const auto& c : poor.w.conduct)
+            if (c.investigation == i.id) people.insert(c.person), ++n;
+        CHECK(people.size() <= 1);
+        joined += n > 1;
+        if (i.open && n) CHECK(open.insert(*people.begin()).second);
+    }
+    CHECK(joined > 0);
+}
+
+void important() {
+    using C = CommandType;
+    // A city from an older save keeps its rules, bit for bit, until the Director asks for the change.
+    Simulation old, twin;
+    CHECK(old.create(scenario(), 31, false).empty());
+    old.advanceTo(10 * kDay + 12345);
+    const std::string text = old.save();
+    CHECK(text.find("\"individual_officers\":false") != std::string::npos && text.find("\"officers\":[]") != std::string::npos);
+    CHECK(twin.load(text).empty() && !twin.minds());
+    old.advance(10 * kDay), twin.advance(10 * kDay);
+    CHECK(old.stateHash() == twin.stateHash());
+    CHECK(!old.apply(cmd(C::FocusOfficer, 0, 1)).empty());
+    CHECK(detailJson(old, "officer", 0).find("error") != std::string::npos);
+    CHECK(old.apply(cmd(C::EnableOfficers)).empty() && old.minds());
+    CHECK(!old.apply(cmd(C::EnableOfficers)).empty());
+
+    // Characters in the spotlight take advice; nobody else does.
+    CHECK(!old.apply(cmd(C::AdviseOfficer, 5, static_cast<Id>(Activity::Study), kNone, 1)).empty());
+    const auto leader = [](const Simulation& c, Id p) { return c.holdsPost(at(c.w.people, p)); };
+    CHECK(leader(old, 0) && !old.apply(cmd(C::FocusOfficer, 0, 1)).empty()); // leaders already have a mind of their own
+    const auto eligible = [&](const Simulation& c, int n) {
+        std::vector<Id> found;
+        for (Id p = 0; sizeOf(found) < n; ++p)
+            if (!leader(c, p)) found.push_back(p);
+        return found;
+    };
+    const std::vector<Id> stars = eligible(old, kMostFocused);
+    for (Id p : stars) CHECK(old.apply(cmd(C::FocusOfficer, p, 1)).empty());
+    CHECK(!old.apply(cmd(C::FocusOfficer, eligible(old, kMostFocused + 1).back(), 1)).empty());
+    CHECK(!old.apply(cmd(C::AdviseOfficer, stars[0], 99, kNone, 1)).empty());
+    CHECK(!old.apply(cmd(C::AdviseOfficer, stars[0], kNone, kNone, 3)).empty());
+    CHECK(old.apply(cmd(C::AdviseOfficer, stars[0], static_cast<Id>(Activity::Study), static_cast<Id>(Approach::Dialogue), 1))
+              .empty());
+    int wrong = 0;
+    watch(old, old.w.now + 15 * kDay, [&] {
+        for (const auto& o : old.w.officers) wrong += !allowed(o.mode, o.activity);
+    });
+    CHECK(wrong == 0 && old.w.officerStats.refusedTransitions == 0); // also for people converted in the middle of a shift
+
+    // Save, load and replay carry the characters along.
+    Simulation loaded, again;
+    CHECK(loaded.load(old.save()).empty() && loaded.save() == old.save());
+    CHECK(again.rebuild(old.w).empty());
+    CHECK(again.stateHash() == old.stateHash());
+    old.advance(10 * kDay), loaded.advance(10 * kDay);
+    CHECK(loaded.stateHash() == old.stateHash());
+    std::string broken = old.save();
+    broken.replace(broken.find("\"officers\":["), 12, "\"officers\":[],\"x\":[");
+    CHECK(!again.load(broken).empty());
+
+    // However loud the adviser, it cannot make officers firm where the rules ask for restraint, and it is asked only about the
+    // few who are followed.
+    const auto firmness = [&](double strength) {
+        Simulation c;
+        CHECK(c.create(scenario(), 12).empty());
+        const std::vector<Id> chosen = eligible(c, kMostFocused);
+        for (Id p : chosen) CHECK(c.apply(cmd(C::FocusOfficer, p, 1)).empty());
+        for (int d = 0; d < 60; ++d) {
+            for (Id p : chosen)
+                if (at(c.w.people, p).status < PersonStatus::Retired)
+                    CHECK(c.apply(cmd(C::AdviseOfficer, p, kNone, static_cast<Id>(Approach::Firm), strength)).empty());
+            c.advance(kDay);
+        }
+        return c.w.officerStats.breaches[idx(Rule::Proportionate)];
+    };
+    CHECK(firmness(1) <= firmness(0) + 3);
+    struct Loud : CognitionProvider {
+        mutable std::set<Id> asked;
+        double bias(const Official&, const Agency&, Option) const override { return 0; }
+        double officerBias(const Person& p, const Officer&, Activity a) const override {
+            asked.insert(p.id);
+            return a == Activity::Study ? 1e9 : 0;
+        }
+    } loud;
+    Simulation c;
+    CHECK(c.create(quiet(), 12).empty());
+    const Id star = eligible(c, 4).back();
+    CHECK(c.apply(cmd(C::FocusOfficer, star, 1)).empty());
+    c.cognition = &loud;
+    const auto spread = [&] {
+        std::set<int> kinds;
+        watch(c, c.w.now + 15 * kDay, [&] { kinds.insert(static_cast<int>(c.officer(star).activity)); });
+        return kinds.size();
+    };
+    CHECK(spread() >= 4); // still lives a normal working life
+    CHECK(loud.asked == std::set<Id>{star});
 }
 
 void region() {
@@ -953,6 +1211,9 @@ int main(int argc, char** argv) {
                                                                     {"determinism", determinism},
                                                                     {"save", save},
                                                                     {"commands", commands},
+                                                                    {"officers", officers},
+                                                                    {"conduct", accountability},
+                                                                    {"important", important},
                                                                     {"region", region}};
     bool ran = false;
     for (const auto& [name, run] : groups) {

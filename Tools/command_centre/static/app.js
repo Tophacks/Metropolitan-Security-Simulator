@@ -95,6 +95,9 @@ const panels = {
       h('ul', { class: 'list' }, S.agencies.map(a => h('li', {},
         h('div', { class: 'line' }, h('span', {}, key(a), h('button', { class: 'link', onclick: () => openAgency(a.id) }, a.name)), h('span', { class: 'num' }, `${a.on_duty} on duty`)),
         h('div', { class: 'muted' }, `Led by ${a.positions[0].holder ? a.positions[0].holder.name : 'nobody'}. Standing ${pct(a.reputation)}, ${a.strength} of ${a.authorised} staff.`)))),
+      !S.individual_officers && h('div', { class: 'actions' }, h('button', { onclick: () => order('enable_officers', {}, 'Every officer now has a character of their own.') }, 'Turn officers into individual characters')),
+      S.followed.length > 0 && h('h3', {}, 'Officers you follow'),
+      S.followed.length > 0 && h('ul', { class: 'list' }, S.followed.map(o => h('li', { class: 'line' }, h('button', { class: 'link', onclick: () => officer(o.id) }, o.name), h('span', { class: 'muted' }, `${S.agencies[o.agency].short}, ${doing(o)}`)))),
       h('h3', {}, 'City priorities'), ...S.priorities.map((v, k) => slider(words(map.priorities[k]), v, x => order('set_priority', { a: k, x }))),
     ];
     const a = S.agencies[agency], j = map.jurisdiction[agency];
@@ -104,7 +107,7 @@ const panels = {
       h('h2', { style: 'margin-top:12px' }, key(a), a.name),
       h('dl', { class: 'facts' }, ...Object.entries({ 'Staff': `${a.strength} of ${a.authorised}`, 'On duty': a.on_duty, 'In training': a.training, 'Injured': a.injured, 'Vehicles ready': a.vehicles_ready, 'In repair': a.vehicles_out, 'Balance': money(a.balance), 'Response': a.response_min ? a.response_min + ' min' : 'none yet', 'Standing': pct(a.reputation) })
         .map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v))))),
-      h('div', { class: 'actions' }, h('button', { onclick: () => goHeadquarters(a.id) }, 'Show headquarters'), h('button', { onclick: () => record(a) }, 'Mandate, fleet and record')),
+      h('div', { class: 'actions' }, h('button', { onclick: () => goHeadquarters(a.id) }, 'Show headquarters'), h('button', { onclick: () => record(a) }, 'Mandate, fleet and record'), S.individual_officers && h('button', { onclick: () => roster(a) }, 'Officers')),
       h('h3', {}, 'Leadership'),
       h('ul', { class: 'list' }, a.positions.map((p, n) => h('li', {},
         h('div', { class: 'line' }, h('span', {}, p.holder ? h('button', { class: 'link', onclick: () => person(p.holder.id) }, p.holder.name) : h('span', { class: 'sev high' }, 'Vacant'), h('span', { class: 'muted' }, ` ${p.title}${p.acting ? ', acting' : ''}`)),
@@ -210,6 +213,35 @@ async function person(id) {
     h('h3', {}, 'Would choose, left alone'), h('p', {}, d.preferences.map((v, k) => [v, map.policies[k]]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => words(x[1])).join(', ') + '.'),
     h('h3', {}, 'Career'), h('ul', { class: 'list' }, d.career.map(c => h('li', {}, c))),
     d.memories.length > 0 && h('h3', {}, 'Remembers'), d.memories.length > 0 && h('ul', { class: 'list' }, d.memories.slice(-8).reverse().map(m => h('li', { class: 'line' }, h('span', {}, words(m.kind)), h('span', { class: 'muted' }, m.clock)))));
+}
+// Officers act on their own; this only shows what their files and colleagues know.
+const RANKS = ['Officer', 'Senior officer', 'Supervisor', 'Commander'];
+const BY = { thanked: 'Thanked by', rebuffed: 'Rebuffed by', supported_by: 'Supported by', let_down_by: 'Let down by' };
+const recalls = m => BY[m.kind] ? `${BY[m.kind]} ${m.who || 'colleagues'}` : words(m.kind) + (m.who ? `, with ${m.who}` : '');
+const doing = o => o.leads ? 'leading the agency' : words(o.status !== 'active' ? o.status : o.mode === 'off_duty' ? 'off_duty' : o.activity).toLowerCase();
+async function roster(a) {
+  const { officers } = await get('/api/detail?kind=roster&id=' + a.id);
+  officers.sort((x, y) => (y.mode !== 'off_duty') - (x.mode !== 'off_duty') || y.leads - x.leads || y.rank - x.rank || x.id - y.id);
+  open(`Officers, ${a.short}`, h('div', { style: 'overflow-x:auto' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Now'), ['Years', 'Stress', 'Fatigue', 'Morale'].map(t => h('th', { class: 'r' }, t)))),
+    h('tbody', {}, officers.map(o => h('tr', {}, h('td', {}, h('button', { class: 'link', onclick: () => officer(o.id) }, o.name), h('div', { class: 'muted' }, (RANKS[o.rank] || 'Officer') + (o.focus ? ', followed' : ''))), h('td', {}, words(doing(o))),
+      h('td', { class: 'r' }, String(o.experience)), ['stress', 'fatigue', 'morale'].map(k => h('td', { class: 'r' }, pct(o[k])))))))));
+}
+async function officer(id) {
+  const d = await get('/api/detail?kind=officer&id=' + id);
+  if (d.error) return say('That officer is not on file.');
+  const o = d.officer, facts = v => h('dl', { class: 'facts' }, ...Object.entries(v).map(([k, x]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(x)))));
+  const share = v => facts(Object.fromEntries(Object.entries(v).map(([k, x]) => [words(k), pct(x)])));
+  const c = d.last_choice, s = d.scene;
+  open(o.name,
+    h('p', { class: 'muted' }, `${RANKS[o.rank] || 'Officer'}, ${S.agencies[o.agency].name}. Reports to ${d.supervisor || 'the leadership'}. Now: ${doing(o)}.`),
+    !o.leads && h('div', { class: 'actions' }, h('button', { class: 'main', onclick: async () => { if (await order('focus_officer', { a: id, b: o.focus ? 0 : 1 }, o.focus ? 'No longer followed.' : 'Followed as an important character.')) officer(id); } }, o.focus ? 'Stop following' : 'Follow as an important character')),
+    facts({ Age: d.age, Experience: o.experience + ' years', Stress: pct(o.stress), Fatigue: pct(o.fatigue), Morale: pct(o.morale), Health: pct(o.health), 'Incidents handled': d.scenes, 'Talks with residents': d.contacts, 'Reports filed': d.reports_filed, 'Reports due': d.reports_due, 'Career aim': words(d.goal), 'Plans to retire at': d.retire_age }),
+    s && h('h3', {}, 'At the scene'), s && h('p', {}, `Reads it as ${severity(s.believed_severity)[1].toLowerCase()}, give or take ${pct(s.doubt)}. Approach: ${words(s.approach).toLowerCase()}.${s.assistance_requests ? ' Has asked for assistance.' : ''}`),
+    c && h('h3', {}, 'Last choice'), c && h('p', {}, words(c.chosen) + (c.runner_up ? `, rather than ${words(c.runner_up).toLowerCase()}` : '') + '.' + (d.plan.length ? ` Next: ${d.plan.map(x => words(x).toLowerCase()).join(', then ')}.` : '')),
+    h('h3', {}, 'Personality'), share(d.traits), h('h3', {}, 'Abilities'), share(d.craft), h('h3', {}, 'Familiar with'), share(d.practice),
+    d.relationships.length > 0 && h('h3', {}, 'Colleagues'), d.relationships.length > 0 && h('ul', { class: 'list' }, [...d.relationships].sort((x, y) => y.trust - x.trust).map(r => h('li', { class: 'line' }, h('button', { class: 'link', onclick: () => officer(r.id) }, r.name), h('span', { class: 'muted' }, (r.trust > 0.3 ? 'Trusts' : r.trust < -0.1 ? 'Distrusts' : 'Knows') + (r.supervisor ? ', supervisor' : ''))))),
+    d.memories.length > 0 && h('h3', {}, 'Remembers'), d.memories.length > 0 && h('ul', { class: 'list' }, d.memories.slice(-8).reverse().map(m => h('li', { class: 'line' }, h('span', {}, recalls(m), m.where ? h('span', { class: 'muted' }, `, ${m.where}`) : null), h('span', { class: 'muted' }, m.clock)))),
+    d.conduct.length > 0 && h('h3', {}, 'Conduct file'), d.conduct.length > 0 && h('ul', { class: 'list' }, [...d.conduct].reverse().map(x => h('li', { class: 'line' }, h('span', {}, `${words(x.kind)}: ${x.result}${x.self_reported ? ', reported by the officer' : ''}`), h('span', { class: 'muted' }, x.clock)))));
 }
 async function record(a) {
   const d = await get('/api/detail?kind=agency&id=' + a.id);

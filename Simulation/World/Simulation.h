@@ -22,8 +22,11 @@ class Simulation {
     World w;
 
     // --- World/ -------------------------------------------------------------------------------------------------------------
-    /// Builds a new world. Returns an empty string, or a description of what is wrong with the scenario.
-    std::string create(const Scenario& scenario, uint64_t seed);
+    /// Builds a new world. Returns an empty string, or a description of what is wrong with the scenario. Without `officers` the
+    /// city follows the rules of version 1 saves.
+    std::string create(const Scenario& scenario, uint64_t seed, bool officers = true);
+    /// Builds a world again from the scenario, seed and command log of another one.
+    std::string rebuild(const World& from);
     std::string save() const;
     std::string load(const std::string& text);
     /// Hash of the complete state. Two runs are identical exactly when their hashes are.
@@ -74,7 +77,14 @@ class Simulation {
     physics::Material materialOf(TargetKind kind, Id target) const;
     Id streetInFront(const Building& b) const;
 
-    /// Optional richer model for senior officials. Its influence is bounded; see Intelligence/Cognition.h.
+    // --- Intelligence/ ------------------------------------------------------------------------------------------------------
+    /// Whether officers are individual characters in this city.
+    bool minds() const { return w.individualOfficers; }
+    const Officer& officer(Id person) const { return w.officers[static_cast<size_t>(person)]; }
+    double trustIn(const Officer& o, Id other) const;
+    Situation situationOf(const Incident& inc) const;
+
+    /// Optional richer model for senior officials and focused officers. Its influence is bounded; see Intelligence/Cognition.h.
     const CognitionProvider* cognition = nullptr;
 
   private:
@@ -124,6 +134,7 @@ class Simulation {
     void unitArrived(Id unit);
     void personRecovered(Id person);
     void releaseUnit(Id unit);
+    Id homeNode(const Unit& u) const;
     void sendUnit(Id unit, Id node, UnitStatus status);
     void personnelDay(Agency& ag);
     void personnelMonth(Agency& ag);
@@ -143,6 +154,57 @@ class Simulation {
     void remember(Official& o, const std::string& kind, double valence, double salience);
     void appoint(Agency& ag, int position, Id official, bool acting);
     void vacate(Agency& ag, int position, const std::string& why);
+
+    // Officers: character (OfficerCharacter.cpp)
+    Officer& mind(Id person) { return w.officers[static_cast<size_t>(person)]; }
+    void enableOfficers();
+    void createOfficer(Id person);
+    void assignSupervisors(const Agency& ag);
+    void remember(Id person, MemoryKind kind, double valence, double salience, Id other = kNone, Id district = kNone,
+                  int about = kNone);
+    double recall(const Officer& o, Situation s) const;
+    void bond(Id person, Id other, double change);
+    void officersDay();
+    void officerMonth(Agency& ag);
+    bool wantsToRetire(const Person& p) const;
+    bool wantsPromotion(const Person& p) const;
+    double promotionMerit(const Person& p, const Agency& ag) const;
+
+    // Officers: routine duty (OfficerDuty.cpp)
+    bool enter(Id person, DutyMode mode, Activity activity);
+    void shiftStart(Id person);
+    void shiftEnd(Id person);
+    void officerNext(Id person, int chain);
+    void leadNext(Id unit);
+    void think(Id person, SimTime delay);
+    Activity decide(Id person, bool home, bool mobile);
+    void finishActivity(Id person);
+    Id choosePatrol(Id person, const Unit& u);
+    void contactResident(Id person);
+    void talkToColleague(Id person);
+    void checkIn(Id person);
+    bool send(MessageKind kind, Id from, Id to, Id incident = kNone);
+
+    // Officers: scenes and reports (OfficerScenes.cpp)
+    Scene* sceneOf(Id incident);
+    void crewSent(const Unit& u);
+    void crewArrived(Id unit);
+    void crewReleased(const Unit& u);
+    double sceneUpdate(Incident& inc);
+    void chooseApproach(Scene& s, const Incident& inc, double capacity);
+    void sceneClosed(const Incident& inc, bool good);
+    void fileReport(Id person);
+
+    // Officers: accountability (Events/Conduct.cpp)
+    double temptation(Id person, double pressure) const;
+    Id lapse(Id person, ConductKind kind, double severity, Id incident);
+    void witness(Id conduct, const std::vector<Id>& present);
+    void expose(Id conduct, Id source);
+    void openConductCase(Id conduct);
+    bool conductFinding(Investigation& v, const Incident& inc);
+    void discipline(Conduct& c, int more); ///< `more` is the number of further allegations in the same case
+    void applySanction(Id person, Sanction s);
+    void ruleCheck(Rule r, bool kept);
 
     // Events
     void incidentsHour();
@@ -171,7 +233,7 @@ class Simulation {
     void applyDamageEffect(Damage& d, double severity);
     void liftCordon(Damage& d);
     void restore(Damage& d);
-    void migrate(int from);
+    void migrate(const Json& root);
     void confidenceDay();
     void economyDay();
     void economyMonth();

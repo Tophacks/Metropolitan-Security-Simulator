@@ -1,6 +1,11 @@
 {
- "prototype_district seed 1 days 200": "038b4b00e38e99d2",
- "prototype_district seed 2 days 200": "bffd3173b5b19a8d",
- "prototype_district seed 3 days 200": "94a50515b292ad0b",
- "metropolitan_region seed 1 days 25": "d185e9d5407b02dd"
+ "prototype_district seed 1 days 200": "89a54196f0bcd21c",
+ "prototype_district seed 2 days 200": "b2f1cf88061a8de1",
+ "prototype_district seed 3 days 200": "ba6f0fdb66194153",
+ "metropolitan_region seed 1 days 25": "d7b5fb5742157295",
+ "prototype_district seed 1 days 200 officers": "bb533a10b8972788",
+ "prototype_district seed 2 days 200 officers": "22e34131475cb3a2",
+ "prototype_district seed 3 days 200 officers": "797ce38699abf295",
+ "metropolitan_region seed 1 days 25 officers": "31c6cbd914119a27",
+ "save version_1 days 20": "1ce0e2aae85630e9"
 }
