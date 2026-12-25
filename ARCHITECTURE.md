@@ -36,7 +36,7 @@
 | `Physics` | the abstract damage model |
 | `CityAssets` | asset specifications, generators, validation, export and renders |
 | `Tools/metrosim` | command line and the `serve` protocol |
-| `Tools/command_centre` | web server, dashboard and 3D observer |
+| `Tools/command_centre` | web server, dashboard, 3D observer and, in `static/physical`, the physical layer |
 | `Game` | the Unreal Engine project |
 | `Integrations` | notes on optional outside technology |
 | `Tests`, `Benchmarks` | tests and measurements |
@@ -50,6 +50,8 @@ Officials work in three layers. Fixed rules state what is allowed. A utility sco
 ## How damage works
 
 Physics (Chaos in Unreal) decides how something breaks. `UMetroDamageReporter` turns the result into one severity from 0 to 1 and sends `report_physical_damage`. From there the core alone runs assessment, funding, contracting and reconstruction. Severity is a gameplay number and is not derived from real weapons or explosives.
+
+In the browser, the physical layer does the same for buildings hit by a vehicle that the player drives. It is a separate fixed-step world with its own authority over bodies near the player and none over the city; its viewer is separate again. See [Documentation/PHYSICAL.md](Documentation/PHYSICAL.md).
 
 ## Fidelity
 

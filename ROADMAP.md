@@ -11,6 +11,8 @@ Phases overlap. A box is ticked only when the work has been tested.
 - [x] Three agencies, 110 staff, 500 residents, traffic, incidents
 - [x] Damage and repair in eight stages
 - [x] Command centre and 3D observer in the browser
+- [x] On foot in the browser: movement, vehicles, interactions, injuries, ragdolls
+- [ ] Injuries and encounters near the player known to the core
 - [ ] The same district running in Unreal
 
 **3. City life**
