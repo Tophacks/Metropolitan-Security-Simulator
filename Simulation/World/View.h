@@ -59,6 +59,9 @@ struct SiteBudget {
 /// and after a save is loaded.
 SiteView siteView(const Simulation& sim, Id damage);
 /// The nearest sites within the budget. This is what a viewer streams in; the damage itself is always simulated everywhere.
+/// The component of a target nearest to a point in the city, so that a physics engine can say where something was struck. kNone
+/// when the position cannot tell, as for a vehicle, which the simulation places only by street.
+int cellNear(const Simulation& sim, TargetKind kind, Id target, double x, double y, double z);
 std::vector<SiteView> visibleSites(const Simulation& sim, double x, double y, const SiteBudget& budget);
 std::string sitesJson(const Simulation& sim, double x, double y, const SiteBudget& budget);
 double hitRepaired(const Simulation& sim, const Damage& d, size_t hit);

@@ -19,3 +19,5 @@ One paragraph each. Add a number and never rewrite an old record; add a new one 
 **8. No code from the reference projects.** Their licences did not allow it at the time; see `THIRD_PARTY_NOTICES.md`.
 
 **9. NVIDIA features stay outside the core and off by default.** The game must work on any graphics card.
+
+**10. A damage record is the damage.** Which components are broken is stored only on the open record, and every picture of it is computed from there. Repair therefore cannot be bypassed by accident, and a viewer cannot disagree with the simulation. Debris physics runs in the core with a fixed step limit, not in each engine. Cost: debris cannot be pushed around after it settles.

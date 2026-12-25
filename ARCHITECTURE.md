@@ -33,7 +33,7 @@
 | `Simulation/{Population,Transportation,Recovery,Economy}` | residents, traffic, repair, money and confidence |
 | `Simulation/Data` | scenarios and the incident catalogue |
 | `Intelligence` | officials' decisions and the interface for outside models |
-| `Physics` | the abstract damage model |
+| `Physics` | the abstract damage model, component layouts and bounded debris |
 | `CityAssets` | asset specifications, generators, validation, export and renders |
 | `Tools/metrosim` | command line and the `serve` protocol |
 | `Tools/command_centre` | web server, dashboard and 3D observer |
@@ -49,7 +49,7 @@ Officials work in three layers. Fixed rules state what is allowed. A utility sco
 
 ## How damage works
 
-Physics (Chaos in Unreal) decides how something breaks. `UMetroDamageReporter` turns the result into one severity from 0 to 1 and sends `report_physical_damage`. From there the core alone runs assessment, funding, contracting and reconstruction. Severity is a gameplay number and is not derived from real weapons or explosives.
+Buildings, roads, vehicles and street furniture are divided into components in advance. A blow reported by a physics engine (`report_impact`), or a fire or storm in the simulation, breaks components near where it lands. The open `Damage` record is the only place where that is stored, so only the eight recovery stages can mend it. Viewers work out holes, debris, smoke and worksites from the record each time and keep no damage themselves. Impulse and severity are gameplay numbers and are not derived from real weapons or explosives. See [Documentation/DESTRUCTION.md](Documentation/DESTRUCTION.md).
 
 ## Fidelity
 
@@ -61,6 +61,6 @@ All agents are simulated all the time at network level. `visibleAgents` ranks th
 
 ## Saves
 
-Saves are JSON with a version number. `Simulation::load` refuses a version it does not know. If you change the format, raise the version and write a migration.
+Saves are JSON with a version number. `Simulation::load` migrates version 1 saves and refuses a version it does not know. If you change the format, raise the version, extend `Simulation::migrate` and keep a stored save of the old version as a test.
 
 Reasons for the larger choices are in [Documentation/decisions](Documentation/decisions/README.md).

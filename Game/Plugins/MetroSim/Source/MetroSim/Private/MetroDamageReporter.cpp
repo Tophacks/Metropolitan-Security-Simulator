@@ -24,16 +24,20 @@ void UMetroDamageReporter::BeginPlay()
 
 void UMetroDamageReporter::OnBreak(const FChaosBreakEvent& Event)
 {
-	BrokenVolume += Event.BoundingBox.GetVolume();
+	const double Volume = Event.BoundingBox.GetVolume();
+	BrokenVolume += Volume;
+	Centre += Event.Location * Volume;
 	GetWorld()->GetTimerManager().SetTimer(Timer, this, &UMetroDamageReporter::Report, SettleSeconds, false);
 }
 
 void UMetroDamageReporter::Report()
 {
 	const float Severity = WholeVolume > 0 ? FMath::Clamp(static_cast<float>(BrokenVolume / WholeVolume), 0.0f, 1.0f) : 0.0f;
+	const FVector Place = BrokenVolume > 0 ? Centre / BrokenVolume : GetOwner()->GetActorLocation();
 	BrokenVolume = 0;
+	Centre = FVector::ZeroVector;
 	if (UMetroSimSubsystem* Sim = GetWorld()->GetSubsystem<UMetroSimSubsystem>(); Sim && Severity > 0.02f)
 	{
-		Sim->ReportPhysicalDamage(TargetKind, TargetId, Severity);
+		Sim->ReportPhysicalDamage(TargetKind, TargetId, Severity, Place);
 	}
 }

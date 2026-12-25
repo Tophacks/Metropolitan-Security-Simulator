@@ -15,7 +15,6 @@ These tasks are independent unless "needs" says otherwise. Open an issue to clai
 ## Core and institutions
 | # | Task | Size | Done when |
 |---|---|---|---|
-| 7 | Save migrations: load version N-1 files | M | test with a stored old save |
 | 8 | Profile the 12,000-resident region and remove the largest cost | M | before and after benchmark |
 | 9 | Courts: cases follow investigations | L | verdicts reach confidence and careers |
 | 10 | Legislature that votes on budgets and powers | L | the Director can lose a vote |
@@ -45,7 +44,7 @@ These tasks are independent unless "needs" says otherwise. Open an issue to clai
 | 22 | Run the asset import and correct scale and orientation | M | needs 21 |
 | 23 | Test map, light and sky at the low and high profiles | M | needs 22 |
 | 24 | Command centre in UMG, using `GetStateJson` | L | needs 21 |
-| 25 | Fractured police station with `UMetroDamageReporter` | M | needs 22 |
+| 25 | Draw wall holes, dents, fire and smoke in Unreal from `City::sites`, using the `fracture_*` panels | L | looks like the browser observer for the same save. Needs 22 |
 | 26 | Install City Sample, study it and write up traffic and crowds | M | document only, no Epic files |
 | 27 | Mass crowds driven by `visibleAgents` | L | needs 21 and 26 |
 
@@ -54,8 +53,8 @@ These tasks are independent unless "needs" says otherwise. Open an issue to clai
 |---|---|---|---|
 | 28 | Textures and dirt for vehicle materials | M | renders reviewed |
 | 29 | More residents: ages, clothing, mobility aids | M | eight new characters |
-| 30 | Damaged states for five buildings | L | used at repair stages |
-| 31 | Street furniture, trees and shops signs | M | placed in the observer |
+| 30 | Damaged roofs and visible floors behind broken walls | L | used at repair stages |
+| 31 | Trees, shop signs and breakable traffic signals | M | placed in the observer, with a broken state |
 | 32 | Interiors for police headquarters | L | passes budget checks |
 
 ## Command centre

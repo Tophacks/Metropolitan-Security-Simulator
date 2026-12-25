@@ -112,7 +112,7 @@ def test_only_the_local_page_may_talk_to_the_server(url):
     for path in ("/../server.py", "/%2e%2e/server.py", "/assets/../registry.json", "/api/nothing"):
         assert call(url + path)[0] == 404
     assert call(url + "/api/save", {"name": "../outside"})[0] == 400
-    for path in ("/", "/app.js", "/style.css", "/observer.html", "/observer.js", "/vendor/three.min.js"):
+    for path in ("/", "/app.js", "/style.css", "/observer.html", "/observer.js", "/destruction.js", "/vendor/three.min.js"):
         assert call(url + path)[0] == 200
 
 

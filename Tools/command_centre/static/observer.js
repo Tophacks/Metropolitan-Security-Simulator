@@ -2,6 +2,7 @@
 // Free-roaming 3D view of the running simulation in WebGL. It only reads state, so watching never changes what happens.
 // Simulation (x, y) in metres maps to scene (x, z). Models face +X; building fronts face +Z.
 import * as T from './vendor/three.min.js';
+import { Destruction, dent } from './destruction.js';
 
 const $ = id => document.getElementById(id);
 const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url); return r.json(); };
@@ -23,8 +24,8 @@ const scene = new T.Scene(), camera = new T.PerspectiveCamera(55, 1, 0.3, 6000);
 scene.fog = new T.Fog(0xb4c4d0, 500, 2600);
 const sun = new T.DirectionalLight(0xfff0dc, 3), sky = new T.HemisphereLight(0xbfd4e6, 0x6f6a5e, 1.4);
 scene.add(sun, sun.target, sky);
-const city = new T.Group(), live = new T.Group(), works = new T.Group();
-scene.add(city, live, works);
+const city = new T.Group(), live = new T.Group();
+scene.add(city, live);
 
 // --- models ---------------------------------------------------------------------------------------------------------------------------
 const loader = new T.GLTFLoader(), models = new Map();
@@ -37,7 +38,7 @@ const model = (id, lod) => {
 async function flat(id, lod) {
   const { scene: s } = await model(id, lod), out = [];
   s.updateMatrixWorld(true);
-  s.traverse(o => { if (o.isMesh) out.push([o.geometry.clone().applyMatrix4(o.matrixWorld), o.material]); });
+  s.traverse(o => { if (o.isMesh) out.push([o.geometry.clone().applyMatrix4(o.matrixWorld), o.material, `${o.parent.name} ${o.name}`]); });
   return out;
 }
 async function instances(parent, id, lod, matrices, tint) {
@@ -63,16 +64,15 @@ async function construct() {
   const ground = new T.Mesh(new T.PlaneGeometry(12000, 12000), new T.MeshStandardMaterial({ color: 0x5f6d55, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.25; ground.receiveShadow = true; city.add(ground);
   flatBoxes(map.districts.map(d => matrix(d.x + d.w / 2, -0.06, d.y + d.h / 2, 0, d.w + 20, 0.28, d.h + 20)), 0x8d8c86);
-  const roads = [], water = [], lines = [], lamps = [];
+  const roads = [], water = [], lines = [];
   for (const e of map.edges) {
     const dx = e.x2 - e.x1, dz = e.y2 - e.y1, len = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx), cx = (e.x1 + e.x2) / 2, cz = (e.y1 + e.y2) / 2, w = ROAD[e.kind];
     if (e.kind === 'water') { water.push(matrix(cx, -0.05, cz, yaw, len + 40, 0.1, 200)); continue; }
     roads.push(matrix(cx, 0.0 + (Math.abs(dx) > Math.abs(dz) ? 0 : 0.006), cz, yaw, len + w, 0.2, w));
     for (let t = 12; t < len - 10; t += 9) lines.push(matrix(e.x1 + dx * t / len, 0.108, e.y1 + dz * t / len, yaw, 3.2, 0.01, 0.16));
-    for (const t of [0.25, 0.75]) { const s = t < 0.5 ? 1 : -1; lamps.push(matrix(e.x1 + dx * t - dz / len * (w / 2 + 1.2) * s, 0.08, e.y1 + dz * t + dx / len * (w / 2 + 1.2) * s, yaw + s * Math.PI / 2)); }
   }
   flatBoxes(roads, 0x34363a); flatBoxes(lines, 0xd8d8d2); flatBoxes(water, 0x2d5a6b, 0.2);
-  await instances(city, 'street_light', 2, lamps);
+  await furnish();
 
   const groups = Map.groupBy(map.buildings, b => b.kind);
   for (const [kind, list] of groups) {
@@ -93,8 +93,25 @@ async function construct() {
     const shade = i => { const n = (list[i].id * 2654435761 >>> 0) / 2 ** 32; return new T.Color().setHSL(0.08 + 0.05 * n, 0.12, 0.80 + 0.18 * n); };
     const before = city.children.length;
     await instances(city, kind, Q.lod, place, shade);
-    buildingMeshes.push({ list, shade, meshes: city.children.slice(before) });
+    buildingMeshes.push({ kind, list, shade, place, meshes: city.children.slice(before) });
   }
+}
+/** Street furniture stands where the simulation says. Each piece has an intact and a broken model, and its damage record decides which shows. */
+let furniture = [], brokenKey = '';
+async function furnish() {
+  furniture = []; brokenKey = '';
+  for (const [asset, list] of Map.groupBy(map.props, p => map.prop_slots[p[1]])) for (const id of [asset, asset + '_broken']) {
+    const before = city.children.length;
+    await instances(city, id, id === 'street_light' ? 2 : Math.max(1, Q.lod), list.map(([, , x, y, heading]) => matrix(x, 0.08, y, -heading)));
+    furniture.push({ list, broken: id !== asset, meshes: city.children.slice(before) });
+  }
+}
+function breakFurniture() {
+  // A broken piece is replaced when its repair reaches inspection.
+  const broken = new Set(S.damages.filter(d => d.kind === 'prop' && d.stage < 6).map(d => d.target + ':' + d.cell)), key = [...broken].join();
+  if (key === brokenKey && brokenKey !== '') return;
+  brokenKey = key || ' ';
+  for (const f of furniture) for (const m of f.meshes) { f.list.forEach(([e, slot, x, y, heading], i) => m.setMatrixAt(i, broken.has(e + ':' + slot) === f.broken ? matrix(x, 0.08, y, -heading) : matrix(x, 0, y, 0, 0))); m.instanceMatrix.needsUpdate = true; }
 }
 function nearestRoad(x, y) {
   let best = 1e9, dir = [0, 1];
@@ -108,41 +125,27 @@ function nearestRoad(x, y) {
 }
 
 // --- damage and worksites -------------------------------------------------------------------------------------------------------------
-let worksKey = '';
-const rubble = new T.InstancedMesh(new T.DodecahedronGeometry(0.5), new T.MeshStandardMaterial({ color: 0x77706a, roughness: 1 }), 600);
-rubble.castShadow = true; scene.add(rubble);
-async function worksites() {
-  const k = JSON.stringify(S.damages.map(d => [d.id, d.stage, d.props])) + JSON.stringify(S.damaged_buildings);
-  if (k === worksKey) return;
-  worksKey = k;
-  const condition = new Map(S.damaged_buildings), dark = new T.Color(0x3a322d);
-  for (const g of buildingMeshes) for (const m of g.meshes) { g.list.forEach((b, i) => m.setColorAt(i, condition.has(b.id) ? g.shade(i).lerp(dark, Math.min(0.65, 1.1 - condition.get(b.id) / 100)) : g.shade(i))); m.instanceColor.needsUpdate = true; }
-  const place = {}, put = (id, x, z, yaw, y = 0.1) => (place[id] ||= []).push(matrix(x, y, z, yaw));
-  const crews = [];
-  let stones = 0;
-  for (const d of S.damages) {
-    const f = d.kind === 'building' ? nearestRoad(d.x, d.y) : [0, 1], b = d.kind === 'building' && map.buildings.find(b => Math.abs(b.x - d.x) < 2 && Math.abs(b.y - d.y) < 2);
-    const reach = b ? (f[0] ? b.w : b.d) / 2 : 0, ox = d.x + f[0] * reach, oz = d.y + f[1] * reach, along = [f[1], -f[0]], yaw = Math.atan2(f[0], f[1]);
-    const at = (a, o) => [ox + along[0] * a + f[0] * o, oz + along[1] * a + f[1] * o];
-    for (const [name, n] of d.props) for (let i = 0; i < Math.min(n, 8); i++) {
-      if (name === 'barrier') { const s = i % 2 ? 1 : -1, r = Math.floor(i / 2); put('barrier', ...(b ? at(s * (1.4 + 2.6 * r), 5) : at(s * 4.5, (r - 1) * 2.6)), b ? yaw : yaw + Math.PI / 2); }
-      else if (name === 'scaffold') { if (i < 2) put('scaffold', ...at((i - 0.5) * 10.4, 0.6), yaw + Math.PI); }
-      else if (name === 'construction_worker') { if (i < 4) crews.push([...at(-2.5 + 1.7 * i, 2.8), yaw + Math.PI / 2 + i]); }
-      else put(name, ...at(b ? 9 + 8 * i : 0, b ? 7 : 6 + 7 * i), yaw);
-    }
-    if (d.stage < 6 && d.severity > 0.15) for (let i = 0; i < 6 + d.severity * 34 && stones < 600; i++) {
-      const q = n => ((Math.sin((d.id + 1) * 127.1 + i * 311.7 + n * 74.7) * 43758.5) % 1 + 1) % 1, size = 0.25 + 1.1 * q(3) * d.severity;
-      const [x, z] = at((q(1) - 0.5) * 9, b ? 1 + q(2) * 4 : (q(2) - 0.5) * 5);
-      rubble.setMatrixAt(stones++, matrix(x, 0.1 + size * 0.2, z, q(4) * 6, size, size * 0.7, size));
-    }
-  }
-  rubble.count = stones; rubble.instanceMatrix.needsUpdate = true; rubble.computeBoundingSphere();
-  const fresh = new T.Group();
-  for (const [id, list] of Object.entries(place)) await instances(fresh, id, Math.min(1, Q.lod), list);
-  works.clear(); works.add(fresh);
-  workers = crews;
+// The simulation sends the damage around the camera; destruction.js draws it. Nothing about it is stored here.
+let burntKey = '', asked = 0;
+const destruction = new Destruction(scene, {
+  flat, instances, lod: () => Q.lod,
+  standing: id => { for (const g of buildingMeshes) { const i = g.list.findIndex(b => b.id === id); if (i >= 0) return { matrix: g.place[i], kind: g.kind, shade: g.shade(i) }; } return null; },
+  vehicle: async kind => { const { scene: s } = await model(VEHICLE[kind] || 'patrol_car', Q.near), o = s.clone(); o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.userData.shared = true; } }); return o; },
+});
+async function damage() {
+  breakFurniture();
+  // Fire darkens the whole building a little; all other damage shows only where it is.
+  const burnt = new Map(S.damages.filter(d => d.kind === 'building' && d.cause === 'fire').map(d => [d.target, d.severity * (1 - d.progress)])), key = JSON.stringify([...burnt]), dark = new T.Color(0x3a322d);
+  if (key !== burntKey) { burntKey = key; for (const g of buildingMeshes) for (const m of g.meshes) { g.list.forEach((b, i) => m.setColorAt(i, burnt.has(b.id) ? g.shade(i).lerp(dark, 0.4 * burnt.get(b.id)) : g.shade(i))); m.instanceColor.needsUpdate = true; } }
+  if (performance.now() - asked < 900) return;
+  asked = performance.now();
+  await destruction.update(...centreOfView(), S.now);
 }
-let workers = [];
+/** What the camera looks at matters more than where it is: from the air the two are far apart. */
+function centreOfView() {
+  const d = camera.getWorldDirection(new T.Vector3()), t = d.y < -0.05 ? Math.min(600, camera.position.y / -d.y) : 0;
+  return [camera.position.x + d.x * t, camera.position.z + d.z * t];
+}
 
 // --- moving things --------------------------------------------------------------------------------------------------------------------
 // Snapshots carry simulation time. The view runs slightly behind the newest one and blends between two, so motion is even.
@@ -180,7 +183,8 @@ async function car(id, p) {
       if (/beacon_(blue|red)/.test(o.material.name)) { o.material = o.material.clone(); lights.push(o.material); }
     }
   });
-  return { object, wheels, lights };
+  if (p.unit?.dents?.length) dent(object, p.unit.dents);
+  return { object, wheels, lights, dents: p.unit?.dents?.length ? JSON.stringify(p.unit.dents) : '' };
 }
 async function figure(id) {
   const [g, clips] = await Promise.all([model(id, Q.near), model(id, 0)]);
@@ -216,6 +220,8 @@ function motion(dt) {
     seen.add(k);
     const a = actors.get(k);
     if (!a) { if (!pending.has(k)) { pending.add(k); make(k, p).then(v => actors.set(k, v)).catch(() => {}).finally(() => pending.delete(k)); } continue; }
+    const dents = p.unit?.dents?.length ? JSON.stringify(p.unit.dents) : '';
+    if (dents !== (a.dents || '')) { live.remove(a.object); actors.delete(k); continue; } // rebuilt with its new shape
     const px = a.x ?? x, pz = a.z ?? z, move = Math.hypot(x - px, z - pz);
     if (move > 0.004 || a.yaw === undefined) {
       const want = move > 0.004 ? Math.atan2(-(z - pz), x - px) : (k.length * 1.57) % 6;
@@ -239,7 +245,7 @@ function motion(dt) {
 function standing(dt) {
   const list = [];
   for (const u of S.units) if (u.status === 'on_scene') for (let i = 0; i < 2; i++) list.push([`s:${u.id}:${i}:${u.vehicle}`, CREW[u.vehicle] || 'municipal_officer', u.x + 5 + 1.6 * i, u.y + 6 + (u.id % 3), i ? 2.4 : -0.6, i ? 'radio' : 'idle']);
-  workers.forEach(([x, z, yaw], i) => list.push([`s:w${i}`, 'construction_worker', x, z, yaw, i % 3 ? 'work' : 'idle']));
+  destruction.workers.forEach(([x, z, yaw], i) => list.push([`s:w${i}`, 'construction_worker', x, z, yaw, i % 3 ? 'work' : 'idle']));
   const seen = new Set();
   for (const [k, id, x, z, yaw, clip] of list) {
     if (Math.hypot(x - camera.position.x, z - camera.position.z) > 260) continue;
@@ -311,8 +317,8 @@ function steer(dt) {
     const id = S.agencies[pick % S.agencies.length].id, b = map.buildings.filter(b => b.agency === id).sort((p, q) => /headquarters/.test(q.kind) - /headquarters/.test(p.kind))[0];
     if (b) { const f = nearestRoad(b.x, b.y), s = Math.atan2(f[1], f[0]) + 0.5 + (yaw - 0.6), r = Math.max(b.w, b.d) * 1.55; camera.position.set(b.x + Math.cos(s) * r, 17 - pitch * 12, b.y + Math.sin(s) * r); look(b.x, 9, b.y); }
   } else if (mode === 'worksite') {
-    const d = sites()[pick % (sites().length || 1)];
-    if (d) { const b = d.kind === 'building', f = b ? nearestRoad(d.x, d.y) : [0, 1], s = Math.atan2(f[1], f[0]) + 0.55 + (yaw - 0.6), o = b ? 17 : 0, r = b ? 24 : 15; look3(d.x + f[0] * o, d.y + f[1] * o, s, r); }
+    const d = sites()[pick % (sites().length || 1)], seen = d && destruction.sites.get(d.id)?.data, front = seen && d.kind === 'building' && Destruction.front(seen), c = seen?.cells[0];
+    if (d) { const b = d.kind === 'building', f = front ? [front.nx, front.nz] : b ? nearestRoad(d.x, d.y) : [0, 1], s = Math.atan2(f[1], f[0]) + 0.55 + (yaw - 0.6), r = b ? 26 : d.kind === 'prop' ? 8 : 15; look3(front ? front.x + f[0] * 4 : c && c[6] ? c[6] : seen ? seen.x : d.x, front ? front.y + f[1] * 4 : c && c[7] ? c[7] : seen ? seen.y : d.y, s, r); }
   } else {
     const a = actors.get(following);
     if (!a) { next(0); return; }
@@ -333,14 +339,14 @@ for (const [v, name] of [[0, 'Pause'], [1, 'Real time'], [60, '1×'], [300, '5×
 
 // --- loop -----------------------------------------------------------------------------------------------------------------------------
 function settle() { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.ratio)); renderer.shadowMap.enabled = Q.shadow > 0; sun.castShadow = Q.shadow > 0; if (Q.shadow) { sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.mapSize.set(Q.shadow, Q.shadow); const c = sun.shadow.camera; c.left = c.bottom = -190; c.right = c.top = 190; c.near = 100; c.far = 1300; c.updateProjectionMatrix(); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.08; } }
-$('quality').onchange = async e => { Q = QUALITY[e.target.value]; settle(); for (const a of actors.values()) live.remove(a.object); actors.clear(); worksKey = ''; await construct(); };
+$('quality').onchange = async e => { Q = QUALITY[e.target.value]; settle(); for (const a of actors.values()) live.remove(a.object); actors.clear(); destruction.reset(); burntKey = ''; await construct(); };
 let frames = 0, since = performance.now(), before = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.25, (now - before) / 1000); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
-  motion(dt); steer(dt); daylight(); renderer.render(scene, camera);
+  motion(dt); steer(dt); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); renderer.render(scene, camera);
   frames++;
   if (now - since > 1000) { $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws`; frames = 0; since = now; }
 }
@@ -350,7 +356,7 @@ async function poll() {
   try {
     const r = await get('/api/state'); S = r.state; speed = r.speed; snapshot(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
     [...$('speeds').children].forEach(b => b.setAttribute('aria-pressed', String(+b.value === speed)));
-    await worksites();
+    await damage();
   } catch { /* the next poll tries again */ } finally { polling = false; }
 }
 async function start() {
@@ -360,7 +366,7 @@ async function start() {
   if (!r.assets) { $('message').textContent = 'The 3D models have not been built yet. Run: python -m CityAssets build'; return; }
   settle(); await construct(); await poll();
   $('message').textContent = ''; setMode('aerial'); setInterval(poll, 400); requestAnimationFrame(loop);
-  window.observer = { setMode, next, actors, camera, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
+  window.observer = { setMode, next, actors, camera, destruction, renderer, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
 }
 $('quality').value = Object.keys(QUALITY).find(k => QUALITY[k] === Q);
 start().catch(e => { $('message').textContent = 'The city could not be loaded: ' + e.message; });

@@ -253,6 +253,35 @@ SiteView siteView(const Simulation& sim, Id id) {
     return v;
 }
 
+int cellNear(const Simulation& sim, TargetKind kind, Id target, double x, double y, double z) {
+    const World& w = sim.w;
+    if (target < 0) return kNone;
+    if (kind == TargetKind::Building && target < sizeOf(w.buildings)) {
+        const Building& b = at(w.buildings, target);
+        const physics::Facade f = sim.facade(b);
+        const double dx = (x - b.x) / b.width, dy = (y - b.y) / b.depth; // -0.5..0.5 inside the building
+        const int side = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0;
+        const double u = side == 0 ? dx : side == 1 ? dy : side == 2 ? -dx : -dy;
+        int first = 0, count = 1;
+        physics::columnsOf(f, side, first, count);
+        const auto slot = [](double share, int n) { return std::clamp(static_cast<int>(std::floor(share * n)), 0, n - 1); };
+        return slot(z / (b.floors * kStorey), f.levels) * f.grid().around + first + slot(u + 0.5, count);
+    }
+    if ((kind != TargetKind::Road && kind != TargetKind::Prop) || target >= sizeOf(w.edges)) return kNone;
+    const Edge& e = at(w.edges, target);
+    const Node &a = at(w.nodes, e.from), &b = at(w.nodes, e.to);
+    const int cells = kind == TargetKind::Prop ? kPropSlotCount : physics::kRoadGrid.cells();
+    int best = kNone;
+    double nearest = 0;
+    for (int c = 0; c < cells; ++c) {
+        if (kind == TargetKind::Prop && !hasProp(e.kind, c)) continue;
+        const StreetPoint p = kind == TargetKind::Prop ? propPlace(a, b, e.kind, c) : roadCell(a, b, e.kind, c);
+        const double away = std::hypot(p.x - x, p.y - y);
+        if (best == kNone || away < nearest) best = c, nearest = away;
+    }
+    return best;
+}
+
 std::vector<SiteView> visibleSites(const Simulation& sim, double x, double y, const SiteBudget& budget) {
     std::vector<std::pair<double, Id>> order;
     for (const auto& d : sim.w.damages) {

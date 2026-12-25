@@ -3,6 +3,7 @@
 #include "Institutions/Fleet.h"
 #include "Intelligence/Cognition.h"
 #include "Physics/DamageModel.h"
+#include "World/Street.h"
 #include "World/View.h"
 
 #include <cmath>
@@ -430,6 +431,20 @@ void damage() {
     const Damage& d = s.w.damages.back();
     CHECK(d.hits.size() > 1 && static_cast<int>(d.hits.size()) < s.cellsOf(TargetKind::Building, tower));
     for (const Hit& h : d.hits) CHECK(h.body <= d.hits[1].body + 1e-12); // nothing is worse than where it was struck
+
+    // A position on a component leads back to that component.
+    for (Id b = 0; b < 40; ++b) {
+        Simulation one = s;
+        CHECK(one.apply(hit(TargetKind::Building, b, 1)).empty());
+        for (const auto& c : siteView(one, one.w.damages.back().id).cells)
+            CHECK(cellNear(one, TargetKind::Building, b, c.x, c.y, c.z) == c.cell);
+    }
+    for (int c = 0; c < kRoadGrid.cells(); ++c) {
+        const Edge& e = at(s.w.edges, 6);
+        const StreetPoint p = roadCell(at(s.w.nodes, e.from), at(s.w.nodes, e.to), e.kind, c);
+        CHECK(cellNear(s, TargetKind::Road, 6, p.x, p.y, 0) == c);
+    }
+    CHECK(cellNear(s, TargetKind::Vehicle, 0, 0, 0, 0) == kNone && cellNear(s, TargetKind::Building, 99999, 0, 0, 0) == kNone);
 
     // Street furniture breaks one piece at a time.
     CHECK(s.apply(hit(TargetKind::Prop, 4, 0.9, 1)).empty() && s.w.damages.back().cell == 1);
