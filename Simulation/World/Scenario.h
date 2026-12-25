@@ -2,6 +2,7 @@
 // Scenario description: everything a designer edits. Plain data loaded from Simulation/Data/*.json and stored inside every save.
 #pragma once
 #include "Core/Json.h"
+#include "Establishment/State.h"
 #include "World/Enums.h"
 
 namespace metro {
@@ -146,6 +147,8 @@ struct AgencyDef {
     double patrolShare = 0.6;         ///< share of on-duty units kept on patrol rather than in station
     std::map<std::string, int> fleet; ///< vehicle kind -> count
     std::map<std::string, double> policies;
+    std::string chiefPhilosophy;                   ///< optional: describes the first chief; see est::kPhilosophyNames
+    std::map<std::string, double> chiefAttributes; ///< optional: est::kAttributeNames -> 0..1
 };
 template <class A> void io(A& a, AgencyDef& v) {
     a("key", v.key);
@@ -161,6 +164,8 @@ template <class A> void io(A& a, AgencyDef& v) {
     a("patrol_share", v.patrolShare);
     a("fleet", v.fleet);
     a("policies", v.policies);
+    a("chief_philosophy", v.chiefPhilosophy);
+    a("chief_attributes", v.chiefAttributes);
 }
 
 struct ContractorDef {
@@ -211,6 +216,8 @@ struct Scenario {
     std::vector<AgencyDef> agencies;
     std::vector<ContractorDef> contractors;
     std::vector<IncidentTypeDef> incidentTypes;
+    std::vector<est::ItemModel> equipment; ///< replaces default models with the same key, or adds new ones
+    std::vector<est::Supplier> suppliers;  ///< replaces the default suppliers when not empty
     Tuning tuning;
 };
 template <class A> void io(A& a, Scenario& v) {
@@ -223,6 +230,8 @@ template <class A> void io(A& a, Scenario& v) {
     a("agencies", v.agencies);
     a("contractors", v.contractors);
     a("incident_types", v.incidentTypes);
+    a("equipment", v.equipment);
+    a("suppliers", v.suppliers);
     a("tuning", v.tuning);
 }
 

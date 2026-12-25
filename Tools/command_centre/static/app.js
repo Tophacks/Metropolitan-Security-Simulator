@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Strategic dashboard. All state lives in the simulation; this page draws it and sends the Director's decisions as commands.
+import { institution } from './institution.js';
 const $ = id => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -12,7 +13,7 @@ const h = (tag, props = {}, ...kids) => {
   e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false));
   return e;
 };
-const words = s => { const t = String(s).replaceAll('_', ' '); return t[0].toUpperCase() + t.slice(1); };
+const words = s => { const t = String(s).replaceAll('_', ' '); return t && t[0].toUpperCase() + t.slice(1); };
 const money = v => { const a = Math.abs(v); return (v < 0 ? '−' : '') + '$' + (a >= 1e6 ? (a / 1e6).toFixed(a >= 1e8 ? 0 : 1) + 'M' : a >= 1e3 ? Math.round(a / 1e3) + 'k' : Math.round(a)); };
 const pct = v => Math.round(v * 100) + '%';
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -71,6 +72,7 @@ function open(title, ...content) {
   if (!$('dialog').open) $('dialog').showModal();
 }
 
+const inst = institution({ h, get, order, open, words, money, pct, chart, say, state: () => S, map: () => map, close: () => $('dialog').close(), follow: id => { selected = { kind: 'unit', id, follow: true }; view.k = Math.max(view.k, 2.2); } });
 // --- panels ---------------------------------------------------------------------------------------------------------------------------
 const severity = v => v > 0.6 ? ['high', 'Severe'] : v > 0.3 ? ['mid', 'Serious'] : ['low', 'Minor'];
 const key = a => h('span', { class: 'key', style: `background:${/^#[0-9a-f]{6}$/i.test(a.colour) ? a.colour : '#888'}` });
@@ -105,11 +107,7 @@ const panels = {
       h('dl', { class: 'facts' }, ...Object.entries({ 'Staff': `${a.strength} of ${a.authorised}`, 'On duty': a.on_duty, 'In training': a.training, 'Injured': a.injured, 'Vehicles ready': a.vehicles_ready, 'In repair': a.vehicles_out, 'Balance': money(a.balance), 'Response': a.response_min ? a.response_min + ' min' : 'none yet', 'Standing': pct(a.reputation) })
         .map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v))))),
       h('div', { class: 'actions' }, h('button', { onclick: () => goHeadquarters(a.id) }, 'Show headquarters'), h('button', { onclick: () => record(a) }, 'Mandate, fleet and record')),
-      h('h3', {}, 'Leadership'),
-      h('ul', { class: 'list' }, a.positions.map((p, n) => h('li', {},
-        h('div', { class: 'line' }, h('span', {}, p.holder ? h('button', { class: 'link', onclick: () => person(p.holder.id) }, p.holder.name) : h('span', { class: 'sev high' }, 'Vacant'), h('span', { class: 'muted' }, ` ${p.title}${p.acting ? ', acting' : ''}`)),
-          h('span', {}, h('button', { onclick: () => candidates(a, n, p) }, p.holder && !p.acting ? 'Replace' : 'Appoint'))),
-        p.holder && p.holder.reason ? h('div', { class: 'muted' }, 'Last decision: ' + words(p.holder.reason) + '.') : null))),
+      ...inst.leadership(a),
       h('h3', {}, 'Policy direction'),
       h('p', { class: 'muted' }, 'The black tick shows what the agency practises now. Leaders bend direction toward their own judgement.'),
       ...a.directive.map((v, k) => slider(words(map.policies[k]), v, x => order('set_policy', { a: a.id, b: k, x }), a.effective[k])),
@@ -133,6 +131,7 @@ const panels = {
         h('div', {}, h('b', {}, S.agencies[r.agency].short), ' asks for ', r.text, r.amount ? ` (${money(r.amount)})` : '', '.'),
         h('div', { class: 'muted' }, `Lapses in ${r.days_left} days`),
         h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('decide_request', { a: r.id, b: 1 }, 'Approved.') }, 'Approve'), h('button', { onclick: () => order('decide_request', { a: r.id, b: 0 }, 'Declined.') }, 'Decline'))))) : h('p', { class: 'muted' }, 'No request is waiting.'),
+      ...inst.concerns(),
       h('h3', {}, 'Conduct findings to review'),
       reviews.length ? h('ul', { class: 'list' }, reviews.map(v => h('li', {}, h('b', {}, v.title), h('div', { class: 'muted' }, v.finding || S.agencies[v.agency].name), h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('review_investigation', { a: v.id }, 'Finding published.') }, 'Review and publish'))))) : h('p', { class: 'muted' }, 'No finding is waiting.'),
       h('h3', {}, 'Open investigations'),
@@ -190,25 +189,6 @@ function chart(H, title, col, format, range) {
   return h('div', { class: 'chart' }, h('div', { class: 'line' }, h('h3', {}, title), latest), g);
 }
 
-const TRAITS = { leadership: 'Leadership', integrity: 'Integrity', crisis: 'Crisis handling', communication: 'Communication', loyalty: 'Loyalty' };
-async function candidates(a, n, p) {
-  const { candidates: list } = await get('/api/detail?kind=candidates&id=' + a.id);
-  const current = p.holder && !p.acting ? p.holder.id : -1;
-  const rows = list.filter(c => c.official.id !== current).sort((x, y) => y.official.leadership + y.official.crisis + y.official.integrity - x.official.leadership - x.official.crisis - x.official.integrity);
-  open(`${p.title}, ${a.short}`,
-    h('p', { class: 'muted' }, p.holder ? `${p.holder.name} holds the post${p.acting ? ' for the time being' : ' and would be removed from it'}.` : 'The post is vacant.'),
-    h('div', { style: 'overflow-x:auto' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', { class: 'r' }, 'Years'), Object.values(TRAITS).map(t => h('th', { class: 'r' }, t)), h('th', {}))),
-      h('tbody', {}, rows.map(c => h('tr', {}, h('td', {}, c.official.name, h('div', { class: 'muted' }, c.post || (c.agency >= 0 ? S.agencies[c.agency].short + ' staff' : 'From outside'))), h('td', { class: 'r' }, String(c.official.experience)), Object.keys(TRAITS).map(t => h('td', { class: 'r' }, pct(c.official[t]))),
-        h('td', { class: 'r' }, h('button', { onclick: async () => { if (await order('appoint_leader', { a: a.id, b: n, c: c.official.id }, `${c.official.name} appointed.`)) $('dialog').close(); } }, 'Appoint'))))))),
-    current >= 0 && h('div', { class: 'actions' }, h('button', { onclick: async () => { if (await order('dismiss_leader', { a: a.id, b: n }, 'Dismissed. A deputy acts until you appoint somebody.')) $('dialog').close(); } }, `Dismiss ${p.holder.name}`)));
-}
-async function person(id) {
-  const d = await get('/api/detail?kind=official&id=' + id), o = d.official;
-  open(o.name, h('dl', { class: 'facts' }, ...Object.entries({ 'Experience': o.experience + ' years', ...Object.fromEntries(Object.entries(TRAITS).map(([k, v]) => [v, pct(o[k])])), 'Stress': pct(o.stress), 'Trust in you': pct(o.trust) }).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
-    h('h3', {}, 'Would choose, left alone'), h('p', {}, d.preferences.map((v, k) => [v, map.policies[k]]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => words(x[1])).join(', ') + '.'),
-    h('h3', {}, 'Career'), h('ul', { class: 'list' }, d.career.map(c => h('li', {}, c))),
-    d.memories.length > 0 && h('h3', {}, 'Remembers'), d.memories.length > 0 && h('ul', { class: 'list' }, d.memories.slice(-8).reverse().map(m => h('li', { class: 'line' }, h('span', {}, words(m.kind)), h('span', { class: 'muted' }, m.clock)))));
-}
 async function record(a) {
   const d = await get('/api/detail?kind=agency&id=' + a.id);
   const list = (title, v) => v.length ? [h('h3', {}, title), h('ul', { class: 'list' }, v.map(x => h('li', {}, x)))] : [];
@@ -218,7 +198,8 @@ async function record(a) {
 }
 
 function render() {
-  const waiting = S.requests.length + S.investigations.filter(v => v.accountability && !v.open && !v.reviewed).length;
+  let waiting = S.requests.length + S.investigations.filter(v => v.accountability && !v.open && !v.reviewed).length;
+  waiting += S.establishment.concerns.filter(c => c.open).length;
   const counts = { incidents: S.incidents.length, decisions: waiting, recovery: S.damages.length };
   $('tabs').replaceChildren(...Object.entries(TABS).map(([k, label]) => h('button', { role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; if (k === 'agencies') agency = null; $('panel').scrollTop = 0; render(); } }, label, counts[k] ? h('b', {}, String(counts[k])) : null)));
   $('panel').replaceChildren(...panels[tab]().flat().filter(Boolean));

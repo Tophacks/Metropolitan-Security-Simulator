@@ -32,7 +32,10 @@ void Simulation::economyMonth() {
         double payroll = 0;
         for (const auto& p : w.people)
             if (p.agency == ag.id && p.status < PersonStatus::Retired)
-                payroll += w.scenario.tuning.monthlyWage * (1 + 0.2 * p.rank + (p.official != kNone ? 0.5 : 0));
+                payroll += w.scenario.tuning.monthlyWage * (1 + 0.2 * p.rank +
+                                                            (holdsPost(p)          ? 0.5
+                                                             : p.official != kNone ? 0.25
+                                                                                   : 0));
         ag.balance += income - payroll;
         ag.spentPayroll += payroll;
     }

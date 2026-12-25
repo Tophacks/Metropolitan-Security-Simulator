@@ -7,6 +7,9 @@
 namespace metro {
 
 class CognitionProvider;
+namespace est {
+class Establishment;
+}
 
 /// Element access by entity id.
 template <class V> auto& at(V& v, Id i) { return v[static_cast<size_t>(i)]; }
@@ -68,6 +71,8 @@ class Simulation {
     const CognitionProvider* cognition = nullptr;
 
   private:
+    friend class est::Establishment; ///< Establishment/: officials, divisions, equipment and accountability
+
     // World
     Rng& rng(Stream s) { return w.rng[static_cast<size_t>(s)]; }
     void schedule(SimTime t, EventType type, Id a = kNone, Id b = kNone);

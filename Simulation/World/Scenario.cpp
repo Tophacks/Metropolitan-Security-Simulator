@@ -42,6 +42,11 @@ std::string validate(const Scenario& s) {
                 return "agency '" + a.key + "' has unknown vehicle '" + f.first + "'";
         for (const auto& p : a.policies)
             if (indexOfName(kPolicyNames, p.first) < 0) return "agency '" + a.key + "' has unknown policy '" + p.first + "'";
+        if (!a.chiefPhilosophy.empty() && indexOfName(est::kPhilosophyNames, a.chiefPhilosophy) < 0)
+            return "agency '" + a.key + "' has unknown chief philosophy '" + a.chiefPhilosophy + "'";
+        for (const auto& p : a.chiefAttributes)
+            if (indexOfName(est::kAttributeNames, p.first) < 0)
+                return "agency '" + a.key + "' has unknown chief attribute '" + p.first + "'";
         for (const auto& j : a.jurisdiction) {
             for (const auto& i : j.incidents)
                 if (!hasKey(s.incidentTypes, i)) return "agency '" + a.key + "' claims unknown incident '" + i + "'";
@@ -75,6 +80,18 @@ std::string validate(const Scenario& s) {
             return "incident '" + t.key + "' has a bad severity range";
         if (!t.administrative && t.needs.empty()) return "incident '" + t.key + "' needs at least one capability";
     }
+    for (const auto& m : s.equipment) {
+        const int c = static_cast<int>(m.category);
+        if (m.key.empty() || m.name.empty()) return "an equipment model needs a key and a name";
+        if (c < 0 || c >= est::kCategories) return "equipment '" + m.key + "' has an unknown category";
+        if (!(m.cost > 0) || !(m.upkeep >= 0) || !(m.durability >= 0.5))
+            return "equipment '" + m.key + "' has a bad cost or durability";
+        if (!(m.quality >= 0 && m.quality <= 1) || !(m.training >= 0 && m.training <= 1))
+            return "equipment '" + m.key + "' has a rating outside 0..1";
+    }
+    for (const auto& u : s.suppliers)
+        if (!(u.price > 0) || !(u.leadDays >= 1) || !(u.reliability >= 0 && u.reliability <= 1))
+            return "supplier '" + u.name + "' has a bad price, lead time or reliability";
     return {};
 }
 

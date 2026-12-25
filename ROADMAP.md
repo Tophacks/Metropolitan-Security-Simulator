@@ -20,6 +20,8 @@ Phases overlap. A box is ticked only when the work has been tested.
 
 **4. Institutions in depth**
 - [x] Fourteen agencies with contested jurisdiction
+- [x] Chiefs who appoint, restructure, procure and object on their own, with leadership searches and independent oversight
+- [x] Issued equipment that wears out, runs short and is visible on officers
 - [ ] Courts, legislature and elections
 - [ ] Agency culture that changes over years
 

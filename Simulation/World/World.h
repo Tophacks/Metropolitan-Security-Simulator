@@ -4,6 +4,7 @@
 #pragma once
 #include "Core/Json.h"
 #include "Core/Rng.h"
+#include "Establishment/State.h"
 #include "World/Enums.h"
 #include "World/Scenario.h"
 
@@ -724,6 +725,7 @@ struct World {
     int todayResponses = 0;
     std::array<int64_t, 3> tripsByMode{};
     int64_t reroutes = 0, strandedTrips = 0;
+    est::State establishment; ///< officials' profiles, divisions, equipment and accountability; see Establishment/
 };
 inline void io(auto& a, World& v) {
     a("save_version", v.saveVersion);
@@ -774,6 +776,7 @@ inline void io(auto& a, World& v) {
     a("trips_by_mode", v.tripsByMode);
     a("reroutes", v.reroutes);
     a("stranded_trips", v.strandedTrips);
+    a("establishment", v.establishment);
 }
 inline void io(auto& a, Rng& v) { a("state", v.state); }
 

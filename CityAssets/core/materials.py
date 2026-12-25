@@ -66,11 +66,17 @@ FINISHES = {
     "cloth_wine": dict(color=(0.19, 0.02, 0.04), rough=0.9),
     "cloth_green": dict(color=(0.03, 0.12, 0.07), rough=0.9),
     "cloth_olive": dict(color=(0.09, 0.10, 0.05), rough=0.92),
+    "cloth_slate": dict(color=(0.038, 0.044, 0.052), rough=0.92),
     "cloth_turnout": dict(color=(0.42, 0.28, 0.10), rough=0.95),
     "denim": dict(color=(0.045, 0.075, 0.14), rough=0.92),
     "leather": dict(color=(0.03, 0.02, 0.015), rough=0.55),
     "hi_vis_yellow": dict(color=(0.62, 0.80, 0.02), rough=0.7),
     "hi_vis_orange": dict(color=(0.90, 0.20, 0.01), rough=0.7),
+    "polymer_black": dict(color=(0.022, 0.023, 0.026), rough=0.58),
+    "polymer_grey": dict(color=(0.12, 0.125, 0.135), rough=0.55),
+    "polymer_olive": dict(color=(0.075, 0.082, 0.045), rough=0.6),
+    "alloy_dark": dict(color=(0.16, 0.165, 0.175), metal=0.85, rough=0.38),
+    "visor": dict(color=(0.30, 0.38, 0.42), rough=0.08, spec=0.8, alpha=0.32),
     "reflective": dict(color=(0.70, 0.72, 0.74), metal=0.2, rough=0.35),
 }
 

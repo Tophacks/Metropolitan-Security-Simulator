@@ -17,7 +17,55 @@ SECURITY = ["police_station", "fire_station", "operations_centre", "police_headq
 CIVIC = ["government_building", "hospital", "railway_station", "airport_terminal", "marine_facility", "maintenance_depot"]
 CITY = ["house", "shop", "school", "warehouse", "factory", "apartment", "office"]
 WAYS = ["bridge", "tunnel", "road_highway", "road_arterial", "scaffold", "barrier", "street_light", "traffic_signal"]
+ARMS = ["sidearm_aldane_p4", "sidearm_corvane_s9", "device_lumenar_arc", "device_lumenar_arc2", "spray_fenwick_mist", "baton_greywell", "carbine_aldane_k7", "carbine_hexley_strand", "rifle_tarnfield_warden", "rifle_corvane_r2", "shotgun_tarnfield_bulwark", "precision_tarnfield_longview"]
+WORN = ["armour_greywell_shift", "armour_orrin_guardian", "armour_orrin_bastion", "armour_hexley_carapace", "helmet_fenwick_dome", "helmet_orrin_crest", "goggles_fenwick_clearline", "respirator_fenwick", "respirator_hexley_aerie", "shield_orrin_rampart", "shield_fenwick_round"]
+TOOLS = ["radio_brightmoor_link", "radio_lumenar_chorus", "camera_brightmoor_witness", "camera_lumenar_iris", "restraints_greywell", "flashlight_brightmoor_beam", "binoculars_brightmoor_scout", "medkit_caldera_field", "medkit_caldera_responder", "rescue_caldera_ropeworks", "comms_brightmoor_relay", "comms_lumenar_mast", "robot_hexley_burrow"]
+SPECIALISTS = ["traffic_officer", "response_officer", "public_order_officer", "canine_officer", "flight_officer", "marine_officer", "hazard_officer", "rescue_officer", "forensic_officer"]
+#: people with equipment: (character, pose, [(item, socket)])
+KITTED = [
+    ("municipal_officer", "present", [("armour_greywell_shift", "chest"), ("sidearm_aldane_p4", "hip_r"), ("device_lumenar_arc", "hand_r"), ("baton_greywell", "belt_l"), ("radio_brightmoor_link", "shoulder_l"), ("camera_brightmoor_witness", "sternum")]),
+    ("response_officer", "aim", [("armour_orrin_bastion", "chest"), ("helmet_orrin_crest", "head"), ("goggles_fenwick_clearline", "head"), ("carbine_hexley_strand", "hand_r"), ("sidearm_corvane_s9", "hip_r")]),
+    ("response_officer", "ready", [("armour_hexley_carapace", "chest"), ("helmet_orrin_crest", "head"), ("respirator_hexley_aerie", "head"), ("rifle_corvane_r2", "hand_r"), ("medkit_caldera_field", "back_low")]),
+    ("public_order_officer", "shield", [("armour_orrin_bastion", "chest"), ("helmet_fenwick_dome", "head"), ("shield_orrin_rampart", "forearm_l"), ("baton_greywell", "hand_r")]),
+    ("rescue_officer", "treat", [("medkit_caldera_responder", "back_low"), ("radio_lumenar_chorus", "shoulder_l")]),
+    ("provincial_officer", "idle", [("armour_orrin_guardian", "chest"), ("rifle_tarnfield_warden", "back"), ("sidearm_corvane_s9", "hip_r"), ("flashlight_brightmoor_beam", "hand_l")]),
+    ("hazard_officer", "radio", [("armour_orrin_bastion", "chest"), ("helmet_fenwick_dome", "head"), ("robot_hexley_burrow", "ground")]),
+]
 POSES = ["idle", "walk", "run", "limp", "crouch", "radio", "work"]
+
+
+def equip(ob, items):
+    """Attach items to the sockets of a character and hide the clothes they replace."""
+    specs = specifications()
+    for item, socket in items:
+        i = blender.build(generate(specs[item], 0))
+        i.parent = next(c for c in ob.children if c.name.split(".")[0] == f"SOCKET_{socket}")
+        covers = ("vest",) if item.startswith("armour") else ("headwear",) if item.startswith("helmet") else ()
+        for c in ob.children:
+            if c.name.split(".")[0] in covers:
+                c.hide_render = True
+
+
+def kitted():
+    specs = specifications()
+    for n, (who, pose, items) in enumerate(KITTED):
+        ob, a = place(specs[who], ((n - (len(KITTED) - 1) / 2) * 1.12 - 0.35, 0, 0), -40)
+        equip(ob, items)
+        blender.set_pose(ob, grounded(a.skeleton, pose, 0.1))
+
+
+def display(ids, columns, dx, dz, yaw=0.0):
+    """Items in front of a wall, side view, evenly spaced."""
+    specs = specifications()
+    for n, i in enumerate(ids):
+        asset = generate(specs[i], 0)
+        lo, hi = asset.bounds()
+        c, r = n % columns, n // columns
+        t = math.radians(yaw)
+        x, y, z = (lo + hi) / 2
+        ob = blender.build(asset)
+        ob.location = ((c - (columns - 1) / 2) * dx - x * math.cos(t) + y * math.sin(t), -x * math.sin(t) - y * math.cos(t), -r * dz - z)
+        ob.rotation_euler = (0, 0, t)
 
 
 def place(spec, at, yaw=0.0, lod=0, livery=None):
@@ -55,6 +103,11 @@ SHEETS = {
     "vehicles_response": lambda: (row(WORKS, 0.9, -55, 3, 9.5), dict(camera=(0, -27, 11.5), target=(0, 3.4, 1.0), lens=42)),
     "vessels_aircraft": lambda: (row(CRAFT, 3.0, -50, 3, 26), dict(camera=(0, -52, 17), target=(0, 6, 2.0), lens=34, ground=(0.05, 0.16, 0.20))),
     "characters": lambda: (row(PEOPLE, 0.02, -78, 7, 1.7), dict(camera=(0, -10.4, 3.1), target=(0, 0.7, 1.0), lens=41)),
+    "equipment_weapons": lambda: (display(ARMS, 3, 1.25, 0.40, 14), dict(camera=(0, -5.2, -0.1), target=(0, 0, -0.60), lens=48, ground_z=-1.75)),
+    "equipment_protection": lambda: (display(WORN, 6, 0.74, 1.15, -50), dict(camera=(0, -6.0, 0.4), target=(0, 0, -0.62), lens=46, ground_z=-1.95)),
+    "equipment_tools": lambda: (display(TOOLS, 7, 0.62, 0.84, -45), dict(camera=(0, -5.2, 0.4), target=(0, 0, -0.42), lens=44, ground_z=-1.25)),
+    "characters_specialist": lambda: (row(SPECIALISTS, 0.02, -78, 9, 1.7), dict(camera=(0, -13.5, 2.4), target=(0, 0.2, 0.95), lens=39)),
+    "characters_equipped": lambda: (kitted(), dict(camera=(0, -12.0, 2.0), target=(0, 0, 0.98), lens=44)),
     "animations": lambda: (poses(), dict(camera=(0, -10.6, 1.9), target=(0, 0, 1.0), lens=46)),
     "buildings_security": lambda: (row(SECURITY, 14, 20, 3, 78), dict(camera=(0, -190, 105), target=(0, 26, 10), lens=38)),
     "buildings_civic": lambda: (row(CIVIC, 16, 20, 3, 88), dict(camera=(0, -230, 125), target=(0, 32, 10), lens=36)),

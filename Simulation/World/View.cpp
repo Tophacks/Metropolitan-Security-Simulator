@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "World/View.h"
+#include "Establishment/View.h"
 #include "Intelligence/Cognition.h"
+#include "World/JsonView.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,70 +12,21 @@ namespace metro {
 
 namespace {
 
-/// Builds JSON objects field by field.
-class Obj {
-  public:
-    explicit Obj(std::string& o) : out(o) { out += '{'; }
-    ~Obj() { out += '}'; }
-    Obj(const Obj&) = delete;
-    Obj& operator=(const Obj&) = delete;
-    std::string& key(const char* k) {
-        if (!first) out += ',';
-        first = false;
-        appendQuoted(out, k);
-        out += ':';
-        return out;
-    }
-    void str(const char* k, std::string_view v) { appendQuoted(key(k), v); }
-    void num(const char* k, double v, int decimals = 3) {
-        const double p = decimals == 0 ? 1 : decimals == 1 ? 10 : decimals == 2 ? 100 : 1000;
-        appendNumber(key(k), std::round(v * p) / p + 0.0);
-    }
-    void integer(const char* k, int64_t v) { key(k) += std::to_string(v); }
-    void flag(const char* k, bool v) { key(k) += v ? "true" : "false"; }
-    void strings(const char* k, const std::vector<std::string>& v, size_t last = 1000) {
-        key(k) += '[';
-        for (size_t i = v.size() > last ? v.size() - last : 0, n = 0; i < v.size(); ++i, ++n) {
-            if (n) out += ',';
-            appendQuoted(out, v[i]);
-        }
-        out += ']';
-    }
-
-  private:
-    std::string& out;
-    bool first = true;
-};
-
-template <class V, class F> void list(std::string& out, const V& items, F&& each) {
-    out += '[';
-    bool first = true;
-    for (const auto& i : items) {
-        const size_t before = out.size();
-        if (!first) out += ',';
-        const size_t start = out.size();
-        each(i);
-        if (out.size() == start)
-            out.resize(before); // the callback skipped this item
-        else
-            first = false;
-    }
-    out += ']';
-}
-
-void officialSummary(const Official& o, std::string& out) {
+/// What the Director's office can know about an official: no hidden ability is ever sent to a client.
+void officialSummary(const Simulation& sim, const Official& o, std::string& out) {
     Obj j(out);
     j.integer("id", o.id);
     j.str("name", o.name);
     j.num("experience", o.experience, 0);
-    j.num("leadership", o.leadership, 2);
-    j.num("integrity", o.integrity, 2);
-    j.num("crisis", o.crisis, 2);
-    j.num("communication", o.communication, 2);
-    j.num("loyalty", o.loyalty, 2);
-    j.num("stress", o.stress, 2);
-    j.num("mood", o.mood, 2);
-    j.num("trust", o.directorTrust, 2);
+    j.str("relationship", o.directorTrust < 0.25   ? "strained"
+                          : o.directorTrust < 0.45 ? "distant"
+                          : o.directorTrust < 0.7  ? "professional"
+                                                   : "close");
+    j.str("demeanour", o.stress > 0.6   ? "under strain"
+                       : o.mood < -0.25 ? "discouraged"
+                       : o.mood > 0.25  ? "confident"
+                                        : "composed");
+    est::officialFields(sim, o.id, j);
     j.str("reason", o.lastReason);
 }
 
@@ -199,6 +152,7 @@ std::string mapJson(const Simulation& sim) {
         };
         names("policies", kPolicyNames);
         names("priorities", kPriorityNames);
+        names("measures", est::kMeasureNames);
         names("reforms", kReformNames);
         names("options", kOptionNames);
         names("stages", kRecoveryStageNames);
@@ -292,7 +246,7 @@ std::string stateJson(const Simulation& sim) {
                 if (p.holder == kNone)
                     out += "null";
                 else
-                    officialSummary(at(w.officials, p.holder), out);
+                    officialSummary(sim, at(w.officials, p.holder), out);
             });
         });
         list(j.key("incidents"), w.activeIncidents, [&](Id id) {
@@ -417,6 +371,7 @@ std::string stateJson(const Simulation& sim) {
             }
             out += ']';
         });
+        est::stateSection(sim, j, out);
     }
     return out;
 }
@@ -429,9 +384,8 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
         const auto valid = [&](const auto& v) { return id >= 0 && id < sizeOf(v); };
         if (kind == "official" && valid(w.officials)) {
             const Official& o = at(w.officials, id);
-            officialSummary(o, j.key("official"));
-            list(j.key("traits"), o.traits, [&](double v) { appendNumber(out, std::round(v * 100) / 100); });
-            list(j.key("preferences"), o.preferences, [&](double v) { appendNumber(out, std::round(v * 100) / 100); });
+            officialSummary(sim, o, j.key("official"));
+            est::dossier(sim, id, j, out);
             j.strings("career", o.career);
             list(j.key("memories"), o.memories, [&](const Memory& m) {
                 Obj q(out);
@@ -449,7 +403,7 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
                         if (p.holder == o.id) post = p.title + ", " + ag.shortName;
                 if (o.agency != id && !post.empty()) return;
                 Obj q(out);
-                officialSummary(o, q.key("official"));
+                officialSummary(sim, o, q.key("official"));
                 q.integer("agency", o.agency);
                 q.str("post", post);
             });
@@ -492,7 +446,7 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
             if (c.mover != kNone) sim.moverPosition(at(w.movers, c.mover), x, y, h);
             j.num("x", x, 1);
             j.num("y", y, 1);
-        } else {
+        } else if (!est::detail(sim, kind, id, j, out)) {
             j.str("error", "unknown item");
         }
     }

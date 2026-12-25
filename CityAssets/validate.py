@@ -9,9 +9,9 @@ import numpy as np
 from .core.materials import FINISHES, finish_for
 
 #: triangle budget per category at LOD0, LOD1, LOD2
-BUDGETS = {"vehicle": (12000, 5500, 2400), "vessel": (12000, 5500, 2400), "aircraft": (12000, 5500, 2400), "character": (9000, 4500, 1800), "building": (45000, 12000, 1800), "infrastructure": (4000, 1800, 900)}
+BUDGETS = {"vehicle": (12000, 5500, 2400), "vessel": (12000, 5500, 2400), "aircraft": (12000, 5500, 2400), "character": (9000, 4500, 1800), "building": (45000, 12000, 1800), "infrastructure": (4000, 1800, 900), "equipment": (2600, 1100, 420)}
 #: plausible largest dimension in metres
-SIZES = {"vehicle": (3, 15), "vessel": (6, 60), "aircraft": (8, 20), "character": (1.4, 2.1), "building": (8, 130), "infrastructure": (1, 200)}
+SIZES = {"vehicle": (3, 15), "vessel": (6, 60), "aircraft": (8, 20), "character": (1.4, 2.1), "building": (8, 130), "infrastructure": (1, 200), "equipment": (0.04, 1.25)}
 
 
 def check(spec, asset):
