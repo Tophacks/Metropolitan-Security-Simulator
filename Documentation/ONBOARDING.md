@@ -18,7 +18,9 @@ cmake -S . -B build && cmake --build build --config Release
 ctest --test-dir build -C Release -j4 --output-on-failure
 ```
 
-Development so far has only been on Linux. If something fails on Windows or macOS, reporting it is a valuable first contribution.
+Every change is built and tested on Linux and on Windows. Nobody has tried macOS yet, so reporting how it goes there is a valuable first contribution.
+
+The same checks pack a Windows installer that brings its own Python and 3D models: open the run under "Actions" on GitHub and download `MetropolitanSecurityPreview-Setup`. It is not signed, so Windows will warn about it.
 
 ## 2. Meet the city
 
@@ -46,6 +48,7 @@ pip install -r CityAssets/requirements.txt -r CityAssets/requirements-blender.tx
 | `python -m CityAssets validate` | checks size, budget, winding, sockets and skinning |
 | `python -m CityAssets build` | writes GLB files to `CityAssets/Exports` (not committed) |
 | `python -m CityAssets render` | renders the review sheets |
+| `python -m CityAssets clips` | exports the animation clips that the browser plays |
 | `python -m CityAssets registry` | updates `ASSET_REGISTRY.md` after you change an asset |
 | `python -m CityAssets people` | measures characters: proportions, movement, defects |
 

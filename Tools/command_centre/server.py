@@ -14,6 +14,7 @@ import subprocess
 import sys
 import threading
 import time
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -64,6 +65,7 @@ class City:
 
 class Handler(BaseHTTPRequestHandler):
     city: City | None = None  # None when only the training yard is served
+    saves = SAVES
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *_):
@@ -109,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send({"error": "x and y must be coordinates in metres"}, status=400)
             return self.send(city.ask({"op": "sites", **at}, raw=True).strip())
         if url.path == "/api/saves":
-            return self.send(sorted(p.name.removesuffix(".save.json") for p in SAVES.glob("*.save.json")))
+            return self.send(sorted(p.name.removesuffix(".save.json") for p in self.saves.glob("*.save.json")))
         path = unquote(url.path)
         base, rel = (EXPORTS, path[len("/assets/"):]) if path.startswith("/assets/") else (STATIC, "index.html" if path == "/" else path.lstrip("/"))
         target = (base / rel).resolve()
@@ -153,9 +155,9 @@ class Handler(BaseHTTPRequestHandler):
             name = q.get("name")
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,39}", name):
                 return {"error": "use up to 40 letters, digits, spaces, hyphens or underscores"}
-            file = SAVES / f"{name}.save.json"
+            file = Handler.saves / f"{name}.save.json"
             if path == "/api/save":
-                SAVES.mkdir(exist_ok=True)
+                Handler.saves.mkdir(parents=True, exist_ok=True)
                 partial = file.with_suffix(".partial")
                 partial.write_text(city.ask({"op": "save"}, raw=True), encoding="utf-8")
                 partial.replace(file)
@@ -182,16 +184,22 @@ def main():
     ap.add_argument("--seed", default="7")
     ap.add_argument("--civilians")
     ap.add_argument("--yard", action="store_true", help="serve only the training yard, which needs no simulation core")
+    ap.add_argument("--saves", type=Path, default=SAVES, help="folder for saved cities")
+    ap.add_argument("--open", action="store_true", help="show the page in the default browser once the city runs")
     a = ap.parse_args()
     if not a.binary and not a.yard:
         sys.exit("metrosim is not built yet: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build")
     arguments = ["--scenario", a.scenario, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else [])
     if not a.yard:
         Handler.city = City(a.binary, arguments)
+    Handler.saves = a.saves
     server = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     server.daemon_threads = True
     here = f"http://localhost:{server.server_port}/"
     print(f"Training yard: {here}physical.html" if a.yard else f"Command centre: {here}   3D observer: {here}observer.html   Training yard: {here}physical.html", flush=True)
+    if a.open:
+        print("Close this window to stop the city.", flush=True)
+        webbrowser.open(here + ("physical.html" if a.yard else ""))
     try:
         server.serve_forever()
     except KeyboardInterrupt:
