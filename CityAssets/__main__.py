@@ -58,11 +58,12 @@ def measure(asset_id):
 def people_report(rows):
     """Table of measurements, and True when something is out of range."""
     print("| Character | Chest / waist / hip (cm) | Worst volume kept: top / trousers | 99th percentile stretch: top / trousers | Folded-over area | Slivers | Eye open / blink (mm²) |\n|---|---|---|---|---|---|---|")
+    from .people import evaluate
     bad = False
     for i, m, wrong, d, f, eye in rows:
         t, b = d["top"], d["bottom"]
         print(f"| `{i}` | {m['chest_girth'] * 100:.0f} / {m['waist_girth'] * 100:.0f} / {m['hip_girth'] * 100:.0f} | {t['volume']:.2f} / {b['volume']:.2f} | {t['stretch99']:.2f} / {b['stretch99']:.2f} | {max(t['collapsed'], b['collapsed']) * 100:.1f}% | {f['slivers']} of {f['triangles']} | {eye[0]:.0f} / {eye[1]:.0f} |")
-        for w in wrong:
+        for w in wrong + evaluate.torn(d):
             bad = True
             print(f"{i}: {w}", file=sys.stderr)
     return bad

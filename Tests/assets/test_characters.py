@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from CityAssets.core.mesh import Mesh
 from CityAssets.core.texture import TILES, strands, tile
 from CityAssets.people import evaluate, insignia
 from CityAssets.people.anatomy import body
@@ -106,12 +107,18 @@ def test_equipment_is_interchangeable(top):
     assert check(spec, generate(spec, 1)) == []
 
 
-@pytest.mark.parametrize("asset_id", ["municipal_officer", "marine_response", "civilian_b"])
+@pytest.mark.parametrize("asset_id", ["municipal_officer", "marine_response", "civilian_b", "firefighter", "coast_guard_response"])
 def test_clothing_keeps_its_volume_in_motion(asset_id):
-    for name, worst in evaluate.deformation(generate(PEOPLE[asset_id], 1), phases=3).items():
-        assert worst["volume"] is None or 0.85 < worst["volume"] < 1.12, (name, worst)
-        assert worst["collapsed"] < 0.03, (name, worst)
-        assert worst["stretch99"] < 3.2, (name, worst)
+    assert evaluate.torn(evaluate.deformation(generate(PEOPLE[asset_id], 1), phases=3)) == []
+
+
+def test_volume_counts_open_rims_as_closed():
+    """A box without its lid still has the volume of the box, so open garments are really measured."""
+    v = np.array([(x, y, z) for z in (0, 1) for x, y in ((0, 0), (2, 0), (2, 3), (0, 3))], float)
+    box = Mesh("box", verts=v.tolist(), faces=[(3, 2, 1, 0), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+    rims = evaluate._rims(box)
+    assert len(rims) == 4
+    assert evaluate.volume(v + 5, evaluate.triangles(box), rims) == pytest.approx(6)
 
 
 def test_blend_shapes_do_what_they_say(officer):

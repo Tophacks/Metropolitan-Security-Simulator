@@ -189,7 +189,7 @@ class Body:
             down = smooth(hipz + 0.035 * k, hipz - 0.110 * k, p[:, 2] + 0.25 * np.maximum(0, -p[:, 0]))
             if region is None:
                 down = down * 0.8
-            soft = 0.045 * k if region is None else 0.002 * k + 0.036 * k * smooth(0.44, 0.50, f)
+            soft = 0.045 * k if region is None else 0.0002 * k + 0.036 * k * smooth(0.450, 0.50, f)  # below the seat a point belongs to one leg only
             left = smooth(-soft, soft, p[:, 1]) if region != "leg" else (p[:, 1] > 0).astype(float)
             knee = smooth(kneez + 0.055 * k, kneez - 0.055 * k, p[:, 2])
             ankle = smooth(anklez + 0.030 * k, anklez - 0.030 * k, p[:, 2]) if region else 0.0

@@ -84,18 +84,52 @@ def triangles(mesh, caps=False):
     return np.array([(f[0], f[i], f[i + 1]) for f in mesh.faces if caps or len(f) < 9 for i in range(1, len(f) - 1)])
 
 
-def _sealed(part):
+def _rims(part):
+    """Open rims, such as a sleeve's end inside the shoulder: directed edges, each with the number of its rim, so that volume can be measured as if capped."""
     count = {}
     for f in part.faces:
         for i in range(len(f)):
-            e = (min(f[i], f[i - 1]), max(f[i], f[i - 1]))
+            e = (f[i - 1], f[i])
             count[e] = count.get(e, 0) + 1
-    return all(n == 2 for n in count.values())
+    edges = [e for e in count if (e[1], e[0]) not in count]
+    root = {}
+
+    def find(i):
+        while root.setdefault(i, i) != i:
+            i = root[i]
+        return i
+    for a, b in edges:
+        root[find(a)] = find(b)
+    names = {n: k for k, n in enumerate(sorted({find(a) for a, _ in edges}))}
+    return np.array([(a, b, names[find(a)]) for a, b in edges], int).reshape(-1, 3)
+
+
+def volume(v, full, rims):
+    """Signed volume of triangles, with every open rim closed by a fan around its middle."""
+    six = np.einsum("ij,ij->i", v[full[:, 0]], np.cross(v[full[:, 1]], v[full[:, 2]])).sum()
+    for k in range(rims[:, 2].max() + 1 if len(rims) else 0):
+        a, b = v[rims[rims[:, 2] == k, 0]], v[rims[rims[:, 2] == k, 1]]
+        six += np.einsum("ij,ij->i", b, np.cross(a, np.broadcast_to(a.mean(0), a.shape))).sum()
+    return float(six / 6)
 
 
 def _areas(v, t):
     n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
     return n / 2, np.linalg.norm(n, axis=1) / 2
+
+
+#: limits for `deformation`: change of volume, stretch of the 99th percentile edge, share of area folded over
+MOTION = {"volume": (0.85, 1.12), "stretch99": 3.2, "collapsed": 0.03}
+
+
+def torn(measured):
+    """Problems in the result of `deformation`."""
+    out = []
+    for name, m in measured.items():
+        if not MOTION["volume"][0] < m["volume"] < MOTION["volume"][1]:
+            out.append(f"{name} keeps {m['volume']:.2f} of its volume in {m['clip']}")
+        out += [f"{name}: {k} is {m[k]:.3f}, limit {MOTION[k]}" for k in ("stretch99", "collapsed") if m[k] > MOTION[k]]
+    return out
 
 
 def deformation(asset, parts=("top", "arms", "bottom", "shoes", "head"), clips=tuple(ANIMATIONS), phases=4):
@@ -105,22 +139,21 @@ def deformation(asset, parts=("top", "arms", "bottom", "shoes", "head"), clips=t
         if part.name not in parts:
             continue
         rest, t = np.array(part.verts), triangles(part)
-        full = triangles(part, caps=True)
-        vol = lambda v: float(np.einsum("ij,ij->i", v[full[:, 0]], np.cross(v[full[:, 1]], v[full[:, 2]])).sum() / 6)
+        full, rims = triangles(part, caps=True), _rims(part)
+        before = volume(rest, full, rims)
         e = np.unique(np.sort(np.concatenate((t[:, :2], t[:, 1:], t[:, ::2])), axis=1), axis=0)
         length = np.linalg.norm(rest[e[:, 0]] - rest[e[:, 1]], axis=1)
         e, length = e[length > 0.002], length[length > 0.002]
         _, a0 = _areas(rest, t)
-        sealed = _sealed(part)  # the head is open at the neck, so it has no volume to compare
-        worst = {"volume": 1.0 if sealed else None, "stretch99": 1.0, "collapsed": 0.0, "clip": "rest"}
+        worst = {"volume": 1.0, "stretch99": 1.0, "collapsed": 0.0, "clip": "rest"}
         for c in clips:
             for i in range(phases):
                 v = sk.skin(part, grounded(sk, c, i / phases))
-                ratio = vol(v) / vol(rest)
+                ratio = volume(v, full, rims) / before
                 s = np.percentile(np.linalg.norm(v[e[:, 0]] - v[e[:, 1]], axis=1) / length, 99)
                 _, a = _areas(v, t)
                 crushed = float(a0[a < 0.15 * a0].sum() / a0.sum())
-                if sealed and abs(ratio - 1) > abs(worst["volume"] - 1):
+                if abs(ratio - 1) > abs(worst["volume"] - 1):
                     worst["volume"], worst["clip"] = ratio, c
                 worst["stretch99"], worst["collapsed"] = max(worst["stretch99"], float(s)), max(worst["collapsed"], crushed)
         out[part.name] = worst
