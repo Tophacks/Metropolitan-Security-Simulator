@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Command centre</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="place"><h1 id="city">Loading</h1><p id="clock" aria-live="off"></p></div>
+  <div class="speeds" role="group" aria-label="Simulation speed" id="speeds"></div>
+  <div class="skips"><button data-skip="1">Skip an hour</button><button data-skip="24">Skip a day</button></div>
+  <dl id="headline"></dl>
+  <div class="files"><button id="save">Save</button><button id="load">Load</button><a href="observer.html" target="_blank">3D observer</a></div>
+</header>
+<main>
+  <section class="map" aria-label="City map">
+    <canvas id="map" tabindex="0"></canvas>
+    <div class="maptools">
+      <label>Show <select id="overlay">
+        <option value="activity">Activity</option>
+        <option value="jurisdiction">Jurisdiction</option>
+        <option value="load">Road load</option>
+        <option value="condition">Road condition</option>
+        <option value="confidence">Public confidence</option>
+      </select></label>
+      <label>Agency <select id="agencyFilter"><option value="-1">All</option></select></label>
+      <button id="fit">Whole city</button>
+      <button id="follow" hidden>Stop following</button>
+    </div>
+    <div id="legend" class="legend"></div>
+    <div id="tip" class="tip" hidden></div>
+  </section>
+  <aside>
+    <nav id="tabs" role="tablist"></nav>
+    <div id="panel" role="tabpanel" tabindex="-1"></div>
+  </aside>
+  <section class="feed" aria-label="Reports"><div class="feedbar"><h2>Reports</h2><label>Topic <select id="feedTopic"><option value="">All</option></select></label></div><ol id="feed"></ol></section>
+</main>
+<dialog id="dialog"></dialog>
+<div id="notice" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,408 @@
+// SPDX-License-Identifier: Apache-2.0
+// Strategic dashboard. All state lives in the simulation; this page draws it and sends the Director's decisions as commands.
+const $ = id => document.getElementById(id);
+const h = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'style' || k === 'class') e.setAttribute(k, v);
+    else if (k in e && typeof v !== 'string') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false));
+  return e;
+};
+const words = s => { const t = String(s).replaceAll('_', ' '); return t[0].toUpperCase() + t.slice(1); };
+const money = v => { const a = Math.abs(v); return (v < 0 ? '−' : '') + '$' + (a >= 1e6 ? (a / 1e6).toFixed(a >= 1e8 ? 0 : 1) + 'M' : a >= 1e3 ? Math.round(a / 1e3) + 'k' : Math.round(a)); };
+const pct = v => Math.round(v * 100) + '%';
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const get = async url => (await fetch(url)).json();
+
+let notice;
+function say(text) {
+  $('notice').textContent = text; $('notice').hidden = false;
+  clearTimeout(notice); notice = setTimeout(() => { $('notice').hidden = true; }, 4500);
+}
+async function post(url, body) {
+  const r = await (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  if (r.error) say('Not done: ' + r.error);
+  return r;
+}
+async function order(type, fields, done) {
+  const r = await post('/api/command', { type, ...fields });
+  if (!r.error && done) say(done);
+  await poll(true);
+  return !r.error;
+}
+
+let map, S, previous, received = 0, interval = 500, tab = 'incidents', agency = null, selected = null;
+const TABS = { incidents: 'Incidents', agencies: 'Agencies', decisions: 'Decisions', recovery: 'Recovery', history: 'History' };
+
+// --- header ---------------------------------------------------------------------------------------------------------------------------
+const speedNames = [[0, 'Pause', 'Stop the clock'], [1, 'Real time', 'One second per second'], [60, '1×', 'One hour per minute'], [300, '5×', 'Five hours per minute'], [1200, '20×', 'One day in 72 seconds'], [6000, '100×', 'One day in 15 seconds']];
+for (const [s, name, title] of speedNames) $('speeds').append(h('button', { title, 'data-speed': String(s), onclick: () => post('/api/speed', { speed: s }).then(() => poll(true)) }, name));
+document.querySelectorAll('[data-skip]').forEach(b => b.onclick = async () => {
+  b.disabled = true;
+  await post('/api/skip', { hours: +b.dataset.skip });
+  b.disabled = false; poll(true);
+});
+
+function header(speed) {
+  $('city').textContent = map.name;
+  $('clock').textContent = `${S.clock}, ${S.weather}`;
+  document.querySelectorAll('[data-speed]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.speed === speed)));
+  const duty = S.agencies.reduce((t, a) => t + a.on_duty, 0);
+  const items = { 'Public confidence': pct(S.confidence), 'Open incidents': S.incidents.length, 'On duty': duty, 'Roads closed': S.roads.filter(r => r[2]).length, 'Recovery funds': money(S.recovery_funds) };
+  $('headline').replaceChildren(...Object.entries(items).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v)))));
+}
+
+$('save').onclick = () => files(true);
+$('load').onclick = () => files(false);
+async function files(saving) {
+  const names = await get('/api/saves');
+  const box = h('input', { id: 'saveName', maxLength: 40, value: `${map.name.replace(/[^\w -]/g, '')} day ${Math.floor(S.now / 86400) + 1}` });
+  const act = async name => { if (!(await post(saving ? '/api/save' : '/api/load', { name })).error) { $('dialog').close(); say(saving ? `Saved “${name}”.` : `Loaded “${name}”. The city is paused.`); if (!saving) await start(); } };
+  open(saving ? 'Save the city' : 'Load a city',
+    saving && h('p', {}, h('label', { for: 'saveName' }, 'Name '), box, ' ', h('button', { class: 'main', onclick: () => act(box.value.trim()) }, 'Save')),
+    names.length ? h('ul', { class: 'list' }, names.map(n => h('li', { class: 'line' }, h('span', {}, n), h('button', { onclick: () => act(n) }, saving ? 'Replace' : 'Load')))) : h('p', { class: 'muted' }, 'No saved cities yet.'));
+}
+function open(title, ...content) {
+  $('dialog').replaceChildren(h('div', { class: 'line' }, h('h2', {}, title), h('button', { onclick: () => $('dialog').close() }, 'Close')), ...content.filter(Boolean));
+  if (!$('dialog').open) $('dialog').showModal();
+}
+
+// --- panels ---------------------------------------------------------------------------------------------------------------------------
+const severity = v => v > 0.6 ? ['high', 'Severe'] : v > 0.3 ? ['mid', 'Serious'] : ['low', 'Minor'];
+const key = a => h('span', { class: 'key', style: `background:${/^#[0-9a-f]{6}$/i.test(a.colour) ? a.colour : '#888'}` });
+const openAgency = id => { agency = id; tab = 'agencies'; render(); };
+
+const panels = {
+  incidents() {
+    const list = [...S.incidents].sort((a, b) => b.severity - a.severity || a.id - b.id);
+    if (!list.length) return [h('p', { class: 'muted' }, 'Nothing is reported at the moment. Agencies continue their routine work.')];
+    return [h('ul', { class: 'list' }, list.map(i => {
+      const [c, label] = severity(i.severity);
+      return h('li', {},
+        h('div', { class: 'line' }, h('button', { class: 'link', onclick: () => { selected = { kind: 'incident', id: i.id }; centre(i.x, i.y); } }, i.type), h('span', { class: 'sev ' + c }, label)),
+        h('div', { class: 'muted' }, `${map.districts[i.district].name}, ${S.agencies[i.lead].short} leads, ${i.units} ${i.units === 1 ? 'unit' : 'units'}, ${i.minutes} min`),
+        h('div', { class: 'muted' }, [words(i.status), i.certainty < 1 ? 'details unconfirmed' : null, i.disputed ? 'jurisdiction disputed' : null, i.lawful ? 'lawful, to be protected' : null].filter(Boolean).join(', ')));
+    }))];
+  },
+
+  agencies() {
+    if (agency === null) return [
+      h('p', { class: 'muted' }, 'You set direction and choose leaders. Agencies run their own operations.'),
+      h('ul', { class: 'list' }, S.agencies.map(a => h('li', {},
+        h('div', { class: 'line' }, h('span', {}, key(a), h('button', { class: 'link', onclick: () => openAgency(a.id) }, a.name)), h('span', { class: 'num' }, `${a.on_duty} on duty`)),
+        h('div', { class: 'muted' }, `Led by ${a.positions[0].holder ? a.positions[0].holder.name : 'nobody'}. Standing ${pct(a.reputation)}, ${a.strength} of ${a.authorised} staff.`)))),
+      h('h3', {}, 'City priorities'), ...S.priorities.map((v, k) => slider(words(map.priorities[k]), v, x => order('set_priority', { a: k, x }))),
+    ];
+    const a = S.agencies[agency], j = map.jurisdiction[agency];
+    const covers = map.districts.filter((_, d) => j.districts[d] === 2).map(d => d.name);
+    return [
+      h('button', { onclick: () => { agency = null; render(); } }, 'All agencies'),
+      h('h2', { style: 'margin-top:12px' }, key(a), a.name),
+      h('dl', { class: 'facts' }, ...Object.entries({ 'Staff': `${a.strength} of ${a.authorised}`, 'On duty': a.on_duty, 'In training': a.training, 'Injured': a.injured, 'Vehicles ready': a.vehicles_ready, 'In repair': a.vehicles_out, 'Balance': money(a.balance), 'Response': a.response_min ? a.response_min + ' min' : 'none yet', 'Standing': pct(a.reputation) })
+        .map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v))))),
+      h('div', { class: 'actions' }, h('button', { onclick: () => goHeadquarters(a.id) }, 'Show headquarters'), h('button', { onclick: () => record(a) }, 'Mandate, fleet and record')),
+      h('h3', {}, 'Leadership'),
+      h('ul', { class: 'list' }, a.positions.map((p, n) => h('li', {},
+        h('div', { class: 'line' }, h('span', {}, p.holder ? h('button', { class: 'link', onclick: () => person(p.holder.id) }, p.holder.name) : h('span', { class: 'sev high' }, 'Vacant'), h('span', { class: 'muted' }, ` ${p.title}${p.acting ? ', acting' : ''}`)),
+          h('span', {}, h('button', { onclick: () => candidates(a, n, p) }, p.holder && !p.acting ? 'Replace' : 'Appoint'))),
+        p.holder && p.holder.reason ? h('div', { class: 'muted' }, 'Last decision: ' + words(p.holder.reason) + '.') : null))),
+      h('h3', {}, 'Policy direction'),
+      h('p', { class: 'muted' }, 'The black tick shows what the agency practises now. Leaders bend direction toward their own judgement.'),
+      ...a.directive.map((v, k) => slider(words(map.policies[k]), v, x => order('set_policy', { a: a.id, b: k, x }), a.effective[k])),
+      h('h3', {}, 'Budget'),
+      slider('Share of the envelope', a.share, x => order('set_budget_share', { a: a.id, x })),
+      h('p', { class: 'muted' }, `The yearly security envelope is ${money(S.security_envelope)}.`),
+      h('h3', {}, 'Reform'),
+      h('div', { class: 'actions' }, map.reforms.map((r, k) => { const f = a.reforms.find(x => x.kind === r); return h('button', { disabled: !!f, onclick: () => order('authorise_reform', { a: a.id, b: k }, 'Reform authorised.') }, words(r) + (f ? f.complete ? ': complete' : ': under way' : '')); })),
+      S.agencies.length > 1 && h('h3', {}, 'Cooperation'),
+      ...S.agencies.filter(b => b.id !== a.id).map(b => slider(b.short, a.cooperation[b.id], x => order('set_cooperation', { a: a.id, b: b.id, x }))),
+      h('p', { class: 'muted', style: 'margin-top:14px' }, `Primary mandate in ${covers.length === map.districts.length ? 'every district' : covers.join(', ') || 'no district as a whole'}.`),
+    ];
+  },
+
+  decisions() {
+    const reviews = S.investigations.filter(v => v.accountability && !v.open && !v.reviewed);
+    const running = S.investigations.filter(v => v.open).reverse();
+    return [
+      h('h2', {}, 'Requests from agencies'),
+      S.requests.length ? h('ul', { class: 'list' }, S.requests.map(r => h('li', {},
+        h('div', {}, h('b', {}, S.agencies[r.agency].short), ' asks for ', r.text, r.amount ? ` (${money(r.amount)})` : '', '.'),
+        h('div', { class: 'muted' }, `Lapses in ${r.days_left} days`),
+        h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('decide_request', { a: r.id, b: 1 }, 'Approved.') }, 'Approve'), h('button', { onclick: () => order('decide_request', { a: r.id, b: 0 }, 'Declined.') }, 'Decline'))))) : h('p', { class: 'muted' }, 'No request is waiting.'),
+      h('h3', {}, 'Conduct findings to review'),
+      reviews.length ? h('ul', { class: 'list' }, reviews.map(v => h('li', {}, h('b', {}, v.title), h('div', { class: 'muted' }, v.finding || S.agencies[v.agency].name), h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('review_investigation', { a: v.id }, 'Finding published.') }, 'Review and publish'))))) : h('p', { class: 'muted' }, 'No finding is waiting.'),
+      h('h3', {}, 'Open investigations'),
+      running.length ? h('ul', { class: 'list' }, running.map(v => h('li', {}, h('div', { class: 'line' }, h('span', {}, v.title), h('span', { class: 'num' }, pct(v.progress))), h('div', { class: 'muted' }, S.agencies[v.agency].short), h('div', { class: 'bar' }, h('i', { style: `width:${v.progress * 100}%` }))))) : h('p', { class: 'muted' }, 'No investigation is open.'),
+    ];
+  },
+
+  recovery() {
+    const box = h('input', { type: 'number', min: 0, step: 0.5, value: String(S.recovery_annual / 1e6), 'aria-label': 'Yearly recovery budget in millions', style: 'width:90px;padding:4px 6px' });
+    const list = [...S.damages].sort((a, b) => b.priority - a.priority || b.severity - a.severity);
+    return [
+      h('dl', { class: 'facts' }, ...Object.entries({ 'Funds now': money(S.recovery_funds), 'Spent so far': money(S.recovery_spent), 'Materials': S.materials }).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v))))),
+      h('div', { class: 'line' }, h('span', {}, 'Yearly budget, $M'), h('span', {}, box, ' ', h('button', { onclick: () => order('set_recovery_budget', { x: +box.value * 1e6 }, 'Budget set.') }, 'Set'))),
+      h('h3', {}, `Damage being repaired (${list.length})`),
+      list.length ? h('ul', { class: 'list' }, list.slice(0, 60).map(d => h('li', {},
+        h('div', { class: 'line' }, h('button', { class: 'link', onclick: () => { selected = { kind: 'damage', id: d.id }; centre(d.x, d.y); } }, d.label), h('span', { class: 'num' }, money(d.cost))),
+        h('div', { class: 'muted' }, [words(map.stages[d.stage]), d.stage === 5 ? pct(d.progress) + ' built' : null, d.contractor || null, d.closes_road ? 'road closed' : null, `day ${d.days}`].filter(Boolean).join(', ')),
+        h('div', { class: 'stages', role: 'img', 'aria-label': `Stage ${d.stage + 1} of 8` }, map.stages.map((_, k) => h('i', { class: k <= d.stage ? 'done' : '' }))),
+        h('div', { class: 'actions' }, h('button', { onclick: () => order('prioritise_damage', { a: d.id, b: d.priority ? 0 : 1 }) }, d.priority ? 'Remove priority' : 'Give priority'))))) : h('p', { class: 'muted' }, 'Everything is in service.'),
+    ];
+  },
+
+  history() {
+    const H = S.history;
+    if (H.length < 2) return [h('p', { class: 'muted' }, 'Daily figures appear after two full days.')];
+    const charts = [['Public confidence', 1, v => pct(v), [0, 1]], ['Average response', 2, v => v.toFixed(1) + ' min'], ['Incidents per day', 3, v => String(Math.round(v))], ['Open damage records', 4, v => String(Math.round(v))], ['Roads closed', 6, v => String(Math.round(v))]];
+    return [...charts.map(c => chart(H, ...c)), h('details', {}, h('summary', {}, 'Show as a table'), h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Day'), charts.map(c => h('th', { class: 'r' }, c[0])))), h('tbody', {}, [...H].reverse().slice(0, 60).map(r => h('tr', {}, h('td', {}, String(r[0] + 1)), charts.map(c => h('td', { class: 'r' }, c[2](r[c[1]]))))))))];
+  },
+};
+
+function slider(label, value, commit, now) {
+  const out = h('output', {}, pct(value));
+  const input = h('input', { type: 'range', min: 0, max: 100, value: String(Math.round(value * 100)), 'aria-label': label, oninput: e => { out.textContent = e.target.value + '%'; }, onchange: e => commit(+e.target.value / 100) });
+  return h('div', { class: 'slider' }, h('span', {}, label), h('span', { class: 'track' }, input, now === undefined ? null : h('i', { class: 'now', title: `In practice ${pct(now)}`, style: `left:calc(8px + (100% - 16px) * ${now})` })), out);
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+function chart(H, title, col, format, range) {
+  const W = 400, T = 8, B = 80, L = 44;
+  const vals = H.map(r => r[col]);
+  const top = range ? range[1] : Math.max(1, ...vals) * 1.1, low = range ? range[0] : 0;
+  const x = i => L + (W - L - 4) * i / (H.length - 1), y = v => B - (B - T) * (v - low) / (top - low);
+  const g = svg('svg', { viewBox: `0 0 ${W} 96`, role: 'img', 'aria-label': `${title}, latest ${format(vals.at(-1))}` });
+  for (const v of [low, top]) { g.append(svg('line', { class: 'grid', x1: L, x2: W, y1: y(v), y2: y(v) })); const t = svg('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = format(v); g.append(t); }
+  for (const [i, a] of [[0, 'start'], [H.length - 1, 'end']]) { const t = svg('text', { x: x(i), y: 94, 'text-anchor': a }); t.textContent = 'Day ' + (H[i][0] + 1); g.append(t); }
+  g.append(svg('path', { class: 'mark', d: vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('') }));
+  const cross = svg('line', { class: 'cross', y1: T, y2: B, visibility: 'hidden' }), dot = svg('circle', { r: 4, fill: css('--series'), stroke: css('--surface'), 'stroke-width': 2, visibility: 'hidden' });
+  g.append(cross, dot);
+  const latest = h('span', { class: 'num' }, format(vals.at(-1)));
+  const show = i => { cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(vals[i])); cross.setAttribute('visibility', 'visible'); dot.setAttribute('visibility', 'visible'); latest.textContent = `${format(vals[i])} on day ${H[i][0] + 1}`; };
+  const hide = () => { cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); latest.textContent = format(vals.at(-1)); };
+  g.addEventListener('pointermove', e => { const b = g.getBoundingClientRect(); show(Math.max(0, Math.min(H.length - 1, Math.round(((e.clientX - b.left) / b.width * W - L) / (W - L - 4) * (H.length - 1))))); });
+  g.addEventListener('pointerleave', hide);
+  return h('div', { class: 'chart' }, h('div', { class: 'line' }, h('h3', {}, title), latest), g);
+}
+
+const TRAITS = { leadership: 'Leadership', integrity: 'Integrity', crisis: 'Crisis handling', communication: 'Communication', loyalty: 'Loyalty' };
+async function candidates(a, n, p) {
+  const { candidates: list } = await get('/api/detail?kind=candidates&id=' + a.id);
+  const current = p.holder && !p.acting ? p.holder.id : -1;
+  const rows = list.filter(c => c.official.id !== current).sort((x, y) => y.official.leadership + y.official.crisis + y.official.integrity - x.official.leadership - x.official.crisis - x.official.integrity);
+  open(`${p.title}, ${a.short}`,
+    h('p', { class: 'muted' }, p.holder ? `${p.holder.name} holds the post${p.acting ? ' for the time being' : ' and would be removed from it'}.` : 'The post is vacant.'),
+    h('div', { style: 'overflow-x:auto' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', { class: 'r' }, 'Years'), Object.values(TRAITS).map(t => h('th', { class: 'r' }, t)), h('th', {}))),
+      h('tbody', {}, rows.map(c => h('tr', {}, h('td', {}, c.official.name, h('div', { class: 'muted' }, c.post || (c.agency >= 0 ? S.agencies[c.agency].short + ' staff' : 'From outside'))), h('td', { class: 'r' }, String(c.official.experience)), Object.keys(TRAITS).map(t => h('td', { class: 'r' }, pct(c.official[t]))),
+        h('td', { class: 'r' }, h('button', { onclick: async () => { if (await order('appoint_leader', { a: a.id, b: n, c: c.official.id }, `${c.official.name} appointed.`)) $('dialog').close(); } }, 'Appoint'))))))),
+    current >= 0 && h('div', { class: 'actions' }, h('button', { onclick: async () => { if (await order('dismiss_leader', { a: a.id, b: n }, 'Dismissed. A deputy acts until you appoint somebody.')) $('dialog').close(); } }, `Dismiss ${p.holder.name}`)));
+}
+async function person(id) {
+  const d = await get('/api/detail?kind=official&id=' + id), o = d.official;
+  open(o.name, h('dl', { class: 'facts' }, ...Object.entries({ 'Experience': o.experience + ' years', ...Object.fromEntries(Object.entries(TRAITS).map(([k, v]) => [v, pct(o[k])])), 'Stress': pct(o.stress), 'Trust in you': pct(o.trust) }).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
+    h('h3', {}, 'Would choose, left alone'), h('p', {}, d.preferences.map((v, k) => [v, map.policies[k]]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => words(x[1])).join(', ') + '.'),
+    h('h3', {}, 'Career'), h('ul', { class: 'list' }, d.career.map(c => h('li', {}, c))),
+    d.memories.length > 0 && h('h3', {}, 'Remembers'), d.memories.length > 0 && h('ul', { class: 'list' }, d.memories.slice(-8).reverse().map(m => h('li', { class: 'line' }, h('span', {}, words(m.kind)), h('span', { class: 'muted' }, m.clock)))));
+}
+async function record(a) {
+  const d = await get('/api/detail?kind=agency&id=' + a.id);
+  const list = (title, v) => v.length ? [h('h3', {}, title), h('ul', { class: 'list' }, v.map(x => h('li', {}, x)))] : [];
+  open(d.name, ...list('Authority', d.authority), ...list('Limits', d.limits), h('h3', {}, 'Vehicles'),
+    h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Callsign'), h('th', {}, 'Type'), h('th', {}, 'Status'), h('th', { class: 'r' }, 'Condition'), h('th', { class: 'r' }, 'km'))), h('tbody', {}, d.vehicles.map(v => h('tr', {}, h('td', {}, v.callsign), h('td', {}, words(v.kind)), h('td', {}, words(v.status)), h('td', { class: 'r' }, pct(v.condition)), h('td', { class: 'r' }, String(v.km)))))),
+    ...list('Record', [...d.history].reverse()));
+}
+
+function render() {
+  const waiting = S.requests.length + S.investigations.filter(v => v.accountability && !v.open && !v.reviewed).length;
+  const counts = { incidents: S.incidents.length, decisions: waiting, recovery: S.damages.length };
+  $('tabs').replaceChildren(...Object.entries(TABS).map(([k, label]) => h('button', { role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; if (k === 'agencies') agency = null; $('panel').scrollTop = 0; render(); } }, label, counts[k] ? h('b', {}, String(counts[k])) : null)));
+  $('panel').replaceChildren(...panels[tab]().flat().filter(Boolean));
+}
+function feed() {
+  const topic = $('feedTopic').value, atTop = $('feed').scrollTop < 8;
+  if (!atTop) return;
+  $('feed').replaceChildren(...S.log.filter(e => !topic || e.category === topic).slice(-60).reverse().map(e => h('li', { class: 'l' + e.level }, h('time', {}, e.clock), h('span', {}, e.text[0].toUpperCase() + e.text.slice(1)))));
+}
+
+// --- map ------------------------------------------------------------------------------------------------------------------------------
+const canvas = $('map'), g = canvas.getContext('2d');
+const view = { x: 0, y: 0, k: 1 };
+const RAMP = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
+const ramp = v => RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.floor(v * RAMP.length)))];
+const FACILITIES = new Set(['police_station', 'police_headquarters', 'fire_station', 'hospital', 'operations_centre', 'government_building', 'intelligence_headquarters', 'marine_facility', 'airport_terminal', 'railway_station', 'prison', 'maintenance_depot']);
+const WIDTH = { street: 9, arterial: 15, highway: 24, bridge: 16, tunnel: 14, water: 5 };
+
+function bounds() {
+  const xs = [], ys = [];
+  for (const d of map.districts) xs.push(d.x, d.x + d.w), ys.push(d.y, d.y + d.h);
+  for (const e of map.edges) xs.push(e.x1, e.x2), ys.push(e.y1, e.y2);
+  return [Math.min(...xs) - 30, Math.min(...ys) - 30, Math.max(...xs) + 30, Math.max(...ys) + 30];
+}
+function fit() {
+  const [a, b, c, d] = bounds(), w = canvas.clientWidth, hh = canvas.clientHeight;
+  view.k = Math.min(w / (c - a), (hh - 60) / (d - b));
+  view.x = (a + c) / 2 - (w / view.k - (c - a)) / 2 + 8 / view.k; // keep free space on the left, where the legend is
+  view.y = (b + d) / 2 - 24 / view.k;
+}
+function centre(x, y, k) { view.x = x; view.y = y; view.k = Math.max(view.k, k || 1.6); }
+function goHeadquarters(id) {
+  const b = map.buildings.filter(b => b.agency === id).sort((p, q) => /headquarters/.test(q.kind) - /headquarters/.test(p.kind))[0];
+  if (b) { selected = { kind: 'building', id: b.id }; centre(b.x, b.y, 2.4); } else say('This agency has no building of its own in the city.');
+}
+const toScreen = (x, y) => [(x - view.x) * view.k + canvas.clientWidth / 2, (y - view.y) * view.k + canvas.clientHeight / 2];
+const toWorld = (x, y) => [(x - canvas.clientWidth / 2) / view.k + view.x, (y - canvas.clientHeight / 2) / view.k + view.y];
+
+// Positions are blended between the last two states so that movement looks continuous.
+let lastPos = new Map(), nextPos = new Map();
+function remember() {
+  lastPos = nextPos; nextPos = new Map();
+  for (const a of S.agents) nextPos.set(a[0] + ':' + a[3], [a[1], a[2]]);
+  for (const u of S.units) nextPos.set('u' + u.id, [u.x, u.y]);
+}
+function where(k, x, y) {
+  const p = lastPos.get(k), t = Math.min(1, (performance.now() - received) / interval);
+  return p && Math.hypot(p[0] - x, p[1] - y) < 600 ? [p[0] + (x - p[0]) * t, p[1] + (y - p[1]) * t] : [x, y];
+}
+
+let hits = [];
+function draw() {
+  requestAnimationFrame(draw);
+  if (!map || !S) return;
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, hh = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(hh * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(hh * dpr); }
+  if (selected && selected.follow) { const u = S.units.find(u => u.id === selected.id); if (u) [view.x, view.y] = where('u' + u.id, u.x, u.y); else { selected = null; say('That unit has gone off duty.'); } }
+  $('follow').hidden = !(selected && selected.follow);
+  const c = C, k = view.k, overlay = $('overlay').value, filter = +$('agencyFilter').value;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = c.ground; g.fillRect(0, 0, w, hh);
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (w / 2 - view.x * k), dpr * (hh / 2 - view.y * k));
+  hits = [];
+  for (const d of map.districts) {
+    g.fillStyle = c.block;
+    if (overlay === 'confidence') g.fillStyle = ramp(S.districts[d.id].confidence);
+    if (overlay === 'jurisdiction' && filter >= 0) { const l = map.jurisdiction[filter].districts[d.id]; g.fillStyle = l === 2 ? RAMP[3] : l === 1 ? RAMP[0] : c.block; }
+    g.fillRect(d.x, d.y, d.w, d.h);
+  }
+  g.lineCap = 'round';
+  for (const pass of [0, 1]) map.edges.forEach((e, i) => {
+    const r = S.roads[i], water = e.kind === 'water';
+    g.lineWidth = WIDTH[e.kind] + (pass ? 0 : 2);
+    if (!pass) g.strokeStyle = water ? 'transparent' : c.edge;
+    else if (water) g.strokeStyle = c.water;
+    else g.strokeStyle = overlay === 'load' ? ramp(r[0] / 150) : overlay === 'condition' ? ramp(1 - r[1] / 100) : c.road;
+    g.setLineDash(e.kind === 'tunnel' && pass ? [14, 8] : []);
+    g.beginPath(); g.moveTo(e.x1, e.y1); g.lineTo(e.x2, e.y2); g.stroke();
+  });
+  g.setLineDash([]);
+  const damaged = new Map(S.damaged_buildings);
+  for (const b of map.buildings) {
+    const own = FACILITIES.has(b.kind);
+    g.fillStyle = own ? c.facility : c.building;
+    if (b.agency >= 0 && (filter < 0 || filter === b.agency)) g.fillStyle = S.agencies[b.agency].colour;
+    g.fillRect(b.x - b.w / 2, b.y - b.d / 2, b.w, b.d);
+    if (damaged.has(b.id)) { g.strokeStyle = c.critical; g.lineWidth = 3 / k; g.strokeRect(b.x - b.w / 2, b.y - b.d / 2, b.w, b.d); }
+    if (selected && selected.kind === 'building' && selected.id === b.id) { g.strokeStyle = c.ink; g.lineWidth = 2.5 / k; g.strokeRect(b.x - b.w / 2 - 3, b.y - b.d / 2 - 3, b.w + 6, b.d + 6); }
+  }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  map.edges.forEach((e, i) => { if (S.roads[i][2]) { const [x, y] = toScreen((e.x1 + e.x2) / 2, (e.y1 + e.y2) / 2); g.lineWidth = 3; g.strokeStyle = c.critical; g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); g.stroke(); } });
+  g.font = `600 13px ${c.font}`; g.textAlign = 'left';
+  if (map.districts.length > 1) for (const d of map.districts) { const [x, y] = toScreen(d.x, d.y); label(d.name, x + 4, y - 7, c.ink); }
+
+  if (overlay === 'activity' || k > 1.5) for (const a of S.agents) {
+    if (a[0] === 1) continue;
+    const [x, y] = toScreen(...where(a[0] + ':' + a[3], a[1], a[2]));
+    if (x < -9 || y < -9 || x > w + 9 || y > hh + 9) continue;
+    g.fillStyle = a[0] === 0 ? c.soft : c.ink;
+    const s = a[0] === 0 ? (a[5] === 0 ? 1.7 : 2.6) : 3.6;
+    if (a[0] === 0) { g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); } else g.fillRect(x - s, y - s, 2 * s, 2 * s);
+    hits.push([x, y, 7, () => ({ title: ['Civilian', '', 'Bus', 'Delivery vehicle', 'Repair crew', 'Vessel'][a[0]] + (a[0] === 0 ? ['on foot', 'driving', 'on public transport'].map(s => ', ' + s)[a[5]] : '') }), null]);
+  }
+  for (const d of S.damages) {
+    const [x, y] = toScreen(d.x, d.y), sel = selected && selected.kind === 'damage' && selected.id === d.id;
+    g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 7, y); g.lineTo(x, y + 7); g.lineTo(x - 7, y); g.closePath();
+    g.fillStyle = c.warnFill; g.fill(); g.lineWidth = sel ? 3 : 1.5; g.strokeStyle = sel ? c.ink : c.surface; g.stroke();
+    hits.push([x, y, 11, () => ({ title: d.label, detail: words(map.stages[d.stage]) + (d.stage === 5 ? ', ' + pct(d.progress) : '') }), () => { selected = { kind: 'damage', id: d.id }; tab = 'recovery'; render(); }]);
+  }
+  for (const u of S.units) {
+    if (filter >= 0 && u.agency !== filter) continue;
+    const [x, y] = toScreen(...where('u' + u.id, u.x, u.y)), a = S.agencies[u.agency], sel = selected && selected.kind === 'unit' && selected.id === u.id;
+    if (u.status === 'station' && k < 1.2) continue;
+    const r = u.status === 'responding' ? 7 : 5.5;
+    g.beginPath(); g.roundRect(x - r, y - r, 2 * r, 2 * r, 2.5); g.fillStyle = a.colour; g.fill();
+    g.lineWidth = 2; g.strokeStyle = sel || u.status === 'responding' ? c.ink : c.surface; g.stroke();
+    if (sel || k > 2.6) { g.font = `600 12px ${c.font}`; label(u.callsign, x + r + 4, y + 4, c.ink); }
+    hits.push([x, y, 12, () => ({ title: u.callsign, detail: `${words(u.vehicle)}, ${words(u.status).toLowerCase()}. Click to follow.` }), () => { selected = { kind: 'unit', id: u.id, follow: true }; view.k = Math.max(view.k, 2.2); }]);
+  }
+  for (const i of S.incidents) {
+    if (filter >= 0 && i.lead !== filter) continue;
+    const [x, y] = toScreen(i.x, i.y), r = 9 + 7 * i.severity, sel = selected && selected.kind === 'incident' && selected.id === i.id;
+    g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y + r * 0.75); g.lineTo(x - r, y + r * 0.75); g.closePath();
+    g.fillStyle = i.lawful ? c.series : c.critical; g.fill(); g.lineWidth = sel ? 3.5 : 2; g.strokeStyle = sel ? c.ink : c.surface; g.stroke();
+    hits.push([x, y, 15, () => ({ title: i.type, detail: `${severity(i.severity)[1]}, ${words(i.status).toLowerCase()}, ${S.agencies[i.lead].short}` }), () => { selected = { kind: 'incident', id: i.id }; tab = 'incidents'; render(); }]);
+  }
+}
+function label(text, x, y, colour) { g.lineWidth = 3.5; g.strokeStyle = C.surface; g.lineJoin = 'round'; g.strokeText(text, x, y); g.fillStyle = colour; g.fillText(text, x, y); }
+
+let C;
+function colours() { C = { ground: css('--ground'), block: css('--block'), building: css('--building'), facility: css('--facility'), road: css('--road'), edge: css('--road-edge'), water: css('--water'), ink: css('--ink'), soft: css('--soft'), surface: css('--surface'), critical: css('--critical'), series: css('--series'), warnFill: '#f2a600', font: css('--font') }; }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', colours);
+
+function legend() {
+  const o = $('overlay').value, f = +$('agencyFilter').value, row = (style, t) => h('div', { class: 'row' }, h('i', { style }), t);
+  const scale = (title, a, b) => [h('b', {}, title), h('div', { class: 'ramp', style: `background:linear-gradient(90deg,${RAMP.join(',')})` }), h('div', { class: 'ends' }, h('span', {}, a), h('span', {}, b))];
+  $('legend').replaceChildren(...(o === 'load' ? scale('Traffic load', 'Free', 'Over capacity') : o === 'condition' ? scale('Road wear', 'Sound', 'Failed') : o === 'confidence' ? scale('Public confidence', '0%', '100%')
+    : o === 'jurisdiction' ? (f < 0 ? [h('span', {}, 'Choose an agency to see its mandate.')] : [h('b', {}, S.agencies[f].name), row(`background:${RAMP[3]}`, 'Primary mandate'), row(`background:${RAMP[0]}`, 'Supporting, or some roads only'), h('div', { class: 'muted' }, 'Covers ' + map.jurisdiction[f].incidents.map(k => (map.incident_types.find(t => t.key === k) || { label: k }).label.toLowerCase()).join(', ') + '.')])
+      : [row(`background:${C.critical};clip-path:polygon(50% 0,100% 100%,0 100%)`, 'Incident'), row(`background:${C.series};clip-path:polygon(50% 0,100% 100%,0 100%)`, 'Lawful assembly'), row(`background:${C.warnFill};clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)`, 'Damage under repair'), row(`border:2px solid ${C.ink}`, 'Agency unit; dark edge when responding')]));
+}
+$('overlay').onchange = legend; $('agencyFilter').onchange = legend; $('fit').onclick = () => { selected = null; fit(); };
+$('follow').onclick = () => { selected = null; };
+$('feedTopic').onchange = () => { $('feed').scrollTop = 0; feed(); };
+
+let drag = null;
+const nearest = e => { const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, d = 1e9; for (const q of hits) { const r = Math.hypot(q[0] - x, q[1] - y); if (r < q[2] && r <= d) best = q, d = r; } return [best, x, y]; };
+canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY, view.x, view.y, false]; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  if (drag) { const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; if (Math.hypot(dx, dy) > 4) { drag[4] = true; if (selected) selected.follow = false; } if (drag[4]) { view.x = drag[2] - dx / view.k; view.y = drag[3] - dy / view.k; } }
+  const [q, x, y] = nearest(e), [wx, wy] = toWorld(x, y);
+  let info = q && q[3]();
+  if (!info && map) { const b = map.buildings.find(b => Math.abs(b.x - wx) < b.w / 2 && Math.abs(b.y - wy) < b.d / 2); if (b) info = { title: b.name, detail: `${words(b.kind)}, ${b.floors} ${b.floors === 1 ? 'floor' : 'floors'}` }; }
+  $('tip').hidden = !info || (drag && drag[4]);
+  if (info) { $('tip').replaceChildren(info.title, info.detail ? h('small', {}, info.detail) : ''); $('tip').style.left = Math.min(x + 14, canvas.clientWidth - 230) + 'px'; $('tip').style.top = y + 14 + 'px'; }
+});
+canvas.addEventListener('pointerup', e => { if (drag && !drag[4]) { const [q] = nearest(e); if (q && q[4]) q[4](); } drag = null; });
+canvas.addEventListener('pointerleave', () => { $('tip').hidden = true; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); const b = canvas.getBoundingClientRect(), p = [e.clientX - b.left, e.clientY - b.top], [x, y] = toWorld(...p); view.k = Math.max(0.05, Math.min(9, view.k * Math.exp(-e.deltaY * 0.0014))); const [u, v] = toWorld(...p); view.x += x - u; view.y += y - v; }, { passive: false });
+canvas.addEventListener('keydown', e => { const s = 60 / view.k, m = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; if (m) { view.x += m[0]; view.y += m[1]; e.preventDefault(); } if (e.key === '+' || e.key === '=') view.k *= 1.25; if (e.key === '-') view.k /= 1.25; });
+addEventListener('keydown', e => { if (e.key === ' ' && !/INPUT|SELECT|BUTTON|TEXTAREA|SUMMARY/.test(e.target.tagName)) { e.preventDefault(); post('/api/speed', { speed: lastSpeed ? 0 : 60 }).then(() => poll(true)); } });
+
+// --- polling --------------------------------------------------------------------------------------------------------------------------
+let busy = false, lastSpeed = 0, frame = 0;
+// Redrawing a panel under the user's hand would drop a slider drag or a half-typed number.
+const editing = () => $('panel').matches(':active') || (document.activeElement && $('panel').contains(document.activeElement) && /number|text/.test(document.activeElement.type || ''));
+async function poll(force) {
+  if (busy) { if (!force) return; while (busy) await new Promise(r => setTimeout(r, 20)); }
+  busy = true;
+  try {
+    const r = await get('/api/state');
+    if (!r.state) throw 0;
+    interval = received ? Math.min(1500, Math.max(200, performance.now() - received)) : 500;
+    S = r.state; received = performance.now(); lastSpeed = r.speed; remember(); header(r.speed); feed();
+    if ((force || frame++ % 3 === 0) && !editing()) { const top = $('panel').scrollTop, focus = document.activeElement && $('panel').contains(document.activeElement) ? [...$('panel').querySelectorAll('button,input,summary')].indexOf(document.activeElement) : -1, details = !!$('panel').querySelector('details[open]'); render(); $('panel').scrollTop = top; if (details && $('panel').querySelector('details')) $('panel').querySelector('details').open = true; if (focus >= 0) [...$('panel').querySelectorAll('button,input,summary')][focus]?.focus({ preventScroll: true }); }
+  } catch { say('The simulation server does not answer. Is it still running?'); } finally { busy = false; }
+}
+async function start() {
+  map = await get('/api/map'); selected = null; agency = null; lastPos.clear(); nextPos.clear();
+  await poll(true);
+  const f = $('agencyFilter'); f.replaceChildren(h('option', { value: '-1' }, 'All'), ...S.agencies.map(a => h('option', { value: String(a.id) }, a.short)));
+  const topics = ['incident', 'agency', 'leadership', 'recovery', 'accountability', 'population', 'economy', 'director', 'system'];
+  $('feedTopic').replaceChildren(h('option', { value: '' }, 'All'), ...topics.map(t => h('option', { value: t }, words(t))));
+  document.title = map.name + ' command centre';
+  legend(); fit();
+}
+colours();
+start().then(() => { setInterval(poll, 400); draw(); });

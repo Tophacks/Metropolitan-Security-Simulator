@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>City observer</title>
+<link rel="stylesheet" href="observer.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="top"><strong id="city">Loading</strong> <span id="clock"></span><div role="group" aria-label="Simulation speed" id="speeds"></div></div>
+<div id="bottom">
+  <div role="group" aria-label="Camera" id="cameras"></div>
+  <button id="next" title="Key N">Next</button>
+  <label>Detail <select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+  <span id="target" aria-live="polite"></span>
+  <span id="stats"></span>
+</div>
+<p id="message">Loading the city</p>
+<script type="module" src="observer.js"></script>
+</body>
+</html>

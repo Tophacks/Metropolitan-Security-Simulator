@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Command centre server: keeps one `metrosim serve` process running and offers it to a browser on this computer.
+
+    python Tools/command_centre/server.py --scenario Simulation/Data/prototype_district.json --seed 7
+
+Only the Python standard library is needed. The server owns the clock, so the city keeps running when no browser is open.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+STATIC, EXPORTS, SAVES = HERE / "static", ROOT / "CityAssets" / "Exports", ROOT / "saves"
+#: simulated seconds per real second. The dashboard calls 60 "1x": one simulated hour per real minute.
+SPEEDS = (0, 1, 60, 300, 1200, 6000)
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml"}
+
+
+class City:
+    def __init__(self, binary, arguments):
+        self.process = subprocess.Popen([str(binary), "serve", *arguments], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        self.lock = threading.Lock()
+        self.speed = 0
+        self.load_factor = 0.0  # share of real time spent simulating
+        self.map = self.ask({"op": "map"}, raw=True)
+        if not self.map:
+            raise SystemExit("metrosim did not start; see the message above")
+        threading.Thread(target=self.clock, daemon=True).start()
+
+    def ask(self, request, raw=False):
+        with self.lock:
+            try:
+                self.process.stdin.write(json.dumps(request) + "\n")
+                self.process.stdin.flush()
+                reply = self.process.stdout.readline()
+            except OSError:
+                reply = ""
+        return reply if raw else json.loads(reply or '{"error": "the simulation has stopped"}')
+
+    def clock(self):
+        last, owed = time.monotonic(), 0.0
+        while self.process.poll() is None:
+            time.sleep(0.05)
+            now = time.monotonic()
+            owed += (now - last) * self.speed
+            last = now
+            if owed >= 1:
+                step = min(int(owed), 1800)
+                self.ask({"op": "advance", "seconds": step})
+                # When the machine cannot keep up, time slows down instead of piling up.
+                owed = min(owed - step, 1800)
+                self.load_factor = 0.9 * self.load_factor + 0.1 * (time.monotonic() - now) / 0.05
+
+
+class Handler(BaseHTTPRequestHandler):
+    city: City
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def send(self, body, kind="application/json", status=200):
+        data = body if isinstance(body, bytes) else (body if isinstance(body, str) else json.dumps(body)).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store" if kind == "application/json" else "no-cache")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def trusted(self):
+        """Refuse other sites and rebound names: this server is for the local user only."""
+        host = self.headers.get("Host", "").rsplit(":", 1)[0]
+        origin = self.headers.get("Origin")
+        return host in ("localhost", "127.0.0.1") and (origin is None or urlparse(origin).netloc == self.headers.get("Host"))
+
+    def do_GET(self):
+        if not self.trusted():
+            return self.send({"error": "forbidden"}, status=403)
+        url = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(url.query).items()}
+        city = self.city
+        if url.path == "/api/map":
+            return self.send(city.map)
+        if url.path == "/api/state":
+            state = city.ask({"op": "state"}, raw=True).strip()
+            return self.send('{"speed":%d,"load":%.2f,"assets":%s,"state":%s}' % (city.speed, city.load_factor, "true" if EXPORTS.is_dir() else "false", state or "null"), status=200 if state else 503)
+        if url.path == "/api/detail":
+            return self.send(city.ask({"op": "detail", "kind": q.get("kind", ""), "id": int(q["id"]) if re.fullmatch(r"\d{1,9}", q.get("id", "")) else -1}))
+        if url.path == "/api/registry":
+            return self.send((ROOT / "CityAssets" / "registry.json").read_bytes())
+        if url.path == "/api/saves":
+            return self.send(sorted(p.name.removesuffix(".save.json") for p in SAVES.glob("*.save.json")))
+        path = unquote(url.path)
+        base, rel = (EXPORTS, path[len("/assets/"):]) if path.startswith("/assets/") else (STATIC, "index.html" if path == "/" else path.lstrip("/"))
+        target = (base / rel).resolve()
+        if target.is_relative_to(base.resolve()) and target.is_file() and target.suffix in TYPES:
+            return self.send(target.read_bytes(), TYPES[target.suffix])
+        self.send({"error": "not found"}, status=404)
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if 0 <= length <= 65536 else b""
+        if not self.trusted() or self.headers.get("Content-Type") != "application/json":
+            return self.send({"error": "forbidden"}, status=403)
+        try:
+            q = json.loads(body)
+            assert isinstance(q, dict)
+        except (ValueError, AssertionError):
+            return self.send({"error": "expected a JSON object"}, status=400)
+        reply = self.act(urlparse(self.path).path, q)
+        self.send(reply, status=400 if "error" in reply else 200)
+
+    def act(self, path, q):
+        city = self.city
+        if path == "/api/speed":
+            if q.get("speed") not in SPEEDS:
+                return {"error": f"speed must be one of {SPEEDS}"}
+            city.speed = q["speed"]
+            return {"ok": True}
+        if path == "/api/skip":
+            hours = q.get("hours")
+            if not isinstance(hours, (int, float)) or not 0 < hours <= 24 * 31:
+                return {"error": "can skip between 0 and 744 hours"}
+            return city.ask({"op": "advance", "seconds": int(hours * 3600)})
+        if path == "/api/command":
+            return city.ask({"op": "command", **{k: q[k] for k in ("type", "a", "b", "c", "x") if k in q}})
+        if path in ("/api/save", "/api/load"):
+            name = q.get("name")
+            if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,39}", name):
+                return {"error": "use up to 40 letters, digits, spaces, hyphens or underscores"}
+            file = SAVES / f"{name}.save.json"
+            if path == "/api/save":
+                SAVES.mkdir(exist_ok=True)
+                partial = file.with_suffix(".partial")
+                partial.write_text(city.ask({"op": "save"}, raw=True), encoding="utf-8")
+                partial.replace(file)
+                return {"ok": True}
+            if not file.is_file():
+                return {"error": "no such save"}
+            reply = city.ask({"op": "load", "text": file.read_text(encoding="utf-8")})
+            if "error" not in reply:
+                city.map, city.speed = city.ask({"op": "map"}, raw=True), 0
+            return reply
+        return {"error": "unknown action"}
+
+
+def find_binary():
+    names = [ROOT / d / (n + e) for d in ("build", "build/Release", "build/Debug") for n in ("metrosim",) for e in ("", ".exe")]
+    return next((p for p in names if p.is_file()), None)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", type=int, default=8710)
+    ap.add_argument("--binary", type=Path, default=find_binary())
+    ap.add_argument("--scenario", default=str(ROOT / "Simulation/Data/prototype_district.json"))
+    ap.add_argument("--seed", default="7")
+    ap.add_argument("--civilians")
+    a = ap.parse_args()
+    if not a.binary:
+        sys.exit("metrosim is not built yet: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build")
+    arguments = ["--scenario", a.scenario, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else [])
+    Handler.city = City(a.binary, arguments)
+    server = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    server.daemon_threads = True
+    print(f"Command centre: http://localhost:{server.server_port}/   3D observer: http://localhost:{server.server_port}/observer.html", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        Handler.city.process.kill()
+
+
+if __name__ == "__main__":
+    main()
