@@ -12,7 +12,7 @@ This is an early prototype.
 
 | Part | State |
 |---|---|
-| Simulation core (C++20, no dependencies) | Works. Tested with GCC and Clang, and with address and undefined-behaviour sanitizers |
+| Simulation core (C++20, no dependencies) | Works. Tested with GCC and Clang on Linux and Visual Studio on Windows, and with address and undefined-behaviour sanitizers |
 | Establishment: recruitment, divisions, equipment, procurement, oversight | Works. See [how it behaves and what was measured](Documentation/ESTABLISHMENT.md) |
 | Command centre (browser) | Works. Policy, leadership searches, officers, budgets, agency files, map, incidents, repairs, history, saves |
 | 3D observer (browser, WebGL) | Works. Eleven cameras, animated people in their issued equipment, vehicles, broken windows and walls, debris, fire, smoke and worksites |
@@ -54,7 +54,7 @@ To walk around yourself, choose "On foot" in the observer. The training yard nee
 - **Residents** with homes, jobs and opinions. Confidence depends on what they see happen.
 - **Events** that lead to other events. Lawful demonstrations are a right in this simulation and are never treated as violence.
 - **Damage that stays** until someone inspects it, pays for it and rebuilds it, in eight stages, with contractors, materials and closed roads. Windows, walls, road sections, vehicle sides and street furniture break and are repaired one by one. See [Destruction](Documentation/DESTRUCTION.md).
-- **Exact replay.** The same scenario, seed and orders give the same city, down to the last bit. Tested between GCC and Clang on Linux; other systems have different maths libraries and are not tested yet.
+- **Exact replay.** The same scenario, seed and orders give the same city, down to the last bit. Every change is tested for this with GCC and Clang on Linux and with Visual Studio on Windows. macOS has another maths library and is not tested yet.
 
 ## Find your way
 
