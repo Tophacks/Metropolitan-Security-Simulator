@@ -12,7 +12,7 @@ import pytest
 from CityAssets.core.mesh import Mesh
 from CityAssets.core.texture import TILES, strands, tile
 from CityAssets.people import evaluate, insignia
-from CityAssets.people.anatomy import body
+from CityAssets.people.anatomy import body, pack
 from CityAssets.people.hair import STYLES, hair_parts
 from CityAssets.people.head import GENES, Head, genes
 from CityAssets.people.skin import hairline
@@ -75,6 +75,12 @@ def test_same_specification_gives_the_same_mesh_in_a_new_process():
     code = "from CityAssets.registry import *; print(generate(specifications()['civilian_b'], 1).digest())"
     seen = {subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True, env={"PYTHONHASHSEED": s, "PATH": ""}).stdout for s in ("1", "2")}
     assert seen == {generate(SPECS["civilian_b"], 1).digest() + "\n"}
+
+
+def test_noise_in_the_last_digit_does_not_change_the_weights():
+    """Processors round differently, and a digest has to be the same on all of them."""
+    tie = lambda e: pack({"hand_l": np.array([0.5 + e]), "lowerarm_l": np.array([0.5 - e])}, 1)
+    assert [n for n, _ in tie(1e-15)[0]] == [n for n, _ in tie(-1e-15)[0]] == ["hand_l", "lowerarm_l"]
 
 
 def test_every_agency_has_four_distinct_uniforms():

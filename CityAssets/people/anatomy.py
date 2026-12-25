@@ -204,7 +204,8 @@ def pack(table, n):
     """Keep the four strongest influences per point and normalise them."""
     names = list(table)
     w = np.stack([np.broadcast_to(table[b], n) for b in names], 1)
-    order = np.argsort(-w, axis=1, kind="stable")[:, :4]
+    # Equal shares keep the order of the table; without rounding, the last digit would decide, and that depends on the processor.
+    order = np.argsort(-np.round(w, 9), axis=1, kind="stable")[:, :4]
     top = np.take_along_axis(w, order, 1)
     top = np.where(top < 0.004, 0, top)
     top = top / top.sum(1, keepdims=True)
