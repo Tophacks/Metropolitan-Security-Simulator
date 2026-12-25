@@ -19,3 +19,5 @@ One paragraph each. Add a number and never rewrite an old record; add a new one 
 **8. No code from the reference projects.** Their licences did not allow it at the time; see `THIRD_PARTY_NOTICES.md`.
 
 **9. NVIDIA features stay outside the core and off by default.** The game must work on any graphics card.
+
+**13. The Director appoints heads of agencies; chiefs appoint everybody below them.** The game is about choosing leaders and living with what they decide, so the core refuses an order for any lower post. This replaces the rule on the `police-operations` branch that the Director fills all posts. Cost: a Director who dislikes a commander can only replace the chief or change policy.
