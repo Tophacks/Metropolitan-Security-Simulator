@@ -143,16 +143,18 @@ Id Simulation::createIncident(Id type, Id district, double severity, Id parent, 
 void Simulation::incidentDamage(Incident& inc) {
     Rng& r = rng(Stream::Events);
     const IncidentTypeDef& t = def(inc);
-    double sev = inc.severity * r.range(0.4, 1.0);
+    const double sev = inc.severity * r.range(0.4, 1.0);
+    const auto cause = static_cast<DamageCause>(indexOfName(kDamageCauseNames, t.damageCause));
     if (t.damageTarget == "building" && inc.building != kNone) {
-        addDamage(TargetKind::Building, inc.building, sev, inc.id);
+        addDamage(TargetKind::Building, inc.building, sev, inc.id, cause);
     } else if (inc.edge != kNone) {
         if (t.hazard.traffic > 0) { // a collision breaks street furniture rather than the road itself
             const double speed = at(w.edges, inc.edge).speed * r.range(0.3, 1.1);
-            addDamage(TargetKind::Prop, inc.edge, physics::severity(physics::kStreetProp, speed) * r.range(0.4, 1.0), inc.id);
-            if (inc.severity > 0.75) addDamage(TargetKind::Road, inc.edge, sev * 0.4, inc.id);
+            const physics::MaterialDef& furniture = w.scenario.damageModel.materials.of[idx(physics::Material::Furniture)];
+            addDamage(TargetKind::Prop, inc.edge, physics::severity(furniture.toughness, speed) * r.range(0.4, 1.0), inc.id);
+            if (inc.severity > 0.75) addDamage(TargetKind::Road, inc.edge, sev * 0.4, inc.id, cause);
         } else {
-            addDamage(TargetKind::Road, inc.edge, sev, inc.id);
+            addDamage(TargetKind::Road, inc.edge, sev, inc.id, cause);
         }
     }
 }

@@ -27,6 +27,44 @@ std::vector<AgentView> visibleAgents(const Simulation& sim, double observerX, do
 /// Physical props a worksite should show at its present stage, as asset name and count.
 std::vector<std::pair<std::string, int>> worksiteProps(const Damage& d);
 
+constexpr double kStorey = 3.6; ///< metres; viewers scale ordinary buildings to this
+
+/// One damaged component. For a building it is a panel of the outer wall, for a road a stretch of one side, for a vehicle a side.
+struct CellView {
+    int cell = 0;
+    physics::Panel panel;         ///< buildings only
+    double x = 0, y = 0, z = 0;   ///< centre, z above the ground
+    double width = 0, height = 0; ///< along and across the component
+    double heading = 0;           ///< a wall faces this way; a road runs this way
+    double skin = 0, body = 0;    ///< share lost, as when the damage was done
+    double repaired = 0;          ///< 1 once the crew has finished this component; it still awaits inspection
+};
+struct FireView {
+    double fire = 0, smoke = 0; ///< 0..1
+};
+struct SiteView {
+    Id damage = kNone;
+    double x = 0, y = 0;
+    double debris = 1; ///< share not yet cleared
+    FireView effects;
+    std::vector<CellView> cells;
+    std::vector<physics::Piece> pieces;
+    std::vector<std::pair<std::string, int>> props;
+};
+struct SiteBudget {
+    double radius = 700; ///< metres from the observer
+    int maxSites = 40, maxPieces = 600;
+};
+/// Everything here is worked out from the open damage records, so a site looks the same whenever an observer comes back to it,
+/// and after a save is loaded.
+SiteView siteView(const Simulation& sim, Id damage);
+/// The nearest sites within the budget. This is what a viewer streams in; the damage itself is always simulated everywhere.
+std::vector<SiteView> visibleSites(const Simulation& sim, double x, double y, const SiteBudget& budget);
+std::string sitesJson(const Simulation& sim, double x, double y, const SiteBudget& budget);
+double hitRepaired(const Simulation& sim, const Damage& d, size_t hit);
+double debrisLeft(const Simulation& sim, const Damage& d);
+FireView fireAt(const Simulation& sim, const Damage& d);
+
 std::string mapJson(const Simulation& sim);   ///< static layout
 std::string stateJson(const Simulation& sim); ///< everything the command centre shows; safe to poll
 std::string detailJson(const Simulation& sim, const std::string& kind, Id id);

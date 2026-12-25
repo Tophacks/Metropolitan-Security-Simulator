@@ -138,6 +138,14 @@ constexpr const char* kMoverKindNames[] = {"civilian", "unit", "bus", "delivery"
 enum class TargetKind : int { Road, Building, Vehicle, Prop, Count };
 constexpr const char* kTargetKindNames[] = {"road", "building", "vehicle", "prop"};
 
+/// Why something was damaged. It decides where the damage begins and what the viewer shows, never what a repair may skip.
+enum class DamageCause : int { Impact, Fire, Weather, Failure, Count };
+constexpr const char* kDamageCauseNames[] = {"impact", "fire", "weather", "failure"};
+
+/// Why a repair is standing still.
+enum class StallReason : int { None, Funds, Materials, Crews, Count };
+constexpr const char* kStallReasonNames[] = {"", "funds", "materials", "crews"};
+
 /// The eight stages of infrastructure recovery, in order.
 enum class RecoveryStage : int {
     Occurred,

@@ -100,7 +100,8 @@ struct Edge {
     double condition = 1; ///< 1 is new
     double load = 0;      ///< vehicles on the edge now
     double dayVolume = 0, volumeTrend = 0;
-    int closures = 0; ///< count of independent reasons for closure; open when 0
+    int closures = 0;   ///< count of independent reasons for closure; open when 0
+    double blocked = 0; ///< share of the capacity lost to damage that leaves the road open
     std::string name;
 };
 inline void io(auto& a, Edge& v) {
@@ -116,6 +117,7 @@ inline void io(auto& a, Edge& v) {
     a("vol", v.dayVolume);
     a("trend", v.volumeTrend);
     a("closed", v.closures);
+    a("blocked", v.blocked);
     a("name", v.name);
 }
 
@@ -125,7 +127,8 @@ struct Building {
     std::string name;
     double x = 0, y = 0, width = 20, depth = 20;
     int floors = 2;
-    double condition = 1;
+    double condition = 1; ///< `sound` less every open damage; Recovery keeps it up to date
+    double sound = 1;     ///< condition that the building would have without its open damage
     double value = 1e6;
     int occupants = 0; ///< people inside now (homes and workplaces)
     std::vector<std::string> history;
@@ -143,6 +146,7 @@ inline void io(auto& a, Building& v) {
     a("dp", v.depth);
     a("fl", v.floors);
     a("cond", v.condition);
+    a("sound", v.sound);
     a("val", v.value);
     a("occ", v.occupants);
     a("hist", v.history);
@@ -526,6 +530,19 @@ inline void io(auto& a, Investigation& v) {
     a("subst", v.substantiated);
 }
 
+/// Loss of one component of the target. Physics/Fracture.h says which part of the target a cell is.
+struct Hit {
+    int cell = 0;
+    double skin = 0, body = 0; ///< windows, and the wall, surface or panel behind them; 0..1
+};
+inline void io(auto& a, Hit& v) {
+    a("c", v.cell);
+    a("s", v.skin);
+    a("b", v.body);
+}
+
+/// One repair job. An open record is what is broken: nothing else stores it, so closing the record is the only way to mend
+/// anything.
 struct Damage {
     Id id = kNone, incident = kNone, target = kNone, contractor = kNone;
     TargetKind kind = TargetKind::Road;
@@ -536,6 +553,14 @@ struct Damage {
     bool closesRoad = false, replacement = false;
     std::string label;
     std::array<SimTime, kRecoveryStageCount> reached{};
+    DamageCause cause = DamageCause::Impact;
+    int cell = 0;          ///< component where it began
+    std::vector<Hit> hits; ///< ascending by cell; emptied when the repair passes inspection
+    Id cordon = kNone;     ///< street closed in front of a building until the debris is cleared
+    StallReason stall = StallReason::None;
+    int idleDays = 0;   ///< in a row, on site
+    int setbacks = 0;   ///< times that new damage undid finished work
+    int standDowns = 0; ///< times that the contractor left before the work was done
 };
 inline void io(auto& a, Damage& v) {
     a("id", v.id);
@@ -559,6 +584,14 @@ inline void io(auto& a, Damage& v) {
     a("repl", v.replacement);
     a("label", v.label);
     a("at", v.reached);
+    a("cause", v.cause);
+    a("cell", v.cell);
+    a("hits", v.hits);
+    a("cordon", v.cordon);
+    a("stall", v.stall);
+    a("idle", v.idleDays);
+    a("setbacks", v.setbacks);
+    a("left", v.standDowns);
 }
 
 struct Contractor {
@@ -655,12 +688,13 @@ enum class CommandType : int {
     ReportPhysicalDamage,
     AdviseOfficial,
     TriggerIncident,
+    ReportImpact,
     Count
 };
 constexpr const char* kCommandNames[] = {
     "appoint_leader",    "dismiss_leader",         "set_policy",      "set_priority",         "set_budget_share",
     "authorise_reform",  "set_cooperation",        "decide_request",  "review_investigation", "set_recovery_budget",
-    "prioritise_damage", "report_physical_damage", "advise_official", "trigger_incident"};
+    "prioritise_damage", "report_physical_damage", "advise_official", "trigger_incident",     "report_impact"};
 
 /// Every outside influence on the simulation is a command. Scenario + seed + command list reproduces a run exactly.
 struct Command {
@@ -678,7 +712,7 @@ inline void io(auto& a, Command& v) {
     a("x", v.x);
 }
 
-constexpr int kSaveVersion = 1;
+constexpr int kSaveVersion = 2; ///< 2 added localised damage
 
 struct World {
     int saveVersion = kSaveVersion;

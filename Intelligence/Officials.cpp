@@ -335,7 +335,7 @@ void Simulation::commanderDecision(Agency& ag) {
     case Option::FleetOverhaul:
         for (Id v : ag.vehicles) {
             Vehicle& c = at(w.vehicles, v);
-            if (c.status == VehicleStatus::WrittenOff || c.condition > 0.85) continue;
+            if (c.status >= VehicleStatus::AwaitingRepair || c.condition > 0.85) continue;
             c.condition = std::min(1.0, c.condition + 0.12);
             ag.balance -= 2600;
             ag.spentFleet += 2600;

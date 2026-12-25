@@ -2,6 +2,7 @@
 // The simulation: advances World by processing events in (time, sequence) order. Each group of methods is implemented in the
 // folder of its subsystem. Nothing here depends on rendering, wall-clock time or Unreal Engine.
 #pragma once
+#include "Physics/Fracture.h"
 #include "World/World.h"
 
 namespace metro {
@@ -62,7 +63,16 @@ class Simulation {
     Id createIncident(Id type, Id district, double severity, Id parent = kNone, Id edge = kNone, Id building = kNone);
 
     // --- Recovery/ ----------------------------------------------------------------------------------------------------------
-    Id addDamage(TargetKind kind, Id target, double severity, Id incident);
+    /// Records damage of a given severity. `cell` is the component where it began; without one the simulation picks a likely
+    /// place. Returns the record that now holds it, which may be an earlier one that nobody has surveyed yet, or kNone.
+    Id addDamage(TargetKind kind, Id target, double severity, Id incident, DamageCause cause = DamageCause::Impact,
+                 int cell = kNone);
+    /// The same for a blow measured by a physics engine: the target's material decides what the impulse breaks.
+    Id addImpact(TargetKind kind, Id target, double impulse, int cell);
+    int cellsOf(TargetKind kind, Id target) const; ///< number of components, or 0 when the target cannot be damaged
+    physics::Facade facade(const Building& b) const { return physics::facadeOf(b.width, b.depth, b.floors); }
+    physics::Material materialOf(TargetKind kind, Id target) const;
+    Id streetInFront(const Building& b) const;
 
     /// Optional richer model for senior officials. Its influence is bounded; see Intelligence/Cognition.h.
     const CognitionProvider* cognition = nullptr;
@@ -148,10 +158,20 @@ class Simulation {
     const IncidentTypeDef& def(const Incident& inc) const { return at(w.scenario.incidentTypes, inc.type); }
 
     // Recovery and economy
-    void recoveryStep(Id damage);
+    Id strike(TargetKind kind, Id target, double severity, double impulse, Id incident, DamageCause cause, int cell);
+    int likelyCell(TargetKind kind, Id target, DamageCause cause, Rng r) const;
+    void shatter(Damage& d, double impulse) const;
+    void estimate(Damage& d);
+    void undoWork(const Damage& fresh);
+    double openShare(TargetKind kind, Id target, Id except = kNone) const;
+    void refreshTarget(TargetKind kind, Id target);
+    void recoveryStep(Id damage, int visit);
     void recoveryDay();
-    void applyDamageEffect(Damage& d);
+    void leaveSite(Damage& d);
+    void applyDamageEffect(Damage& d, double severity);
+    void liftCordon(Damage& d);
     void restore(Damage& d);
+    void migrate(int from);
     void confidenceDay();
     void economyDay();
     void economyMonth();

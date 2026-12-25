@@ -73,6 +73,7 @@
       "casualty_chance": 0.18,
       "damage_chance": 0.8,
       "damage_target": "building",
+      "damage_cause": "fire",
       "escalation_per_hour": 0.6,
       "blocks_road": true,
       "confidence_cost": 0.008,
@@ -330,6 +331,7 @@
       "casualty_chance": 0.12,
       "damage_chance": 0.9,
       "damage_target": "building",
+      "damage_cause": "weather",
       "escalation_per_hour": 0.15,
       "confidence_cost": 0.006,
       "needs": [
@@ -360,6 +362,7 @@
       "detect_minutes": 12,
       "damage_chance": 1.0,
       "damage_target": "road",
+      "damage_cause": "failure",
       "blocks_road": true,
       "escalation_per_hour": 0.05,
       "confidence_cost": 0.008,

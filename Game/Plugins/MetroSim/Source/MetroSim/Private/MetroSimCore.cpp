@@ -3,6 +3,7 @@
 // Tests/simulation/test_unreal_sources.py checks that this list is complete. No Unreal header may come before these.
 
 #include "Intelligence/Officials.cpp"
+#include "Physics/Fracture.cpp"
 #include "Simulation/Core/Json.cpp"
 #include "Simulation/Economy/Economy.cpp"
 #include "Simulation/Events/Accountability.cpp"

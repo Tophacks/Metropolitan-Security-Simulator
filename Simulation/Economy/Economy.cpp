@@ -48,11 +48,16 @@ void Simulation::economyMonth() {
             --c.crews;
     }
 
-    // Planned resurfacing of the worst roads, as far as the money and the priority allow.
+    // Planned resurfacing of the worst roads, as far as the money and the priority allow. It treats wear. A road with an open
+    // damage record waits for its own repair, which this must not replace.
+    std::vector<bool> broken(w.edges.size());
+    for (const auto& d : w.damages)
+        if (d.kind == TargetKind::Road && d.stage != RecoveryStage::Reopened) broken[static_cast<size_t>(d.target)] = true;
     int planned = static_cast<int>(1 + 10 * w.priorities[idx(Priority::InfrastructureResilience)]);
     std::vector<std::pair<double, Id>> worst;
     for (Id i = 0; i < sizeOf(w.edges); ++i)
-        if (at(w.edges, i).kind != RoadKind::Water && at(w.edges, i).closures == 0 && at(w.edges, i).condition < 0.75)
+        if (at(w.edges, i).kind != RoadKind::Water && at(w.edges, i).closures == 0 && !broken[static_cast<size_t>(i)] &&
+            at(w.edges, i).condition < 0.75)
             worst.push_back({at(w.edges, i).condition, i});
     std::sort(worst.begin(), worst.end());
     for (const auto& [condition, i] : worst) {
