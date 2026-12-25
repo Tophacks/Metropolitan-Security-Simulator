@@ -473,6 +473,14 @@ std::string mapJson(const Simulation& sim) {
             o.num("x2", b.x, 0);
             o.num("y2", b.y, 0);
         });
+        list(j.key("traffic_signals"), w.nodes, [&](const Node& n) {
+            const Id id = static_cast<Id>(&n - w.nodes.data());
+            if (!signalised(w, id)) return;
+            Obj o(out);
+            o.integer("node", id);
+            o.num("x", n.x, 1);
+            o.num("y", n.y, 1);
+        });
         list(j.key("buildings"), w.buildings, [&](const Building& b) {
             Obj o(out);
             o.integer("id", b.id);
@@ -576,6 +584,14 @@ std::string stateJson(const Simulation& sim) {
         j.num("recovery_spent", w.recoverySpent, 0);
         j.num("materials", w.materials, 0);
         j.integer("reroutes", w.reroutes);
+        list(j.key("traffic_signals"), w.nodes, [&](const Node& n) {
+            const Id id = static_cast<Id>(&n - w.nodes.data());
+            if (!signalised(w, id)) return;
+            Obj o(out);
+            o.integer("node", id);
+            const int green = nextSignalGreen(id, 0, w.now) == w.now ? 0 : nextSignalGreen(id, 1, w.now) == w.now ? 1 : -1;
+            o.integer("green_axis", green);
+        });
         j.flag("individual_officers", sim.minds());
         list(j.key("followed"), w.people, [&](const Person& p) {
             if (sim.minds() && sim.officer(p.id).focus) officerSummary(sim, p, out);

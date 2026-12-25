@@ -4,6 +4,7 @@
 #include "Institutions/Fleet.h"
 #include "World/Identity.h"
 #include "World/Simulation.h"
+#include "World/Street.h"
 #include "World/View.h"
 
 #include <cmath>
@@ -366,6 +367,89 @@ void observers() {
     CHECK(alone.stateHash() == watched.stateHash()); // watching changes nothing
 }
 
+/// Junction releases are deterministic, FIFO on a directed lane and green for that approach.
+void traffic() {
+    World tiny;
+    tiny.nodes = {{0, 0, 0, {0, 1, 2}}, {-100, 0, 0, {0}}, {0, -100, 0, {1}}, {100, 0, 0, {2}}};
+    Edge road;
+    road.from = 1;
+    road.to = 0;
+    road.kind = RoadKind::Arterial;
+    tiny.edges.push_back(road);
+    road.from = 2;
+    tiny.edges.push_back(road);
+    road.from = 3;
+    tiny.edges.push_back(road);
+    CHECK(signalised(tiny, 0) && !signalised(tiny, 1));
+    CHECK(nextSignalGreen(0, 0, 16) == 16 && nextSignalGreen(0, 0, 17) == 40);
+    CHECK(nextSignalGreen(0, 1, 17) == 20 && nextSignalGreen(0, 1, 37) == 60);
+    const SimTime first = reserveTrafficRelease(tiny, 0, 1, 17); // red
+    const SimTime second = reserveTrafficRelease(tiny, 0, 1, 18);
+    const SimTime opposite = reserveTrafficRelease(tiny, 2, 3, 18);
+    const SimTime perpendicular = reserveTrafficRelease(tiny, 1, 2, 18);
+    CHECK(first == 40 && second == 43 && opposite == 46 && perpendicular == 20);
+    CHECK(reserveTrafficRelease(tiny, 0, 0, 19) == 19); // other direction: independent lane
+    tiny.edges[1].kind = RoadKind::Water;
+    CHECK(reserveTrafficRelease(tiny, 1, 2, 19) == 19);
+
+    Simulation s, copy;
+    CHECK(s.create(quiet(), 21).empty());
+    int delayed = 0, seen = 0;
+    bool saved = false;
+    s.advanceTo(5 * kHour);
+    while (s.w.now < 11 * kHour) {
+        s.advance(5);
+        std::map<std::pair<Id, Id>, std::set<SimTime>> slots;
+        for (const auto& m : s.w.movers) {
+            if (!m.active || m.stage != Stage::Network || m.step >= sizeOf(m.path)) continue;
+            const Id edge = at(m.path, m.step);
+            const Edge& e = at(s.w.edges, edge);
+            if (m.mode != TravelMode::Drive || e.kind == RoadKind::Water) {
+                CHECK(m.trafficDelay == 0);
+                continue;
+            }
+            ++seen;
+            delayed += m.trafficDelay > 0;
+            const Id to = e.from == m.node ? e.to : e.from;
+            if ((e.kind == RoadKind::Street || e.kind == RoadKind::Arterial) && signalised(s.w, to)) {
+                const int axis = signalAxis(at(s.w.nodes, m.node), at(s.w.nodes, to));
+                CHECK(nextSignalGreen(to, axis, m.leaves) == m.leaves);
+            }
+            auto& lane = slots[{edge, m.node}];
+            const auto next = lane.lower_bound(m.leaves);
+            CHECK(next == lane.end() || *next - m.leaves >= kTrafficHeadway);
+            CHECK(next == lane.begin() || m.leaves - *std::prev(next) >= kTrafficHeadway);
+            lane.insert(m.leaves);
+        }
+        if (!saved && delayed > 0) {
+            CHECK(copy.load(s.save()).empty() && copy.stateHash() == s.stateHash());
+            saved = true;
+        }
+    }
+    CHECK(seen > 100 && delayed > 50 && saved);
+    const uint64_t beforeView = s.stateHash();
+    Json layout, state;
+    std::string error;
+    CHECK(parseJson(mapJson(s), layout, error) && parseJson(stateJson(s), state, error));
+    const Json* locations = layout.find("traffic_signals");
+    const Json* phases = state.find("traffic_signals");
+    CHECK(locations && phases && !locations->items.empty() && locations->items.size() == phases->items.size());
+    if (locations && phases && locations->items.size() == phases->items.size())
+        for (size_t i = 0; i < locations->items.size(); ++i) {
+            const Id node = static_cast<Id>(locations->items[i].find("node")->asInt());
+            const auto& phase = phases->items[i];
+            const int green = nextSignalGreen(node, 0, s.w.now) == s.w.now ? 0 : nextSignalGreen(node, 1, s.w.now) == s.w.now ? 1 : -1;
+            CHECK(phase.find("node")->asInt() == node && phase.find("green_axis")->asInt() == green);
+        }
+    CHECK(s.stateHash() == beforeView);
+    if (saved) {
+        copy.advanceTo(s.w.now);
+        CHECK(copy.stateHash() == s.stateHash());
+    }
+    std::printf("  %d delayed observations of %d network driver observations\n", delayed, seen);
+    consistent(s);
+}
+
 /// Months of ordinary life leave nothing lost, doubled or stuck.
 void endurance() {
     Simulation s;
@@ -389,7 +473,7 @@ int main(int argc, char** argv) {
     dataFolder = argv[1];
     const std::map<std::string, void (*)()> groups{
         {"commute", commute},     {"continuity", continuity}, {"shift", shift},         {"persistence", persistence},
-        {"breakdown", breakdown}, {"observers", observers},   {"migration", migration}, {"endurance", endurance}};
+        {"breakdown", breakdown}, {"observers", observers},   {"migration", migration}, {"endurance", endurance}, {"traffic", traffic}};
     const auto g = groups.find(argv[2]);
     if (g == groups.end()) return 2;
     g->second();

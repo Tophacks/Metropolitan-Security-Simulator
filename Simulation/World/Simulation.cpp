@@ -84,7 +84,7 @@ std::string Simulation::load(const std::string& text) {
         return "save version " + std::to_string(version->integer) + " is not supported by this build (expects " +
                std::to_string(kOldestSaveVersion) + " to " + std::to_string(kSaveVersion) + ")";
     const int from = static_cast<int>(version->integer);
-    if (from < kSaveVersion) widenOldSave(root);
+    if (from < 4) widenOldSave(root);
     World loaded;
     JsonReader reader(root);
     reader.read(root, loaded);
@@ -158,7 +158,14 @@ void Simulation::migrate(const Json& root) {
         w.logSeq = seq;
     }
     if (from < 4) settle();
-    w.migratedFrom = from;
+    for (const auto& m : w.movers) {
+        if (!m.active || m.mode != TravelMode::Drive || m.stage != Stage::Network || m.step >= sizeOf(m.path)) continue;
+        Edge& e = at(w.edges, at(m.path, m.step));
+        if (e.kind == RoadKind::Water) continue;
+        SimTime& next = e.trafficNext[e.from == m.node ? 0 : 1];
+        next = std::max(next, m.leaves + kTrafficHeadway);
+    }
+    if (!w.migratedFrom) w.migratedFrom = from;
     w.saveVersion = kSaveVersion;
 }
 

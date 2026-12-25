@@ -319,6 +319,7 @@ void Simulation::carry(Mover& m, Id edge) {
 void Simulation::proceed(Id mover) {
     Mover& m = at(w.movers, mover);
     m.stage = Stage::Network;
+    m.trafficDelay = 0;
     const bool emergency = m.kind == MoverKind::Unit && m.speedFactor > 1;
     if (!m.path.empty() && at(w.edges, at(m.path, m.step)).closures > 0) {
         const std::vector<Id> path =
@@ -351,7 +352,9 @@ void Simulation::enterEdge(Id mover) {
     carry(m, at(m.path, m.step));
     if (m.mode == TravelMode::Drive) e.dayVolume += 1;
     m.entered = w.now;
-    m.leaves = w.now + std::max<SimTime>(1, static_cast<SimTime>(seconds + 0.5));
+    const SimTime freeRelease = w.now + std::max<SimTime>(1, static_cast<SimTime>(seconds + 0.5));
+    m.leaves = m.mode == TravelMode::Drive ? reserveTrafficRelease(w, at(m.path, m.step), m.node, freeRelease) : freeRelease;
+    m.trafficDelay = m.leaves - freeRelease;
     schedule(m.leaves, EventType::MoverStep, mover, m.generation);
 }
 
@@ -359,6 +362,7 @@ void Simulation::enterEdge(Id mover) {
 void Simulation::approach(Id mover) {
     Mover& m = at(w.movers, mover);
     m.stage = Stage::Arrive;
+    m.trafficDelay = 0;
     if (m.vehicle != kNone) {
         const Vehicle& v = at(w.vehicles, m.vehicle);
         if (m.to.kind == PlaceKind::Space && at(taken_, m.to.id) != kNone) { // somebody was quicker

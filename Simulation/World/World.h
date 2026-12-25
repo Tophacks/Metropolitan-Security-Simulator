@@ -83,12 +83,14 @@ struct Node {
     double x = 0, y = 0;
     Id district = kNone;
     std::vector<Id> edges;
+    std::array<SimTime, 2> signalNext{}; ///< next reserved release slot by approach axis
 };
 inline void io(auto& a, Node& v) {
     a("x", v.x);
     a("y", v.y);
     a("d", v.district);
     a("e", v.edges);
+    a("signal_next", v.signalNext);
 }
 
 struct Edge {
@@ -101,6 +103,7 @@ struct Edge {
     int closures = 0;   ///< count of independent reasons for closure; open when 0
     double blocked = 0; ///< share of the capacity lost to damage that leaves the road open
     std::string name;
+    std::array<SimTime, 2> trafficNext{}; ///< earliest following release, by direction
 };
 inline void io(auto& a, Edge& v) {
     a("f", v.from);
@@ -117,6 +120,7 @@ inline void io(auto& a, Edge& v) {
     a("closed", v.closures);
     a("blocked", v.blocked);
     a("name", v.name);
+    a("traffic_next", v.trafficNext);
 }
 
 struct Building {
@@ -592,6 +596,7 @@ struct Mover {
     Id vehicle = kNone;           ///< being driven, if any
     Stage stage = Stage::Network; ///< older saves know no other
     Id on = kNone;                ///< edge whose traffic load includes this mover
+    SimTime trafficDelay = 0;      ///< added time on this network stretch, not a physical stop
 };
 inline void io(auto& a, Mover& v) {
     a("k", v.kind);
@@ -611,6 +616,7 @@ inline void io(auto& a, Mover& v) {
     a("veh", v.vehicle);
     a("stage", v.stage);
     a("ld", v.on);
+    a("traffic_delay", v.trafficDelay);
 }
 
 struct ServiceVehicle { ///< the working day of a bus, delivery van, vessel or recovery truck
@@ -964,7 +970,7 @@ inline void io(auto& a, Command& v) {
 
 /// Version 4 gave every person and vehicle a physical place. Version 3 joined the damage, officer, agency and establishment
 /// formats. Older saves are converted when they are loaded.
-constexpr int kOldestSaveVersion = 1, kSaveVersion = 4;
+constexpr int kOldestSaveVersion = 1, kSaveVersion = 5;
 constexpr int kMostFocused = 12; ///< officers who may be advised from outside at the same time
 
 struct World {

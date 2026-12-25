@@ -160,8 +160,13 @@ void Simulation::officerMoves(Id person) {
     Person& p = at(w.people, person);
     Body& b = p.body;
     if (b.mover != kNone || p.home == kNone) return;
-    const bool withUnit = p.unit != kNone && !atBase(at(w.vehicles, at(w.units, p.unit).vehicle));
-    if (withUnit) return; // moves with the crew
+    if (p.unit != kNone) {
+        const Unit& u = at(w.units, p.unit);
+        const Vehicle& v = at(w.vehicles, u.vehicle);
+        // During dispatch turnout the vehicle still counts as at base, although its crew has
+        // already boarded. A scheduled commute check must not send that crew back into the station.
+        if (u.mover != kNone || b.at.is(PlaceKind::Vehicle, v.id) || !atBase(v)) return;
+    }
     Id want = p.home;
     if (p.status == PersonStatus::Active) {
         if (p.unit != kNone) {

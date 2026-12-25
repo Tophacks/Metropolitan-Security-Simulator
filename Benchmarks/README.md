@@ -88,3 +88,19 @@ Then in headless Chromium at 1280 × 720, with built models at medium detail. **
 ## Unreal Engine
 
 Not measured. The project has not been run in Unreal.
+
+### Traffic trial: paired career-policy regression probe
+
+The traffic-control trial changes event timing, including the institution's later
+outcomes. To reproduce the paired training and welfare experiment, build the core,
+then compile the probe against its static library (on Linux, using CMake's default
+build directory):
+
+```bash
+g++ -std=c++20 -O2 -I Simulation -I . Benchmarks/traffic_policy_probe.cpp build/libmetrosim_core.a -o build/traffic_policy_probe
+for seed in $(seq 15 22); do build/traffic_policy_probe Simulation/Data "$seed"; done
+```
+
+Use the same probe against the previous commit's build for comparison. The raw
+observations for this trial are in `results/traffic-career-policy-trial.json`.
+These are outcome measurements, not throughput or a claim of statistical significance.

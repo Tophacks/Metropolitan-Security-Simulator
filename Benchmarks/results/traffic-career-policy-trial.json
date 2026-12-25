@@ -1,0 +1,269 @@
+{
+  "baseline_commit": "eb0f16fb6510e7690cd52284d3c037d5bd9f1a06",
+  "trial": "milestone-c-traffic",
+  "compiler": "GCC 14.2.0 (Debian), C++20, -O2 -ffp-contract=off (core)",
+  "scenario": "prototype_district.json, 30 civilians, incidentRate=0",
+  "days": 360,
+  "results": {
+    "base": [
+      {
+        "seed": 15,
+        "policy": "training",
+        "low": 0.61753,
+        "high": 0.640139,
+        "delta": 0.02261,
+        "spend_delta": 120416.34
+      },
+      {
+        "seed": 15,
+        "policy": "welfare",
+        "low": 0.738728,
+        "high": 0.873888,
+        "delta": 0.135161,
+        "spend_delta": 160645.42
+      },
+      {
+        "seed": 16,
+        "policy": "training",
+        "low": 0.618477,
+        "high": 0.630601,
+        "delta": 0.012124,
+        "spend_delta": 96571.99
+      },
+      {
+        "seed": 16,
+        "policy": "welfare",
+        "low": 0.719199,
+        "high": 0.833322,
+        "delta": 0.114123,
+        "spend_delta": 29675.52
+      },
+      {
+        "seed": 17,
+        "policy": "training",
+        "low": 0.660343,
+        "high": 0.687218,
+        "delta": 0.026875,
+        "spend_delta": 119167.93
+      },
+      {
+        "seed": 17,
+        "policy": "welfare",
+        "low": 0.737908,
+        "high": 0.884053,
+        "delta": 0.146144,
+        "spend_delta": 160209.91
+      },
+      {
+        "seed": 18,
+        "policy": "training",
+        "low": 0.62892,
+        "high": 0.649212,
+        "delta": 0.020292,
+        "spend_delta": 127926.67
+      },
+      {
+        "seed": 18,
+        "policy": "welfare",
+        "low": 0.668885,
+        "high": 0.793662,
+        "delta": 0.124777,
+        "spend_delta": 85084.52
+      },
+      {
+        "seed": 19,
+        "policy": "training",
+        "low": 0.623615,
+        "high": 0.658287,
+        "delta": 0.034672,
+        "spend_delta": 166842.46
+      },
+      {
+        "seed": 19,
+        "policy": "welfare",
+        "low": 0.724708,
+        "high": 0.871043,
+        "delta": 0.146335,
+        "spend_delta": 160178.08
+      },
+      {
+        "seed": 20,
+        "policy": "training",
+        "low": 0.66333,
+        "high": 0.681078,
+        "delta": 0.017747,
+        "spend_delta": 125317.38
+      },
+      {
+        "seed": 20,
+        "policy": "welfare",
+        "low": 0.705119,
+        "high": 0.851678,
+        "delta": 0.146559,
+        "spend_delta": 156646.72
+      },
+      {
+        "seed": 21,
+        "policy": "training",
+        "low": 0.639016,
+        "high": 0.643046,
+        "delta": 0.004029,
+        "spend_delta": 32601.61
+      },
+      {
+        "seed": 21,
+        "policy": "welfare",
+        "low": 0.69428,
+        "high": 0.825432,
+        "delta": 0.131152,
+        "spend_delta": 157752.02
+      },
+      {
+        "seed": 22,
+        "policy": "training",
+        "low": 0.650577,
+        "high": 0.658471,
+        "delta": 0.007894,
+        "spend_delta": 89069.62
+      },
+      {
+        "seed": 22,
+        "policy": "welfare",
+        "low": 0.786012,
+        "high": 0.939957,
+        "delta": 0.153945,
+        "spend_delta": 161618.63
+      }
+    ],
+    "new": [
+      {
+        "seed": 15,
+        "policy": "training",
+        "low": 0.619086,
+        "high": 0.628615,
+        "delta": 0.00953,
+        "spend_delta": 145123.41
+      },
+      {
+        "seed": 15,
+        "policy": "welfare",
+        "low": 0.729923,
+        "high": 0.877372,
+        "delta": 0.14745,
+        "spend_delta": 160645.42
+      },
+      {
+        "seed": 16,
+        "policy": "training",
+        "low": 0.619576,
+        "high": 0.625884,
+        "delta": 0.006308,
+        "spend_delta": 81271.99
+      },
+      {
+        "seed": 16,
+        "policy": "welfare",
+        "low": 0.701337,
+        "high": 0.816573,
+        "delta": 0.115236,
+        "spend_delta": 33621.2
+      },
+      {
+        "seed": 17,
+        "policy": "training",
+        "low": 0.662419,
+        "high": 0.678898,
+        "delta": 0.016479,
+        "spend_delta": 128167.93
+      },
+      {
+        "seed": 17,
+        "policy": "welfare",
+        "low": 0.743082,
+        "high": 0.885498,
+        "delta": 0.142416,
+        "spend_delta": 160209.91
+      },
+      {
+        "seed": 18,
+        "policy": "training",
+        "low": 0.642141,
+        "high": 0.637143,
+        "delta": -0.004999,
+        "spend_delta": 65826.67
+      },
+      {
+        "seed": 18,
+        "policy": "welfare",
+        "low": 0.671581,
+        "high": 0.79728,
+        "delta": 0.1257,
+        "spend_delta": 85084.52
+      },
+      {
+        "seed": 19,
+        "policy": "training",
+        "low": 0.649694,
+        "high": 0.652069,
+        "delta": 0.002375,
+        "spend_delta": 97542.46
+      },
+      {
+        "seed": 19,
+        "policy": "welfare",
+        "low": 0.722746,
+        "high": 0.878821,
+        "delta": 0.156075,
+        "spend_delta": 142421.57
+      },
+      {
+        "seed": 20,
+        "policy": "training",
+        "low": 0.6499,
+        "high": 0.691028,
+        "delta": 0.041128,
+        "spend_delta": 146917.38
+      },
+      {
+        "seed": 20,
+        "policy": "welfare",
+        "low": 0.71095,
+        "high": 0.852902,
+        "delta": 0.141952,
+        "spend_delta": 156646.72
+      },
+      {
+        "seed": 21,
+        "policy": "training",
+        "low": 0.664739,
+        "high": 0.643177,
+        "delta": -0.021563,
+        "spend_delta": -32198.39
+      },
+      {
+        "seed": 21,
+        "policy": "welfare",
+        "low": 0.710251,
+        "high": 0.834849,
+        "delta": 0.124598,
+        "spend_delta": 157752.02
+      },
+      {
+        "seed": 22,
+        "policy": "training",
+        "low": 0.63022,
+        "high": 0.652347,
+        "delta": 0.022127,
+        "spend_delta": 137765.19
+      },
+      {
+        "seed": 22,
+        "policy": "welfare",
+        "low": 0.78409,
+        "high": 0.937673,
+        "delta": 0.153583,
+        "spend_delta": 161618.63
+      }
+    ]
+  }
+}
