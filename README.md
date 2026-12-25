@@ -15,7 +15,7 @@ This is an early prototype.
 | Simulation core (C++20, no dependencies) | Works. Tested with GCC and Clang, and with address and undefined-behaviour sanitizers |
 | Command centre (browser) | Works. Policy, appointments, budgets, map, incidents, repairs, history, saves |
 | 3D observer (browser, WebGL) | Works. Seven cameras, animated people, vehicles, damage and worksites |
-| Asset library | 61 original assets at 3 levels of detail, generated and validated by script |
+| Asset library | 89 original assets at 3 levels of detail, generated and validated by script |
 | Unreal Engine 5.8 project | **Written, but never compiled or run in Unreal.** Its engine-free half is built and tested |
 | City Sample, NVIDIA features | Not started. See [Unreal setup](Documentation/UNREAL.md) and [NVIDIA](Integrations/NVIDIA.md) |
 
@@ -56,6 +56,7 @@ pip install -r CityAssets/requirements.txt -r CityAssets/requirements-blender.tx
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to make a change |
 | [Documentation/ONBOARDING.md](Documentation/ONBOARDING.md) | Your first day |
 | [Documentation/TASKS.md](Documentation/TASKS.md) | Work you can pick up now |
+| [Documentation/CHARACTERS.md](Documentation/CHARACTERS.md) | How people are made, and how good they are |
 | [ROADMAP.md](ROADMAP.md) | Where this is going |
 | [Benchmarks/README.md](Benchmarks/README.md) | Measured performance |
 

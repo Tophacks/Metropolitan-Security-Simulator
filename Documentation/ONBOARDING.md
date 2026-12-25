@@ -47,8 +47,9 @@ pip install -r CityAssets/requirements.txt -r CityAssets/requirements-blender.tx
 | `python -m CityAssets build` | writes GLB files to `CityAssets/Exports` (not committed) |
 | `python -m CityAssets render` | renders the review sheets |
 | `python -m CityAssets registry` | updates `ASSET_REGISTRY.md` after you change an asset |
+| `python -m CityAssets people` | measures characters: proportions, movement, defects |
 
-To add a vehicle, copy an entry in `CityAssets/Specifications/vehicles.json`, change it, run `registry` and look at a render.
+To add a vehicle, copy an entry in `CityAssets/Specifications/vehicles.json`, change it, run `registry` and look at a render. People work the same way: see [CHARACTERS.md](CHARACTERS.md).
 
 ## Asking for help
 
