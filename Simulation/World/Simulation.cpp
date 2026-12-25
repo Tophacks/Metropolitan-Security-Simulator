@@ -139,7 +139,7 @@ void Simulation::migrate(const Json& root) {
         if (organised)
             for (auto& e : w.events)
                 if (e.type == EventType::OfficerNext) e.type = EventType::VehicleServiced;
-        const int shift = organised                          ? idx(CommandType::SetStaffing) - idx(CommandType::ReportImpact)
+        const int shift = organised ? static_cast<int>(CommandType::SetStaffing) - static_cast<int>(CommandType::ReportImpact)
                           : root.find("officers") != nullptr ? 1
                                                              : 0;
         for (auto& c : w.commands)

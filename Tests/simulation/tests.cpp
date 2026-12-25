@@ -54,7 +54,9 @@ double openDamage(const Simulation& s) {
 void core() {
     Json j;
     std::string e;
-    CHECK(parseJson(R"({"a":[1,2.5,-3e2,true,null,"x\n\u00e9\ud83d\ude00"]})", j, e));
+    // Kept outside the macro: Visual Studio reads the escapes as its own when it turns the argument into text.
+    const char* escapes = R"({"a":[1,2.5,-3e2,true,null,"x\n\u00e9\ud83d\ude00"]})";
+    CHECK(parseJson(escapes, j, e));
     CHECK(j.find("a")->items.size() == 6 && j.find("a")->items[5].text == "x\n\u00e9\U0001F600");
     for (const char* bad : {"", "{", "[1,]", "{\"a\" 1}", "[1] x", "\"\\ud800\"", "nul", "[1e]", "\"abc", "-"})
         CHECK(!parseJson(bad, j, e) && !e.empty());

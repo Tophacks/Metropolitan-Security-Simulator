@@ -365,13 +365,14 @@ int evaluateOfficers(const Options& o, Simulation& sim, SimTime end) {
     const World& w = sim.w;
     const OfficerStats& s = w.officerStats;
     std::string out = "{";
-    const auto num = [&](const char* k, double v) {
+    const auto num = [&](const char* k, auto value) {
+        const auto v = static_cast<double>(value);
         if (out.size() > 1) out += ',';
         appendQuoted(out, k);
         out += ':';
         appendNumber(out, std::isfinite(v) ? std::round(v * 1e5) / 1e5 : 0);
     };
-    const auto ratio = [](double a, double b) { return b > 0 ? a / b : 0; };
+    const auto ratio = [](auto a, auto b) { return b > 0 ? static_cast<double>(a) / static_cast<double>(b) : 0; };
     const double days = static_cast<double>(w.now) / kDay;
     num("days", days);
     num("personnel", sizeOf(w.people));
