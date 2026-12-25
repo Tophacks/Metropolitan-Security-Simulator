@@ -5,6 +5,8 @@
 #include "Physics/Encounter.h"
 #include "World/View.h"
 
+#include <cmath>
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <fstream>

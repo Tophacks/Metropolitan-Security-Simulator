@@ -4,6 +4,7 @@
 #include "Establishment/View.h"
 #include "World/View.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>

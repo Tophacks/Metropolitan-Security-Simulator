@@ -3,6 +3,7 @@
 #include "Establishment/Establishment.h"
 #include "World/View.h"
 
+#include <cmath>
 #include <algorithm>
 
 namespace metro::est {

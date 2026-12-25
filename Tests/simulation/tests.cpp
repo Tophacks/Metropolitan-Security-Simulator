@@ -5,6 +5,7 @@
 #include "Physics/DamageModel.h"
 #include "World/View.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
