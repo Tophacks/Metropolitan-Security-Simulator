@@ -109,3 +109,21 @@ def walk(node, path=()):
         for k, v in node.items():
             yield (*path, k)
             yield from walk(v, (*path, k))
+
+
+def test_yard_runs_without_a_simulation_core(tmp_path):
+    """The physical demonstration must open on a fresh checkout: nothing built, only this server."""
+    p = subprocess.Popen([sys.executable, ROOT / "Tools/command_centre/server.py", "--port", "0", "--yard", "--binary", tmp_path / "missing"], stdout=subprocess.PIPE, text=True)
+    try:
+        page = next(w for w in p.stdout.readline().split() if w.endswith("physical.html"))
+        base = page.rsplit("/", 1)[0]
+        with urllib.request.urlopen(page) as r:
+            assert "'wasm-unsafe-eval'" in r.headers["Content-Security-Policy"] and "'unsafe-eval'" not in r.headers["Content-Security-Policy"]
+        for f, kind in (("physical/yard.js", "javascript"), ("physical/clips.json", "json"), ("vendor/jolt-physics.js", "javascript")):
+            with urllib.request.urlopen(f"{base}/{f}") as r:
+                assert kind in r.headers["Content-Type"]
+        assert call(base + "/api/state")[0] == 503 and call(base + "/api/command", {"type": "pause"})[0] == 503
+        assert call(base + "/api/registry")[0] == 200
+        assert call(base + "/physical/../../server.py")[0] == 404
+    finally:
+        p.terminate()

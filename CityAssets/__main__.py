@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Command line for the asset pipeline: python -m CityAssets <list|validate|build|render|registry>"""
+"""Command line for the asset pipeline: python -m CityAssets <list|validate|build|render|registry|clips>"""
 from __future__ import annotations
 
 import argparse
@@ -12,6 +12,7 @@ from .registry import LODS, ROOT, bindings, generate, specifications
 from .validate import check
 
 EXPORTS = ROOT / "Exports"
+CLIPS = ROOT.parent / "Tools/command_centre/static/physical/clips.json"
 
 
 def examine(asset_id):
@@ -69,7 +70,7 @@ def registry_markdown(entries):
 
 def main():
     ap = argparse.ArgumentParser(prog="python -m CityAssets", description=__doc__)
-    ap.add_argument("command", choices=["list", "validate", "build", "render", "registry"])
+    ap.add_argument("command", choices=["list", "validate", "build", "render", "registry", "clips"])
     ap.add_argument("ids", nargs="*", help="asset ids, or sheet names for render (default: all)")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--size", default="1600x900")
@@ -83,6 +84,11 @@ def main():
     if args.command == "list":
         for i in ids:
             print(f"{i:28}{specs[i]['category']:16}{specs[i]['name']}")
+        return 0
+    if args.command == "clips":
+        from .core.skeleton import clip_library
+        CLIPS.write_text(json.dumps(clip_library(), separators=(",", ":")).replace('"clips":', '"clips":\n').replace('},"', '},\n"') + "\n")
+        print("wrote", CLIPS.relative_to(ROOT.parent))
         return 0
     with ProcessPoolExecutor(args.jobs) as pool:
         if args.command == "build":

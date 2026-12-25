@@ -9,7 +9,7 @@ import bpy
 import mathutils
 
 from .core.materials import FINISHES, finish_for
-from .core.skeleton import ANIMATIONS, grounded
+from .core.skeleton import ANIMATIONS, grounded, turned
 
 FPS = 30
 
@@ -97,8 +97,7 @@ def set_pose(ob, pose):
     """Turn character-space rotations into bone-local ones."""
     for pb in ob.pose.bones:
         rest = pb.bone.matrix_local.to_quaternion()
-        rx, ry, rz = pose.get(pb.name, (0, 0, 0))
-        q = mathutils.Euler((math.radians(rx), math.radians(ry), math.radians(rz)), "XYZ").to_quaternion()
+        q = mathutils.Matrix(turned(pb.name, pose.get(pb.name, (0, 0, 0))).tolist()).to_quaternion()
         pb.rotation_mode = "QUATERNION"
         pb.rotation_quaternion = rest.inverted() @ q @ rest
         if pb.name == "pelvis":

@@ -1,0 +1,220 @@
+{
+ "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+ "cores": 4,
+ "node": "v22.24.0",
+ "threads_used": 1,
+ "repeats": 3,
+ "steps": 120,
+ "download": {
+  "rapier": {
+   "file_kib": 4239,
+   "gzip_kib": 1607
+  },
+  "rapier-deterministic": {
+   "file_kib": 4270,
+   "gzip_kib": 1614
+  },
+  "jolt": {
+   "file_kib": 3160,
+   "gzip_kib": 901
+  },
+  "cannon-es": {
+   "file_kib": 338,
+   "gzip_kib": 73
+  }
+ },
+ "cases": [
+  {
+   "lib": "rapier",
+   "case": "walkers",
+   "count": 50,
+   "init_ms": 84.2,
+   "step_ms_median": 1.66,
+   "step_ms_p95": 2.56,
+   "memory_mib": 209.6,
+   "lowest_y": 0.765,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "rapier-deterministic",
+   "case": "walkers",
+   "count": 50,
+   "init_ms": 79.1,
+   "step_ms_median": 2.006,
+   "step_ms_p95": 2.704,
+   "memory_mib": 165.6,
+   "lowest_y": 0.765,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "jolt",
+   "case": "walkers",
+   "count": 50,
+   "init_ms": 81.1,
+   "step_ms_median": 0.575,
+   "step_ms_p95": 0.869,
+   "memory_mib": 41.8,
+   "lowest_y": 0.85,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "cannon-es",
+   "case": "walkers",
+   "count": 50,
+   "init_ms": 0,
+   "step_ms_median": 2.925,
+   "step_ms_p95": 3.369,
+   "memory_mib": 28.8,
+   "lowest_y": 1,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "rapier",
+   "case": "walkers",
+   "count": 200,
+   "init_ms": 85.5,
+   "step_ms_median": 6.876,
+   "step_ms_p95": 8.121,
+   "memory_mib": 316.3,
+   "lowest_y": 0.722,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "rapier-deterministic",
+   "case": "walkers",
+   "count": 200,
+   "init_ms": 118.9,
+   "step_ms_median": 5.581,
+   "step_ms_p95": 8.424,
+   "memory_mib": 318,
+   "lowest_y": 0.722,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "jolt",
+   "case": "walkers",
+   "count": 200,
+   "init_ms": 81.2,
+   "step_ms_median": 7.027,
+   "step_ms_p95": 8.207,
+   "memory_mib": 43.1,
+   "lowest_y": 0.85,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "cannon-es",
+   "case": "walkers",
+   "count": 200,
+   "init_ms": 0,
+   "step_ms_median": 9.411,
+   "step_ms_p95": 10.377,
+   "memory_mib": 34.6,
+   "lowest_y": 1,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "rapier",
+   "case": "ragdolls",
+   "count": 10,
+   "init_ms": 92.3,
+   "step_ms_median": 1.128,
+   "step_ms_p95": 1.753,
+   "memory_mib": 146.1,
+   "lowest_y": 0.045,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "rapier-deterministic",
+   "case": "ragdolls",
+   "count": 10,
+   "init_ms": 82.5,
+   "step_ms_median": 1.367,
+   "step_ms_p95": 2.046,
+   "memory_mib": 161.3,
+   "lowest_y": 0.045,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "jolt",
+   "case": "ragdolls",
+   "count": 10,
+   "init_ms": 69.3,
+   "step_ms_median": 1.558,
+   "step_ms_p95": 1.965,
+   "memory_mib": 39.7,
+   "lowest_y": 0.036,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "cannon-es",
+   "case": "ragdolls",
+   "count": 10,
+   "init_ms": 0,
+   "step_ms_median": 5.595,
+   "step_ms_p95": 14.447,
+   "memory_mib": 40,
+   "lowest_y": 0.106,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "rapier",
+   "case": "ragdolls",
+   "count": 40,
+   "init_ms": 77.6,
+   "step_ms_median": 3.396,
+   "step_ms_p95": 5.539,
+   "memory_mib": 206.7,
+   "lowest_y": 0.045,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "rapier-deterministic",
+   "case": "ragdolls",
+   "count": 40,
+   "init_ms": 77.1,
+   "step_ms_median": 3.34,
+   "step_ms_p95": 3.871,
+   "memory_mib": 172.1,
+   "lowest_y": 0.045,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "jolt",
+   "case": "ragdolls",
+   "count": 40,
+   "init_ms": 76.5,
+   "step_ms_median": 7.061,
+   "step_ms_p95": 9.679,
+   "memory_mib": 42.2,
+   "lowest_y": 0.034,
+   "finite": true,
+   "repeatable": true
+  },
+  {
+   "lib": "cannon-es",
+   "case": "ragdolls",
+   "count": 40,
+   "init_ms": 0,
+   "step_ms_median": 23.445,
+   "step_ms_p95": 40.665,
+   "memory_mib": 56.6,
+   "lowest_y": 0.106,
+   "finite": true,
+   "repeatable": true
+  }
+ ]
+}
