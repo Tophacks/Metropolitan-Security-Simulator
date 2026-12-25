@@ -1,0 +1,3 @@
+# Needed only for build and render
+bpy>=5.1
+pillow

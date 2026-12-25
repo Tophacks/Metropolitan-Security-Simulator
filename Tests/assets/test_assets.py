@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: Apache-2.0
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from CityAssets.core.mesh import Mesh
+from CityAssets.core.skeleton import ANIMATIONS, grounded
+from CityAssets.registry import bindings, generate, specifications
+from CityAssets.validate import check
+
+ROOT = Path(__file__).parents[2]
+SPECS = specifications()
+PEOPLE = [i for i, s in SPECS.items() if s["category"] == "character"]
+
+
+@pytest.mark.parametrize("asset_id", SPECS)
+def test_asset_is_valid_at_every_level_of_detail(asset_id):
+    lods = [generate(SPECS[asset_id], n) for n in range(3)]
+    assert [p for a in lods for p in check(SPECS[asset_id], a)] == []
+    t = [a.triangles() for a in lods]
+    assert t[0] >= t[1] >= t[2]
+    # Silhouettes must agree, or assets would visibly change size when switching level.
+    (a0, a1), (b0, b1) = lods[0].bounds(), lods[2].bounds()
+    assert np.abs((a1 - a0) - (b1 - b0)).max() < 0.12 * (a1 - a0).max() + 0.25
+
+
+@pytest.mark.parametrize("asset_id", ["patrol_car", "municipal_officer", "police_station", "bridge"])
+def test_generation_is_deterministic_and_matches_the_registry(asset_id):
+    a, b = generate(SPECS[asset_id], 0), generate(SPECS[asset_id], 0)
+    assert a.digest() == b.digest()
+    entry = next(e for e in json.loads((ROOT / "CityAssets/registry.json").read_text()) if e["id"] == asset_id)
+    assert entry["lods"][0]["digest"] == a.digest()
+
+
+def test_livery_changes_material_but_not_geometry():
+    spec = json.loads(json.dumps(SPECS["patrol_car"]))
+    spec["livery"]["paint"] = "wine"
+    assert generate(spec).digest() == generate(SPECS["patrol_car"]).digest()
+
+
+def test_validation_catches_broken_geometry():
+    a = generate(SPECS["barrier"], 0)
+    a.parts[0].faces[0] = a.parts[0].faces[0][::-1]
+    assert any("winding" in p for p in check(SPECS["barrier"], a))
+    a = generate(SPECS["barrier"], 0)
+    a.parts[0].roles[0] = "nonsense"
+    assert any("no finish" in p for p in check(SPECS["barrier"], a))
+    a = generate(SPECS["sedan"], 0)
+    a.parts[0].verts = [(x * 3, y, z) for x, y, z in a.parts[0].verts]
+    assert any("length" in p for p in check(SPECS["sedan"], a))
+
+
+def test_box_volume_and_orientation():
+    m = Mesh("m").box((1, 2, 3), (2, 3, 4), "paint").cleaned()
+    assert m.signed_volume() == pytest.approx(24)
+
+
+def test_all_people_share_one_skeleton_and_differ_in_body():
+    sk = [generate(SPECS[i], 2).skeleton for i in PEOPLE]
+    assert all(s.parent == sk[0].parent for s in sk)
+    assert len({s.head["head"][2] for s in sk}) > 5
+    names = [{p.name for p in generate(SPECS[i], 2).parts} for i in PEOPLE]
+    assert all({"head", "top", "bottom", "shoes"} <= n for n in names)
+
+
+@pytest.mark.parametrize("name", ANIMATIONS)
+def test_animation_loops_stays_grounded_and_moves_smoothly(name):
+    a = generate(SPECS["municipal_officer"], 2)
+    parts = [p for p in a.parts if p.name in ("shoes", "bottom", "head")]
+    first = [a.skeleton.skin(p, grounded(a.skeleton, name, 0.0)) for p in parts]
+    last = [a.skeleton.skin(p, grounded(a.skeleton, name, 1.0)) for p in parts]
+    assert all(np.abs(x - y).max() < 1e-6 for x, y in zip(first, last))
+    previous = first
+    for k in range(1, 25):
+        now = [a.skeleton.skin(p, grounded(a.skeleton, name, k / 24)) for p in parts]
+        low = min(x[:, 2].min() for x in now)
+        assert -0.035 < low < (0.08 if name == "run" else 0.03)
+        speed = max(np.abs(x - y).max() for x, y in zip(now, previous)) / (ANIMATIONS[name][0] / 24)
+        assert speed < 9.0  # m/s relative to the body; a jump cut would be far faster
+        previous = now
+
+
+def test_bindings_cover_every_name_the_simulation_uses():
+    text = (ROOT / "Simulation/World/Enums.h").read_text()
+    names = lambda array: set(re.findall(r'"(\w+)"', re.search(array + r"\[\] = \{(.*?)\};", text, re.S)[1]))
+    b = bindings()
+    assert set(b["vehicle"]) == names("kVehicleKindNames")
+    assert set(b["building"]) == names("kBuildingKindNames")
+    assert set(b["road"]) == names("kRoadKindNames") - {"water"}
+    assert set(b["mover"]) == names("kMoverKindNames") - {"unit"}
+    view = (ROOT / "Simulation/World/View.cpp").read_text()
+    body = view[view.index("worksiteProps(const Damage"):view.index("std::string mapJson")]
+    assert set(b["prop"]) == set(re.findall(r'"(\w+)"', body))
+    assert all(a in SPECS for table in b.values() if isinstance(table, dict) for a in table.values())
+
+
+def test_agencies_exist_in_a_scenario():
+    keys = set()
+    for f in (ROOT / "Simulation/Data").glob("*_*.json"):
+        doc = json.loads(f.read_text())
+        keys |= {a["key"] for a in doc.get("agencies", [])} if isinstance(doc, dict) else set()
+    assert {s["agency"] for s in SPECS.values() if "agency" in s} - {"public_works"} <= keys

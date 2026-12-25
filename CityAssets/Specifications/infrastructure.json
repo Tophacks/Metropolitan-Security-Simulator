@@ -1,0 +1,13 @@
+{
+  "assets": [
+    {"id": "road_street", "name": "Two-lane street", "category": "infrastructure", "generator": "road", "geometry": {"length": 24, "lanes": 2, "lane_width": 3.3, "sidewalk": 2.4}},
+    {"id": "road_arterial", "name": "Four-lane arterial", "category": "infrastructure", "generator": "road", "geometry": {"length": 24, "lanes": 4, "lane_width": 3.4, "sidewalk": 3.0}},
+    {"id": "road_highway", "name": "Six-lane highway", "category": "infrastructure", "generator": "road", "geometry": {"length": 48, "lanes": 6, "lane_width": 3.6, "sidewalk": 0}},
+    {"id": "bridge", "name": "Cable-stayed bridge", "category": "infrastructure", "generator": "bridge", "geometry": {"length": 160, "width": 17, "clearance": 14, "tower_height": 44}},
+    {"id": "tunnel", "name": "Road tunnel portal and bore", "category": "infrastructure", "generator": "tunnel", "geometry": {"length": 30, "width": 9, "height": 6.2}},
+    {"id": "scaffold", "name": "Scaffold bay", "category": "infrastructure", "generator": "scaffold", "geometry": {"length": 10, "depth": 1.3, "lift": 2.0, "levels": 4}},
+    {"id": "barrier", "name": "Worksite barrier", "category": "infrastructure", "generator": "barrier", "geometry": {"length": 2.4, "height": 0.95}, "livery": {"stripe": "orange", "badge": "white"}},
+    {"id": "street_light", "name": "Street light", "category": "infrastructure", "generator": "street_light", "geometry": {"height": 8.5}},
+    {"id": "traffic_signal", "name": "Traffic signal", "category": "infrastructure", "generator": "traffic_signal", "geometry": {"height": 5.8}}
+  ]
+}

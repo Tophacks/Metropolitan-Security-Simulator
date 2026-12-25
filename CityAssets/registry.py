@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Loads specifications and turns them into assets."""
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+from .generators import buildings, characters, craft, infrastructure, vehicles
+
+ROOT = Path(__file__).parent
+SPECIFICATIONS = ROOT / "Specifications"
+LODS = 3
+GENERATORS = {**vehicles.GENERATORS, **craft.GENERATORS, **buildings.GENERATORS, **infrastructure.GENERATORS, **characters.GENERATORS}
+
+
+def merge(base, over):
+    out = copy.deepcopy(base)
+    for k, v in over.items():
+        out[k] = merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else copy.deepcopy(v)
+    return out
+
+
+def specifications():
+    """All specifications by id, with their bases resolved."""
+    out = {}
+    for path in sorted(SPECIFICATIONS.glob("*.json")):
+        doc = json.loads(path.read_text())
+        for raw in doc.get("assets", []):
+            spec = merge(doc["bases"][raw["base"]], raw) if "base" in raw else copy.deepcopy(raw)
+            if spec["id"] in out:
+                raise ValueError(f"duplicate asset id '{spec['id']}'")
+            spec["source"] = path.name
+            out[spec["id"]] = spec
+    return out
+
+
+def bindings():
+    return json.loads((SPECIFICATIONS / "bindings.json").read_text())
+
+
+def generate(spec, lod=0):
+    asset = GENERATORS[spec["generator"]](spec, lod)
+    asset.parts = [p.cleaned() for p in asset.parts if p.faces]
+    return asset

@@ -1,0 +1,2352 @@
+[
+ {
+  "id": "police_headquarters",
+  "name": "Metropolitan Police headquarters",
+  "category": "building",
+  "agency": "metropolitan_police",
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   46.0,
+   29.0,
+   49.0
+  ],
+  "lods": [
+   {
+    "triangles": 17224,
+    "digest": "8adfbf5b2825348c"
+   },
+   {
+    "triangles": 5284,
+    "digest": "d5f7b7e2e4b28cd8"
+   },
+   {
+    "triangles": 1332,
+    "digest": "8c49a2b0863af38f"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "police_station",
+  "name": "District police station",
+  "category": "building",
+  "agency": "metropolitan_police",
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   36.08,
+   17.88,
+   16.07
+  ],
+  "lods": [
+   {
+    "triangles": 4384,
+    "digest": "ec75764faaba8ba2"
+   },
+   {
+    "triangles": 1384,
+    "digest": "691912c6188d18d7"
+   },
+   {
+    "triangles": 704,
+    "digest": "3217d54a43db1b5b"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "government_building",
+  "name": "Federal government building",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   74.0,
+   34.9,
+   31.57
+  ],
+  "lods": [
+   {
+    "triangles": 25388,
+    "digest": "f89ff32e1260f359"
+   },
+   {
+    "triangles": 5724,
+    "digest": "61f8bc9fc4636e21"
+   },
+   {
+    "triangles": 1388,
+    "digest": "60109030ab9ff2ce"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "intelligence_headquarters",
+  "name": "Intelligence headquarters",
+  "category": "building",
+  "agency": "intelligence_service",
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   56.8,
+   50.8,
+   44.0
+  ],
+  "lods": [
+   {
+    "triangles": 12124,
+    "digest": "551f94fda191120b"
+   },
+   {
+    "triangles": 4084,
+    "digest": "453545884850fcee"
+   },
+   {
+    "triangles": 1220,
+    "digest": "3923a866451dd4e1"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "operations_centre",
+  "name": "Emergency operations centre",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   45.05,
+   24.0,
+   32.0
+  ],
+  "lods": [
+   {
+    "triangles": 8660,
+    "digest": "f0e103f221d6c19e"
+   },
+   {
+    "triangles": 2768,
+    "digest": "ef8c0118ce5619ab"
+   },
+   {
+    "triangles": 1024,
+    "digest": "635262e18cdad986"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "marine_facility",
+  "name": "Marine and coast guard base",
+  "category": "building",
+  "agency": "coast_guard",
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   50.0,
+   43.5,
+   26.0
+  ],
+  "lods": [
+   {
+    "triangles": 3184,
+    "digest": "fd4daaf7165255e2"
+   },
+   {
+    "triangles": 1660,
+    "digest": "5052f0b4981fbae6"
+   },
+   {
+    "triangles": 1164,
+    "digest": "200bd56b6c9bfa7d"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "airport_terminal",
+  "name": "Airport terminal and tower",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   100.85,
+   56.0,
+   36.5
+  ],
+  "lods": [
+   {
+    "triangles": 13072,
+    "digest": "3456d9c9342ff4af"
+   },
+   {
+    "triangles": 2968,
+    "digest": "dc12278cc6b5d6d5"
+   },
+   {
+    "triangles": 932,
+    "digest": "2d65219add002336"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "railway_station",
+  "name": "Central railway station",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   63.2,
+   44.69,
+   26.5
+  ],
+  "lods": [
+   {
+    "triangles": 14276,
+    "digest": "f2b9ddf9ddd57d1b"
+   },
+   {
+    "triangles": 2720,
+    "digest": "284955696c3a86e1"
+   },
+   {
+    "triangles": 740,
+    "digest": "23466df55081aecd"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "hospital",
+  "name": "General hospital",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   50.0,
+   30.0,
+   30.9
+  ],
+  "lods": [
+   {
+    "triangles": 15496,
+    "digest": "295fde38be67b354"
+   },
+   {
+    "triangles": 4228,
+    "digest": "d8e0b0d9fd5810d7"
+   },
+   {
+    "triangles": 1116,
+    "digest": "b72bd4611bcdf3c2"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "fire_station",
+  "name": "Fire and ambulance station",
+  "category": "building",
+  "agency": "fire_ems",
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   32.08,
+   16.23,
+   19.57
+  ],
+  "lods": [
+   {
+    "triangles": 3152,
+    "digest": "755fdc8ed88c5df4"
+   },
+   {
+    "triangles": 1104,
+    "digest": "40ca45a04e3ca804"
+   },
+   {
+    "triangles": 640,
+    "digest": "c4d6a2107e5677bc"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "office",
+  "name": "Office tower",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   32.0,
+   29.5,
+   105.0
+  ],
+  "lods": [
+   {
+    "triangles": 39224,
+    "digest": "2076035bad24c31f"
+   },
+   {
+    "triangles": 10412,
+    "digest": "622a82b9e54c4bc2"
+   },
+   {
+    "triangles": 1364,
+    "digest": "bd08d0bb44501915"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "shop",
+  "name": "Retail block",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   22.16,
+   14.68,
+   13.4
+  ],
+  "lods": [
+   {
+    "triangles": 4108,
+    "digest": "0a3068389b06c429"
+   },
+   {
+    "triangles": 1108,
+    "digest": "35461a025601800d"
+   },
+   {
+    "triangles": 504,
+    "digest": "2db0a10eda06ab0a"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "apartment",
+  "name": "Apartment block",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   28.22,
+   17.08,
+   30.2
+  ],
+  "lods": [
+   {
+    "triangles": 13836,
+    "digest": "b75f019151e5b1f2"
+   },
+   {
+    "triangles": 3024,
+    "digest": "0831e1430409e455"
+   },
+   {
+    "triangles": 776,
+    "digest": "b3f4e16a86ac4210"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "house",
+  "name": "Terraced houses",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   21.9,
+   9.9,
+   10.4
+  ],
+  "lods": [
+   {
+    "triangles": 2504,
+    "digest": "8720d13ac76ed0ef"
+   },
+   {
+    "triangles": 560,
+    "digest": "d85d2fb5a4407258"
+   },
+   {
+    "triangles": 224,
+    "digest": "2a26c690d8b265b9"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "school",
+  "name": "School",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   41.5,
+   27.0,
+   9.9
+  ],
+  "lods": [
+   {
+    "triangles": 3632,
+    "digest": "5b23da0060ad3a82"
+   },
+   {
+    "triangles": 1400,
+    "digest": "2233437a4823831c"
+   },
+   {
+    "triangles": 552,
+    "digest": "3af4bc96b026d821"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "factory",
+  "name": "Factory",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   46.45,
+   24.9,
+   20.07
+  ],
+  "lods": [
+   {
+    "triangles": 4004,
+    "digest": "1092f8cc2973285a"
+   },
+   {
+    "triangles": 1376,
+    "digest": "1f6230ae9bf28dbf"
+   },
+   {
+    "triangles": 616,
+    "digest": "c46c9c32c1f6b57b"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "warehouse",
+  "name": "Warehouse",
+  "category": "building",
+  "agency": null,
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   44.0,
+   28.0,
+   12.4
+  ],
+  "lods": [
+   {
+    "triangles": 1008,
+    "digest": "75598450a9b2eb0a"
+   },
+   {
+    "triangles": 516,
+    "digest": "3e041c7f12857c1e"
+   },
+   {
+    "triangles": 344,
+    "digest": "5e382d744b6a5dcb"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "prison",
+  "name": "Correctional facility",
+  "category": "building",
+  "agency": "corrections_service",
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   62.3,
+   58.3,
+   15.5
+  ],
+  "lods": [
+   {
+    "triangles": 8704,
+    "digest": "106a8580985b0d48"
+   },
+   {
+    "triangles": 2904,
+    "digest": "d914ada7ce072d1e"
+   },
+   {
+    "triangles": 1144,
+    "digest": "cc46ed594249597f"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "maintenance_depot",
+  "name": "Construction and maintenance depot",
+  "category": "building",
+  "agency": "public_works",
+  "source": "buildings.json",
+  "generator": "building",
+  "size_m": [
+   56.0,
+   18.9,
+   10.07
+  ],
+  "lods": [
+   {
+    "triangles": 1820,
+    "digest": "b0d1ae6e07e0679f"
+   },
+   {
+    "triangles": 740,
+    "digest": "3bef234d81ab4132"
+   },
+   {
+    "triangles": 440,
+    "digest": "dd3c9df9ab2f568f"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "entrance",
+   "roof"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "civilian_a",
+  "name": "Civilian, casual",
+  "category": "character",
+  "agency": null,
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.33,
+   1.27,
+   1.79
+  ],
+  "lods": [
+   {
+    "triangles": 5842,
+    "digest": "b6d3df1172104ab0"
+   },
+   {
+    "triangles": 2810,
+    "digest": "c1b58513297f79ae"
+   },
+   {
+    "triangles": 1254,
+    "digest": "831dc612bff96441"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "civilian_b",
+  "name": "Civilian, coat",
+  "category": "character",
+  "agency": null,
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.15,
+   1.67
+  ],
+  "lods": [
+   {
+    "triangles": 6166,
+    "digest": "d6f73058ad45e23d"
+   },
+   {
+    "triangles": 2862,
+    "digest": "b4c9d4b92a01c4f5"
+   },
+   {
+    "triangles": 1230,
+    "digest": "602515d382190c1e"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "civilian_c",
+  "name": "Civilian, older adult",
+  "category": "character",
+  "agency": null,
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.23,
+   1.71
+  ],
+  "lods": [
+   {
+    "triangles": 6226,
+    "digest": "565808a6f8a47fa1"
+   },
+   {
+    "triangles": 2962,
+    "digest": "7e23ade0cd4012a0"
+   },
+   {
+    "triangles": 1310,
+    "digest": "fd36812239532023"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "civilian_d",
+  "name": "Civilian, headscarf",
+  "category": "character",
+  "agency": null,
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.33,
+   1.13,
+   1.65
+  ],
+  "lods": [
+   {
+    "triangles": 6006,
+    "digest": "782d9dddc94c899c"
+   },
+   {
+    "triangles": 2790,
+    "digest": "b6c845a8a5370e30"
+   },
+   {
+    "triangles": 1202,
+    "digest": "828d182dd5ea6646"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "suspect",
+  "name": "Fictional offender",
+  "category": "character",
+  "agency": null,
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.26,
+   1.78
+  ],
+  "lods": [
+   {
+    "triangles": 6610,
+    "digest": "e24c66513d32374d"
+   },
+   {
+    "triangles": 3114,
+    "digest": "b101b42b6895b33f"
+   },
+   {
+    "triangles": 1384,
+    "digest": "9399973430afb82f"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "headwear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "municipal_officer",
+  "name": "Metropolitan Police officer",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.35,
+   1.3,
+   1.82
+  ],
+  "lods": [
+   {
+    "triangles": 7282,
+    "digest": "0e09220f5b96c738"
+   },
+   {
+    "triangles": 3762,
+    "digest": "d3d629ffddd1b0b8"
+   },
+   {
+    "triangles": 1456,
+    "digest": "0a845ef840ad5566"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "provincial_officer",
+  "name": "Provincial Police officer",
+  "category": "character",
+  "agency": "provincial_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.21,
+   1.74
+  ],
+  "lods": [
+   {
+    "triangles": 7306,
+    "digest": "00dc99d51924b90d"
+   },
+   {
+    "triangles": 3730,
+    "digest": "d902b7b10176d178"
+   },
+   {
+    "triangles": 1436,
+    "digest": "f5080bc6aac5bc48"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "federal_guard",
+  "name": "Federal Guard officer",
+  "category": "character",
+  "agency": "federal_guard",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.36,
+   1.36,
+   1.86
+  ],
+  "lods": [
+   {
+    "triangles": 6914,
+    "digest": "90aa32606b7761a4"
+   },
+   {
+    "triangles": 3538,
+    "digest": "34cabe71e02385f8"
+   },
+   {
+    "triangles": 1400,
+    "digest": "4f0d952fed49a754"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "investigative_agent",
+  "name": "Federal investigative agent",
+  "category": "character",
+  "agency": "investigative_bureau",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.18,
+   1.71
+  ],
+  "lods": [
+   {
+    "triangles": 6454,
+    "digest": "402b0bd074b8d89b"
+   },
+   {
+    "triangles": 3150,
+    "digest": "c0037293373f8b75"
+   },
+   {
+    "triangles": 1366,
+    "digest": "7139c9f21290c95d"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "paramedic",
+  "name": "Paramedic",
+  "category": "character",
+  "agency": "fire_ems",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.46,
+   1.18,
+   1.7
+  ],
+  "lods": [
+   {
+    "triangles": 6958,
+    "digest": "c24f7709a1a4c383"
+   },
+   {
+    "triangles": 3526,
+    "digest": "024f6ae21c998b13"
+   },
+   {
+    "triangles": 1400,
+    "digest": "633db733a3800b23"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "firefighter",
+  "name": "Firefighter",
+  "category": "character",
+  "agency": "fire_ems",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.49,
+   1.34,
+   1.87
+  ],
+  "lods": [
+   {
+    "triangles": 6898,
+    "digest": "fc72a4be8d3f49d1"
+   },
+   {
+    "triangles": 3402,
+    "digest": "1b1bb21be528ffc8"
+   },
+   {
+    "triangles": 1428,
+    "digest": "3f02cba77c829e91"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "construction_worker",
+  "name": "Construction worker",
+  "category": "character",
+  "agency": "public_works",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.28,
+   1.8
+  ],
+  "lods": [
+   {
+    "triangles": 7062,
+    "digest": "ef39b1baf49262d2"
+   },
+   {
+    "triangles": 3422,
+    "digest": "59d850403d9354fc"
+   },
+   {
+    "triangles": 1374,
+    "digest": "57132c09c23afb24"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "government_official",
+  "name": "Government official",
+  "category": "character",
+  "agency": null,
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.27,
+   1.78
+  ],
+  "lods": [
+   {
+    "triangles": 6286,
+    "digest": "21ca1681c4a417e8"
+   },
+   {
+    "triangles": 3022,
+    "digest": "8a09b1940fb58868"
+   },
+   {
+    "triangles": 1310,
+    "digest": "0e263af5062465dd"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "road_street",
+  "name": "Two-lane street",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "infrastructure.json",
+  "generator": "road",
+  "size_m": [
+   24.0,
+   11.7,
+   0.35
+  ],
+  "lods": [
+   {
+    "triangles": 108,
+    "digest": "2acb63a6bebe20ce"
+   },
+   {
+    "triangles": 108,
+    "digest": "2acb63a6bebe20ce"
+   },
+   {
+    "triangles": 108,
+    "digest": "2acb63a6bebe20ce"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "end",
+   "start"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "road_arterial",
+  "name": "Four-lane arterial",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "infrastructure.json",
+  "generator": "road",
+  "size_m": [
+   24.0,
+   19.9,
+   0.35
+  ],
+  "lods": [
+   {
+    "triangles": 180,
+    "digest": "430b2f729f45540e"
+   },
+   {
+    "triangles": 180,
+    "digest": "430b2f729f45540e"
+   },
+   {
+    "triangles": 180,
+    "digest": "430b2f729f45540e"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "end",
+   "start"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "road_highway",
+  "name": "Six-lane highway",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "infrastructure.json",
+  "generator": "road",
+  "size_m": [
+   48.0,
+   24.6,
+   0.98
+  ],
+  "lods": [
+   {
+    "triangles": 684,
+    "digest": "c6555d0cf878b888"
+   },
+   {
+    "triangles": 684,
+    "digest": "c6555d0cf878b888"
+   },
+   {
+    "triangles": 396,
+    "digest": "e2bfaea3ea97a84f"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "end",
+   "start"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "bridge",
+  "name": "Cable-stayed bridge",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "infrastructure.json",
+  "generator": "bridge",
+  "size_m": [
+   160.0,
+   24.14,
+   63.85
+  ],
+  "lods": [
+   {
+    "triangles": 1736,
+    "digest": "979d132790cc2527"
+   },
+   {
+    "triangles": 1112,
+    "digest": "4ac1e454a71535c0"
+   },
+   {
+    "triangles": 424,
+    "digest": "fd019ca9fe6ba385"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "end",
+   "start"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "tunnel",
+  "name": "Road tunnel portal and bore",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "infrastructure.json",
+  "generator": "tunnel",
+  "size_m": [
+   30.0,
+   20.0,
+   8.9
+  ],
+  "lods": [
+   {
+    "triangles": 468,
+    "digest": "e9207bd5c418e29b"
+   },
+   {
+    "triangles": 348,
+    "digest": "b039ab7dac8f4c50"
+   },
+   {
+    "triangles": 156,
+    "digest": "229642f63a8d192e"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "end",
+   "start"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "scaffold",
+  "name": "Scaffold bay",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "infrastructure.json",
+  "generator": "scaffold",
+  "size_m": [
+   10.18,
+   1.48,
+   9.04
+  ],
+  "lods": [
+   {
+    "triangles": 1392,
+    "digest": "f9237c9a9cc5aebe"
+   },
+   {
+    "triangles": 848,
+    "digest": "6a932d8e251ad52d"
+   },
+   {
+    "triangles": 576,
+    "digest": "bac276c824df7cf9"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "barrier",
+  "name": "Worksite barrier",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "infrastructure.json",
+  "generator": "barrier",
+  "size_m": [
+   2.4,
+   0.6,
+   1.11
+  ],
+  "lods": [
+   {
+    "triangles": 160,
+    "digest": "e75ad2d55dc3eef7"
+   },
+   {
+    "triangles": 160,
+    "digest": "e75ad2d55dc3eef7"
+   },
+   {
+    "triangles": 28,
+    "digest": "166c3857f96b066c"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "street_light",
+  "name": "Street light",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "infrastructure.json",
+  "generator": "street_light",
+  "size_m": [
+   2.29,
+   0.32,
+   8.55
+  ],
+  "lods": [
+   {
+    "triangles": 188,
+    "digest": "4f37e98b58075b0e"
+   },
+   {
+    "triangles": 140,
+    "digest": "7e5ddfbb0fe8d30d"
+   },
+   {
+    "triangles": 104,
+    "digest": "e9efe5f08164fc4c"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [
+   "lamp"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "traffic_signal",
+  "name": "Traffic signal",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "infrastructure.json",
+  "generator": "traffic_signal",
+  "size_m": [
+   4.37,
+   0.45,
+   5.86
+  ],
+  "lods": [
+   {
+    "triangles": 512,
+    "digest": "2a8adde13d176797"
+   },
+   {
+    "triangles": 320,
+    "digest": "43d4ee484222f9d2"
+   },
+   {
+    "triangles": 272,
+    "digest": "ca8da87fe482a851"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "sedan",
+  "name": "Family sedan",
+  "category": "vehicle",
+  "agency": null,
+  "source": "vehicles.json",
+  "generator": "car",
+  "size_m": [
+   4.91,
+   2.21,
+   1.46
+  ],
+  "lods": [
+   {
+    "triangles": 8456,
+    "digest": "43e16eb9c86e62ed"
+   },
+   {
+    "triangles": 4176,
+    "digest": "c11d27909827d296"
+   },
+   {
+    "triangles": 1912,
+    "digest": "9cab153168a125dc"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "driver",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "hatchback",
+  "name": "Compact hatchback",
+  "category": "vehicle",
+  "agency": null,
+  "source": "vehicles.json",
+  "generator": "car",
+  "size_m": [
+   4.14,
+   2.12,
+   1.5
+  ],
+  "lods": [
+   {
+    "triangles": 8552,
+    "digest": "ec9420f2055c963f"
+   },
+   {
+    "triangles": 4224,
+    "digest": "783c5dd5bcdb72f3"
+   },
+   {
+    "triangles": 1912,
+    "digest": "9b2e7c7048a55991"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "driver",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "suv",
+  "name": "Civilian SUV",
+  "category": "vehicle",
+  "agency": null,
+  "source": "vehicles.json",
+  "generator": "car",
+  "size_m": [
+   4.98,
+   2.33,
+   1.85
+  ],
+  "lods": [
+   {
+    "triangles": 8672,
+    "digest": "9547c9a0297257c1"
+   },
+   {
+    "triangles": 4392,
+    "digest": "78626ea39a925ffb"
+   },
+   {
+    "triangles": 2008,
+    "digest": "5430cdefd1d07687"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "driver",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "delivery_van",
+  "name": "Delivery van",
+  "category": "vehicle",
+  "agency": null,
+  "source": "vehicles.json",
+  "generator": "car",
+  "size_m": [
+   5.91,
+   2.38,
+   2.52
+  ],
+  "lods": [
+   {
+    "triangles": 8648,
+    "digest": "f11adb9c1302cda0"
+   },
+   {
+    "triangles": 4128,
+    "digest": "ecc32ffdc83c6f85"
+   },
+   {
+    "triangles": 1768,
+    "digest": "f2599267afb19325"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "driver",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "patrol_car",
+  "name": "Metropolitan Police patrol car",
+  "category": "vehicle",
+  "agency": "metropolitan_police",
+  "source": "vehicles.json",
+  "generator": "car",
+  "size_m": [
+   5.0,
+   2.21,
+   2.01
+  ],
+  "lods": [
+   {
+    "triangles": 9264,
+    "digest": "5c9c4f04e866858e"
+   },
+   {
+    "triangles": 4580,
+    "digest": "83687f8f934f0b0f"
+   },
+   {
+    "triangles": 1980,
+    "digest": "d54b590f2a49f5b0"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "beacon",
+   "driver",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "patrol_suv",
+  "name": "Provincial Police patrol SUV",
+  "category": "vehicle",
+  "agency": "provincial_police",
+  "source": "vehicles.json",
+  "generator": "car",
+  "size_m": [
+   5.07,
+   2.33,
+   2.33
+  ],
+  "lods": [
+   {
+    "triangles": 9360,
+    "digest": "e5aee5a4fd7d0580"
+   },
+   {
+    "triangles": 4724,
+    "digest": "b57e742812d42c9b"
+   },
+   {
+    "triangles": 2076,
+    "digest": "149d205117b8d22f"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "beacon",
+   "driver",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "unmarked_car",
+  "name": "Federal Investigative Bureau sedan",
+  "category": "vehicle",
+  "agency": "investigative_bureau",
+  "source": "vehicles.json",
+  "generator": "car",
+  "size_m": [
+   4.91,
+   2.21,
+   2.01
+  ],
+  "lods": [
+   {
+    "triangles": 8476,
+    "digest": "2833cf1f44f17d43"
+   },
+   {
+    "triangles": 4176,
+    "digest": "c11d27909827d296"
+   },
+   {
+    "triangles": 1912,
+    "digest": "9cab153168a125dc"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "driver",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "federal_guard_suv",
+  "name": "Federal Guard SUV",
+  "category": "vehicle",
+  "agency": "federal_guard",
+  "source": "vehicles.json",
+  "generator": "car",
+  "size_m": [
+   4.98,
+   2.33,
+   2.33
+  ],
+  "lods": [
+   {
+    "triangles": 9032,
+    "digest": "e17944f38e2a79af"
+   },
+   {
+    "triangles": 4492,
+    "digest": "767990109a28c21d"
+   },
+   {
+    "triangles": 2076,
+    "digest": "540b093ea301f390"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "beacon",
+   "driver",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "armoured_response",
+  "name": "Armoured emergency response vehicle",
+  "category": "vehicle",
+  "agency": "metropolitan_police",
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   6.46,
+   2.54,
+   2.85
+  ],
+  "lods": [
+   {
+    "triangles": 4936,
+    "digest": "1540703f8e87c533"
+   },
+   {
+    "triangles": 2168,
+    "digest": "d2b66daf55ea8f48"
+   },
+   {
+    "triangles": 800,
+    "digest": "920249ff47cf139e"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "ambulance",
+  "name": "Ambulance",
+  "category": "vehicle",
+  "agency": "fire_ems",
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   6.71,
+   2.44,
+   2.72
+  ],
+  "lods": [
+   {
+    "triangles": 5164,
+    "digest": "a1e35e904bfb1eee"
+   },
+   {
+    "triangles": 2240,
+    "digest": "3f11101fc102b5e2"
+   },
+   {
+    "triangles": 744,
+    "digest": "f5d5f28c799b0b26"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "fire_engine",
+  "name": "Fire engine",
+  "category": "vehicle",
+  "agency": "fire_ems",
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   9.07,
+   3.06,
+   3.3
+  ],
+  "lods": [
+   {
+    "triangles": 5952,
+    "digest": "6e5ece59ea2e67e3"
+   },
+   {
+    "triangles": 2356,
+    "digest": "136be7bd2fc9f9e8"
+   },
+   {
+    "triangles": 824,
+    "digest": "4e576c7eb8efd4da"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "hose",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "city_bus",
+  "name": "City bus",
+  "category": "vehicle",
+  "agency": null,
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   12.57,
+   2.85,
+   3.3
+  ],
+  "lods": [
+   {
+    "triangles": 4640,
+    "digest": "cee6fa5ddfc0bf9b"
+   },
+   {
+    "triangles": 2112,
+    "digest": "cf2e9b5b810fe410"
+   },
+   {
+    "triangles": 688,
+    "digest": "1e78d233d6523368"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "door_front",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "dump_truck",
+  "name": "Dump truck",
+  "category": "vehicle",
+  "agency": "public_works",
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   8.34,
+   2.96,
+   3.1
+  ],
+  "lods": [
+   {
+    "triangles": 7136,
+    "digest": "82eb0d918e9beac9"
+   },
+   {
+    "triangles": 3232,
+    "digest": "7d21613276df0559"
+   },
+   {
+    "triangles": 964,
+    "digest": "e39c2cd3794fea3f"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_ml",
+   "wheel_mr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "load",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_ml",
+   "wheel_mr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "tow_truck",
+  "name": "Recovery truck",
+  "category": "vehicle",
+  "agency": "public_works",
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   8.12,
+   2.82,
+   2.58
+  ],
+  "lods": [
+   {
+    "triangles": 5000,
+    "digest": "bea6a5a220ec88ea"
+   },
+   {
+    "triangles": 2264,
+    "digest": "479a02000558136b"
+   },
+   {
+    "triangles": 840,
+    "digest": "4deeb990427ec628"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "load",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "repair_van",
+  "name": "Utility repair truck",
+  "category": "vehicle",
+  "agency": "public_works",
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   6.54,
+   2.72,
+   2.84
+  ],
+  "lods": [
+   {
+    "triangles": 4844,
+    "digest": "2f34410ceaee44dd"
+   },
+   {
+    "triangles": 2140,
+    "digest": "cd773611fd439bbd"
+   },
+   {
+    "triangles": 716,
+    "digest": "f9194a5104fe9af5"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "load",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "excavator",
+  "name": "Tracked excavator",
+  "category": "vehicle",
+  "agency": "public_works",
+  "source": "vehicles.json",
+  "generator": "excavator",
+  "size_m": [
+   7.0,
+   2.66,
+   4.24
+  ],
+  "lods": [
+   {
+    "triangles": 1120,
+    "digest": "28642b3e7551da65"
+   },
+   {
+    "triangles": 800,
+    "digest": "8f3f70e8ecb70b91"
+   },
+   {
+    "triangles": 296,
+    "digest": "e9355074596250d2"
+   }
+  ],
+  "parts": [
+   "body",
+   "turret"
+  ],
+  "sockets": [
+   "bucket"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "patrol_boat",
+  "name": "Marine Police patrol boat",
+  "category": "vessel",
+  "agency": "marine_police",
+  "source": "vehicles.json",
+  "generator": "vessel",
+  "size_m": [
+   10.13,
+   3.1,
+   5.39
+  ],
+  "lods": [
+   {
+    "triangles": 2288,
+    "digest": "aa0584227248968d"
+   },
+   {
+    "triangles": 1088,
+    "digest": "eb1ea8542d5b2afd"
+   },
+   {
+    "triangles": 424,
+    "digest": "6aa6d363410adbfa"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [
+   "helm",
+   "waterline"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "cutter_vessel",
+  "name": "Coast Guard cutter",
+  "category": "vessel",
+  "agency": "coast_guard",
+  "source": "vehicles.json",
+  "generator": "vessel",
+  "size_m": [
+   38.38,
+   7.6,
+   10.61
+  ],
+  "lods": [
+   {
+    "triangles": 2424,
+    "digest": "d7c95121bef96d88"
+   },
+   {
+    "triangles": 1256,
+    "digest": "33266d25cfb0c882"
+   },
+   {
+    "triangles": 592,
+    "digest": "7918099375090e90"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [
+   "helm",
+   "waterline"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "police_helicopter",
+  "name": "Provincial Police helicopter",
+  "category": "aircraft",
+  "agency": "provincial_police",
+  "source": "vehicles.json",
+  "generator": "helicopter",
+  "size_m": [
+   13.07,
+   10.01,
+   3.15
+  ],
+  "lods": [
+   {
+    "triangles": 1820,
+    "digest": "455d2a7adba22b79"
+   },
+   {
+    "triangles": 884,
+    "digest": "e231919e991f43b1"
+   },
+   {
+    "triangles": 668,
+    "digest": "44dec4f7c369111b"
+   }
+  ],
+  "parts": [
+   "body",
+   "rotor_main",
+   "rotor_tail"
+  ],
+  "sockets": [
+   "pilot",
+   "rotor_main",
+   "rotor_tail"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "rescue_helicopter",
+  "name": "Coast Guard rescue helicopter",
+  "category": "aircraft",
+  "agency": "coast_guard",
+  "source": "vehicles.json",
+  "generator": "helicopter",
+  "size_m": [
+   15.82,
+   12.3,
+   3.71
+  ],
+  "lods": [
+   {
+    "triangles": 1820,
+    "digest": "f1c71618a713f18b"
+   },
+   {
+    "triangles": 884,
+    "digest": "243421c03b446829"
+   },
+   {
+    "triangles": 668,
+    "digest": "27a6241a2b3e4011"
+   }
+  ],
+  "parts": [
+   "body",
+   "rotor_main",
+   "rotor_tail"
+  ],
+  "sockets": [
+   "pilot",
+   "rotor_main",
+   "rotor_tail"
+  ],
+  "bones": 0
+ }
+]

@@ -1,0 +1,8 @@
+{
+  "about": "Maps names used by the simulation core to asset ids. Tests check both sides.",
+  "vehicle": {"patrol_car": "patrol_car", "suv": "patrol_suv", "unmarked_car": "unmarked_car", "armoured_response": "armoured_response", "ambulance": "ambulance", "fire_engine": "fire_engine", "patrol_boat": "patrol_boat", "cutter_vessel": "cutter_vessel"},
+  "mover": {"civilian": "sedan", "bus": "city_bus", "delivery": "delivery_van", "works": "repair_van", "vessel": "cutter_vessel"},
+  "building": {"house": "house", "apartment": "apartment", "shop": "shop", "office": "office", "factory": "factory", "warehouse": "warehouse", "school": "school", "hospital": "hospital", "police_station": "police_station", "police_headquarters": "police_headquarters", "fire_station": "fire_station", "government_building": "government_building", "intelligence_headquarters": "intelligence_headquarters", "operations_centre": "operations_centre", "marine_facility": "marine_facility", "airport_terminal": "airport_terminal", "railway_station": "railway_station", "prison": "prison", "maintenance_depot": "maintenance_depot"},
+  "road": {"street": "road_street", "arterial": "road_arterial", "highway": "road_highway", "bridge": "bridge", "tunnel": "tunnel"},
+  "prop": {"tow_truck": "tow_truck", "barrier": "barrier", "construction_worker": "construction_worker", "repair_van": "repair_van", "dump_truck": "dump_truck", "scaffold": "scaffold", "excavator": "excavator"}
+}

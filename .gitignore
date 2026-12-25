@@ -28,3 +28,4 @@ Saved/
 
 # Local saves
 *.save.json
+/saves/

@@ -1,0 +1,81 @@
+{
+  "bases": {
+    "sedan": {
+      "category": "vehicle", "generator": "car",
+      "geometry": {
+        "length": 4.85, "width": 1.87, "height": 1.46, "wheelbase": 2.85, "wheel_radius": 0.34, "wheel_width": 0.235, "clearance": 0.17, "tumblehome": 0.79, "spokes": 5,
+        "profile": {
+          "top": [[0, 0.42], [0.03, 0.54], [0.10, 0.61], [0.26, 0.675], [0.285, 0.70], [0.44, 0.985], [0.53, 1.0], [0.68, 0.965], [0.84, 0.76], [0.97, 0.735], [1, 0.60]],
+          "belt": [[0, 0.40], [0.04, 0.52], [0.10, 0.59], [0.26, 0.65], [0.50, 0.67], [0.84, 0.71], [0.97, 0.70], [1, 0.57]],
+          "plan": [[0, 0.72], [0.04, 0.88], [0.12, 0.965], [0.30, 1.0], [0.70, 1.0], [0.90, 0.96], [0.97, 0.88], [1, 0.76]],
+          "glass": [0.28, 0.44, 0.68, 0.84], "pillars": [0.37, 0.505, 0.525, 0.665], "lamp": 0.47, "doors": [0.335, 0.515, 0.70]
+        }
+      }
+    },
+    "suv": {
+      "category": "vehicle", "generator": "car",
+      "geometry": {
+        "length": 4.92, "width": 1.99, "height": 1.78, "wheelbase": 2.90, "wheel_radius": 0.385, "wheel_width": 0.265, "clearance": 0.23, "tumblehome": 0.82, "spokes": 6,
+        "profile": {
+          "top": [[0, 0.44], [0.03, 0.56], [0.09, 0.62], [0.24, 0.66], [0.27, 0.68], [0.41, 0.975], [0.55, 1.0], [0.88, 0.97], [0.975, 0.68], [1, 0.52]],
+          "belt": [[0, 0.42], [0.04, 0.54], [0.10, 0.60], [0.25, 0.64], [0.55, 0.66], [0.90, 0.67], [0.975, 0.65], [1, 0.50]],
+          "plan": [[0, 0.76], [0.04, 0.90], [0.12, 0.97], [0.30, 1.0], [0.75, 1.0], [0.93, 0.965], [1, 0.84]],
+          "glass": [0.265, 0.41, 0.89, 0.975], "pillars": [0.35, 0.495, 0.515, 0.675, 0.695, 0.85], "lamp": 0.49, "doors": [0.33, 0.505, 0.685]
+        }
+      }
+    },
+    "van": {
+      "category": "vehicle", "generator": "car",
+      "geometry": {
+        "length": 5.85, "width": 2.04, "height": 2.52, "wheelbase": 3.55, "axle_offset": 0.10, "wheel_radius": 0.35, "wheel_width": 0.235, "clearance": 0.20, "tumblehome": 0.90, "spokes": 6, "rear_window": false,
+        "profile": {
+          "top": [[0, 0.28], [0.03, 0.38], [0.08, 0.43], [0.15, 0.475], [0.17, 0.50], [0.30, 0.955], [0.38, 1.0], [0.975, 0.99], [1, 0.93]],
+          "belt": [[0, 0.27], [0.03, 0.36], [0.09, 0.42], [0.16, 0.455], [0.35, 0.47], [1, 0.48]],
+          "plan": [[0, 0.78], [0.04, 0.91], [0.12, 0.98], [0.25, 1.0], [0.95, 1.0], [1, 0.96]],
+          "glass": [0.155, 0.30, 0.97, 0.99], "pillars": [0.225, 0.345], "lamp": 0.31, "doors": [0.205, 0.365, 0.60]
+        }
+      }
+    }
+  },
+  "assets": [
+    {"id": "sedan", "name": "Family sedan", "base": "sedan", "livery": {"paint": "silver"}, "colours": ["silver", "white", "graphite", "wine", "sky"]},
+    {"id": "hatchback", "name": "Compact hatchback", "base": "sedan", "livery": {"paint": "teal"}, "colours": ["teal", "ochre", "white", "navy"],
+      "geometry": {"length": 4.08, "width": 1.78, "height": 1.50, "wheelbase": 2.56, "wheel_radius": 0.315, "wheel_width": 0.205,
+        "profile": {
+          "top": [[0, 0.42], [0.03, 0.54], [0.09, 0.61], [0.24, 0.67], [0.265, 0.70], [0.43, 0.985], [0.55, 1.0], [0.85, 0.94], [0.97, 0.70], [1, 0.52]],
+          "belt": [[0, 0.40], [0.04, 0.52], [0.10, 0.59], [0.25, 0.65], [0.55, 0.67], [0.90, 0.69], [0.97, 0.66], [1, 0.50]],
+          "glass": [0.26, 0.43, 0.86, 0.97], "pillars": [0.36, 0.53, 0.55, 0.74], "doors": [0.33, 0.54, 0.77]}}},
+    {"id": "suv", "name": "Civilian SUV", "base": "suv", "livery": {"paint": "wine"}, "colours": ["wine", "graphite", "white", "olive"], "equipment": ["roof_rack"]},
+    {"id": "delivery_van", "name": "Delivery van", "base": "van", "livery": {"paint": "white", "stripe": "teal"}},
+    {"id": "patrol_car", "name": "Metropolitan Police patrol car", "base": "sedan", "agency": "metropolitan_police", "geometry": {"stripe": [0.34, 0.62], "spokes": 8},
+      "livery": {"paint": "white", "stripe": "metro_blue", "roof_paint": "white", "badge": "metro_blue", "rim": "steel_dark"}, "equipment": ["light_bar", "badge", "push_bar", "antenna"]},
+    {"id": "patrol_suv", "name": "Provincial Police patrol SUV", "base": "suv", "agency": "provincial_police", "geometry": {"stripe": [0.44, 0.60], "spokes": 8},
+      "livery": {"paint": "graphite", "door_paint": "white", "stripe": "ochre", "badge": "ochre", "rim": "steel_dark"}, "equipment": ["light_bar", "badge", "push_bar", "antenna"]},
+    {"id": "unmarked_car", "name": "Federal Investigative Bureau sedan", "base": "sedan", "agency": "investigative_bureau", "livery": {"paint": "graphite", "rim": "steel_dark"}, "equipment": ["antenna"]},
+    {"id": "federal_guard_suv", "name": "Federal Guard SUV", "base": "suv", "agency": "federal_guard", "geometry": {"stripe": [0.46, 0.54]},
+      "livery": {"paint": "black", "stripe": "silver", "badge": "silver"}, "equipment": ["light_bar", "badge", "antenna"]},
+    {"id": "armoured_response", "name": "Armoured emergency response vehicle", "category": "vehicle", "generator": "heavy", "body": "armoured", "agency": "metropolitan_police",
+      "geometry": {"length": 6.3, "width": 2.42, "height": 2.72, "wheel_radius": 0.52, "wheel_width": 0.36, "axles": [0.21, 0.76]}, "livery": {"paint": "navy", "badge": "silver", "rim": "steel_dark"}},
+    {"id": "ambulance", "name": "Ambulance", "category": "vehicle", "generator": "heavy", "body": "ambulance", "agency": "fire_ems",
+      "geometry": {"length": 6.6, "width": 2.22, "height": 2.72, "wheel_radius": 0.39, "wheel_width": 0.25, "axles": [0.155, 0.725]}, "livery": {"paint": "white", "stripe": "orange", "beacon_a": "beacon_blue", "beacon_b": "beacon_red"}},
+    {"id": "fire_engine", "name": "Fire engine", "category": "vehicle", "generator": "heavy", "body": "fire_engine", "agency": "fire_ems",
+      "geometry": {"length": 8.8, "width": 2.50, "height": 3.05, "wheel_radius": 0.53, "wheel_width": 0.31, "axles": [0.165, 0.715]}, "livery": {"paint": "deep_red", "stripe": "lime", "roof_paint": "white", "beacon_b": "beacon_red"}},
+    {"id": "city_bus", "name": "City bus", "category": "vehicle", "generator": "heavy", "body": "bus",
+      "geometry": {"length": 12.2, "width": 2.55, "height": 3.08, "wheel_radius": 0.48, "wheel_width": 0.29, "axles": [0.22, 0.71]}, "livery": {"paint": "white", "stripe": "teal", "roof_paint": "white"}},
+    {"id": "dump_truck", "name": "Dump truck", "category": "vehicle", "generator": "heavy", "body": "dump_truck", "agency": "public_works",
+      "geometry": {"length": 8.2, "width": 2.50, "height": 3.10, "wheel_radius": 0.52, "wheel_width": 0.29, "axles": [0.15, 0.62, 0.78]}, "livery": {"paint": "works_yellow", "stripe": "graphite"}},
+    {"id": "tow_truck", "name": "Recovery truck", "category": "vehicle", "generator": "heavy", "body": "tow_truck", "agency": "public_works",
+      "geometry": {"length": 7.2, "width": 2.35, "height": 2.60, "wheel_radius": 0.46, "wheel_width": 0.27, "axles": [0.16, 0.73]}, "livery": {"paint": "works_yellow", "stripe": "white"}},
+    {"id": "repair_van", "name": "Utility repair truck", "category": "vehicle", "generator": "heavy", "body": "repair_van", "agency": "public_works",
+      "geometry": {"length": 6.4, "width": 2.25, "height": 2.65, "wheel_radius": 0.41, "wheel_width": 0.25, "axles": [0.17, 0.74]}, "livery": {"paint": "white", "stripe": "works_yellow"}},
+    {"id": "excavator", "name": "Tracked excavator", "category": "vehicle", "generator": "excavator", "agency": "public_works", "geometry": {"length": 6.96, "width": 2.6, "height": 4.05}, "livery": {"paint": "works_yellow", "stripe": "graphite"}},
+    {"id": "patrol_boat", "name": "Marine Police patrol boat", "category": "vessel", "generator": "vessel", "agency": "marine_police",
+      "geometry": {"length": 9.6, "beam": 3.1, "draft": 0.55, "freeboard": 1.05, "cabin_length": 0.30, "cabin_x": 0.02}, "livery": {"paint": "white", "stripe": "metro_blue", "roof_paint": "white", "badge": "metro_blue"}},
+    {"id": "cutter_vessel", "name": "Coast Guard cutter", "category": "vessel", "generator": "vessel", "agency": "coast_guard",
+      "geometry": {"length": 38, "beam": 7.6, "draft": 2.1, "freeboard": 2.9, "cabin_length": 0.32, "cabin_x": 0.05}, "livery": {"paint": "white", "stripe": "teal", "roof_paint": "white", "metal_dark": "steel_dark"}},
+    {"id": "police_helicopter", "name": "Provincial Police helicopter", "category": "aircraft", "generator": "helicopter", "agency": "provincial_police",
+      "geometry": {"length": 11.0, "width": 1.85, "height": 3.30, "rotor_radius": 5.2}, "livery": {"paint": "graphite", "stripe": "ochre"}},
+    {"id": "rescue_helicopter", "name": "Coast Guard rescue helicopter", "category": "aircraft", "generator": "helicopter", "agency": "coast_guard",
+      "geometry": {"length": 13.2, "width": 2.25, "height": 3.90, "rotor_radius": 6.4}, "livery": {"paint": "white", "stripe": "teal"}}
+  ]
+}
