@@ -1,0 +1,440 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Equipment of the fictional services: weapons, protection, communication and tools.
+
+Every design is original and shaped for recognition at a distance: proportions are exaggerated, working parts are absent, and nothing here
+describes a real product. The origin is the grip or mount, X points forward (muzzle, lens, wearer's front) and Z up, so an item can be put on a
+character's attachment point without further adjustment. Worn items fit the reference body; attachment points carry the scale of the wearer.
+"""
+from __future__ import annotations
+
+import math
+
+from ..core.mesh import Asset, Mesh, interpolate
+from .characters import ring, torso_at, torso_rings
+
+REFERENCE = dict(h=1.75, girth=1.0, sh=1.0, hip=1.0, belly=0.0)
+HEAD = 0.132 * REFERENCE["h"]  # chin to crown
+CHEST = 0.72 * REFERENCE["h"]
+
+
+def slab(m, outline, width, role, y=0.0, bevel=0.0):
+    """A plate cut along an outline of (x, z) points, with softened edges."""
+    cx, cz = (sum(p[i] for p in outline) / len(outline) for i in (0, 1))
+    reach = max(math.hypot(x - cx, z - cz) for x, z in outline)
+    s = 1 - min(0.5, bevel / reach) if bevel else 1
+    rows = [(-width / 2, s), (-width / 2 + bevel, 1), (width / 2 - bevel, 1), (width / 2, s)] if bevel else [(-width / 2, 1), (width / 2, 1)]
+    m.loft([[(cx + (x - cx) * k, y + v, cz + (z - cz) * k) for x, z in outline] for v, k in rows], role, smooth=False)
+
+
+def rect(x0, x1, z0, z1):
+    return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+
+
+def start(spec, lod, name="body"):
+    m = Mesh(name)
+    return Asset(spec["id"], lod, [m], livery=dict(spec.get("livery", {}))), m, spec["geometry"], (14, 8, 5)[lod]
+
+
+def sidearm(spec, lod):
+    """Compact hand-held device. `nose` makes the wide, blunt front of a conducted-energy device."""
+    a, m, g, seg = start(spec, lod)
+    L, H, W, rake = g["length"], g["height"], g["width"], g.get("rake", 0.02)
+    b = 0.003 if lod == 0 else 0
+    slab(m, [(-0.030 - rake, -0.095), (0.012 - rake, -0.095), (0.026, 0.004), (-0.026, 0.004)], W * 0.92, "handle", bevel=b)
+    x0, x1 = -0.040, L - 0.040
+    top = 0.006 + H
+    if g.get("nose"):
+        slab(m, [(x0, 0.0), (x1 - 0.045, -0.006), (x1, 0.0), (x1, top), (x1 - 0.05, top + 0.004), (x0 + 0.02, top - 0.004), (x0, top - 0.02)], W, "receiver", bevel=b)
+        slab(m, rect(x1 - 0.034, x1 + 0.004, 0.006, top - 0.004), W * 1.12, "accent", bevel=b)
+        if lod < 2:
+            slab(m, rect(x0 + 0.02, x1 - 0.06, top * 0.45, top * 0.62), W * 1.05, "accent")
+    else:
+        slab(m, [(x0 + 0.004, 0.0), (x1 - 0.018, 0.0), (x1 - 0.008, H * 0.38), (x0, H * 0.38)], W * 0.90, "receiver", bevel=b)
+        slab(m, [(x0, H * 0.40), (x1, H * 0.40), (x1, top - 0.006), (x1 - 0.010, top), (x0 + 0.008, top), (x0 - 0.004, top - 0.014)], W, "upper", bevel=b)
+        if lod < 2:
+            m.cylinder((x1 - 0.004, 0, H * 0.70), (x1 + 0.006, 0, H * 0.70), 0.0065, "muzzle", seg)
+            m.box((x0 + 0.014, 0, top + 0.002), (0.010, W * 0.6, 0.006), "receiver")
+            m.box((x1 - 0.012, 0, top + 0.002), (0.006, 0.004, 0.006), "receiver")
+        if lod == 0:
+            for i in range(4):
+                m.box((x0 + 0.012 + i * 0.006, 0, H * 0.72), (0.0025, W * 1.06, H * 0.34), "receiver")
+    if lod < 2:  # guard in front of the grip
+        m.beam((0.022, 0, -0.024), (0.052, 0, -0.022), 0.008, "receiver", 0.004)
+        m.beam((0.052, 0, -0.024), (0.056, 0, 0.002), 0.008, "receiver", 0.004)
+        m.beam((0.028, 0, -0.012), (0.033, 0, 0.002), 0.005, "muzzle", 0.004)
+    return a
+
+
+def long_arm(spec, lod):
+    """Shoulder-fired silhouettes from one set of proportions: rifle, carbine, precision rifle and shotgun."""
+    a, m, g, seg = start(spec, lod)
+    front, stock, H, W = g["front"], g["stock"], 0.052, 0.040
+    z = 0.052  # height of the bore above the grip
+    b = 0.004 if lod == 0 else 0
+    slab(m, [(-0.040, -0.085), (-0.004, -0.088), (0.022, 0.012), (-0.020, 0.012)], W * 0.8, "handle", bevel=b)
+    body = g["body"]
+    slab(m, [(-0.060, 0.012), (body, 0.012), (body, z + 0.026), (body - 0.03, z + 0.034), (-0.045, z + 0.034), (-0.066, z + 0.016)], W, "receiver", bevel=b)
+    guard = body + g["guard"]
+    n = 8 if lod < 2 else 4
+    r = g.get("guard_radius", 0.024)
+    m.loft([[(x, k * r * math.cos(t), z + k * r * 1.12 * math.sin(t)) for t in (2 * math.pi * (i + 0.5) / n for i in range(n))] for x, k in ((body - 0.002, 1.0), (guard - 0.02, 0.94), (guard, 0.80))], "furniture", smooth=False)
+    m.cylinder((guard - 0.01, 0, z), (front, 0, z), g.get("barrel", 0.0085), "muzzle", seg)
+    if lod < 2:
+        m.cylinder((front - 0.045, 0, z), (front + 0.004, 0, z), g.get("barrel", 0.0085) * 1.55, "muzzle", seg)
+    if g.get("tube"):  # second tube under the barrel, with a sliding fore-end
+        m.cylinder((body, 0, z - 0.028), (front - 0.10, 0, z - 0.028), 0.0105, "muzzle", seg)
+        slab(m, rect(body + 0.05, body + 0.20, z - 0.048, z - 0.010), W * 1.08, "furniture", bevel=b)
+    # Shoulder stock: a skeleton frame or a solid wedge
+    if g.get("open_stock"):
+        m.beam((-0.055, 0, z + 0.012), (-stock + 0.02, 0, z + 0.008), 0.018, "furniture", 0.020)
+        if lod < 2:
+            m.beam((-0.055, 0, 0.020), (-stock + 0.02, 0, -0.045), 0.014, "furniture", 0.014)
+        slab(m, rect(-stock, -stock + 0.026, -0.062, z + 0.026), W * 0.9, "handle", bevel=b)
+    else:
+        slab(m, [(-0.055, 0.014), (-stock + 0.012, -0.060), (-stock, -0.056), (-stock, z + 0.018), (-0.12, z + 0.018), (-0.055, z + 0.014)], W * 0.92, "furniture", bevel=b)
+        if lod < 2:
+            slab(m, rect(-stock - 0.012, -stock + 0.002, -0.058, z + 0.018), W * 0.86, "handle")
+    # The feed box leans forward by a model-specific angle
+    if g.get("box"):
+        d, lean = g["box"], g.get("lean", 0.02)
+        slab(m, [(0.062 + lean, -d), (0.105 + lean, -d + 0.006), (0.108, 0.014), (0.060, 0.014)], W * 0.62, "muzzle", bevel=b)
+    if g.get("sight") == "tube":
+        s = g.get("sight_length", 0.24)
+        x0 = body / 2 - s / 2
+        m.cylinder((x0, 0, z + 0.075), (x0 + s, 0, z + 0.075), 0.016, "receiver", seg)
+        m.cylinder((x0 + s - 0.055, 0, z + 0.075), (x0 + s + 0.002, 0, z + 0.075), 0.025, "receiver", seg)
+        if lod < 2:
+            m.cylinder((x0 - 0.004, 0, z + 0.075), (x0 + 0.040, 0, z + 0.075), 0.021, "receiver", seg)
+            m.cylinder((x0 + s + 0.001, 0, z + 0.075), (x0 + s + 0.004, 0, z + 0.075), 0.021, "lens", seg)
+            for x in (x0 + 0.07, x0 + s - 0.08):
+                m.box((x, 0, z + 0.047), (0.018, 0.020, 0.030), "receiver")
+    elif g.get("sight") == "window" and lod < 2:
+        x = body * 0.45
+        m.box((x, 0, z + 0.041), (0.055, 0.032, 0.014), "receiver")
+        for s in (1, -1):
+            m.box((x + 0.010, s * 0.015, z + 0.066), (0.026, 0.004, 0.036), "receiver")
+        m.box((x + 0.010, 0, z + 0.086), (0.026, 0.034, 0.005), "receiver")
+        m.box((x + 0.010, 0, z + 0.066), (0.003, 0.027, 0.034), "lens")
+    elif lod < 2:
+        m.box((0.02, 0, z + 0.040), (0.020, 0.022, 0.014), "receiver")
+        m.box((guard - 0.03, 0, z + 0.034), (0.010, 0.008, 0.024), "receiver")
+    if lod < 2:
+        m.beam((0.020, 0, -0.022), (0.052, 0, -0.022), 0.009, "receiver", 0.004)
+        m.beam((0.052, 0, -0.024), (0.054, 0, 0.014), 0.009, "receiver", 0.004)
+        if g.get("legs"):
+            for s in (1, -1):
+                m.beam((guard - 0.05, s * 0.018, z - 0.02), (guard - 0.22, s * 0.028, z - 0.034), 0.010, "muzzle", 0.010)
+        slab(m, rect(0.0, body - 0.02, z - 0.010, z - 0.002), W * 1.03, "accent")
+    if lod == 0:
+        for i in range(g.get("ribs", 5)):
+            x = body + 0.03 + i * (g["guard"] - 0.06) / max(1, g.get("ribs", 5) - 1)
+            m.box((x, 0, z), (0.010, 2.12 * r, 0.012), "muzzle")
+    return a
+
+
+def baton(spec, lod):
+    a, m, g, seg = start(spec, lod)
+    L = g["length"]
+    m.cylinder((-0.07, 0, 0), (0.09, 0, 0), 0.0150, "handle", seg)
+    m.cylinder((0.088, 0, 0), (0.09 + (L - 0.16) * 0.5, 0, 0), 0.0110, "muzzle", seg)
+    m.cylinder((0.085 + (L - 0.16) * 0.5, 0, 0), (L - 0.07, 0, 0), 0.0080, "muzzle", seg)
+    if lod < 2:
+        m.cylinder((L - 0.078, 0, 0), (L - 0.066, 0, 0), 0.0115, "muzzle", seg)
+        for x in (-0.066, 0.075):
+            m.cylinder((x, 0, 0), (x + 0.008, 0, 0), 0.0168, "accent", seg)
+    return a
+
+
+def canister(spec, lod):
+    a, m, g, seg = start(spec, lod)
+    H, r = g["height"], g["radius"]
+    m.loft([ring(0, 0, z, q, q, seg, 1) for z, q in ((-H * 0.62, r * 0.9), (-H * 0.60, r), (H * 0.18, r), (H * 0.24, r * 0.72))], "body")
+    m.loft([ring(0, 0, z, r * 1.01, r * 1.01, seg, 1) for z in (-H * 0.38, -H * 0.12)], "accent", smooth=False)
+    m.box((0.002, 0, H * 0.31), (r * 1.7, r * 1.3, H * 0.16), "handle", 0.003 if lod == 0 else 0)
+    if lod < 2:
+        m.cylinder((r * 0.7, 0, H * 0.32), (r * 1.25, 0, H * 0.32), 0.0035, "accent", 6)
+    return a
+
+
+def armour(spec, lod):
+    """Vest over the reference torso. The origin is on the spine at chest height."""
+    a, m, g, _ = start(spec, lod, "vest")
+    seg, k = (22, 14, 8)[lod], g["thickness"]
+    r, f = torso_rings(REFERENCE, g["low"], 0.812, (12, 7, 4)[lod], seg, 0.018 + k)
+    shift = lambda rows: [[(x, y, z - CHEST) for x, y, z in q] for q in rows]
+
+    def role(q, i):
+        if not 0 <= q < len(f) - 1:
+            return "shell"
+        x = (r[q][i][0] + r[q][(i + 1) % seg][0]) / 2
+        return "shell" if abs(x) > 0.045 else "side"
+
+    m.loft(shift(r), role)
+    _, df, db = torso_at(REFERENCE, 0.715)
+    front, back, bev = df + 0.018 + k, -db - 0.018 - k, 0.012 if lod == 0 else 0
+    if g.get("plates"):
+        for x, s in ((front, 1), (back, -1)):
+            m.box((x + s * 0.008, 0, 0.0), (0.034, 0.25, 0.27), "plate", bev, taper=(0.8, 0.84))
+        for s in (1, -1):  # shoulder and upper-arm caps
+            m.loft([ring(0.0, s * 0.185, 0.115 + z, q, q * 0.8, max(6, seg // 2), 0.9) for z, q in ((-0.055, 0.074), (0.0, 0.080), (0.030, 0.050), (0.036, 0.010))], "plate")
+        if g.get("collar"):
+            m.loft(shift([ring(-0.008, 0, z * 1.75, x, x * 1.02, seg, 1) for z, x in ((0.800, 0.112), (0.846, 0.098))]), "shell")
+    if lod < 2:
+        n = g.get("pouches", 3)
+        for i in range(n):
+            y = (i - (n - 1) / 2) * 0.078
+            m.box((front + (0.018 if g.get("plates") else 0.004) - abs(y) * 0.18, y, (0.645 - 0.72) * 1.75), (0.036, 0.066, 0.095), "pouch", 0.008 if lod == 0 else 0, rot_z=y * 2.4)
+        m.box((back - (0.022 if g.get("plates") else -0.004), 0, 0.075), (0.012, 0.21, 0.050), "band")
+        m.box((front + (0.020 if g.get("plates") else 0.002), 0.055, 0.075), (0.012, 0.080, 0.030), "band")
+    return a
+
+
+#: height fraction from chin -> half width, face depth, back depth, as on the characters
+SKULL = [(0.30, 0.325, 0.385, 0.35), (0.42, 0.345, 0.375, 0.41), (0.52, 0.350, 0.365, 0.44), (0.66, 0.350, 0.385, 0.455), (0.80, 0.315, 0.335, 0.42), (0.91, 0.225, 0.225, 0.31), (1.0, 0.03, 0.03, 0.06)]
+
+
+def skull(f, pad):
+    w, d, e = (interpolate([(p[0], p[i]) for p in SKULL], f) * HEAD + pad for i in (1, 2, 3))
+    return (d - e) / 2, (d + e) / 2, w
+
+
+def helmet(spec, lod):
+    """Shell with a cut-away face; the origin is the centre of the head."""
+    a, m, g, _ = start(spec, lod, "helmet")
+    seg, n, pad = (24, 14, 8)[lod], (9, 5, 3)[lod], g["pad"]
+    low, brow = g["low"], 0.70
+    rows = []
+    for k in range(n + 1):
+        f = low + (1.0 - low) * (1 - (1 - k / n) ** 1.4)
+        cx, rx, w = skull(f, pad)
+        q = ring(cx, 0, (f - 0.5) * HEAD + pad * max(0, (f - 0.8) / 0.2), rx, w, seg, 0.95)
+        if f < brow:
+            q = [(min(x, 0.028), y, z) for x, y, z in q]
+        rows.append(q)
+    m.loft(rows, "shell")
+    cx, rx, w = skull(brow, pad + 0.004)
+    m.loft([ring(cx, 0, (brow - 0.5) * HEAD + z, rx + q, w + q, seg, 0.95) for z, q in ((-0.004, 0.002), (0.012, 0.005), (0.018, 0.0))], "trim", smooth=False)
+    if g.get("ridge"):
+        m.loft([[(x, y, (0.5 + 0.002) * HEAD + pad + h) for x, y in ((0.07, 0.012), (-0.10, 0.016), (-0.10, -0.016), (0.07, -0.012))] for h in (-0.030, 0.001)], "accent", smooth=False)
+    if g.get("visor"):
+        t = [math.radians(v) for v in ((-72, -45, -15, 15, 45, 72) if lod < 2 else (-65, 0, 65))]
+        cx, rx, w = skull(0.55, pad + 0.022)
+        rows = []
+        for z, q in ((-0.075, 0.012), (0.000, 0.010), (0.044, 0.0)):
+            rows.append([(cx + (rx + q) * math.cos(v), (w + q) * math.sin(v), z) for v in t] + [(cx + (rx + q - 0.004) * math.cos(v), (w + q - 0.004) * math.sin(v), z) for v in t[::-1]])
+        m.loft(rows, "visor")
+    elif lod < 2:
+        for s in (1, -1):  # ear guards with a rail
+            m.box((-0.004, s * (0.350 * HEAD + pad + 0.006), -0.018), (0.060, 0.018, 0.062), "trim", 0.006 if lod == 0 else 0)
+            m.box((0.006, s * (0.350 * HEAD + pad + 0.012), 0.022), (0.090, 0.010, 0.014), "accent")
+        m.box((cx + rx + 0.010, 0, 0.066), (0.014, 0.036, 0.026), "accent", 0.004 if lod == 0 else 0)
+    if lod < 2:
+        for s in (1, -1):
+            m.beam((0.014, s * 0.352 * HEAD, -0.030), (0.034, s * 0.012, -0.122), 0.014, "trim", 0.004)
+    return a
+
+
+def shield(spec, lod):
+    """Held on the left forearm: the origin is the arm behind the plate."""
+    a, m, g, _ = start(spec, lod, "shield")
+    n = (10, 6, 4)[lod]
+    x = 0.075
+    if g.get("round"):
+        r, seg = g["round"], (28, 16, 9)[lod]
+        rows = [(0.0, 1.0), (0.010, 1.0), (0.030, 0.72), (0.042, 0.38), (0.046, 0.04)]
+        m.loft([[(x + d, r * q * math.cos(t), r * q * math.sin(t)) for t in (2 * math.pi * i / seg for i in range(seg))] for d, q in rows], lambda k, i: "frame" if k in (-1, 0) else "plate", smooth=True)
+        m.cylinder((x + 0.03, 0, 0), (x + 0.060, 0, 0), r * 0.20, "accent", seg // 2 + 2, radius_b=r * 0.12)
+    else:
+        W, H, bow, z0 = g["width"], g["height"], g.get("bow", 0.09), g.get("drop", -0.62)
+        ys = [W * (i / n - 0.5) for i in range(n + 1)]
+        depth = lambda y: x + bow * (1 - (2 * y / W) ** 2)
+
+        def sheet(za, zb, role, out=0.0, thick=0.008, span=ys):
+            m.loft([[(depth(y) + out, y, z) for y in span] + [(depth(y) + out - thick, y, z) for y in span[::-1]] for z in (za, zb)], role, smooth=False)
+
+        cut = z0 + H * 0.66, z0 + H * 0.84
+        sheet(z0, cut[0], "plate")
+        sheet(cut[1], z0 + H, "plate")
+        sheet(cut[0], cut[1], "lens", span=ys[1:-1], thick=0.006)
+        for q in (ys[:2], ys[-2:]):
+            sheet(cut[0], cut[1], "plate", span=q)
+        sheet(z0 + H * 0.20, z0 + H * 0.29, "accent", 0.003, 0.006)
+        if lod < 2:
+            sheet(z0 - 0.006, z0 + 0.016, "frame", 0.004, 0.018)
+            sheet(z0 + H - 0.016, z0 + H + 0.006, "frame", 0.004, 0.018)
+    if lod < 2:
+        for y in (-0.055, 0.075):  # arm straps
+            m.box((x - 0.012, y, 0), (0.050, 0.030, 0.105), "handle", 0.008 if lod == 0 else 0)
+    return a
+
+
+def eyewear(spec, lod):
+    a, m, g, _ = start(spec, lod, "goggles")
+    t = [math.radians(v) for v in ((-70, -46, -23, 0, 23, 46, 70) if lod < 2 else (-65, 0, 65))]
+    cx, rx, w = skull(0.52, 0.012)
+    band = lambda za, zb, role, q, thick: m.loft([[(cx + (rx + q) * math.cos(v), (w + q) * math.sin(v), z) for v in t] + [(cx + (rx + q - thick) * math.cos(v), (w + q - thick) * math.sin(v), z) for v in t[::-1]] for z in (za, zb)], role, smooth=False)
+    band(-0.020, 0.026, "lens", 0.010, 0.010)
+    band(0.022, 0.032, "frame", 0.013, 0.016)
+    band(-0.026, -0.016, "frame", 0.013, 0.016)
+    if lod < 2:
+        seg = 16
+        cx, rx, w = skull(0.52, 0.018)
+        rows = [[(x, y, z) for x, y, z in ring(cx, 0, dz, rx + q, w + q, seg, 0.95)] for dz, q in ((-0.006, 0), (0.012, 0))]
+        m.loft([[(min(x, 0.055), y, z) for x, y, z in q] for q in rows], "strap", smooth=False)
+    return a
+
+
+def respirator(spec, lod):
+    a, m, g, seg = start(spec, lod, "respirator")
+    s = max(8, seg)
+    x = 0.34 * HEAD
+    m.loft([[(x + d, q * 0.050 * math.cos(t), -0.050 + q * 0.050 * math.sin(t)) for t in (2 * math.pi * i / s for i in range(s))] for d, q in ((-0.022, 1.12), (0.012, 1.0), (0.034, 0.62), (0.038, 0.30))], "body")
+    if g.get("twin"):
+        for y in (1, -1):
+            m.cylinder((x + 0.012, y * 0.034, -0.060), (x + 0.032, y * 0.082, -0.072), 0.031, "filter", s)
+            if lod < 2:
+                m.cylinder((x + 0.030, y * 0.077, -0.0705), (x + 0.035, y * 0.090, -0.0740), 0.025, "accent", s)
+    else:
+        m.cylinder((x + 0.030, 0, -0.056), (x + 0.074, 0, -0.068), 0.034, "filter", s)
+        if lod < 2:
+            m.cylinder((x + 0.072, 0, -0.067), (x + 0.078, 0, -0.069), 0.026, "accent", s)
+    if lod < 2:
+        for y in (1, -1):
+            m.beam((x - 0.012, y * 0.048, -0.040), (-0.02, y * 0.090, -0.012), 0.004, "strap", 0.014)
+    return a
+
+
+def handset(spec, lod):
+    a, m, g, seg = start(spec, lod)
+    H, W, D = g["height"], g["width"], g["depth"]
+    b = 0.005 if lod == 0 else 0
+    m.box((0, 0, 0), (D, W, H), "body", b)
+    m.cylinder((0, W * 0.32, H / 2 - 0.004), (0, W * 0.32, H / 2 + g["aerial"]), 0.0055, "handle", max(5, seg // 2), radius_b=0.0035)
+    if lod < 2:
+        m.box((D / 2, 0, H * 0.18), (0.004, W * 0.70, H * 0.22), "lens")
+        m.box((D / 2, 0, -H * 0.18), (0.004, W * 0.74, H * 0.34), "handle", 0.0015)
+        m.cylinder((0, -W * 0.22, H / 2 - 0.002), (0, -W * 0.22, H / 2 + 0.014), 0.008, "accent", seg)
+        m.box((0, W / 2, 0.01), (D * 0.5, 0.005, H * 0.24), "accent")
+    return a
+
+
+def body_camera(spec, lod):
+    a, m, g, seg = start(spec, lod)
+    s = g["size"]
+    m.box((0, 0, 0), (0.026, s, s * g.get("tall", 1.3)), "body", 0.006 if lod == 0 else 0)
+    m.cylinder((0.010, 0, s * 0.30), (0.019, 0, s * 0.30), s * 0.26, "handle", max(8, seg))
+    if lod < 2:
+        m.cylinder((0.017, 0, s * 0.30), (0.0205, 0, s * 0.30), s * 0.17, "lens", seg)
+        m.box((0.013, 0, -s * 0.34), (0.004, s * 0.5, s * 0.12), "accent")
+    return a
+
+
+def restraints(spec, lod):
+    a, m, g, _ = start(spec, lod)
+    n = (16, 10, 6)[lod]
+    for s in (1, -1):
+        c, r = s * 0.046, 0.034
+        # A ring with a rectangular section
+        verts = [(q * 0.006, c + p * math.cos(t), p * math.sin(t)) for t in (2 * math.pi * i / n for i in range(n)) for p, q in ((r, 1), (r, -1), (r - 0.007, -1), (r - 0.007, 1))]
+        faces = [(4 * i + k, 4 * i + (k + 1) % 4, 4 * ((i + 1) % n) + (k + 1) % 4, 4 * ((i + 1) % n) + k) for i in range(n) for k in range(4)]
+        m.add(verts, faces, "metal")
+        m.box((0, c, -r - 0.004), (0.014, 0.030, 0.018), "metal", 0.003 if lod == 0 else 0)
+    m.beam((0, -0.014, 0), (0, 0.014, 0), 0.007, "metal")
+    return a
+
+
+def flashlight(spec, lod):
+    a, m, g, seg = start(spec, lod)
+    L = g["length"]
+    s = max(6, seg)
+    m.cylinder((-L * 0.45, 0, 0), (L * 0.35, 0, 0), 0.0135, "body", s)
+    m.cylinder((L * 0.34, 0, 0), (L * 0.46, 0, 0), 0.0140, "body", s, radius_b=0.0215)
+    m.cylinder((L * 0.455, 0, 0), (L * 0.55, 0, 0), 0.0215, "body", s)
+    if lod < 2:
+        m.cylinder((L * 0.548, 0, 0), (L * 0.555, 0, 0), 0.0180, "glow", s)
+        m.box((L * 0.12, 0, 0.0135), (0.022, 0.010, 0.006), "accent")
+    if lod == 0:
+        for i in range(4):
+            m.cylinder((-L * 0.36 + i * 0.022, 0, 0), (-L * 0.36 + i * 0.022 + 0.010, 0, 0), 0.0148, "handle", s)
+    return a
+
+
+def bag(spec, lod):
+    """Soft case with a carrying handle; the origin is the handle, the case hangs below."""
+    a, m, g, _ = start(spec, lod)
+    D, W, H = g["depth"], g["width"], g["height"]
+    b = 0.022 if lod == 0 else 0.012 if lod == 1 else 0
+    m.box((0, 0, -0.035 - H / 2), (D, W, H), "body", b, taper=(0.88, 0.94))
+    if lod < 2:
+        m.beam((0, -W * 0.20, -0.032), (0, -W * 0.13, 0.0), 0.018, "handle", 0.010)
+        m.beam((0, W * 0.20, -0.032), (0, W * 0.13, 0.0), 0.018, "handle", 0.010)
+        m.beam((0, -W * 0.14, 0), (0, W * 0.14, 0), 0.020, "handle", 0.012)
+        m.box((D / 2 - 0.002, 0, -0.035 - H * 0.62), (0.030, W * 0.72, H * 0.52), "pocket", b * 0.5)
+        m.box((D / 2 + 0.008, 0, -0.035 - H * 0.17), (0.008, W * 0.8, 0.022), "band")
+    if g.get("emblem"):  # two leaves: an invented sign for care, not one of the protected emblems
+        x, z = D / 2 + 0.013, -0.035 - H * 0.62
+        for s in (1, -1):
+            leaf = [(0.004, -0.040), (0.040, -0.008), (0.046, 0.034), (0.010, 0.014)]
+            m.loft([[(x + d, s * y, z + v) for y, v in leaf] for d in (-0.006, 0.006)], "accent", smooth=False)
+    if g.get("rope"):
+        n = (12, 8, 5)[lod]
+        for i in range((4, 3, 2)[lod]):  # coils strapped to the outside
+            r = 0.115 - 0.006 * i
+            verts = [(D / 2 + 0.030 + 0.022 * i + 0.010 * u, p * math.cos(t), -0.035 - H * 0.5 + p * 1.15 * math.sin(t)) for t in (2 * math.pi * k / n for k in range(n)) for u, p in ((1, r), (-1, r), (-1, r - 0.030), (1, r - 0.030))]
+            m.add(verts, [(4 * k + q, 4 * k + (q + 1) % 4, 4 * ((k + 1) % n) + (q + 1) % 4, 4 * ((k + 1) % n) + q) for k in range(n) for q in range(4)], "rope", True)
+    if g.get("mast"):
+        m.cylinder((-D * 0.2, W * 0.36, -0.05), (-D * 0.2, W * 0.36, g["mast"]), 0.007, "handle", 6, radius_b=0.004)
+        if g.get("vane") and lod < 2:
+            m.cylinder((-D * 0.2, W * 0.36, g["mast"] - 0.01), (-D * 0.2, W * 0.36, g["mast"] + 0.06), 0.018, "accent", 8)
+    if g.get("panel") and lod < 2:
+        m.box((D / 2 + 0.006, 0, -0.035 - H * 0.40), (0.014, W * 0.60, H * 0.30), "lens")
+        for i in range(3):
+            m.cylinder((D / 2, (i - 1) * 0.06, -0.035 - H * 0.72), (D / 2 + 0.020, (i - 1) * 0.06, -0.035 - H * 0.72), 0.013, "accent", 8)
+    return a
+
+
+def binoculars(spec, lod):
+    a, m, g, seg = start(spec, lod)
+    s = max(6, seg)
+    for y in (0.033, -0.033):
+        m.cylinder((-0.055, y, 0), (0.030, y, 0), 0.020, "body", s)
+        m.cylinder((0.028, y, 0), (0.085, y, 0), 0.023, "body", s, radius_b=0.029)
+        if lod < 2:
+            m.cylinder((0.084, y, 0), (0.087, y, 0), 0.024, "lens", s)
+            m.cylinder((-0.070, y, 0), (-0.054, y, 0), 0.022, "handle", s)
+    m.box((0.0, 0, 0.004), (0.060, 0.040, 0.018), "body", 0.003 if lod == 0 else 0)
+    if lod < 2:
+        m.cylinder((-0.02, 0, 0.012), (0.012, 0, 0.012), 0.010, "accent", s)
+    return a
+
+
+def robot(spec, lod):
+    """Tracked survey robot with an arm and a sensor head. It looks and measures; it carries no weapon."""
+    a, m, g, seg = start(spec, lod)
+    L, W = g["length"], g["width"]
+    b = 0.02 if lod == 0 else 0
+    s = (12, 8, 5)[lod]
+    m.box((0, 0, 0.23), (L * 0.80, W * 0.60, 0.20), "body", b, taper=(0.9, 0.9))
+    for y in (1, -1):
+        rows = []
+        for v in (y * W * 0.33, y * W * 0.50):
+            rows.append([(L * 0.36 + 0.13 * math.cos(t), v, 0.13 + 0.13 * math.sin(t)) for t in (math.pi * (i / s - 0.5) for i in range(s + 1))] + [(-L * 0.36 - 0.13 * math.cos(t), v, 0.13 - 0.13 * math.sin(t)) for t in (math.pi * (i / s - 0.5) for i in range(s + 1))])
+        m.loft(rows, "track", smooth=False)
+        if lod < 2:
+            for x in (-0.34, -0.12, 0.12, 0.34):
+                m.cylinder((x * L, y * W * 0.49, 0.13), (x * L, y * W * 0.53, 0.13), 0.075, "wheel", s)
+    m.cylinder((-L * 0.16, 0, 0.32), (-L * 0.16, 0, 0.40), 0.075, "handle", s)
+    m.beam((-L * 0.16, 0, 0.38), (L * 0.06, 0, 0.74), 0.055, "body")
+    m.beam((L * 0.06, 0, 0.74), (L * 0.42, 0, 0.62), 0.045, "body")
+    m.box((L * 0.46, 0, 0.61), (0.13, 0.15, 0.10), "accent", b * 0.6)
+    if lod < 2:
+        m.cylinder((L * 0.06, -0.045, 0.74), (L * 0.06, 0.045, 0.74), 0.042, "handle", s)
+        for y in (0.038, -0.038):
+            m.cylinder((L * 0.46 + 0.060, y, 0.615), (L * 0.46 + 0.075, y, 0.615), 0.024, "lens", s)
+        m.cylinder((-L * 0.34, W * 0.18, 0.31), (-L * 0.34, W * 0.18, 0.78), 0.006, "handle", 5)
+        m.cylinder((-L * 0.34, -W * 0.18, 0.32), (-L * 0.34, -W * 0.18, 0.40), 0.032, "amber", s)
+        m.box((L * 0.40, 0, 0.27), (0.02, W * 0.34, 0.05), "glow")
+    return a
+
+
+GENERATORS = {f"equipment_{f.__name__}": f for f in (sidearm, long_arm, baton, canister, armour, helmet, shield, eyewear, respirator, handset, body_camera, restraints, flashlight, bag, binoculars, robot)}

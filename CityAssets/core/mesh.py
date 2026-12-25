@@ -206,6 +206,7 @@ class Asset:
     parts: list                                    # Mesh objects; wheels, rotors and doors are separate parts so that they can move
     pivots: dict = field(default_factory=dict)     # part name -> origin
     sockets: dict = field(default_factory=dict)    # attachment points for the engine
+    mounts: dict = field(default_factory=dict)     # attachment points that follow a bone: name -> (bone, position, 3x3 axes, scale)
     livery: dict = field(default_factory=dict)     # role -> finish name
     skeleton: object = None
 

@@ -93,6 +93,63 @@ def curve(t, *keys):
     return keys[0][1]
 
 
+def angles(r):
+    """Inverse of `rotation`, in degrees."""
+    return tuple(math.degrees(a) for a in (math.atan2(r[2, 1], r[2, 2]), -math.asin(max(-1.0, min(1.0, r[2, 0]))), math.atan2(r[1, 0], r[0, 0])))
+
+
+def unit(v):
+    return np.array(v, float) / np.linalg.norm(v)
+
+
+def axes(x, z):
+    """Right-handed frame with X along `x` and Z as close to `z` as possible."""
+    x = unit(x)
+    y = unit(np.cross(z, x))
+    return np.c_[x, y, np.cross(x, y)]
+
+
+def palm(sk, side):
+    """Where and how a held item sits in the rest pose: X along the hand, Z toward the thumb."""
+    a, c = np.array(sk.head[f"hand_{side}"]), np.array(sk.tail[f"hand_{side}"])
+    f = axes(c - a, (1, 0, 0))
+    k = np.linalg.norm(c - a) / 0.182
+    return a + (c - a) * 0.52 + f[:, 1] * (0.020 if side == "r" else -0.020) * k, f
+
+
+def reach(sk, pose):
+    """Place hands by two-bone inverse kinematics. `pose['hands']` holds side -> (point, forward, up); points are metres from the middle of
+    the shoulders of a 1.75 m person and turn with the chest, so one pose serves every body."""
+    k = sk.head["head"][2] / (0.872 * 1.75)
+    for side, (point, forward, up) in pose.pop("hands").items():
+        m = sk.matrices(pose)
+        chest, clav = m["spine_03"], m[f"clavicle_{side}"]
+        p, e, w = (np.array(sk.head[f"{b}_{side}"]) for b in ("upperarm", "lowerarm", "hand"))
+        grip, rest = palm(sk, side)
+        hand = chest[:3, :3] @ axes(forward, up) @ rest.T
+        target = (chest @ np.append(np.array((0, 0, sk.head[f"clavicle_{side}"][2])) + np.array(point) * k, 1))[:3] - hand @ (grip - w)
+        s = (clav @ np.append(p, 1))[:3]
+        a, b = np.linalg.norm(e - p), np.linalg.norm(w - e)
+        line = target - s
+        d = min(np.linalg.norm(line), (a + b) * 0.995)
+        line = unit(line)
+        along = (a * a + d * d - b * b) / (2 * d)
+        pole = chest[:3, :3] @ np.array((-0.25, 0.75 if side == "l" else -0.75, -1.0))
+        pole = unit(pole - line * (pole @ line))
+        elbow = s + line * along + pole * math.sqrt(max(0.0, a * a - along * along))
+        wrist = s + line * d
+
+        def frame(u, v):  # the elbow bends in one plane only
+            return np.c_[unit(u), unit(np.cross(u, v)), unit(np.cross(u, np.cross(u, v)))]
+
+        upper = frame(elbow - s, wrist - elbow) @ frame(e - p, w - e).T
+        lower = np.c_[unit(wrist - elbow), unit(np.cross(elbow - s, wrist - elbow)), unit(np.cross(wrist - elbow, np.cross(elbow - s, wrist - elbow)))] @ np.c_[unit(w - e), unit(np.cross(e - p, w - e)), unit(np.cross(w - e, np.cross(e - p, w - e)))].T
+        pose[f"upperarm_{side}"] = angles(clav[:3, :3].T @ upper)
+        pose[f"lowerarm_{side}"] = angles(upper.T @ lower)
+        pose[f"hand_{side}"] = angles(lower.T @ hand)
+    return pose
+
+
 REST_ARM = 35  # degrees that bring the A-pose arm down beside the body
 
 
@@ -152,6 +209,69 @@ def work(t):
     return p
 
 
+def stance(t, bend=8.0):
+    """Stable standing position with one foot forward."""
+    p = idle(t)
+    p.update(thigh_l=(3, -20 - bend, 0), calf_l=(0, 14 + bend, 0), foot_l=(-3, 6, 0), thigh_r=(-5, 10 - bend, 0), calf_r=(0, 10 + bend, 0), foot_r=(5, -20, 0))
+    p["head"] = (0, 0, 0)
+    return p
+
+
+def hold(t, grip, forward, support, up=(0, 0, 1), lean=4.0):
+    """Two hands on a long item: the right at the grip, the left `support` metres further along."""
+    p = stance(t)
+    sway = 0.004 * math.sin(2 * math.pi * t)
+    g, f = np.array(grip) + (0, 0, sway), unit(forward)
+    p["spine_01"], p["spine_02"], p["spine_03"] = (0, lean, 0), (0, lean, 0), (0, 0, 0)
+    side = unit(np.cross(up, f))
+    p["hands"] = {"r": (g, f, up), "l": (g + f * support + unit(np.cross(f, side)) * 0.022, f * 0.75 - side * 0.62, side * 0.8 + f * 0.5)}
+    return p
+
+
+def ready(t):
+    return hold(t, (0.25, -0.13, -0.17), (0.80, 0.30, -0.52), 0.25)
+
+
+def aim(t):
+    p = hold(t, (0.27, -0.105, 0.075), (1, 0.06, 0), 0.25)
+    p["head"], p["neck_01"] = (10, 8, 0), (0, 4, 0)
+    return p
+
+
+def present(t):
+    """Both hands around a small device held out in front."""
+    p = stance(t)
+    y = 0.004 * math.sin(2 * math.pi * t)
+    p["hands"] = {"r": ((0.44, -0.015, 0.05 + y), (1, 0, 0), (0, 0, 1)), "l": ((0.425, 0.030, 0.030 + y), (0.94, -0.34, 0), (0, 0, 1))}
+    p["spine_01"], p["spine_02"] = (0, 4, 0), (0, 4, 0)
+    return p
+
+
+def shield(t):
+    p = stance(t, 16)
+    p["hands"] = {"l": ((0.36, -0.06, -0.13 + 0.004 * math.sin(2 * math.pi * t)), (0.35, -1, 0.10), (0.1, 0, 1))}
+    p["spine_01"], p["spine_02"] = (0, 7, 0), (0, 5, 0)
+    return p
+
+
+def treat(t):
+    """Kneeling beside somebody and giving first aid."""
+    p = crouch(t)
+    press = 0.5 - 0.5 * math.cos(4 * math.pi * t)
+    p["spine_01"], p["spine_02"], p["head"] = (0, 24 + 3 * press, 0), (0, 18 + 2 * press, 0), (0, 14, 0)
+    p["hands"] = {"r": ((0.36, -0.07, -0.34 - 0.03 * press), (0.75, 0.25, -0.65), (0.6, 0, 0.75)), "l": ((0.36, 0.07, -0.33 + 0.02 * press), (0.75, -0.25, -0.65), (0.6, 0, 0.75))}
+    return p
+
+
+def hurt(t):
+    """Down on one knee, holding the side."""
+    p = crouch(t)
+    b = math.sin(2 * math.pi * t)
+    p["spine_01"], p["spine_02"], p["head"] = (0, 26 + 2 * b, 6), (0, 20 + b, 4), (6, 22, 0)
+    p["hands"] = {"r": ((0.17, 0.05, -0.24), (0.25, 1, -0.1), (0, 0, 1))}
+    return p
+
+
 #: name -> (seconds, pose function)
 ANIMATIONS = {
     "idle": (4.0, idle),
@@ -161,6 +281,12 @@ ANIMATIONS = {
     "crouch": (4.0, crouch),
     "radio": (4.0, radio),
     "work": (1.8, work),
+    "ready": (4.0, ready),
+    "aim": (4.0, aim),
+    "present": (4.0, present),
+    "shield": (4.0, shield),
+    "treat": (3.2, treat),
+    "hurt": (3.0, hurt),
 }
 
 
@@ -168,6 +294,8 @@ def grounded(sk, name, t, flight=True):
     """Pose at phase t with the pelvis moved so that the lowest point of either shoe touches the ground."""
     seconds, f = ANIMATIONS[name]
     pose = f(t % 1.0)
+    if "hands" in pose:
+        reach(sk, pose)
     mats = sk.matrices(pose)
     k = sk.head["head"][2] / (0.872 * 1.75)
     low = min((mats[f"{b}_{s}"] @ np.array((x * k, sk.head[f"foot_{s}"][1], z, 1)))[2] for s in "lr" for b, pts in (("foot", ((-0.075, 0), (0.09, 0))), ("ball", ((0.10, 0), (0.185, 0.01)))) for x, z in pts)
