@@ -298,6 +298,22 @@ class Outfit:
                         continue
                     panel(m, w, at, u, -d, (0.070 * k, 0.0085 * k), "rank", self.arm, 0.0022, (9, 2), lambda s, t: (s, t - np.abs(s) * 4.6 + 1.2))
 
+    def tuck(self, head):
+        """Draw the foot of the neck in under the garment, so that no skin shows through the collar or the upper back."""
+        inner = bool(TOPS[self.kind].get("under"))
+        wear = self.under_wear if inner else self.wear
+        edge = neckline("shirt" if inner else TOPS[self.kind]["neck"], self.k)
+        v = np.array(head.verts)
+        low = np.nonzero(v[:, 2] < 0.875 * self.h)[0]
+        p = v[low]
+        for _ in range(4):
+            line = edge(np.arctan2(p[:, 1], p[:, 0] + 0.012 * self.k))[1] * self.h
+            share = smooth(0.016, -0.002, p[:, 2] - line)
+            deep = 0.003 + 0.004 * smooth(0.0, -0.02, p[:, 2] - line)
+            p = p - gradient(wear, p) * (np.maximum(0, wear(p) + deep) * share)[:, None]
+        v[low] = p
+        head.verts = [tuple(x) for x in v]
+
     # --- trousers ---------------------------------------------------------------------------------------------------------------------
     def bottom(self):
         kind = self.o.get("bottom", "trousers")

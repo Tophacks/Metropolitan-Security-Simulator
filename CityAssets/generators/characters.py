@@ -29,6 +29,7 @@ def character(spec, lod):
 
     # Clothes first: they decide how much skin has to be built.
     fit.top()
+    fit.tuck(next(m for m in heads if m.name == "head"))
     fit.bottom()
     arms = Mesh("arms")
     gloves = "gloves" in fit.gear or "white_gloves" in fit.gear

@@ -118,6 +118,31 @@ def _areas(v, t):
     return n / 2, np.linalg.norm(n, axis=1) / 2
 
 
+def through_hat(asset, above=0.62):
+    """How far, in metres, the head or hair stands out of the hat, along rays from the middle of the head. Only the top of the head counts."""
+    parts = {p.name: p for p in asset.parts}
+    hat = parts["headwear"]
+    v, t = np.array(hat.verts), triangles(hat, caps=True)
+    points = np.concatenate([np.array(parts[n].verts) for n in ("head", "hair") if n in parts])
+    lo, hi = points[:, 2].min(), points[:, 2].max()
+    crown = points[points[:, 2] > lo + above * (hi - lo)]
+    centre = np.array((crown[:, 0].mean(), crown[:, 1].mean(), crown[:, 2].min()))
+    crown = crown[crown[:, 2] > centre[2] + 0.5 * (hi - centre[2])]
+    d = crown - centre
+    a, b, c = (v[t[:, i]] - centre for i in range(3))
+    # Solve for the ray meeting each triangle: d * s = a + (b - a) * u + (c - a) * w
+    e, f = b - a, c - a
+    n = np.cross(e, f)
+    down = d @ n.T
+    with np.errstate(divide="ignore", invalid="ignore"):
+        s = (a * n).sum(1) / down
+        q = d[:, None] * s[..., None] - a
+        nn = (n * n).sum(1)
+        u, w = (np.cross(q, f) * n).sum(2) / nn, (np.cross(e, q) * n).sum(2) / nn
+        s = np.where((u >= -1e-6) & (w >= -1e-6) & (u + w <= 1 + 1e-6) & (s > 0), s, 0).max(1)
+    return float(np.max((1 - s) * np.linalg.norm(d, axis=1)))
+
+
 #: limits for `deformation`: change of volume, stretch of the 99th percentile edge, share of area folded over
 MOTION = {"volume": (0.85, 1.12), "stretch99": 3.2, "collapsed": 0.03}
 

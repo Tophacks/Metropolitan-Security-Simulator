@@ -679,15 +679,15 @@
   "lods": [
    {
     "triangles": 56380,
-    "digest": "db146656b986d5e5"
+    "digest": "e461bb467c6261dc"
    },
    {
     "triangles": 17778,
-    "digest": "0103f67c4f160645"
+    "digest": "5a561d8e6ecf8689"
    },
    {
     "triangles": 3754,
-    "digest": "93bbd2322dd4f4aa"
+    "digest": "e2592caef4507993"
    }
   ],
   "parts": [
@@ -723,15 +723,15 @@
   "lods": [
    {
     "triangles": 69604,
-    "digest": "6bfecc899370f8ff"
+    "digest": "21cb07846584662f"
    },
    {
     "triangles": 21054,
-    "digest": "e84ad43d40ca6f09"
+    "digest": "abd50bc070110d17"
    },
    {
     "triangles": 4310,
-    "digest": "2cf68024002f29a6"
+    "digest": "374c44311130089e"
    }
   ],
   "parts": [
@@ -767,15 +767,15 @@
   "lods": [
    {
     "triangles": 62392,
-    "digest": "6962cd5d44d68e2a"
+    "digest": "2694a11b51ab730c"
    },
    {
     "triangles": 20006,
-    "digest": "b5d77c51f86c2835"
+    "digest": "72b91e4bdeb156d4"
    },
    {
     "triangles": 3978,
-    "digest": "b60a2a33875b11db"
+    "digest": "9ea61e1503453f37"
    }
   ],
   "parts": [
@@ -811,15 +811,15 @@
   "lods": [
    {
     "triangles": 60564,
-    "digest": "bf0f9411fd6c59ca"
+    "digest": "c7663d0d85cbe3d6"
    },
    {
     "triangles": 19566,
-    "digest": "386cf5281c51fdd1"
+    "digest": "c4b302bf8284dd56"
    },
    {
     "triangles": 3970,
-    "digest": "dde3cbae08f9cc54"
+    "digest": "319e4a3befc25d3c"
    }
   ],
   "parts": [
@@ -899,15 +899,15 @@
   "lods": [
    {
     "triangles": 77676,
-    "digest": "0bd55393bf166b92"
+    "digest": "0fad264892dc5d17"
    },
    {
     "triangles": 30186,
-    "digest": "3acb5238be90dc23"
+    "digest": "1bc595b49f45b956"
    },
    {
     "triangles": 5606,
-    "digest": "3010f5c7de6c5c9a"
+    "digest": "68d00aca28d11e35"
    }
   ],
   "parts": [
@@ -946,15 +946,15 @@
   "lods": [
    {
     "triangles": 80236,
-    "digest": "e52e9cb1aabdc8f6"
+    "digest": "a4f86071bab5a494"
    },
    {
     "triangles": 30642,
-    "digest": "a40772f187acd2ac"
+    "digest": "32c51b46a6877349"
    },
    {
     "triangles": 5812,
-    "digest": "cea257de0fc18886"
+    "digest": "e8645b1e37b4e080"
    }
   ],
   "parts": [
@@ -988,20 +988,20 @@
   "size_m": [
    0.39,
    1.43,
-   1.86
+   1.87
   ],
   "lods": [
    {
     "triangles": 66156,
-    "digest": "0142494e5af5055b"
+    "digest": "55361ee84dd4785f"
    },
    {
     "triangles": 24522,
-    "digest": "88cd0de2eb23c93a"
+    "digest": "409533e29db1255b"
    },
    {
     "triangles": 4246,
-    "digest": "1f6c30195ced0021"
+    "digest": "510d3db8881bdf94"
    }
   ],
   "parts": [
@@ -1039,15 +1039,15 @@
   "lods": [
    {
     "triangles": 63656,
-    "digest": "5b0a0cee4804d5e0"
+    "digest": "7b0f87b47f7155dc"
    },
    {
     "triangles": 20830,
-    "digest": "1d90928386e67a51"
+    "digest": "b54ffdbb37e348f0"
    },
    {
     "triangles": 4044,
-    "digest": "10473c1930c824cf"
+    "digest": "e30eccb590e98504"
    }
   ],
   "parts": [
@@ -1084,15 +1084,15 @@
   "lods": [
    {
     "triangles": 73932,
-    "digest": "2778f2a25027bc91"
+    "digest": "15b91e7b1d341f32"
    },
    {
     "triangles": 27372,
-    "digest": "7c93668a64423670"
+    "digest": "58dd543620fcba2f"
    },
    {
     "triangles": 5690,
-    "digest": "9ffba9d6d6e3b84a"
+    "digest": "b934e9f706f1c148"
    }
   ],
   "parts": [
@@ -1176,15 +1176,15 @@
   "lods": [
    {
     "triangles": 73296,
-    "digest": "af6ffba5a86ce78a"
+    "digest": "c830a8dd141f0e71"
    },
    {
     "triangles": 24350,
-    "digest": "2db03c799b2a6a2a"
+    "digest": "f08ddfdf3ee44a70"
    },
    {
     "triangles": 5450,
-    "digest": "ad0fdf88e50b9cae"
+    "digest": "93adf9d9ca95f973"
    }
   ],
   "parts": [
@@ -1224,15 +1224,15 @@
   "lods": [
    {
     "triangles": 62796,
-    "digest": "22cb2faba446aac9"
+    "digest": "e975baec845e69b5"
    },
    {
     "triangles": 20398,
-    "digest": "d8224a99e27ebca5"
+    "digest": "05d9023e11528e98"
    },
    {
     "triangles": 3978,
-    "digest": "50313c5c932c7316"
+    "digest": "2a00f969a7068b14"
    }
   ],
   "parts": [
@@ -1574,15 +1574,15 @@
   "lods": [
    {
     "triangles": 61948,
-    "digest": "bda46f3a6844421d"
+    "digest": "3f4c829a6a155be2"
    },
    {
     "triangles": 22562,
-    "digest": "6b21fabb9f97ea6f"
+    "digest": "cbe6cd8e8584e10c"
    },
    {
     "triangles": 3870,
-    "digest": "e0cb6a7e01995352"
+    "digest": "328190bc0861bac0"
    }
   ],
   "parts": [
@@ -1619,15 +1619,15 @@
   "lods": [
    {
     "triangles": 64948,
-    "digest": "047b707f4b1fc837"
+    "digest": "c7ee8b326c2e5905"
    },
    {
     "triangles": 24502,
-    "digest": "9eb4c5a3e9979cdb"
+    "digest": "ef044c697b306388"
    },
    {
     "triangles": 4592,
-    "digest": "cfd0afbd0cf54f19"
+    "digest": "69787a7945267d30"
    }
   ],
   "parts": [
@@ -1665,15 +1665,15 @@
   "lods": [
    {
     "triangles": 79940,
-    "digest": "ec33bbdaa8580912"
+    "digest": "71f0b18c0059bcfe"
    },
    {
     "triangles": 30762,
-    "digest": "fb5c36514c3a6854"
+    "digest": "b343a4b0479fba3f"
    },
    {
     "triangles": 5342,
-    "digest": "f74d7c8d174136bc"
+    "digest": "06ac94d7772fec82"
    }
   ],
   "parts": [
@@ -1712,15 +1712,15 @@
   "lods": [
    {
     "triangles": 69164,
-    "digest": "8cf2d09ff99312c5"
+    "digest": "3ce040dae8975544"
    },
    {
     "triangles": 23610,
-    "digest": "1130cfc3764e1c3c"
+    "digest": "8809ea3e5ff987d7"
    },
    {
     "triangles": 4202,
-    "digest": "cce7a2a7cf48d72e"
+    "digest": "07bef162c1f37384"
    }
   ],
   "parts": [
@@ -1757,15 +1757,15 @@
   "lods": [
    {
     "triangles": 65304,
-    "digest": "ab0edddb0368d7b8"
+    "digest": "acbef0d87a0ba8e1"
    },
    {
     "triangles": 24518,
-    "digest": "8916c3b32192b5c9"
+    "digest": "d9a607c83b0ecdb6"
    },
    {
     "triangles": 4774,
-    "digest": "1c4e7237113d169f"
+    "digest": "73e4236fc2fb008f"
    }
   ],
   "parts": [
@@ -1803,15 +1803,15 @@
   "lods": [
    {
     "triangles": 79596,
-    "digest": "63bb3cd306ca82b0"
+    "digest": "ba0b9aed55cdf265"
    },
    {
     "triangles": 30826,
-    "digest": "1ae8abd5764fb66b"
+    "digest": "640a1a4fceed32ef"
    },
    {
     "triangles": 5408,
-    "digest": "5959175b56c81879"
+    "digest": "9be6c1a530d83dcc"
    }
   ],
   "parts": [
@@ -1850,15 +1850,15 @@
   "lods": [
    {
     "triangles": 66288,
-    "digest": "f279fe57404f11e9"
+    "digest": "a6d72745d75e0952"
    },
    {
     "triangles": 23586,
-    "digest": "b75a0dd29952984b"
+    "digest": "20cc77937e10feec"
    },
    {
     "triangles": 3870,
-    "digest": "6d9909adc3f9ed79"
+    "digest": "9fa20003a8eea897"
    }
   ],
   "parts": [
@@ -1896,15 +1896,15 @@
   "lods": [
    {
     "triangles": 64868,
-    "digest": "659df04cea4f5bf2"
+    "digest": "e981da5209c98491"
    },
    {
     "triangles": 24546,
-    "digest": "c4e29086716f8ced"
+    "digest": "d64913742ca290df"
    },
    {
     "triangles": 4592,
-    "digest": "2c6f902e8fbee96d"
+    "digest": "1594636716bbc0df"
    }
   ],
   "parts": [
@@ -1942,15 +1942,15 @@
   "lods": [
    {
     "triangles": 79264,
-    "digest": "28eb07ebb7d19249"
+    "digest": "1385095cdf9c69f4"
    },
    {
     "triangles": 30666,
-    "digest": "3f60eebee9ef96a7"
+    "digest": "2fb0bd8e936d3956"
    },
    {
     "triangles": 5342,
-    "digest": "ff78d6dbe57e37c6"
+    "digest": "e4b2c12cad70815f"
    }
   ],
   "parts": [
@@ -1989,15 +1989,15 @@
   "lods": [
    {
     "triangles": 70492,
-    "digest": "bb540a37a9f7f240"
+    "digest": "62bfc3baecca19b6"
    },
    {
     "triangles": 22010,
-    "digest": "e01417ad1e974370"
+    "digest": "98c1c52af6407cc9"
    },
    {
     "triangles": 4310,
-    "digest": "f65e46ba6e2b76dc"
+    "digest": "397dad9787e19b9f"
    }
   ],
   "parts": [
@@ -2034,15 +2034,15 @@
   "lods": [
    {
     "triangles": 65224,
-    "digest": "60e522f3663c08b3"
+    "digest": "beb563c8877cf069"
    },
    {
     "triangles": 24434,
-    "digest": "c82b194e24afac1c"
+    "digest": "18aaf14002b77cd5"
    },
    {
     "triangles": 4526,
-    "digest": "e8525569ae424929"
+    "digest": "57f631b6d10acd49"
    }
   ],
   "parts": [
@@ -2127,15 +2127,15 @@
   "lods": [
    {
     "triangles": 74500,
-    "digest": "629d4c865aeae491"
+    "digest": "7fa0955bc082df5a"
    },
    {
     "triangles": 26950,
-    "digest": "3c80cee0458e7692"
+    "digest": "878405e8f8c5723a"
    },
    {
     "triangles": 5470,
-    "digest": "74c7e2717c29b92f"
+    "digest": "352fe9ec35833138"
    }
   ],
   "parts": [
@@ -2174,15 +2174,15 @@
   "lods": [
    {
     "triangles": 62636,
-    "digest": "e4eec39e17cb2d07"
+    "digest": "a54f3ec9e33bbf69"
    },
    {
     "triangles": 22770,
-    "digest": "bfde7a567bd489d2"
+    "digest": "fb872ff9172d5ed2"
    },
    {
     "triangles": 3936,
-    "digest": "30e26dd8ac6a30b9"
+    "digest": "055869a424e7418d"
    }
   ],
   "parts": [
@@ -2219,15 +2219,15 @@
   "lods": [
    {
     "triangles": 65984,
-    "digest": "65ad94eb421c9aa5"
+    "digest": "69b0a7282a9a9254"
    },
    {
     "triangles": 24638,
-    "digest": "1f667e7d7d35682e"
+    "digest": "6bf5d52ef25754da"
    },
    {
     "triangles": 4526,
-    "digest": "6c6584dff5e7afce"
+    "digest": "50f9c9560515bfaf"
    }
   ],
   "parts": [
@@ -2312,15 +2312,15 @@
   "lods": [
    {
     "triangles": 76428,
-    "digest": "f12b9da0b56704ed"
+    "digest": "bb56744aeb135860"
    },
    {
     "triangles": 27826,
-    "digest": "26144d6caa736e05"
+    "digest": "d8ac9c76883ee08e"
    },
    {
     "triangles": 5362,
-    "digest": "48f5e6c3d8520fa7"
+    "digest": "a869ff0e3330afd1"
    }
   ],
   "parts": [
@@ -2359,15 +2359,15 @@
   "lods": [
    {
     "triangles": 64732,
-    "digest": "a3e1dd8e8c7341c2"
+    "digest": "bb2735d28ebb5c76"
    },
    {
     "triangles": 22152,
-    "digest": "61b7f5f029a5d810"
+    "digest": "3c6f2feefb29a866"
    },
    {
     "triangles": 4306,
-    "digest": "1d4446472f8b8a5e"
+    "digest": "b1cddf6076bdda2b"
    }
   ],
   "parts": [
@@ -2404,15 +2404,15 @@
   "lods": [
    {
     "triangles": 65212,
-    "digest": "d3ed94595e8cdc69"
+    "digest": "9879e7a4e9e3735c"
    },
    {
     "triangles": 24470,
-    "digest": "08aa6db2347d45e1"
+    "digest": "b24e33a9a4ca297d"
    },
    {
     "triangles": 4526,
-    "digest": "fa9d46413a8b3135"
+    "digest": "4ab2eca69b883408"
    }
   ],
   "parts": [
@@ -2497,15 +2497,15 @@
   "lods": [
    {
     "triangles": 76696,
-    "digest": "729e13d5e2c28dbd"
+    "digest": "8a8f929387a6c706"
    },
    {
     "triangles": 28666,
-    "digest": "dd70db375a68dc1b"
+    "digest": "75c434675cacf7e4"
    },
    {
     "triangles": 5530,
-    "digest": "a8a499798ddcca80"
+    "digest": "b2b2817d26290ec5"
    }
   ],
   "parts": [
@@ -2544,15 +2544,15 @@
   "lods": [
    {
     "triangles": 71500,
-    "digest": "95162633b4dfe666"
+    "digest": "0e6f32ca1b93408a"
    },
    {
     "triangles": 23050,
-    "digest": "f6a0727d5e6b841f"
+    "digest": "1872f092b4b64e88"
    },
    {
     "triangles": 4602,
-    "digest": "13b54a2e12806723"
+    "digest": "2a14291c733c79e5"
    }
   ],
   "parts": [
@@ -2589,15 +2589,15 @@
   "lods": [
    {
     "triangles": 65984,
-    "digest": "a928a7f075b87d2d"
+    "digest": "a625783891a889b8"
    },
    {
     "triangles": 24638,
-    "digest": "9267542d92851121"
+    "digest": "ba0e663214267b19"
    },
    {
     "triangles": 4526,
-    "digest": "3de54c801c411213"
+    "digest": "aff6ce89954569fb"
    }
   ],
   "parts": [
@@ -2635,15 +2635,15 @@
   "lods": [
    {
     "triangles": 79624,
-    "digest": "1872fbe773dcc4a8"
+    "digest": "05437cdc536c4424"
    },
    {
     "triangles": 30774,
-    "digest": "ddea6684a0ca9829"
+    "digest": "3fc61f5833b22cd3"
    },
    {
     "triangles": 5408,
-    "digest": "8fb2529d54e8270d"
+    "digest": "718cfbd2ea684500"
    }
   ],
   "parts": [
@@ -2682,15 +2682,15 @@
   "lods": [
    {
     "triangles": 64932,
-    "digest": "a92eb27186c2b6e8"
+    "digest": "c276122f6e3d72f7"
    },
    {
     "triangles": 21546,
-    "digest": "fc21120891e8f723"
+    "digest": "d7d870ace0ec8757"
    },
    {
     "triangles": 3978,
-    "digest": "fe69e8b9dfd438a8"
+    "digest": "85fe88c7e0e1424e"
    }
   ],
   "parts": [
@@ -2728,15 +2728,15 @@
   "lods": [
    {
     "triangles": 64180,
-    "digest": "245476931f5810ca"
+    "digest": "0f9ee6b7f053a77d"
    },
    {
     "triangles": 21338,
-    "digest": "345a4b41a9e17d5a"
+    "digest": "0d97e1318bff0a72"
    },
    {
     "triangles": 4336,
-    "digest": "08c55b0ac4e0b3e8"
+    "digest": "c9b6dfb3b4f7b632"
    }
   ],
   "parts": [
@@ -2773,15 +2773,15 @@
   "lods": [
    {
     "triangles": 65200,
-    "digest": "64a830d0d469b3b1"
+    "digest": "5675a901e8250973"
    },
    {
     "triangles": 24450,
-    "digest": "2e956431c83be777"
+    "digest": "66dc92be4c07241d"
    },
    {
     "triangles": 4526,
-    "digest": "acc462382d8def13"
+    "digest": "5444417c0282b97e"
    }
   ],
   "parts": [
@@ -2819,11 +2819,11 @@
   "lods": [
    {
     "triangles": 79536,
-    "digest": "1d0eb98149c5f156"
+    "digest": "08226aaa9f59cdfb"
    },
    {
     "triangles": 30810,
-    "digest": "ffc0ddcf1dc04e52"
+    "digest": "757c6f3a606aaafc"
    },
    {
     "triangles": 5408,

@@ -71,6 +71,7 @@ SHEETS = {
     "people_portraits": lambda: (gallery(named(PORTRAITS), 4, 0.46, 0.56), front(1.93, 7, 1.95)),
     "people_expressions": lambda: (gallery([(named(["investigative_agent"], livery={"skin": "skin_4", "hair": "hair_brown"})[0], 0, s) for s in FACE], 4, 0.40, 0.50), front(1.90, 7, 1.72)),
     "people_bodies": lambda: (lineup(bodies(), 0.92, -25, None), front(0.95, 9, 6.7)),
+    "people_backs": lambda: (lineup(named(["civilian_a", "municipal_officer", "provincial_officer", "transit_patrol", "coast_guard_formal", "government_official", "firefighter", "paramedic"]), 0.92, 162), front(1.0, 9, 7.2)),
     "people_lods": lambda: (lineup([(s, n) for s in named(["municipal_officer", "civilian_b"]) for n in (0, 1, 2)], 0.92, -18), front(1.0, 9, 5.8)),
     "people_materials": lambda: (lineup(named(["municipal_officer", "coast_guard_formal", "firefighter"]), 0.62, -25, 1.6), front(1.36, 4, 1.75)),
     "people_hands": lambda: (lineup(named(["civilian_a", "government_official", "paramedic"]), 0.95, 60, 1.55), front(0.84, 4, 2.6)),

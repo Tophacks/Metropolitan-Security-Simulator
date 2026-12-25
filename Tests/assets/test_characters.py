@@ -121,6 +121,27 @@ def test_hems_and_sleeves_do_not_close_to_a_point(asset_id, lod):
             assert len(evaluate._rims(part)) == 0, part.name
 
 
+@pytest.mark.parametrize("asset_id", [i for i, s in PEOPLE.items() if s["outfit"].get("headwear")])
+def test_heads_fit_inside_their_hats(asset_id):
+    """Seen from above, as in the observer, hair must not show through the crown."""
+    assert evaluate.through_hat(generate(PEOPLE[asset_id], 2)) < 0
+
+
+@pytest.mark.parametrize("asset_id", ["civilian_a", "municipal_officer", "transit_formal", "government_official"])
+def test_neck_ends_inside_the_clothes(asset_id):
+    """Skin below the collar must not come through the upper back."""
+    asset = generate(PEOPLE[asset_id], 0)
+    parts = {p.name: p for p in asset.parts}
+    neck, top = np.array(parts["head"].verts), np.array(parts["top"].verts)
+    back = lambda v, z: v[(np.abs(v[:, 1]) < 0.03) & (np.abs(v[:, 2] - z) < 0.008) & (v[:, 0] < 0), 0]
+    seen = 0
+    for z in np.arange(neck[:, 2].min(), PEOPLE[asset_id]["physique"]["height"] * 0.840, 0.01):
+        if len(back(neck, z)) and len(back(top, z)):
+            assert back(neck, z).min() > back(top, z).min()
+            seen += 1
+    assert seen
+
+
 def test_volume_counts_open_rims_as_closed():
     """A box without its lid still has the volume of the box, so open garments are really measured."""
     v = np.array([(x, y, z) for z in (0, 1) for x, y in ((0, 0), (2, 0), (2, 3), (0, 3))], float)

@@ -104,7 +104,7 @@ def headgear(kind, hd, lod, seed=0, agency=None):
         c = rim.mean(0)
         for t in ((0.10, 0.35, 0.65, 0.90) if lod < 2 else (0.5,)):
             q = c + (rim - c) * (1 - t)
-            q[:, 2] = rim[:, 2] * (1 - t) + c[2] * t + 0.006 * s * math.sin(t * math.pi) - 0.004 * t
+            q[:, 2] = rim[:, 2] * (1 - t) + c[2] * t + 0.011 * s * math.sin(t * math.pi / 2)
             crown.append(q)
         wrap(m, np.stack(crown), "hat", h.bones, inward=0.003, close=(True, False))
         h.peak(m, "peak", lo + 0.004, 0.056, 0.026, 60, tilt)
@@ -141,11 +141,11 @@ def headgear(kind, hd, lod, seed=0, agency=None):
         for t in np.linspace(0, 1, (12, 7, 4)[lod]):
             a = t * math.pi * 0.94
             wide = 1 + 0.17 * math.sin(a) ** 0.8 if t < 0.5 else 0.05 + 1.12 * math.sin(a) ** 0.7
-            z = 0.172 + 0.052 * (1 - math.cos(a)) / 2
+            z = 0.172 + 0.078 * ((1 - math.cos(a)) / 2) ** 0.8
             p = h.ring(z, 0.004 * math.sin(a), wide, 0.14 * (1 - t))
             y = (p[:, 1] - hd.base[1]) / s
-            drape = smooth(0.0, -0.10, y)
-            p[:, 2] -= s * 0.052 * drape * math.sin(a / 0.94 / 2) ** 1.2
+            drape = smooth(-0.045, -0.10, y)
+            p[:, 2] -= s * 0.066 * drape * math.sin(a / 0.94 / 2) ** 1.2
             p[:, 1] -= s * 0.012 * drape * math.sin(a)
             p += h.d * (0.0022 * noise(np.stack((h.az * 5, 0 * h.az + t * 5, 0 * h.az), 1), seed + 3) * math.sin(a))[:, None]
             rows.append(p)
