@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-#include "World/Simulation.h"
+#include "Establishment/Establishment.h"
 
 #include <algorithm>
 
@@ -25,11 +25,13 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed) {
     for (const auto& c : scenario.contractors)
         w.contractors.push_back({c.name, c.crews, 0, 0, c.crews, c.productivity, c.roads, c.buildings, c.vehicles});
 
+    est::Establishment(*this).seed();
     buildMap();
     createAgencies();
     createOfficials();
     createCivilians();
     createServices();
+    est::Establishment(*this).found();
     w.today.day = 0;
 
     schedule(0, EventType::HourTick);
@@ -63,6 +65,7 @@ std::string Simulation::load(const std::string& text) {
     if (std::string problem = validate(loaded.scenario); !problem.empty()) return "save file: " + problem;
     w = std::move(loaded);
     stamp_.clear();
+    if (w.establishment.schema == 0) est::Establishment(*this).upgrade(); // saved before the establishment existed
     return {};
 }
 
@@ -166,6 +169,7 @@ void Simulation::dayTick() {
         personnelDay(ag);
     }
     officialsDay();
+    est::Establishment(*this).day();
     investigationsDay();
     trafficDay();
     recoveryDay();
@@ -201,6 +205,7 @@ void Simulation::monthTick() {
     for (auto& ag : w.agencies) {
         personnelMonth(ag);
         commanderDecision(ag);
+        est::Establishment(*this).month(ag);
         agencyMonth(ag);
     }
     schedule(w.now + kDay * kDaysPerMonth, EventType::MonthTick);
@@ -210,6 +215,11 @@ std::string Simulation::apply(Command c) {
     c.t = w.now;
     const auto agencyOk = [&](Id i) { return i >= 0 && i < sizeOf(w.agencies); };
     const auto unit = [&] { return c.x >= 0 && c.x <= 1; }; // false for NaN as well
+    if (est::Establishment establishment(*this); establishment.owns(c.type)) {
+        if (std::string problem = establishment.apply(c); !problem.empty()) return problem;
+        w.commands.push_back(c);
+        return {};
+    }
     const auto percent = [](double v) { return std::to_string(static_cast<int>(v * 100 + 0.5)) + "%"; };
 
     switch (c.type) {
@@ -217,11 +227,14 @@ std::string Simulation::apply(Command c) {
         if (!agencyOk(c.a) || c.b < 0 || c.b >= sizeOf(at(w.agencies, c.a).positions)) return "unknown position";
         if (c.c < 0 || c.c >= sizeOf(w.officials)) return "unknown official";
         if (!at(w.officials, c.c).available) return at(w.officials, c.c).name + " is not available";
+        if (std::string problem = est::Establishment(*this).prepareAppointment(at(w.agencies, c.a), c.b, c.c); !problem.empty())
+            return problem;
         appoint(at(w.agencies, c.a), c.b, c.c, false);
         break;
     }
     case CommandType::DismissLeader: {
         if (!agencyOk(c.a) || c.b < 0 || c.b >= sizeOf(at(w.agencies, c.a).positions)) return "unknown position";
+        if (c.b != 0) return "the chief of the " + at(w.agencies, c.a).shortName + " chooses deputies and commanders";
         if (at(at(w.agencies, c.a).positions, c.b).holder == kNone) return "that position is already vacant";
         vacate(at(w.agencies, c.a), c.b, "dismissed by the Director");
         break;

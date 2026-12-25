@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Agencies run themselves: shifts, patrols, recruitment, promotion, retirement, training and procurement need no player input.
-#include "World/Simulation.h"
+#include "Establishment/Establishment.h"
 #include "Institutions/Fleet.h"
 
 #include <algorithm>
@@ -199,6 +199,7 @@ void Simulation::shiftChange() {
                 if (!water.empty()) u.node = water[water.size() / 2];
             }
             for (int k = 0; k < crewSize(v.kind); ++k) {
+                est::Establishment(*this).seat(v.id, crew, next);
                 u.crew.push_back(crew[next++]);
                 at(w.people, u.crew.back()).unit = uid;
             }
@@ -412,7 +413,8 @@ void Simulation::personnelMonth(Agency& ag) {
         log(LogCategory::Agency, 1, ag.shortName + " freezes hiring: the budget is overdrawn.", ag.id);
         return;
     }
-    const int applicants = static_cast<int>(r.range(2, 6) * (0.5 + ag.reputation) + ag.authorisedStrength * 0.03);
+    const int applicants = static_cast<int>(r.range(2, 6) * (0.5 + ag.reputation) + ag.authorisedStrength * 0.03) +
+                           est::Establishment(*this).extraApplicants(ag);
     const int hired = std::min(vacancies, applicants);
     for (int i = 0; i < hired; ++i) {
         const Id id = createPerson(ag, r.range(21, 33), 0, 0);

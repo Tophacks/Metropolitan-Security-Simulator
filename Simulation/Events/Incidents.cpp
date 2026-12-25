@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Incidents: emergence from conditions, incomplete first reports, multi-agency dispatch, escalation and closure.
+#include "Establishment/Establishment.h"
 #include "Institutions/Fleet.h"
 #include "Physics/DamageModel.h"
 #include "World/Simulation.h"
@@ -310,7 +311,7 @@ void Simulation::incidentUpdate(Id id) {
                 for (Id p : u.crew) skill += at(w.people, p).skill * (1 - 0.4 * at(w.people, p).fatigue);
                 const Official* o = chief(ag);
                 power += (0.5 + skill / std::max<double>(1, static_cast<double>(u.crew.size()))) *
-                         (0.85 + 0.3 * (o ? o->crisis : 0.3));
+                         (0.85 + 0.3 * (o ? o->crisis : 0.3)) * est::Establishment(*this).crewFactor(inc, u);
             }
             if (inc.work[i] > 0 && power == 0) {
                 unserved = true;
@@ -359,20 +360,8 @@ void Simulation::incidentUpdate(Id id) {
             closeIncident(inc, IncidentStatus::Expired, "ended without an adequate response");
             return;
         }
-        // Crews can be hurt when an incident is violent; restraint and preparation lower the risk.
-        if (present && !t.lawful && t.hazard.distrust > 0 && inc.severity > 0.4 && r.chance(0.004 * inc.severity)) {
-            const Unit& u = at(w.units, inc.units[0]);
-            if (!u.crew.empty()) {
-                Person& p = at(w.people, u.crew[0]);
-                if (p.status == PersonStatus::Active) {
-                    p.status = PersonStatus::Injured;
-                    p.statusUntil = w.now + static_cast<SimTime>(r.range(3, 45) * kDay);
-                    schedule(p.statusUntil, EventType::PersonRecovered, p.id);
-                    log(LogCategory::Agency, 1, p.name + " of the " + at(w.agencies, u.agency).shortName + " is injured on duty.",
-                        u.agency, id);
-                }
-            }
-        }
+        // Crews can be hurt when an incident is violent; equipment, training and restraint decide how that ends.
+        if (present && !t.lawful) est::Establishment(*this).contact(inc);
         dispatch(inc);
         schedule(w.now + kUpdate, EventType::IncidentUpdate, id);
     }
@@ -442,6 +431,7 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
     if (r.chance(t.investigationChance * (0.4 + inc.severity))) openInvestigation(inc);
     if (Official* o = chief(lead); o && inc.severity > 0.6)
         remember(*o, good ? "crisis_resolved" : "crisis_lost", good ? 0.35 : -0.6, inc.severity);
+    est::Establishment(*this).incidentClosed(inc, good);
     for (Id u : units) releaseUnit(u);
 }
 

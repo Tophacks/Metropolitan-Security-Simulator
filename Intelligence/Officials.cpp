@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Senior officials: attributes, memory, mood, relationships, and the monthly utility-based decision of each agency chief.
+#include "Institutions/Fleet.h"
 #include "Intelligence/Cognition.h"
-#include "World/Simulation.h"
+#include "Establishment/Establishment.h"
 
 #include <algorithm>
 #include <cmath>
@@ -72,9 +73,10 @@ Id Simulation::createOfficial(Agency& ag, Id person) {
     lean(Policy::MutualAid, 0.3 * (o.traits[Agreeableness] - 0.5));
     o.career.push_back("Joined the " + ag.shortName + " " + std::to_string(static_cast<int>(p.experience)) +
                        " years before the current administration");
-    p.official = o.id;
+    const Id id = p.official = o.id;
     w.officials.push_back(std::move(o));
-    return p.official;
+    est::Establishment(*this).makeProfile(id);
+    return id;
 }
 
 const Official* Simulation::chief(const Agency& ag) const {
@@ -107,7 +109,8 @@ void Simulation::appoint(Agency& ag, int position, Id official, bool acting) {
         o.agency = ag.id;
     }
     remember(o, "appointed", 0.6, 0.9);
-    if (!acting) o.directorTrust = clamp01(o.directorTrust + 0.15);
+    if (!acting && position == 0) o.directorTrust = clamp01(o.directorTrust + 0.15);
+    est::Establishment(*this).appointed(ag, position, official, acting);
     log(LogCategory::Leadership, acting ? 0 : 2,
         o.name + (acting ? " becomes acting " : " is appointed ") + p.title + " of the " + ag.shortName + ".", ag.id);
 }
@@ -119,10 +122,12 @@ void Simulation::vacate(Agency& ag, int position, const std::string& why) {
     o.career.push_back("Day " + std::to_string(w.now / kDay) + ": left as " + p.title + ", " + ag.shortName + " (" + why + ")");
     remember(o, "left_office", -0.7, 0.9);
     o.directorTrust = clamp01(o.directorTrust - 0.25);
+    const Id gone = p.holder;
     p.holder = kNone;
     p.acting = false;
     p.since = w.now;
     log(LogCategory::Leadership, 2, o.name + " leaves the post of " + p.title + ", " + ag.shortName + " (" + why + ").", ag.id);
+    est::Establishment(*this).left(ag, position, gone, why);
 }
 
 void Simulation::remember(Official& o, const std::string& kind, double valence, double salience) {
@@ -151,6 +156,7 @@ void Simulation::officialsDay() {
         for (int k = 0; k < sizeOf(ag.positions); ++k) {
             const Position& p = at(ag.positions, k);
             if (p.holder != kNone || w.now - p.since < 3 * kDay) continue;
+            if (est::Establishment(*this).fillDeputy(ag, k)) continue; // a substantive chief chooses; otherwise somebody acts
             // Nobody has been appointed: the best internal candidate acts in the post.
             Id best = kNone;
             double score = -1;
@@ -347,8 +353,14 @@ void Simulation::commanderDecision(Agency& ag) {
         break;
     case Option::ExpandFleet: {
         const VehicleKind k = at(w.vehicles, ag.vehicles[0]).kind;
-        request(RequestKind::Vehicles, static_cast<int>(k), k == VehicleKind::FireEngine ? 780000 : 90000,
-                std::string("an additional vehicle: ") + kVehicleKindNames[idx(k)]);
+        const double price = vehiclePrice(k);
+        if (ag.balance > price * 1.2) { // within the agency's own budget: nobody asks the Director about a single car
+            ag.balance -= price;
+            ag.spentFleet += price;
+            schedule(w.now + 45 * kDay, EventType::VehicleDelivery, ag.id, static_cast<Id>(k));
+        } else {
+            request(RequestKind::Funding, 0, price, std::string("funding to add to the fleet: ") + kVehicleKindNames[idx(k)]);
+        }
         break;
     }
     default:
