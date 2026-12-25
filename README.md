@@ -1,6 +1,6 @@
 # Metropolitan Security Simulator
 
-You are the Director of Metropolitan Security. You choose leaders, set policy, share out money and answer for the results. You do not drive the patrol car. The agencies, their staff, the traffic and several hundred residents run themselves, and they keep going while you look away.
+You are the Director of Metropolitan Security. You choose the heads of agencies, set policy, share out money and answer for the results. You do not drive the patrol car, deploy a team or buy a radio. The agencies, their staff, the traffic and several hundred residents run themselves, and they keep going while you look away.
 
 ![The district observer, showing a repair site](Documentation/images/observer.jpg)
 
@@ -13,9 +13,10 @@ This is an early prototype.
 | Part | State |
 |---|---|
 | Simulation core (C++20, no dependencies) | Works. Tested with GCC and Clang, and with address and undefined-behaviour sanitizers |
-| Command centre (browser) | Works. Policy, appointments, budgets, map, incidents, repairs, history, saves |
-| 3D observer (browser, WebGL) | Works. Seven cameras, animated people, vehicles, damage and worksites |
-| Asset library | 61 original assets at 3 levels of detail, generated and validated by script |
+| Establishment: recruitment, divisions, equipment, procurement, oversight | Works. See [how it behaves and what was measured](Documentation/ESTABLISHMENT.md) |
+| Command centre (browser) | Works. Policy, leadership searches, budgets, agency files, map, incidents, repairs, history, saves |
+| 3D observer (browser, WebGL) | Works. Ten cameras, animated people in their issued equipment, vehicles, damage and worksites |
+| Asset library | 106 original assets at 3 levels of detail, generated and validated by script |
 | Unreal Engine 5.8 project | **Written, but never compiled or run in Unreal.** Its engine-free half is built and tested |
 | City Sample, NVIDIA features | Not started. See [Unreal setup](Documentation/UNREAL.md) and [NVIDIA](Integrations/NVIDIA.md) |
 
@@ -43,6 +44,7 @@ pip install -r CityAssets/requirements.txt -r CityAssets/requirements-blender.tx
 
 - **Fourteen agencies** in the region scenario and three in the prototype district, each with staff, vehicles, stations, budgets and legal powers. Jurisdiction can be contested.
 - **Leaders** with experience, integrity, loyalties and memory. They request money, propose reforms and make mistakes. Vacancies weaken an agency.
+- **Chiefs who run their own agency.** They appoint deputies and commanders, open and close specialist divisions, buy and maintain equipment, and object to orders they think are wrong. You learn about candidates through interviews and references, never through numbers.
 - **Residents** with homes, jobs and opinions. Confidence depends on what they see happen.
 - **Events** that lead to other events. Lawful demonstrations are a right in this simulation and are never treated as violence.
 - **Damage that stays** until someone inspects it, pays for it and rebuilds it, in eight stages, with contractors, materials and closed roads.

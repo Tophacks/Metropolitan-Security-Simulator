@@ -10,7 +10,7 @@
  ┌──────────────────────────────────────────────────────────────────┐
  │ Simulation core: one World, one event queue, one clock           │
  │ Institutions · Intelligence · Events · Population                │
- │ Transportation · Recovery · Economy · Physics (damage model)     │
+ │ Transportation · Recovery · Economy · Physics · Establishment    │
  └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -29,6 +29,7 @@
 | `Simulation/Core` | JSON, archive, random streams, time |
 | `Simulation/World` | state, event loop, map, scenarios, views |
 | `Simulation/Institutions` | agencies, shifts, patrols, personnel, budgets, reforms |
+| `Simulation/Establishment` | leadership searches, divisions, equipment, procurement, oversight |
 | `Simulation/Events` | incidents, dispatch, jurisdiction, investigations |
 | `Simulation/{Population,Transportation,Recovery,Economy}` | residents, traffic, repair, money and confidence |
 | `Simulation/Data` | scenarios and the incident catalogue |
@@ -46,6 +47,12 @@ Infrastructure is not a separate module: roads belong to Transportation and buil
 ## How a decision is made
 
 Officials work in three layers. Fixed rules state what is allowed. A utility score, shaped by personality, memory and the agency's situation, ranks the options. An optional `CognitionProvider` may shift a score by at most ±0.15, so an outside model can tip a close call but not overrule the situation. Slow or remote models must not be called from the core; they send an `AdviseOfficial` command, which is recorded, so a replay never needs the model.
+
+## The establishment
+
+`Simulation/Establishment` keeps its state under one key of `World` with its own schema number, in tables beside the people, officials and agencies it describes. The rest of the core calls it at a few points: creation, day, month, appointments, crews, contacts and closed incidents. A save from before it existed is given an establishment on loading. Its commands start at 64 and are named in `Directive`. The Director can appoint only the head of an agency; the core refuses anything below that. [Documentation/ESTABLISHMENT.md](Documentation/ESTABLISHMENT.md) describes the behaviour.
+
+Physics or a game client may report a fall, collision or debris with `report_physical_impact`. The core decides the injury, what protective equipment absorbed and how long recovery takes.
 
 ## How damage works
 

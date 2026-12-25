@@ -6,6 +6,7 @@ Two owners per area suits a group of 25 to 40. Fill in names here, and GitHub ha
 |---|---|---|---|
 | Core and replay | `Simulation/Core`, `Simulation/World`, `Tools/metrosim` | open | 3 |
 | Institutions | `Simulation/Institutions` | open | 3 |
+| Establishment and equipment | `Simulation/Establishment`, `Tools/experiments` | open | 3 |
 | Officials and AI | `Intelligence` | open | 3 |
 | Events and investigations | `Simulation/Events` | open | 3 |
 | Residents and economy | `Simulation/Population`, `Simulation/Economy` | open | 3 |
