@@ -602,6 +602,21 @@ void organisation() {
     }
     CHECK(tiers.size() == static_cast<size_t>(AgencyTier::Count));
 
+    // The Director fills every post, from the chief to the district commanders, not only the first.
+    {
+        Simulation d = s;
+        for (Id k = 0; k < sizeOf(d.w.agencies[0].positions); ++k) {
+            Id candidate = kNone;
+            for (const auto& o : d.w.officials)
+                if (o.available && !d.postOf(at(d.w.people, o.person))) candidate = o.id;
+            CHECK(candidate != kNone);
+            CHECK(d.apply(cmd(CommandType::DismissLeader, 0, k)).empty());
+            CHECK(d.apply(cmd(CommandType::AppointLeader, 0, k, candidate)).empty());
+            const Position& post = at(d.w.agencies[0].positions, k);
+            CHECK(post.holder == candidate && !post.acting);
+        }
+    }
+
     // The Director reshapes a department; transfers and recruitment carry it out over the following months.
     const int before = s.branchStrength(s.w.agencies[0], Branch::Investigation);
     const double share = s.w.agencies[0].staffing[idx(Branch::Investigation)];
