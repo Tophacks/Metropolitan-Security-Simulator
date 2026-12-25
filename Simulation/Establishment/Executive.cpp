@@ -71,7 +71,12 @@ void Establishment::allot(Agency& ag) {
     const double month = income(ag);
     const double finance = chief == kNo ? 0.3 : profile(chief).finance;
     // Weak financial control wastes money that nobody can account for afterwards.
-    const double waste = month * 0.07 * std::max(0.0, 0.55 - finance);
+    double waste = month * 0.07 * std::max(0.0, 0.55 - finance);
+    // Weak leaders put money into the wrong things as well: needless call-outs, abandoned projects, favours. It shows in the
+    // agency's losses, where the Director can find it.
+    const double judgement =
+        chief == kNo ? 0.3 : 0.5 * official(chief).leadership + 0.3 * official(chief).crisis + 0.2 * official(chief).integrity;
+    waste += month * 0.05 * std::max(0.0, 0.6 - judgement);
     ag.balance -= waste;
     i.losses += waste;
     // Careful managers keep a reserve; careless ones spend what is there. Saving for a goal holds money back as well.

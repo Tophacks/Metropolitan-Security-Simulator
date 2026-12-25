@@ -11,7 +11,7 @@
 namespace metrobridge {
 
 struct Agent {
-    int64_t key = 0; ///< stable while the agent keeps moving
+    int64_t key = 0; ///< for life, the same after a save is loaded
     std::string asset;
     bool person = false;
     int agency = -1;

@@ -820,7 +820,7 @@ void save() {
     Simulation keep = a;
     CHECK(!a.load("").empty() && !a.load("{}").empty() && !a.load(text.substr(0, text.size() / 2)).empty());
     std::string newer = text;
-    newer.replace(newer.find("\"save_version\":3"), 16, "\"save_version\":9");
+    newer.replace(newer.find("\"save_version\":4"), 16, "\"save_version\":9");
     CHECK(a.load(newer).find("version 9") != std::string::npos);
     CHECK(a.stateHash() == keep.stateHash()); // a refused file leaves the running game alone
 }
@@ -1372,27 +1372,42 @@ void operations() {
 void careers() {
     Simulation s;
     CHECK(s.create(scenario(), 14).empty());
-    // Follow the first recruits through the academy and probation.
-    Id recruit = kNone;
-    while (recruit == kNone && s.w.now < 360 * kDay) {
+    // Follow every patrol recruit of two years through the academy and probation. Some resign or are hurt on the way; that is
+    // life.
+    struct Trainee {
+        Id id;
+        SimTime ends, trial;
+        bool graduated = false, done = false;
+    };
+    std::vector<Trainee> trainees;
+    std::set<Id> known;
+    int confirmed = 0;
+    while (s.w.now < 1000 * kDay) {
         s.advance(kDay);
-        for (const auto& p : s.w.people)
-            if (p.status == PersonStatus::Training && p.branch == Branch::Patrol && recruit == kNone) recruit = p.id;
+        if (s.w.now < 720 * kDay)
+            for (auto& p : s.w.people) {
+                if (p.status != PersonStatus::Training || p.branch != Branch::Patrol || !known.insert(p.id).second) continue;
+                const Agency& employer = at(s.w.agencies, p.agency);
+                const SimTime academy = employer.academyDays * kDay;
+                CHECK(p.statusUntil > s.w.now + academy - 2 * kDay && p.statusUntil <= s.w.now + academy);
+                p.skill = p.integrity = 0.95; // certain to pass
+                trainees.push_back({p.id, p.statusUntil, employer.probationDays * kDay});
+            }
+        for (auto& t : trainees) {
+            const Person& p = at(s.w.people, t.id);
+            if (s.w.now <= t.ends - kDay) CHECK(p.status == PersonStatus::Training && p.unit == kNone);
+            if (!t.graduated && s.w.now >= t.ends + kDay) {
+                t.graduated = true;
+                CHECK(p.status != PersonStatus::Training && p.probationUntil == t.ends + t.trial);
+            }
+            if (t.done || s.w.now < t.ends + t.trial + 2 * kDay) continue;
+            t.done = true;
+            if (p.status != PersonStatus::Active) continue;
+            ++confirmed;
+            CHECK(p.probationUntil == 0 && p.rating > 0.7);
+        }
     }
-    CHECK(recruit != kNone);
-    if (recruit == kNone) return;
-    const Id employer = at(s.w.people, recruit).agency;
-    const SimTime academy = at(s.w.agencies, employer).academyDays * kDay,
-                  trial = at(s.w.agencies, employer).probationDays * kDay;
-    const SimTime ends = at(s.w.people, recruit).statusUntil;
-    CHECK(ends > s.w.now + academy - 2 * kDay && ends <= s.w.now + academy);
-    at(s.w.people, recruit).skill = at(s.w.people, recruit).integrity = 0.95; // certain to pass
-    s.advanceTo(ends - kDay);
-    CHECK(at(s.w.people, recruit).status == PersonStatus::Training && at(s.w.people, recruit).unit == kNone);
-    s.advanceTo(ends + kDay);
-    CHECK(at(s.w.people, recruit).status == PersonStatus::Active && at(s.w.people, recruit).probationUntil == ends + trial);
-    s.advanceTo(ends + trial + 2 * kDay);
-    CHECK(at(s.w.people, recruit).probationUntil == 0 && at(s.w.people, recruit).rating > 0.7);
+    CHECK(confirmed >= 3);
 
     // Three years: every step of a career happens somewhere.
     s.advanceTo(1080 * kDay);
@@ -1593,8 +1608,8 @@ void effects30() { // a month: the tone changes, the institution hardly does
     CHECK(std::abs(advantage(e, [](const auto& m) { return m.skill; })) < 0.02);
     CHECK(std::abs(advantage(e, [](const auto& m) { return static_cast<double>(m.strength); })) <= 2);
 }
-void effects90() { // a season: morale, standing and the pace of work follow
-    const auto e = changeLeaders(90, 4);
+void effects90() {                        // a season: morale, standing and the pace of work follow
+    const auto e = changeLeaders(90, 12); // public confidence differs too much between cities to be judged by a few
     CHECK(advantage(e, [](const auto& m) { return m.command; }, true) > 0.2);
     CHECK(advantage(e, [](const auto& m) { return m.morale; }, true) > 0.12);
     CHECK(advantage(e, [](const auto& m) { return m.reputation; }, true) > 0.05);

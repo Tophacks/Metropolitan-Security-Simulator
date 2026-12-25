@@ -9,7 +9,7 @@ const LONG = new Set(['patrol_rifle', 'tactical_carbine', 'precision_rifle', 'sh
 const HIDES = { body_armour: 'vest', specialist_armour: 'vest', protective_helmet: 'headwear' };
 const SHOWN = 45; // real seconds a contact stays visible on the people involved
 
-export function equipment({ scene, camera, model, get, state, detail, speed }) {
+export function equipment({ scene, camera, model, get, figure, state, detail, speed }) {
   // --- crews ------------------------------------------------------------------------------------------------------------------------------
   const crews = new Map(), waiting = new Set(), recent = new Map(); // unit -> { at, officers }; person -> { until, encounter, unit }
   function crew(unit) {
@@ -77,7 +77,7 @@ export function equipment({ scene, camera, model, get, state, detail, speed }) {
   }
   const TINT = { conducted_energy_device: 0x9fd0ff, irritant_spray: 0xd9c9a0, service_pistol: 0xffd9a0 };
   function show(e) {
-    const at = new T.Vector3(e.x + 5.5, 1.35, e.y + 7), colour = TINT[e.tool] || (/(rifle|carbine|shotgun)/.test(e.tool) ? 0xffd9a0 : 0xe8e8e8);
+    const who = figure(e.person)?.object.position, at = new T.Vector3(who?.x ?? e.x, 1.35, who?.z ?? e.y), colour = TINT[e.tool] || (/(rifle|carbine|shotgun)/.test(e.tool) ? 0xffd9a0 : 0xe8e8e8);
     const add = (geo, opacity, grow, life, rise = 0) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false, side: T.DoubleSide })); m.position.copy(at); scene.add(m); effects.push({ m, opacity, grow, life, rise, t: 0 }); };
     if (e.tool === 'irritant_spray') for (let i = 0; i < 4; i++) { add(new T.SphereGeometry(0.30, 10, 8), 0.22, 2.2 + i, 2.6, 0.15); effects.at(-1).m.position.x += 0.4 * i; }
     else add(new T.SphereGeometry(0.10, 10, 8), 0.9, 7, 0.22);

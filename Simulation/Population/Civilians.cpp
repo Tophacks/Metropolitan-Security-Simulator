@@ -34,22 +34,6 @@ Id draw(const std::vector<double>& cumulative, Rng& r) {
 }
 } // namespace
 
-std::string Simulation::makeName(Rng& r) {
-    static constexpr const char* first[] = {"Adaeze", "Amir",   "Anneke", "Aria",   "Bao",    "Beatriz", "Callum", "Camille",
-                                            "Dario",  "Devika", "Eero",   "Elena",  "Farid",  "Fiona",   "Gareth", "Hana",
-                                            "Idris",  "Ines",   "Jonas",  "Kavya",  "Kofi",   "Leila",   "Luca",   "Maren",
-                                            "Mateo",  "Mei",    "Nadia",  "Noor",   "Oskar",  "Petra",   "Quinn",  "Rafael",
-                                            "Ravi",   "Renata", "Samir",  "Sigrid", "Tamsin", "Tomas",   "Yara",   "Zofia"};
-    static constexpr const char* last[] = {
-        "Abara",    "Albrecht",  "Arslan",    "Bellamy",  "Castellan",    "Chaudry",  "Darrow", "Desrosiers",
-        "Eklund",   "Farrow",    "Galloway",  "Haddad",   "Halvorsen",    "Ibarra",   "Jansen", "Kaminski",
-        "Kessler",  "Lachance",  "Lindqvist", "Mbeki",    "Moreau",       "Nakagawa", "Novak",  "Okafor",
-        "Oyelaran", "Pelletier", "Quintero",  "Rahimi",   "Rosewood",     "Santoro",  "Sandhu", "Tremaine",
-        "Ueda",     "Vance",     "Vasquez",   "Whitlock", "Winterbourne", "Yilmaz",   "Zhang",  "Zielinski"};
-    const int f = r.index(static_cast<int>(std::size(first)));
-    return std::string(first[f]) + " " + last[r.index(static_cast<int>(std::size(last)))];
-}
-
 void Simulation::createCivilians() {
     Rng& r = rng(Stream::Population);
     std::vector<double> homes, jobs;
@@ -90,13 +74,8 @@ void Simulation::civilianLeave(Civilian& c) {
 }
 
 void Simulation::civilianTravel(Civilian& c, Id building, CivilianState then) {
-    Rng& r = rng(Stream::Population);
-    const Node& a = at(w.nodes, c.node);
-    const Building& b = at(w.buildings, building);
-    const double metres = std::abs(a.x - b.x) + std::abs(a.y - b.y);
-    c.mode = metres < 450 || (metres < 1100 && r.chance(0.5)) ? TravelMode::Walk
-             : r.chance(0.28)                                 ? TravelMode::Transit
-                                                              : TravelMode::Drive;
+    const Place goal{PlaceKind::Building, building};
+    c.mode = chooseMode(c.body, c.body.at, goal, rng(Stream::Population));
     c.destination = building;
     c.destinationState = then;
     c.state = CivilianState::Travelling;
@@ -104,10 +83,7 @@ void Simulation::civilianTravel(Civilian& c, Id building, CivilianState then) {
     ++at(w.tripsByMode, static_cast<Id>(c.mode));
     civilianLeave(c);
     // Transit riders travel at bus speed including the wait; the buses themselves are separate vehicles.
-    const Id id = c.id;
-    const Id mover =
-        startMover(MoverKind::Civilian, id, c.node, b.node, c.mode, c.mode == TravelMode::Transit ? 0.55 : 1.0, false, false);
-    at(w.civilians, id).mover = mover;
+    journey(MoverKind::Civilian, c.id, goal, c.mode);
 }
 
 void Simulation::civilianArrived(Id id) {
@@ -183,8 +159,9 @@ void Simulation::injureCivilians(Incident& inc, int count) {
     std::vector<std::pair<double, Id>> near;
     for (const auto& c : w.civilians) {
         if (c.state == CivilianState::Hospital) continue;
-        const Id at_ = c.mover != kNone ? at(w.movers, c.mover).node : c.node;
-        const double d = std::hypot(at(w.nodes, at_).x - n.x, at(w.nodes, at_).y - n.y);
+        double x, y, heading;
+        bodyPosition(c.body, x, y, heading);
+        const double d = std::hypot(x - n.x, y - n.y);
         near.push_back({d, c.id});
     }
     const size_t k = std::min(near.size(), static_cast<size_t>(std::max(0, count)));
@@ -192,9 +169,11 @@ void Simulation::injureCivilians(Incident& inc, int count) {
     Rng& r = rng(Stream::Population);
     for (size_t i = 0; i < k; ++i) {
         Civilian& c = at(w.civilians, near[i].second);
-        stopMover(c.mover);
+        abandonJourney(c.body); // a car they were driving stays where it stopped
         c.mover = kNone;
         civilianLeave(c);
+        if (const Id h = nearestHospital(inc.node); h != kNone)
+            c.body.at = {PlaceKind::Building, h}, c.node = at(w.buildings, h).node;
         c.state = CivilianState::Hospital;
         ++c.chain;
         ++c.injuries;
@@ -209,10 +188,18 @@ void Simulation::injureCivilians(Incident& inc, int count) {
 void Simulation::civilianRecovered(Id id) {
     Civilian& c = at(w.civilians, id);
     if (c.state != CivilianState::Hospital) return;
-    c.node = at(w.buildings, c.home).node;
-    c.destination = c.home;
-    c.destinationState = CivilianState::Home;
-    civilianArrived(id);
+    civilianTravel(c, c.home, CivilianState::Home);
+}
+
+Id Simulation::nearestHospital(Id node) const {
+    Id best = kNone;
+    double nearest = 1e18;
+    for (const auto& b : w.buildings) {
+        if (b.kind != BuildingKind::Hospital || b.condition < 0.2) continue;
+        const double away = std::hypot(b.x - at(w.nodes, node).x, b.y - at(w.nodes, node).y);
+        if (away < nearest) nearest = away, best = b.id;
+    }
+    return best;
 }
 
 void Simulation::reactToIncident(Incident& inc) {

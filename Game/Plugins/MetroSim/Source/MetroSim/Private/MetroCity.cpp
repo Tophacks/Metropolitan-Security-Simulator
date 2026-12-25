@@ -2,21 +2,25 @@
 #include "MetroCity.h"
 
 #include "Establishment/Establishment.h"
+#include "Establishment/View.h"
+#include "World/Identity.h"
 #include "World/Street.h"
 #include "World/View.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iterator>
 #include <limits>
+#include <string_view>
 
 namespace metrobridge {
 
 namespace {
 // Must agree with CityAssets/Specifications/bindings.json; Tests/simulation/test_unreal_sources.py compares the two.
-constexpr const char* kVehicleAssets[] = {"patrol_car", "patrol_suv", "unmarked_car", "armoured_response", "ambulance", "fire_engine", "patrol_boat", "cutter_vessel"};
-constexpr const char* kMoverAssets[] = {"sedan", "patrol_car", "city_bus", "delivery_van", "repair_van", "cutter_vessel"};
+constexpr const char* kVehicleAssets[] = {"patrol_car", "patrol_suv", "unmarked_car", "armoured_response", "ambulance", "fire_engine", "patrol_boat", "cutter_vessel", "sedan", "hatchback", "suv", "delivery_van", "city_bus", "tow_truck", "cutter_vessel"};
+constexpr std::string_view kUniforms[] = {"patrol", "plain", "traffic", "response", "public_order", "canine", "flight", "marine", "hazard", "rescue", "forensic"};
+constexpr const char* kUniformAssets[] = {"municipal_officer", "investigative_agent", "traffic_officer", "response_officer", "public_order_officer", "canine_officer", "flight_officer", "marine_officer", "hazard_officer", "rescue_officer", "forensic_officer"};
 constexpr const char* kPeople[] = {"civilian_a", "civilian_b", "civilian_c", "civilian_d"};
-constexpr const char* kCars[] = {"sedan", "hatchback", "suv"};
 // By physics::Material.
 constexpr const char* kMaterialAssets[] = {"fracture_glass", "fracture_masonry", "fracture_concrete", "fracture_timber", "fracture_cladding", "fracture_asphalt", "fracture_cladding", "fracture_timber"};
 } // namespace
@@ -55,30 +59,37 @@ std::string City::mapJson() const { return metro::mapJson(impl_->sim); }
 uint64_t City::hash() const { return impl_->sim.stateHash(); }
 
 std::vector<Agent> City::agents(double x, double y) const {
-    const metro::World& w = impl_->sim.w;
+    const metro::Simulation& sim = impl_->sim;
+    const metro::World& w = sim.w;
+    const metro::FidelityBudget budget;
     std::vector<Agent> out;
-    for (const metro::AgentView& v : metro::visibleAgents(impl_->sim, x, y, metro::FidelityBudget{})) {
-        const metro::Mover& m = metro::at(w.movers, v.mover);
-        if (m.mode == metro::TravelMode::Transit) continue; // inside a bus that is shown itself
+    for (const metro::EntityView& v : metro::visibleEntities(sim, x, y, metro::EntityBudget{})) {
         Agent a;
-        a.key = v.mover;
-        a.fidelity = static_cast<int>(v.fidelity);
+        a.key = v.key;
+        a.person = v.person;
+        a.agency = v.agency;
         a.x = v.x;
         a.y = v.y;
         a.heading = v.heading;
-        a.asset = kMoverAssets[static_cast<size_t>(v.kind)];
-        const auto pick = static_cast<size_t>(v.owner);
-        if (v.kind == metro::MoverKind::Civilian) {
-            a.person = m.mode == metro::TravelMode::Walk;
-            a.asset = a.person ? kPeople[pick % std::size(kPeople)] : kCars[pick % std::size(kCars)];
-        } else if (v.kind == metro::MoverKind::Unit) {
-            const metro::Unit& u = metro::at(w.units, v.owner);
-            a.agency = u.agency;
-            a.emergency = u.status == metro::UnitStatus::Responding;
-            a.asset = kVehicleAssets[static_cast<size_t>(metro::at(w.vehicles, u.vehicle).kind)];
+        const double away = std::hypot(v.x - x, v.y - y);
+        a.fidelity = away <= budget.fullRadius ? 0 : away <= budget.reducedRadius ? 1 : 2;
+        if (v.person) {
+            const metro::Body& body = v.officer ? metro::at(w.people, v.id).body : metro::at(w.civilians, v.id).body;
+            a.asset = kPeople[static_cast<size_t>(metro::identityOf(body.look).build) % std::size(kPeople)];
+            if (v.officer && metro::at(w.people, v.id).equipped)
+                for (size_t k = 0; k < std::size(kUniforms); ++k)
+                    if (kUniforms[k] == metro::est::uniformOf(sim, v.id)) a.asset = kUniformAssets[k];
+        } else {
+            a.asset = kVehicleAssets[static_cast<size_t>(metro::at(w.vehicles, v.id).kind)];
+            a.emergency = v.unit >= 0 && metro::at(w.units, v.unit).status == metro::UnitStatus::Responding;
         }
         out.push_back(std::move(a));
     }
+    // Nearest first, people and vehicles together.
+    std::sort(out.begin(), out.end(), [&](const Agent& a, const Agent& b) {
+        const double u = std::hypot(a.x - x, a.y - y), v = std::hypot(b.x - x, b.y - y);
+        return u != v ? u < v : a.key < b.key;
+    });
     return out;
 }
 

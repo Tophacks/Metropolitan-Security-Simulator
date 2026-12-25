@@ -76,7 +76,7 @@ def test_a_save_from_version_1_still_loads(tmp_path):
     subprocess.run([BINARY, "run", "--load", tmp_path / "old.json", "--days", "0", "--save", tmp_path / "new.json"], check=True, capture_output=True)
     new = json.loads((tmp_path / "new.json").read_text())
     before, after = old["damages"], new["damages"]
-    assert new["save_version"] == 3 and new["migrated_from"] == 1 and len(before) == len(after) > 30
+    assert new["save_version"] == 4 and new["migrated_from"] == 1 and len(before) == len(after) > 30
     for a, b in zip(before, after):
         assert (a["st"], a["tgt"], a["sev"], a["done"]) == (b["st"], b["tgt"], b["sev"], b["done"])
         assert bool(b["hits"]) == (b["st"] != 7)  # 7 is reopened, the last stage
@@ -188,3 +188,19 @@ def test_every_screen_of_an_agency_has_data(url):
     member = detail(url, "member", d["staff"][0]["id"])  # the same record, also served for cities without individual officers
     assert member["name"] == officer["officer"]["name"] and member["equipment"] == officer["equipment"]
     assert "error" in detail(url, "officer", 999999)
+
+
+def test_entities_are_individuals_that_can_be_looked_up(url):
+    """Every person and vehicle that a viewer draws is one the simulation knows by the same number, in the same place."""
+    call(url + "/api/speed", {"speed": 0})
+    seen = json.loads(call(url + "/api/entities?x=450&y=350")[1])
+    assert len(seen["vehicles"]) > 50 and len({v["id"] for v in seen["vehicles"]}) == len(seen["vehicles"])
+    for v in seen["vehicles"][:20]:
+        d = json.loads(call(f"{url}/api/detail?kind=vehicle&id={v['id']}")[1])
+        assert d["kind"] == v["kind"] and abs(d["x"] - v["x"]) < 0.1 and abs(d["y"] - v["y"]) < 0.1
+        assert (d["place"] == "moving") == bool(v.get("moving"))
+    for p in seen["people"][:20]:
+        d = json.loads(call(f"{url}/api/detail?kind={'member' if 'agency' in p else 'civilian'}&id={p['id']}")[1])
+        assert d["name"] and abs(d["x"] - p["x"]) < 0.1
+    assert json.loads(call(url + "/api/entities?x=450&y=350")[1]) == seen
+    assert call(url + "/api/entities?x=nan&y=1")[0] == 400

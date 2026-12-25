@@ -20,7 +20,6 @@ export class CityWalk {
   constructor(J, library, o) {
     this.o = o; const at = o.start, data = cityScene(o.map, { x: at.x, z: at.z, extra: o.extra });
     this.world = new World(J, data, 1); this.view = new PhysicalView({ J, scene: o.scene, library, data: this.world.scene, load: o.load, statics: false, detail: o.detail }); this.player = new Player(o.canvas); this.hud = new Hud(); this.bodies = new Map(); this.moving = new Set(); this.owed = 0; this.at = at;
-    const f = [Math.cos(at.along), -Math.sin(at.along)]; this.world.addVehicle({ model: 'patrol_car', x: at.road.x + f[0] * 5, y: 0.15, z: at.road.z + f[1] * 5, yaw: at.along }); this.world.addVehicle({ model: 'hatchback', x: at.road.x - f[0] * 4, y: 0.15, z: at.road.z - f[1] * 4, yaw: at.along });
     this.me = this.world.join({ model: 'investigative_agent', x: at.x, y: 0.4, z: at.z, yaw: at.along }); this.player.start(at.along); this.hud.show(true); this.hud.say('You are on foot. Injuries stay in this session; damage to buildings is reported to the city.'); this.step();
   }
   self() { return this.frame.people.find(p => p.id === this.me); }
@@ -28,7 +27,7 @@ export class CityWalk {
   populate() {
     const me = this.world.characters.get(this.me), seen = new Set(); let count = this.bodies.size;
     for (const [key, a] of this.o.actors()) {
-      if (a.x === undefined && !key.startsWith('s:')) continue; const p = a.object.position, d = Math.hypot(p.x - me.x, p.z - me.z), b = this.bodies.get(key);
+      if (a.x === undefined) continue; const p = a.object.position, d = Math.hypot(p.x - me.x, p.z - me.z), b = this.bodies.get(key);
       if (a.person) {
         if (d > FAR || (!b && (d > NEAR || count >= BODIES))) continue; seen.add(key);
         if (!b) { const c = this.world.addCharacter({ model: a.id || 'civilian_a', role: 'shadow', x: p.x, y: 0.12, z: p.z, yaw: a.object.rotation.y, target: { x: p.x, z: p.z } }); this.bodies.set(key, { id: c.id, actor: a }); count++; a.object.visible = false; continue; }

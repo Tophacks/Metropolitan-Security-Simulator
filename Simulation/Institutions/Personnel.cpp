@@ -2,6 +2,7 @@
 // Careers: recruitment, academy, probation, reviews, leave, rosters, transfers, promotion and retirement. None of it needs
 // orders; the Director's policies and the quality of the leaders decide how well it goes.
 #include "Establishment/Establishment.h"
+#include "World/Identity.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,7 +27,7 @@ Id Simulation::createPerson(Agency& ag, double age, double experience, int rank)
     Person p;
     p.id = sizeOf(w.people);
     p.agency = ag.id;
-    p.name = makeName(r);
+    p.name = metro::makeName(r);
     p.rank = rank;
     p.shift = p.id % 3;
     p.ageYears = age;
@@ -36,6 +37,12 @@ Id Simulation::createPerson(Agency& ag, double age, double experience, int rank)
     p.skill = clamp01(r.normal(0.42, 0.1) + std::min(experience, 20.0) * 0.015);
     p.integrity = clamp01(r.normal(0.8, 0.1));
     p.morale = clamp01(r.normal(0.62, 0.1));
+    if (!parking_->spaces.empty()) { // someone who already lives here takes the job
+        Rng own{w.seed ^ static_cast<uint64_t>(p.id + 1) * 0xD1B54A32D192ED03ull};
+        settleOfficer(p, own);
+        p.body.at = {PlaceKind::Building, p.home};
+        if (p.home != kNone && own.chance(0.75)) giveCar(p.body, p.home, kNone, p.id, own);
+    }
     w.people.push_back(p);
     if (minds()) createOfficer(p.id);
     return p.id;

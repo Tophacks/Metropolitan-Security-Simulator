@@ -105,11 +105,16 @@ void serviceRecord(const Simulation& sim, Id id, Obj& j, std::string& out) {
         o.str("socket", std::string_view(state) == "carried" ? c.inHand : c.socket);
         o.num("condition", at(e.items, i).condition, 2);
     });
-    // The uniform follows the division.
+    j.str("uniform", uniformOf(sim, id));
+}
+
+const char* uniformOf(const Simulation& sim, Id person) {
     static constexpr const char* outfits[] = {"patrol", "traffic", "plain",    "response", "public_order", "patrol",
                                               "canine", "flight",  "marine",   "hazard",   "rescue",       "plain",
                                               "plain",  "plain",   "forensic", "plain",    "plain",        "patrol"};
-    j.str("uniform", m.division == kNo ? "patrol" : outfits[static_cast<size_t>(at(e.divisions, m.division).kind)]);
+    const State& e = sim.w.establishment;
+    const Id division = at(e.members, person).division;
+    return division == kNo ? "patrol" : outfits[static_cast<size_t>(at(e.divisions, division).kind)];
 }
 
 namespace {
@@ -422,16 +427,13 @@ bool detail(const Simulation& sim, const std::string& kind, Id id, Obj& j, std::
     }
     if (kind == "member" && valid(w.people)) { // service record, equipment and place, for every city
         writeOfficer(sim, id, j, out);
-        double x = 0, y = 0, h = 0;
+        double x, y, h;
         const Person& p = at(w.people, id);
-        if (p.unit != kNone) {
-            const Unit& u = at(w.units, p.unit);
-            x = at(w.nodes, u.node).x, y = at(w.nodes, u.node).y;
-            if (u.mover != kNone) sim.moverPosition(at(w.movers, u.mover), x, y, h);
-        } else {
-            const Building& b = at(w.buildings, at(w.agencies, p.agency).facilities[0]);
-            x = b.x, y = b.y;
-        }
+        sim.bodyPosition(p.body, x, y, h);
+        j.str("place", nameOf(kPlaceKindNames, p.body.at.kind));
+        j.str("leg", nameOf(kLegNames, p.body.leg));
+        j.integer("car", p.body.car);
+        j.flag("equipped", p.equipped);
         j.num("x", x, 1);
         j.num("y", y, 1);
         return true;

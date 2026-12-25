@@ -8,6 +8,7 @@
 #include "Establishment/State.h"
 #include "World/Enums.h"
 #include "World/Officer.h"
+#include "World/Physical.h"
 #include "World/Scenario.h"
 
 namespace metro {
@@ -30,6 +31,8 @@ enum class EventType : int {
     WorksReturn,
     OfficerNext,
     VehicleServiced,
+    OfficerMoves, ///< an officer looks whether to be somewhere else
+    TowNext,
     Count
 };
 struct Event {
@@ -126,6 +129,7 @@ struct Building {
     double sound = 1;     ///< condition that the building would have without its open damage
     double value = 1e6;
     int occupants = 0; ///< people inside now (homes and workplaces)
+    int garage = 0;    ///< underground parking spaces
     std::vector<std::string> history;
 };
 inline void io(auto& a, Building& v) {
@@ -144,9 +148,11 @@ inline void io(auto& a, Building& v) {
     a("sound", v.sound);
     a("val", v.value);
     a("occ", v.occupants);
+    a("gar", v.garage);
     a("hist", v.history);
 }
 
+/// Every vehicle in the region, whoever owns it. An entry is never reused: a scrapped vehicle keeps its record and has no place.
 struct Vehicle {
     Id id = kNone, agency = kNone, home = kNone, unit = kNone;
     VehicleKind kind = VehicleKind::PatrolCar;
@@ -156,6 +162,12 @@ struct Vehicle {
     double servicedAt = 0; ///< metres on the clock at the last service
     SimTime lastService = 0;
     std::vector<std::string> history;
+    Id owner = kNone, ownerOfficer = kNone; ///< the civilian or the officer who owns it privately
+    Id bay = kNone;                         ///< its own parking space at `home`
+    Place place;                            ///< while a mover carries it: where the trip began
+    Id mover = kNone, driver = kNone;       ///< `driver` is a civilian, or an officer when a unit or `ownerOfficer` has it
+    SimTime stood = 0;                      ///< since when it stands where it is
+    int trips = 0;
 };
 inline void io(auto& a, Vehicle& v) {
     a("id", v.id);
@@ -170,6 +182,14 @@ inline void io(auto& a, Vehicle& v) {
     a("svc_m", v.servicedAt);
     a("svc_t", v.lastService);
     a("hist", v.history);
+    a("own", v.owner);
+    a("own_o", v.ownerOfficer);
+    a("bay", v.bay);
+    a("at", v.place);
+    a("mv", v.mover);
+    a("drv", v.driver);
+    a("since", v.stood);
+    a("trips", v.trips);
 }
 
 struct Person {
@@ -188,6 +208,9 @@ struct Person {
     bool probationExtended = false;
     int handled = 0;     ///< incidents attended since the last review
     double rating = 0.5; ///< result of the last performance review
+    Body body;
+    Id home = kNone, station = kNone; ///< buildings
+    bool equipped = false;            ///< carries the equipment issued for this shift
 };
 inline void io(auto& a, Person& v) {
     a("id", v.id);
@@ -218,6 +241,10 @@ inline void io(auto& a, Person& v) {
     a("ext", v.probationExtended);
     a("handled", v.handled);
     a("rating", v.rating);
+    a("body", v.body);
+    a("home", v.home);
+    a("station", v.station);
+    a("eq", v.equipped);
 }
 
 /// A crewed vehicle for one shift.
@@ -231,6 +258,7 @@ struct Unit {
     int reports = 0; ///< incident reports this crew still has to write
     bool hadBreak = false, handedOver = false;
     double briefing = 0.5, kit = 0.6; ///< quality of this shift's briefing and equipment, 0..1
+    bool ending = false;              ///< on the way back to be stood down
 };
 inline void io(auto& a, Unit& v) {
     a("id", v.id);
@@ -251,6 +279,7 @@ inline void io(auto& a, Unit& v) {
     a("handed", v.handedOver);
     a("brief", v.briefing);
     a("kit", v.kit);
+    a("ending", v.ending);
 }
 
 struct Memory {
@@ -518,6 +547,7 @@ struct Civilian {
     SimTime reactionUntil = 0;
     int trips = 0, injuries = 0;
     int chain = 0; ///< invalidates routine events scheduled before a hospital stay
+    Body body;     ///< `node`, `mover` and `inside` above are the same facts in the terms of the daily routine
 };
 inline void io(auto& a, Civilian& v) {
     a("id", v.id);
@@ -539,9 +569,14 @@ inline void io(auto& a, Civilian& v) {
     a("trips", v.trips);
     a("inj", v.injuries);
     a("ch", v.chain);
+    a("body", v.body);
 }
 
-/// Anything travelling on the network. Slots are reused; `generation` invalidates events of a previous occupant.
+/// Parts of a trip: out of the place to the street, along the network, in to the destination. Direct joins two places that share
+/// a street or a plot.
+enum class Stage : int { Depart, Network, Arrive, Direct, Count };
+
+/// A trip in progress. Slots are reused, because a trip is not an entity; `generation` invalidates events of an earlier one.
 struct Mover {
     MoverKind kind = MoverKind::Civilian;
     Id owner = kNone;
@@ -553,6 +588,10 @@ struct Mover {
     int step = 0;                    ///< index of the edge being travelled
     Id node = kNone, target = kNone; ///< node the current edge started at, and the destination
     SimTime entered = 0, leaves = 0;
+    Place from, to;
+    Id vehicle = kNone;           ///< being driven, if any
+    Stage stage = Stage::Network; ///< older saves know no other
+    Id on = kNone;                ///< edge whose traffic load includes this mover
 };
 inline void io(auto& a, Mover& v) {
     a("k", v.kind);
@@ -567,13 +606,19 @@ inline void io(auto& a, Mover& v) {
     a("t", v.target);
     a("t0", v.entered);
     a("t1", v.leaves);
+    a("from", v.from);
+    a("to", v.to);
+    a("veh", v.vehicle);
+    a("stage", v.stage);
+    a("ld", v.on);
 }
 
-struct ServiceVehicle { ///< buses and delivery vans
+struct ServiceVehicle { ///< the working day of a bus, delivery van, vessel or recovery truck
     Id mover = kNone, district = kNone, node = kNone;
     std::vector<Id> stops;
     int next = 0;
     int served = 0;
+    Id vehicle = kNone, job = kNone; ///< itself, and for a recovery truck the vehicle it is fetching
 };
 inline void io(auto& a, ServiceVehicle& v) {
     a("mv", v.mover);
@@ -582,6 +627,8 @@ inline void io(auto& a, ServiceVehicle& v) {
     a("stops", v.stops);
     a("next", v.next);
     a("served", v.served);
+    a("veh", v.vehicle);
+    a("job", v.job);
 }
 
 struct Incident {
@@ -915,8 +962,9 @@ inline void io(auto& a, Command& v) {
     a("x", v.x);
 }
 
-/// Version 3 joined the damage, officer, agency and establishment formats. Older saves are converted when they are loaded.
-constexpr int kOldestSaveVersion = 1, kSaveVersion = 3;
+/// Version 4 gave every person and vehicle a physical place. Version 3 joined the damage, officer, agency and establishment
+/// formats. Older saves are converted when they are loaded.
+constexpr int kOldestSaveVersion = 1, kSaveVersion = 4;
 constexpr int kMostFocused = 12; ///< officers who may be advised from outside at the same time
 
 struct World {
@@ -943,7 +991,8 @@ struct World {
     std::vector<Civilian> civilians;
     std::vector<Mover> movers;
     std::vector<Id> freeMovers;
-    std::vector<ServiceVehicle> buses, vans, vessels;
+    std::vector<ServiceVehicle> buses, vans, vessels, tows;
+    std::vector<Id> towQueue;        ///< vehicles waiting to be recovered
     std::vector<Incident> incidents; ///< all incidents; index is the id
     std::vector<Id> activeIncidents;
     std::vector<Investigation> investigations;
@@ -969,6 +1018,7 @@ struct World {
     int todayResponses = 0;
     std::array<int64_t, 3> tripsByMode{};
     int64_t reroutes = 0, strandedTrips = 0;
+    int64_t spacesTaken = 0, unparked = 0; ///< drivers who had to look again, and who found nothing legal
 
     std::vector<Officer> officers; ///< same index as `people`
     std::vector<Scene> scenes;
@@ -1004,6 +1054,8 @@ inline void io(auto& a, World& v) {
     a("buses", v.buses);
     a("vans", v.vans);
     a("vessels", v.vessels);
+    a("tows", v.tows);
+    a("tow_queue", v.towQueue);
     a("incidents", v.incidents);
     a("active_incidents", v.activeIncidents);
     a("investigations", v.investigations);
@@ -1032,6 +1084,8 @@ inline void io(auto& a, World& v) {
     a("trips_by_mode", v.tripsByMode);
     a("reroutes", v.reroutes);
     a("stranded_trips", v.strandedTrips);
+    a("spaces_taken", v.spacesTaken);
+    a("unparked", v.unparked);
     a("officers", v.officers);
     a("scenes", v.scenes);
     a("conduct", v.conduct);

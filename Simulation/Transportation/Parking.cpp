@@ -1,0 +1,392 @@
+// SPDX-License-Identifier: Apache-2.0
+// Parking spaces, and vehicles that stand still. Where the spaces are follows from the map alone; who stands in them is a fact
+// about each vehicle.
+#include "Institutions/Fleet.h"
+#include "World/Simulation.h"
+#include "World/Street.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace metro {
+
+namespace {
+constexpr double kQuarter = 60; ///< a plot is this wide and deep, from the street centre lines to the lanes inside the block
+constexpr double kStall = 2.9;  ///< width of a space at right angles to its lane
+constexpr double kKerb = 6.8;   ///< length of a space along a lane or kerb
+constexpr double kQuarterTurn = 1.5707963267948966;
+
+SpaceKind kindFor(const Building& b, bool first) {
+    if (b.agency != kNone) return first ? SpaceKind::Bay : SpaceKind::Staff;
+    switch (b.kind) {
+    case BuildingKind::Apartment:
+        return SpaceKind::Residents;
+    case BuildingKind::Shop:
+        return SpaceKind::Customer;
+    case BuildingKind::Hospital:
+        return first ? SpaceKind::Staff : SpaceKind::Customer;
+    default:
+        return SpaceKind::Staff;
+    }
+}
+bool heavy(VehicleKind k) { return k == VehicleKind::FireEngine || k == VehicleKind::ArmouredResponse; }
+} // namespace
+
+void Simulation::layoutParking() {
+    auto made = std::make_shared<Parking>();
+    Parking& p = *made;
+    p.ofBuilding.resize(w.buildings.size());
+    p.open.resize(w.nodes.size());
+    std::vector<std::vector<std::pair<double, int>>> mouths(w.edges.size()); // metres along, side of the road
+
+    const auto add = [&](Space s) {
+        const Id id = sizeOf(p.spaces);
+        if (s.building != kNone) at(p.ofBuilding, s.building).push_back(id);
+        if (s.kind == SpaceKind::Customer || s.kind == SpaceKind::Public || s.kind == SpaceKind::Roadside)
+            at(p.open, s.node).push_back(id);
+        p.spaces.push_back(s);
+    };
+    /// The street that leaves node `n` along one axis toward `sign`, or kNone.
+    const auto street = [&](Id n, bool alongX, double sign) {
+        const Node& a = at(w.nodes, n);
+        for (Id id : a.edges) {
+            const Edge& e = at(w.edges, id);
+            if (e.kind > RoadKind::Arterial) continue;
+            const Node& b = at(w.nodes, e.from == n ? e.to : e.from);
+            const double dx = b.x - a.x, dy = b.y - a.y;
+            if (alongX ? dx * sign > 1 && std::abs(dy) < 1 : dy * sign > 1 && std::abs(dx) < 1) return id;
+        }
+        return kNone;
+    };
+    /// Joins a space to a street through `mouth`, which lies on the street's centre line.
+    const auto open = [&](Space& s, Id n, Id e, Point2 mouth) {
+        const Node& a = at(w.nodes, at(w.edges, e).from);
+        s.edge = e;
+        s.node = n;
+        s.along = std::hypot(mouth.x - a.x, mouth.y - a.y);
+    };
+    const auto cut = [&](Id e, Point2 mouth, Point2 from) {
+        const Node &a = at(w.nodes, at(w.edges, e).from), &b = at(w.nodes, at(w.edges, e).to);
+        const double cross = (b.x - a.x) * (from.y - a.y) - (b.y - a.y) * (from.x - a.x);
+        at(mouths, e).push_back({std::hypot(mouth.x - a.x, mouth.y - a.y), cross > 0 ? 1 : -1});
+    };
+
+    // Plots with a building: a row of spaces beside it and one behind it, reached by the lanes inside the block.
+    for (const auto& b : w.buildings) {
+        const Node& n = at(w.nodes, b.node);
+        const double sx = b.x > n.x ? 1 : -1, sy = b.y > n.y ? 1 : -1;
+        const Id across = street(b.node, true, sx), down = street(b.node, false, sy);
+        if (across == kNone || down == kNone) continue;
+        Space s;
+        s.building = b.id;
+        if (b.kind == BuildingKind::House) {
+            const double x = b.x + sx * (b.width / 2 + 1.9), kerb = roadWidth(at(w.edges, across).kind) / 2;
+            open(s, b.node, across, {x, n.y});
+            cut(across, {x, n.y}, {x, b.y});
+            s.kind = SpaceKind::Driveway;
+            s.x = x;
+            s.heading = -sy * kQuarterTurn;
+            for (int k = 0; k < 2; ++k) s.y = n.y + sy * (kerb + 5.6 + 5.4 * k), add(s);
+            continue;
+        }
+        const double laneX = n.x + sx * kQuarter, laneY = n.y + sy * kQuarter;
+        for (const bool side : {true, false}) { // along the lane beside the building, then along the one behind it
+            const double half = (side ? b.width : b.depth) / 2, face = std::abs(side ? b.x - n.x : b.y - n.y) + half;
+            const bool angled = kQuarter - face >= 7.1;
+            const double pitch = angled ? kStall : kKerb, length = side ? b.depth : b.width;
+            const double off = face + (angled ? 3.1 : 1.6);
+            const int count = static_cast<int>(length / pitch);
+            s.kind = kindFor(b, side);
+            s.ways = 1;
+            const Id e = side ? across : down;
+            const Point2 mouth = side ? Point2{laneX, n.y} : Point2{n.x, laneY};
+            open(s, b.node, e, mouth);
+            cut(e, mouth, {b.x, b.y});
+            for (int k = 0; k < count; ++k) {
+                const double t = (k - (count - 1) / 2.0) * pitch;
+                s.x = side ? n.x + sx * off : b.x + t;
+                s.y = side ? b.y + t : n.y + sy * off;
+                s.heading = side ? (angled ? (sx > 0 ? 0 : 2 * kQuarterTurn) : -sy * kQuarterTurn)
+                                 : (angled ? sy * kQuarterTurn : (sx > 0 ? 2 * kQuarterTurn : 0));
+                s.way[0] = side ? Point2{laneX, s.y} : Point2{s.x, laneY};
+                add(s);
+            }
+        }
+        const Id front = streetInFront(b);
+        const bool turned = front == down;
+        if (b.kind == BuildingKind::FireStation || b.kind == BuildingKind::PoliceStation ||
+            b.kind == BuildingKind::PoliceHeadquarters) { // doors for heavy vehicles in the front of the building
+            const double wide = turned ? b.depth : b.width, deep = turned ? b.width : b.depth;
+            const int count = std::max(1, static_cast<int>(wide * 0.8 / 5.4));
+            s.kind = SpaceKind::EngineBay;
+            for (int k = 0; k < count; ++k) {
+                const double t = (k - (count - 1) / 2.0) * 5.4, in = std::max(0.0, deep / 2 - 6.5);
+                s.x = turned ? b.x - sx * in : b.x + t;
+                s.y = turned ? b.y + t : b.y - sy * in;
+                s.heading = turned ? (sx > 0 ? 2 * kQuarterTurn : 0) : -sy * kQuarterTurn;
+                s.ways = 0;
+                const Point2 mouth = turned ? Point2{n.x, s.y} : Point2{s.x, n.y};
+                open(s, b.node, front, mouth);
+                cut(front, mouth, {b.x, b.y});
+                add(s);
+            }
+        }
+        // Underground garage, entered from the lane beside the building.
+        const int columns = std::max(1, static_cast<int>((b.width - 4) / kStall)), level = 2 * columns;
+        s.kind = b.agency != kNone ? SpaceKind::Bay : b.kind == BuildingKind::Apartment ? SpaceKind::Residents : SpaceKind::Staff;
+        s.ways = 2;
+        s.way[0] = {b.x + sx * (b.width / 2 - 1), b.y};
+        s.way[1] = {laneX, b.y};
+        open(s, b.node, across, {laneX, n.y});
+        for (int k = 0; k < b.garage; ++k) {
+            s.level = -1 - k / level;
+            const int row = k % level / columns;
+            s.x = b.x + (k % columns - (columns - 1) / 2.0) * kStall;
+            s.y = b.y + (row ? 1 : -1) * (b.depth / 2 - 4);
+            s.heading = (row ? 1 : -1) * kQuarterTurn;
+            add(s);
+        }
+    }
+
+    // Plots without a building are public car parks.
+    std::vector<char> built(w.nodes.size() * 4);
+    const auto quarter = [](double dx, double dy) { return (dx > 0 ? 1 : 0) + (dy > 0 ? 2 : 0); };
+    for (const auto& b : w.buildings) {
+        const Node& n = at(w.nodes, b.node);
+        built[static_cast<size_t>(b.node) * 4 + static_cast<size_t>(quarter(b.x - n.x, b.y - n.y))] = 1;
+    }
+    for (Id id = 0; id < sizeOf(w.nodes); ++id)
+        for (const double sy : {-1.0, 1.0})
+            for (const double sx : {-1.0, 1.0}) {
+                const Node& n = at(w.nodes, id);
+                const Id across = street(id, true, sx), down = street(id, false, sy);
+                if (across == kNone || down == kNone) continue;
+                if (built[static_cast<size_t>(id) * 4 + static_cast<size_t>(quarter(sx, sy))]) continue;
+                Space s;
+                s.kind = SpaceKind::Public;
+                const double laneX = n.x + sx * kQuarter;
+                open(s, id, across, {laneX, n.y});
+                cut(across, {laneX, n.y}, {laneX, n.y + sy});
+                s.ways = 2;
+                for (int row = 0; row < 4; ++row) {
+                    const double aisle = row < 2 ? 20 : 41, off = aisle + (row % 2 ? 5.6 : -5.6);
+                    for (int k = 0; k < 12; ++k) {
+                        s.x = n.x + sx * (15 + kStall * k);
+                        s.y = n.y + sy * off;
+                        s.heading = (row % 2 ? 1 : -1) * sy * kQuarterTurn;
+                        s.way[0] = {s.x, n.y + sy * aisle};
+                        s.way[1] = {laneX, n.y + sy * aisle};
+                        add(s);
+                    }
+                }
+            }
+
+    // The kerbs of ordinary streets, clear of junctions, entrances and lanes.
+    for (Id id = 0; id < sizeOf(w.edges); ++id) {
+        const Edge& e = at(w.edges, id);
+        if (e.kind > RoadKind::Arterial) continue;
+        const Node &a = at(w.nodes, e.from), &b = at(w.nodes, e.to);
+        const double ux = (b.x - a.x) / e.length, uy = (b.y - a.y) / e.length, off = roadWidth(e.kind) / 2 - 1.1;
+        for (const int side : {1, -1}) // the right-hand kerb of either direction
+            for (double t = 24; t <= e.length - 24; t += kKerb) {
+                bool free = true;
+                for (const auto& [m, s] : at(mouths, id)) free &= s != side || std::abs(m - t) > 6;
+                if (!free) continue;
+                Space s;
+                s.edge = id;
+                s.along = t;
+                s.side = side;
+                s.node = t * 2 < e.length ? e.from : e.to;
+                s.x = a.x + ux * t - uy * off * side;
+                s.y = a.y + uy * t + ux * off * side;
+                s.heading = std::atan2(uy * side, ux * side);
+                add(s);
+            }
+    }
+    parking_ = std::move(made);
+    indexVehicles();
+}
+
+/// Works out who stands where, after a load or a new layout.
+void Simulation::indexVehicles() {
+    taken_.assign(parking_->spaces.size(), kNone);
+    reserved_.assign(parking_->spaces.size(), kNone);
+    standing_.clear();
+    for (const auto& v : w.vehicles) {
+        if (v.bay != kNone && v.place.kind != PlaceKind::None) at(reserved_, v.bay) = v.id;
+        if (v.mover != kNone) { // a space is held until the vehicle is out of it, and from when it turns in
+            const Mover& m = at(w.movers, v.mover);
+            if (m.stage != Stage::Network && m.stage != Stage::Arrive && m.from.kind == PlaceKind::Space)
+                at(taken_, m.from.id) = v.id;
+            if (m.stage != Stage::Network && m.stage != Stage::Depart && m.to.kind == PlaceKind::Space)
+                at(taken_, m.to.id) = v.id;
+            continue;
+        }
+        if (v.place.kind == PlaceKind::Space) at(taken_, v.place.id) = v.id;
+        if (v.place.kind == PlaceKind::Point) standing_.push_back(v.id);
+    }
+}
+
+void Simulation::putVehicle(Vehicle& v, const Place& place) {
+    if (v.place.kind == PlaceKind::Space && at(taken_, v.place.id) == v.id) at(taken_, v.place.id) = kNone;
+    if (v.place.kind == PlaceKind::Point) standing_.erase(std::remove(standing_.begin(), standing_.end(), v.id), standing_.end());
+    v.place = place;
+    v.stood = w.now;
+    if (place.kind == PlaceKind::Space) at(taken_, place.id) = v.id;
+    if (place.kind == PlaceKind::Point) standing_.push_back(v.id);
+}
+
+/// Gives a vehicle a space of its own at its home building. Later vehicles share the open spaces when there is none left.
+void Simulation::assignBay(Vehicle& v) {
+    const auto& own = at(parking_->ofBuilding, v.home);
+    const bool agency = v.agency != kNone;
+    int best = 0;
+    for (Id s : own) {
+        const Space& k = at(parking_->spaces, s);
+        if (at(reserved_, s) != kNone) continue;
+        int score;
+        if (agency)
+            score = heavy(v.kind) ? (k.kind == SpaceKind::EngineBay ? 9
+                                     : k.kind == SpaceKind::Bay     ? 3
+                                                                    : 1)
+                                  : (k.kind == SpaceKind::Bay     ? 8
+                                     : k.kind == SpaceKind::Staff ? 2
+                                                                  : 1);
+        else
+            score = k.kind == SpaceKind::Driveway || k.kind == SpaceKind::Residents ? 5 : 0;
+        if (k.level < 0) --score; // the garage fills last
+        if (score > best) best = score, v.bay = s;
+    }
+    if (v.bay != kNone) at(reserved_, v.bay) = v.id;
+}
+
+/// The space a driver heads for, or kNone. `building` is where they are going, `works` that they belong there.
+Id Simulation::findSpace(const Vehicle& v, Id building, Id node, bool works) const {
+    const Parking& p = *parking_;
+    const auto usable = [&](Id s) { return at(taken_, s) == kNone && (at(reserved_, s) == kNone || at(reserved_, s) == v.id); };
+    if (v.bay != kNone && v.home == building && usable(v.bay)) return v.bay;
+    double tx = at(w.nodes, node).x, ty = at(w.nodes, node).y;
+    Id best = kNone;
+    double nearest = 1e18;
+    const auto consider = [&](Id s) {
+        const Space& k = at(p.spaces, s);
+        const double away = std::abs(k.x - tx) + std::abs(k.y - ty) - 12.0 * k.level;
+        if (away < nearest && usable(s)) nearest = away, best = s;
+    };
+    if (building != kNone) {
+        tx = at(w.buildings, building).x, ty = at(w.buildings, building).y;
+        for (Id s : at(p.ofBuilding, building)) {
+            const SpaceKind k = at(p.spaces, s).kind;
+            if (k == SpaceKind::Customer || (works && (k == SpaceKind::Staff || k == SpaceKind::Residents))) consider(s);
+        }
+        if (best != kNone) return best;
+    }
+    // Streets and car parks, one ring of junctions after another.
+    std::vector<Id> ring{node}, next, seen{node};
+    for (int depth = 0; depth < 12 && !ring.empty(); ++depth) {
+        next.clear();
+        for (Id n : ring) {
+            for (Id s : at(p.open, n)) consider(s);
+            for (Id e : at(w.nodes, n).edges) {
+                if (at(w.edges, e).kind > RoadKind::Arterial) continue;
+                const Id other = at(w.edges, e).from == n ? at(w.edges, e).to : at(w.edges, e).from;
+                if (std::find(seen.begin(), seen.end(), other) == seen.end()) seen.push_back(other), next.push_back(other);
+            }
+        }
+        if (best != kNone && depth > 0) break;
+        ring.swap(next);
+    }
+    return best;
+}
+
+/// A free length of kerbside lane near a junction, for vehicles that stop in the street: crews at work, buses, breakdowns.
+Place Simulation::kerbAt(Id node, Id edge, double length) const {
+    const Node& n = at(w.nodes, node);
+    Place out{PlaceKind::Point, node, n.x, n.y, 0};
+    if (n.edges.empty() || at(w.edges, n.edges[0]).kind == RoadKind::Water) {
+        for (Id v : standing_) out.x += at(w.vehicles, v).place.id == node ? 25 : 0;
+        return out;
+    }
+    std::vector<Id> choice;
+    if (edge != kNone && at(w.edges, edge).kind != RoadKind::Water) choice.push_back(edge);
+    for (Id e : n.edges)
+        if (e != edge) choice.push_back(e);
+    for (const Id id : choice) {
+        const Edge& e = at(w.edges, id);
+        const Node& b = at(w.nodes, e.from == node ? e.to : e.from);
+        if (e.from != node && e.to != node) continue;
+        const double ux = (b.x - n.x) / e.length, uy = (b.y - n.y) / e.length, off = laneOffset(e.kind);
+        for (double t = 11 + length / 2; t < std::min(e.length / 2, 90.0); t += 3) {
+            const double x = n.x + ux * t - uy * off, y = n.y + uy * t + ux * off;
+            bool free = true;
+            for (Id s : standing_) {
+                const Place& o = at(w.vehicles, s).place;
+                free &= std::hypot(o.x - x, o.y - y) > (length + vehicleLength(at(w.vehicles, s).kind)) / 2 + 1;
+            }
+            if (free) return {PlaceKind::Point, node, x, y, std::atan2(uy, ux)};
+        }
+    }
+    return out;
+}
+
+/// The main door, on the side of the street that the building faces.
+Point2 Simulation::doorOf(const Building& b) const {
+    const Id e = streetInFront(b);
+    if (e == kNone) return {b.x, b.y};
+    const Node &p = at(w.nodes, at(w.edges, e).from), &q = at(w.nodes, at(w.edges, e).to);
+    if (std::abs(q.x - p.x) > std::abs(q.y - p.y)) return {b.x, b.y + (p.y < b.y ? -1 : 1) * (b.depth / 2 + 0.6)};
+    return {b.x + (p.x < b.x ? -1 : 1) * (b.width / 2 + 0.6), b.y};
+}
+
+void Simulation::vehiclePosition(const Vehicle& v, double& x, double& y, double& heading) const {
+    if (v.mover != kNone) return moverPosition(at(w.movers, v.mover), x, y, heading);
+    placePosition(v.place, x, y, heading);
+}
+
+void Simulation::placePosition(const Place& p, double& x, double& y, double& heading) const {
+    heading = 0;
+    x = y = 0;
+    switch (p.kind) {
+    case PlaceKind::Node:
+        x = at(w.nodes, p.id).x, y = at(w.nodes, p.id).y;
+        break;
+    case PlaceKind::Building: {
+        const Building& b = at(w.buildings, p.id);
+        const Point2 d = doorOf(b);
+        x = d.x, y = d.y;
+        heading = std::atan2(d.y - b.y, d.x - b.x);
+        break;
+    }
+    case PlaceKind::Space: {
+        const Space& s = at(parking_->spaces, p.id);
+        x = s.x, y = s.y, heading = s.heading;
+        break;
+    }
+    case PlaceKind::Vehicle:
+        vehiclePosition(at(w.vehicles, p.id), x, y, heading);
+        break;
+    case PlaceKind::Point:
+        x = p.x, y = p.y, heading = p.heading;
+        break;
+    default:
+        break;
+    }
+}
+
+/// The junction nearest to a place.
+Id Simulation::nodeOf(const Place& p) const {
+    switch (p.kind) {
+    case PlaceKind::Building:
+        return at(w.buildings, p.id).node;
+    case PlaceKind::Space:
+        return at(parking_->spaces, p.id).node;
+    case PlaceKind::Vehicle: {
+        const Vehicle& v = at(w.vehicles, p.id);
+        return v.mover != kNone ? at(w.movers, v.mover).node : nodeOf(v.place);
+    }
+    default:
+        return p.id;
+    }
+}
+
+} // namespace metro

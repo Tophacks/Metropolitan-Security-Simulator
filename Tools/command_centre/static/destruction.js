@@ -62,7 +62,7 @@ const EMBER = new T.MeshStandardMaterial({ color: 0x200a02, emissive: 0xff5a12, 
  */
 export class Destruction {
   constructor(scene, city) {
-    this.city = city; this.sites = new Map(); this.queue = []; this.workers = []; this.pieces = {}; this.windows = {}; this.falling = [];
+    this.city = city; this.sites = new Map(); this.queue = []; this.pieces = {}; this.windows = {}; this.falling = [];
     this.newest = null; this.asked = null; this.busy = false; this.generation = 0;
     this.root = new T.Group(); this.equipment = new T.Group(); scene.add(this.root, this.equipment);
     this.lights = [0, 1].map(() => { const l = new T.PointLight(0xff7a2a, 0, 45, 1.6); scene.add(l); return l; });
@@ -159,10 +159,9 @@ export class Destruction {
   }
 
   async draw(d, fresh) {
-    const site = { group: new T.Group(), workers: [], facing: null }, batch = new Batch();
+    const site = { group: new T.Group(), facing: null }, batch = new Batch();
     if (d.kind === 'building') await this.wall(d, batch, site);
     else if (d.kind === 'road') await this.road(d, batch);
-    else if (d.kind === 'vehicle') await this.wreck(d, site);
     batch.build(site.group);
     await this.debris(d, site, fresh);
     return site;
@@ -256,15 +255,6 @@ export class Destruction {
         for (const [geo, own] of q.p.parts) batch.add(built ? FRESH_ROAD : broken ? EARTH : own, geo, m);
       });
     }
-  }
-
-  /** A vehicle that is out of service stands beside its station with the dents that the record describes. */
-  async wreck(d, site) {
-    if (!d.vehicle) return;
-    const object = await this.city.vehicle(d.vehicle);
-    object.position.set(d.x, GROUND, d.y); object.rotation.y = 0.4 * (noise(d.id, 1) - 0.5) + Math.PI / 2;
-    dent(object, d.cells.map(c => [c[0], c[12] * (1 - c[14]), c[13] * (1 - c[14])]));
-    site.group.add(object);
   }
 
   // --- debris ---------------------------------------------------------------------------------------------------------------------------
@@ -365,11 +355,11 @@ export class Destruction {
     for (const c of d.cells) if (!best || c[13] + 0.01 * c[12] > best[13] + 0.01 * best[12]) best = c;
     return best && { x: best[6], y: best[7], nx: Math.cos(best[11]), nz: Math.sin(best[11]), width: best[9] };
   }
-  /** Barriers, scaffolding, machines and crews, as many as the simulation says are there today. */
+  /** Barriers, scaffolding and machines, as many as the simulation says are there today. */
   async work(list, generation) {
     const key = JSON.stringify(list.map(d => [d.id, d.stage, d.props, d.cells.map(c => c[0])]));
     if (key === this.equipmentKey) return;
-    const place = {}, crews = [], put = (id, x, z, yaw, y = GROUND, sx = 1, sy = 1) => (place[id] ||= []).push(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw), new T.Vector3(sx, sy, 1)));
+    const place = {}, put = (id, x, z, yaw, y = GROUND, sx = 1, sy = 1) => (place[id] ||= []).push(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw), new T.Vector3(sx, sy, 1)));
     for (const d of list) {
       const b = d.kind === 'building', prop = d.kind === 'prop', cell = d.cells[0], front = b && Destruction.front(d);
       const f = front ? [front.nx, front.nz] : cell ? [-Math.sin(cell[11]), Math.cos(cell[11])] : [0, 1], ox = front ? front.x : prop && cell ? cell[6] : d.x, oz = front ? front.y : prop && cell ? cell[7] : d.y, along = [f[1], -f[0]], yaw = Math.atan2(f[0], f[1]);
@@ -379,8 +369,7 @@ export class Destruction {
         for (let i = 0; i < Math.min(n, 8); i++) {
           const s = i % 2 ? 1 : -1, r = Math.floor(i / 2);
           if (name === 'barrier') put(name, ...(b ? at(s * (1.4 + 2.6 * r), 6.5) : prop ? at(s * 1.6, r * 2.6) : at((r - 1) * 2.6, s * Math.min(6, cell ? cell[10] * 0.5 + 1 : 4.5))), yaw + (prop ? Math.PI / 2 : 0));
-          else if (name === 'construction_worker') { if (i < 5) crews.push([...at(-3.4 + 1.7 * i, b ? 3.4 : prop ? 1.6 : 1 + i % 2), yaw + Math.PI / 2 + i]); }
-          else if (d.kind === 'vehicle') put(name, d.x + 7 + 8 * i, d.y, 0);
+          else if (name === 'construction_worker' || d.kind === 'vehicle') continue; // people and recovery trucks are entities of the simulation, never props
           else put(name, ...at(name === 'excavator' ? -9 : b ? 10 + 8 * i : prop ? 5 : 8 + 8 * i, b ? 8.5 : prop ? -2.8 : 1.5), yaw);
         }
       }
@@ -390,7 +379,7 @@ export class Destruction {
     if (generation !== this.generation) return;
     this.equipmentKey = key;
     this.equipment.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); o.dispose(); } });
-    this.equipment.clear(); this.equipment.add(fresh); this.workers = crews;
+    this.equipment.clear(); this.equipment.add(fresh);
   }
   /** Bays stand in front of every side with a damaged wall, as wide and as high as the damage. */
   scaffold(d, put) {

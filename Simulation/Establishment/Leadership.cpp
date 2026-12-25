@@ -2,6 +2,7 @@
 // Senior officials as professionals: who they are, how they present themselves, how a new chief is found, and what a change of
 // leadership costs.
 #include "Establishment/Establishment.h"
+#include "World/Identity.h"
 
 #include <algorithm>
 #include <cmath>
@@ -183,7 +184,7 @@ Id Establishment::createOutsider() {
     Rng& r = e.people;
     Official o;
     o.id = sizeOf(w.officials);
-    o.name = s.makeName(r);
+    o.name = makeName(r);
     o.experience = r.range(12, 32);
     o.integrity = clamp01(r.normal(0.79, 0.1));
     o.loyalty = clamp01(r.normal(0.5, 0.17));

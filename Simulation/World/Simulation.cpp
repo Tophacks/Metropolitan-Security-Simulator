@@ -39,6 +39,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     createCivilians();
     createServices();
     est::Establishment(*this).found();
+    settle();
     w.today.day = 0;
 
     schedule(0, EventType::HourTick);
@@ -95,6 +96,7 @@ std::string Simulation::load(const std::string& text) {
         return "save file: officers are missing";
     w = std::move(loaded);
     stamp_.clear();
+    if (w.saveVersion >= 4) layoutParking();
     migrate(root);
     return {};
 }
@@ -155,6 +157,7 @@ void Simulation::migrate(const Json& root) {
         w.log = entries;
         w.logSeq = seq;
     }
+    if (from < 4) settle();
     w.migratedFrom = from;
     w.saveVersion = kSaveVersion;
 }
@@ -228,6 +231,12 @@ void Simulation::process(const Event& e) {
     case EventType::VehicleServiced:
         if (Vehicle& v = at(w.vehicles, e.a); v.status == VehicleStatus::Servicing) v.status = VehicleStatus::Available;
         break;
+    case EventType::OfficerMoves:
+        officerMoves(e.a);
+        break;
+    case EventType::TowNext:
+        towNext(e.a);
+        break;
     case EventType::WorksReturn:
     case EventType::Count:
         break;
@@ -260,6 +269,10 @@ void Simulation::dayTick() {
         if (w.weather == Weather::Storm) log(LogCategory::System, 1, "Severe storm warning issued for the region.");
     }
 
+    for (const auto& p : w.people) // office hours of those who hold a post
+        if (p.status == PersonStatus::Active && holdsPost(p))
+            for (const SimTime t : {7 * kHour + p.id * 13 % 50 * kMinute, 17 * kHour + p.id * 17 % 80 * kMinute})
+                schedule(w.now + t, EventType::OfficerMoves, p.id);
     for (auto& ag : w.agencies) {
         policyDay(ag);
         commandDay(ag);

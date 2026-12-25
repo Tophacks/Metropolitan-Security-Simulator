@@ -42,7 +42,7 @@ def test_a_stored_version_1_save_is_converted_and_continues(tmp_path):
     orders, city, later = tmp_path / "orders.json", tmp_path / "city.json", tmp_path / "later.json"
     subprocess.run([BINARY, "run", "--load", str(old), "--days", "0", "--save", str(city)], check=True, capture_output=True)
     before, after = json.loads(old.read_text()), json.loads(city.read_text())
-    assert (after["save_version"], after["migrated_from"], after["individual_officers"]) == (3, 1, False)
+    assert (after["save_version"], after["migrated_from"], after["individual_officers"]) == (4, 1, False)
     for kept in ("now", "seed", "log_seq", "recovery_funds"):
         assert after[kept] == before[kept]
     assert all(new.items() >= day.items() for new, day in zip(after["days"], before["days"], strict=True))

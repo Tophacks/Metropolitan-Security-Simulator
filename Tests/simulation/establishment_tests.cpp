@@ -5,6 +5,7 @@
 #include "Physics/Encounter.h"
 #include "World/View.h"
 
+#include <array>
 #include <cmath>
 #include <algorithm>
 #include <atomic>
@@ -298,13 +299,27 @@ void equipment() {
     consistent(s);
 
     // Without money equipment wears out and shortages follow; nobody conjures replacements.
-    Simulation rich, poor;
-    CHECK(rich.create(scenario(), 6).empty() && poor.create(scenario(), 6).empty());
-    CHECK(poor.apply(core(CommandType::SetBudgetShare, 0, kNone, kNone, 0.24)).empty());
-    rich.advanceTo(720 * kDay), poor.advanceTo(720 * kDay);
+    // One city says little about it (the gap is 0.09 to 0.19), so the mean of several has to reach the margin, and in each of
+    // them the poor agency must be worse off.
+    constexpr int kCities = 4;
+    std::array<Simulation, 2 * kCities> city;
+    const Scenario plan = scenario();
+    parallel(2 * kCities, [&](int k) {
+        Simulation& x = city[static_cast<size_t>(k)];
+        const bool built = x.create(plan, static_cast<uint64_t>(5 + k / 2)).empty();
+        if (built && k % 2) x.apply(core(CommandType::SetBudgetShare, 0, kNone, kNone, 0.24));
+        if (built) x.advanceTo(720 * kDay);
+    });
     const size_t ready = static_cast<size_t>(Measure::Equipment);
-    CHECK(poor.w.establishment.agencies[0].scores[ready] < rich.w.establishment.agencies[0].scores[ready] - 0.1);
-    CHECK(poor.w.establishment.agencies[0].shortage >= rich.w.establishment.agencies[0].shortage);
+    double gap = 0;
+    for (size_t k = 0; k < city.size(); k += 2) {
+        const Institution &rich = city[k].w.establishment.agencies[0], &poor = city[k + 1].w.establishment.agencies[0];
+        CHECK(city[k + 1].w.agencies[0].budgetShare < city[k].w.agencies[0].budgetShare);
+        CHECK(poor.scores[ready] < rich.scores[ready] && poor.shortage >= rich.shortage);
+        gap += (rich.scores[ready] - poor.scores[ready]) / kCities;
+    }
+    std::printf("  equipment readiness %.3f higher with the full budget\n", gap);
+    CHECK(gap > 0.1);
 }
 
 void contacts() {

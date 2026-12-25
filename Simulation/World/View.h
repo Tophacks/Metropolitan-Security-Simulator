@@ -24,6 +24,22 @@ struct AgentView {
 /// Everything moving on the network, ranked by distance from the observer and cut to the budget.
 std::vector<AgentView> visibleAgents(const Simulation& sim, double observerX, double observerY, const FidelityBudget& budget);
 
+/// A person or vehicle that can be seen from outside.
+struct EntityView {
+    int64_t key = 0; ///< for life: vehicles 4 * id, residents 4 * id + 1, officers 4 * id + 2
+    bool person = false, officer = false, moving = false;
+    Id id = kNone, vehicle = kNone, agency = kNone, unit = kNone;
+    double x = 0, y = 0, heading = 0;
+};
+struct EntityBudget {
+    double radius = 700;
+    int maxVehicles = 1200, maxPeople = 300;
+};
+/// Those within the radius, parked vehicles included, vehicles first and the nearest of each kind first. The budget limits what a
+/// viewer gets, never what exists.
+std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double y, const EntityBudget& budget);
+std::string entitiesJson(const Simulation& sim, double x, double y, const EntityBudget& budget);
+
 /// Physical props a worksite should show at its present stage, as asset name and count.
 std::vector<std::pair<std::string, int>> worksiteProps(const Damage& d);
 

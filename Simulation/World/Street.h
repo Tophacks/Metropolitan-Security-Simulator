@@ -7,6 +7,23 @@
 
 namespace metro {
 
+/// Metres from the centre line to the middle of the lane that keeps clear of cars parked at the kerb.
+constexpr double laneOffset(RoadKind k) {
+    switch (k) {
+    case RoadKind::Arterial:
+        return 3.2;
+    case RoadKind::Highway:
+        return 6;
+    case RoadKind::Bridge:
+        return 4;
+    case RoadKind::Tunnel:
+        return 3.4;
+    case RoadKind::Water:
+        return 0;
+    default:
+        return 1.35;
+    }
+}
 constexpr double roadWidth(RoadKind k) {
     switch (k) {
     case RoadKind::Arterial:

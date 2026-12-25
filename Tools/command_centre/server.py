@@ -105,11 +105,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send('{"speed":%d,"load":%.2f,"assets":%s,"state":%s}' % (city.speed, city.load_factor, "true" if EXPORTS.is_dir() else "false", state or "null"), status=200 if state else 503)
         if url.path == "/api/detail":
             return self.send(city.ask({"op": "detail", "kind": q.get("kind", ""), "id": int(q["id"]) if re.fullmatch(r"\d{1,9}", q.get("id", "")) else -1}))
-        if url.path == "/api/sites":
+        if url.path in ("/api/sites", "/api/entities"):
             at = {k: float(q[k]) for k in ("x", "y") if re.fullmatch(r"-?\d{1,6}(\.\d{1,3})?", q.get(k, ""))}
             if len(at) != 2:
                 return self.send({"error": "x and y must be coordinates in metres"}, status=400)
-            return self.send(city.ask({"op": "sites", **at}, raw=True).strip())
+            return self.send(city.ask({"op": url.path[5:], **at}, raw=True).strip())
         if url.path == "/api/saves":
             return self.send(sorted(p.name.removesuffix(".save.json") for p in self.saves.glob("*.save.json")))
         path = unquote(url.path)

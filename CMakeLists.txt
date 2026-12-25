@@ -50,6 +50,13 @@ foreach(group ${METRO_TEST_GROUPS})
   add_test(NAME simulation.${group} COMMAND metrosim_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 
+# The persistent physical world and the acceptance tests that go with it.
+add_executable(metrosim_world_tests Tests/simulation/world_tests.cpp)
+target_link_libraries(metrosim_world_tests PRIVATE metrosim_core)
+foreach(group commute continuity shift persistence breakdown observers migration endurance)
+  add_test(NAME world.${group} COMMAND metrosim_world_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
+endforeach()
+
 add_executable(metrosim_establishment_tests Tests/simulation/establishment_tests.cpp)
 find_package(Threads REQUIRED)
 target_link_libraries(metrosim_establishment_tests PRIVATE metrosim_core Threads::Threads)

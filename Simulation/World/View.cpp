@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+#include "World/Identity.h"
 #include "World/View.h"
 #include "Establishment/View.h"
 #include "Institutions/Duties.h"
@@ -267,12 +268,8 @@ SiteView siteView(const Simulation& sim, Id id) {
             source(h, c.x, c.y, c.z, nx, ny, c.width, 0.9);
         }
     } else if (d.kind == TargetKind::Vehicle) {
-        // Out of service vehicles stand beside their home station.
-        const Building& b = at(w.buildings, at(w.vehicles, d.target).home);
-        const Node& n = at(w.nodes, b.node);
-        const double reach = (std::max(b.width, b.depth) / 2 + 5) / std::max(1.0, std::hypot(n.x - b.x, n.y - b.y));
-        v.x = lerp(b.x, n.x, std::min(1.0, reach)) + 3.2 * (d.target % 3 - 1);
-        v.y = lerp(b.y, n.y, std::min(1.0, reach));
+        double heading; // wherever the vehicle itself is
+        sim.vehiclePosition(at(w.vehicles, d.target), v.x, v.y, heading);
         for (size_t i = 0; i < d.hits.size(); ++i) {
             CellView c;
             c.cell = d.hits[i].cell;
@@ -488,6 +485,16 @@ std::string mapJson(const Simulation& sim) {
             o.num("w", b.width, 1);
             o.num("d", b.depth, 1);
             o.integer("floors", b.floors);
+            const Point2 door = sim.doorOf(b);
+            o.num("door_x", door.x, 1);
+            o.num("door_y", door.y, 1);
+        });
+        // Marked parking spaces in the open: x, y, heading, kind.
+        list(j.key("spaces"), sim.parking().spaces, [&](const Space& s) {
+            if (s.level < 0 || s.kind == SpaceKind::EngineBay || s.kind == SpaceKind::Roadside) return;
+            out += '[';
+            for (double v : {s.x, s.y, s.heading}) appendNumber(out, std::round(v * 100) / 100 + 0.0), out += ',';
+            out += std::to_string(static_cast<int>(s.kind)) + ']';
         });
         // Street furniture: road, slot, x, y, heading. The slot names the model.
         list(j.key("prop_slots"), kPropSlots, [&](const PropSlot& s) { appendQuoted(out, s.asset); });
@@ -696,8 +703,8 @@ std::string stateJson(const Simulation& sim) {
             if (d.kind == TargetKind::Vehicle && d.stage != RecoveryStage::Reopened) hurt[d.target] = &d;
         list(j.key("units"), w.units, [&](const Unit& u) {
             if (u.status == UnitStatus::OffDuty) return;
-            double x = at(w.nodes, u.node).x, y = at(w.nodes, u.node).y, h;
-            if (u.mover != kNone) sim.moverPosition(at(w.movers, u.mover), x, y, h);
+            double x, y, h;
+            sim.vehiclePosition(at(w.vehicles, u.vehicle), x, y, h);
             Obj o(out);
             o.integer("id", u.id);
             o.integer("agency", u.agency);
@@ -949,6 +956,26 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
             j.num("condition", b.condition, 2);
             j.integer("occupants", b.occupants);
             j.strings("history", b.history, 12);
+        } else if (kind == "vehicle" && valid(w.vehicles)) {
+            const Vehicle& v = at(w.vehicles, id);
+            j.str("kind", nameOf(kVehicleKindNames, v.kind));
+            j.str("callsign", v.callsign);
+            j.str("status", nameOf(kVehicleStatusNames, v.status));
+            j.str("place", v.mover != kNone ? "moving" : nameOf(kPlaceKindNames, v.place.kind));
+            j.str("home", at(w.buildings, v.home).name);
+            j.integer("agency", v.agency);
+            j.integer("owner", v.owner);
+            j.integer("owner_officer", v.ownerOfficer);
+            j.integer("driver", v.driver);
+            j.integer("unit", v.unit);
+            j.num("condition", v.condition, 2);
+            j.num("km", v.metres / 1000, 0);
+            j.integer("trips", v.trips);
+            double x, y, h;
+            sim.vehiclePosition(v, x, y, h);
+            j.num("x", x, 1);
+            j.num("y", y, 1);
+            j.strings("history", v.history, 12);
         } else if (kind == "civilian" && valid(w.civilians)) {
             const Civilian& c = at(w.civilians, id);
             j.str("state", nameOf(kCivilianStateNames, c.state));
@@ -957,8 +984,14 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
             j.str("work", c.work == kNone ? "" : at(w.buildings, c.work).name);
             j.str("destination", c.destination == kNone ? "" : at(w.buildings, c.destination).name);
             j.str("reaction", c.reactionUntil > w.now ? nameOf(kReactionNames, c.reaction) : "none");
-            double x = at(w.nodes, c.node).x, y = at(w.nodes, c.node).y, h = 0;
-            if (c.mover != kNone) sim.moverPosition(at(w.movers, c.mover), x, y, h);
+            const Identity who = identityOf(c.body.look);
+            j.str("name", who.name);
+            j.integer("age", who.age + w.now / kDay / kDaysPerYear);
+            j.str("leg", nameOf(kLegNames, c.body.leg));
+            j.integer("car", c.body.car);
+            j.num("health", c.body.health, 2);
+            double x, y, h;
+            sim.bodyPosition(c.body, x, y, h);
             j.num("x", x, 1);
             j.num("y", y, 1);
         } else if (!est::detail(sim, kind, id, j, out)) {

@@ -270,6 +270,7 @@ void Simulation::dispatch(Incident& inc) {
                 if (u.incident != kNone ||
                     (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning))
                     continue;
+                if (u.ending || (u.status == UnitStatus::Station && !crewTogether(u))) continue;
                 const Agency& ag = at(w.agencies, u.agency);
                 if (!ag.can[idx(cap)] || !provides(at(w.vehicles, u.vehicle).kind, cap)) continue;
                 double penalty = 0;
@@ -281,9 +282,9 @@ void Simulation::dispatch(Incident& inc) {
                         continue; // no agreement strong enough
                     penalty = claimant ? 2 : 10 - 6 * cooperation;
                 }
-                const Id here = u.mover != kNone ? at(w.movers, u.mover).node : u.node;
-                const double metres = std::abs(at(w.nodes, here).x - at(w.nodes, inc.node).x) +
-                                      std::abs(at(w.nodes, here).y - at(w.nodes, inc.node).y);
+                double x, y, heading;
+                vehiclePosition(at(w.vehicles, u.vehicle), x, y, heading);
+                const double metres = std::abs(x - at(w.nodes, inc.node).x) + std::abs(y - at(w.nodes, inc.node).y);
                 double skill = 0, fatigue = 0;
                 for (Id p : u.crew) skill += at(w.people, p).skill, fatigue += at(w.people, p).fatigue;
                 const double crew = std::max<double>(1, static_cast<double>(u.crew.size()));

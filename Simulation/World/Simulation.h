@@ -5,6 +5,8 @@
 #include "Physics/Fracture.h"
 #include "World/World.h"
 
+#include <memory>
+
 namespace metro {
 
 class CognitionProvider;
@@ -46,8 +48,16 @@ class Simulation {
     double edgeSeconds(const Edge& e) const;
     void closeEdge(Id edge);
     void openEdge(Id edge);
-    /// Position of a mover at the current time, interpolated along its edge.
+    /// Physical position now, in the lane or on the pavement that the trip follows.
     void moverPosition(const Mover& m, double& x, double& y, double& heading) const;
+    void vehiclePosition(const Vehicle& v, double& x, double& y, double& heading) const;
+    void bodyPosition(const Body& b, double& x, double& y, double& heading) const;
+    void placePosition(const Place& p, double& x, double& y, double& heading) const;
+    Id nodeOf(const Place& p) const;
+    Point2 doorOf(const Building& b) const;
+    const Parking& parking() const { return *parking_; }
+    Id parkedIn(Id space) const { return at(taken_, space); } ///< vehicle standing in a space or turning into it, or kNone
+    bool atBase(const Vehicle& v) const;                      ///< stands on the premises of its home building
 
     // --- Institutions/ ------------------------------------------------------------------------------------------------------
     /// Ranks the agencies competent for an incident, best first. Scores within 0.5 of each other mean contested jurisdiction.
@@ -63,6 +73,7 @@ class Simulation {
     int vehiclesReady(const Agency& ag) const;
     /// The appointed post of a member, or null.
     const Position* postOf(const Person& p) const;
+    bool rostered(const Person& p, SimTime shiftStart) const; ///< due to work the shift that starts then
     /// Whether a post takes the member off the duty roster. In small agencies, division and district commanders still work
     /// shifts.
     bool holdsPost(const Person& p) const;
@@ -113,16 +124,40 @@ class Simulation {
     void monthTick();
 
     // Transportation
-    Id startMover(MoverKind kind, Id owner, Id from, Id to, TravelMode mode, double speedFactor, bool water, bool emergency,
-                  SimTime delay = 0);
-    void enterEdge(Id mover, SimTime delay = 0);
-    void leaveEdge(Mover& m);
+    struct Access;
+    struct Track {
+        Point2 p[12];
+        int count = 0;
+        double length() const;
+    };
+    Access accessOf(const Place& p) const;
+    Track trackOf(const Mover& m) const;
+    Id startMover(MoverKind kind, Id owner, const Place& from, const Place& to, TravelMode mode, double speedFactor,
+                  bool emergency, SimTime delay = 0, Id vehicle = kNone);
+    SimTime strollSeconds(const Mover& m) const;
+    void carry(Mover& m, Id edge);
+    void proceed(Id mover);
+    void enterEdge(Id mover);
+    void approach(Id mover);
     void moverStep(Id mover, int generation);
     void stopMover(Id mover);
     void moverArrived(Id mover);
     void createServices();
     void serviceNext(MoverKind kind, Id index);
     void trafficDay();
+    void haltVehicle(Id vehicle);
+    void scrap(Id vehicle);
+    void layoutParking();
+    void indexVehicles();
+    void putVehicle(Vehicle& v, const Place& place);
+    void assignBay(Vehicle& v);
+    Id findSpace(const Vehicle& v, Id building, Id node, bool works) const;
+    Place kerbAt(Id node, Id edge, double length) const;
+    Id addServiceVehicle(VehicleKind kind, Id home, const std::string& callsign);
+    void strand(Id vehicle);
+    void sendTows();
+    void towArrived(Id truck);
+    void towNext(Id truck);
 
     // Population
     void createCivilians();
@@ -133,9 +168,25 @@ class Simulation {
     void civilianEnter(Civilian& c, Id building);
     void civilianLeave(Civilian& c);
     void civilianRecovered(Id civilian);
+    Id nearestHospital(Id node) const;
     void injureCivilians(Incident& inc, int count);
     void reactToIncident(Incident& inc);
-    std::string makeName(Rng& r);
+
+    // Journeys of residents and officers
+    Body& bodyOf(MoverKind kind, Id id);
+    void settle(); ///< gives everybody a home, vehicles a space, and all of them a place
+    void settleOfficer(Person& p, Rng& r);
+    void giveCar(Body& b, Id home, Id civilian, Id officer, Rng& r);
+    void journey(MoverKind kind, Id id, const Place& goal, TravelMode mode, SimTime delay = 0);
+    void nextLeg(MoverKind kind, Id id, SimTime delay = 0);
+    void legDone(const Mover& m);
+    bool worksAt(MoverKind kind, Id id, Id building) const;
+    TravelMode chooseMode(const Body& b, const Place& from, const Place& goal, Rng& r) const;
+    void abandonJourney(Body& b); ///< stops where the person is now, and the car with them
+    void officerMoves(Id person);
+    bool crewTogether(const Unit& u) const; ///< everybody is where the vehicle is
+    void board(const Unit& u);
+    void alight(const Unit& u);
 
     // Institutions
     void createAgencies();
@@ -180,13 +231,16 @@ class Simulation {
     Id createPerson(Agency& ag, double age, double experience, int rank);
     Id createVehicle(Agency& ag, VehicleKind kind);
     void shiftChange();
-    void standDown(Id unit);
+    void standDown(Id unit); ///< at once when the vehicle is at its station, otherwise as soon as it is back
+    void disband(Unit& u);
+    void fieldUnit(Vehicle& v, const std::vector<Id>& crew, double briefing);
+    void relieve(Id vehicle);
     void patrolNext(Id unit, int chain);
     void planPatrol(Id unit, int minMinutes, int maxMinutes);
     void unitArrived(Id unit);
     void personRecovered(Id person);
     void releaseUnit(Id unit);
-    void sendUnit(Id unit, Id node, UnitStatus status);
+    void sendUnit(Id unit, Id node, UnitStatus status); ///< Returning goes to the vehicle's own space whatever `node` says
     void personnelDay(Agency& ag);
     void personnelMonth(Agency& ag);
     void agencyMonth(Agency& ag);
@@ -302,8 +356,12 @@ class Simulation {
     void economyMonth();
     void vehicleDelivery(Id agency, int kind);
 
+    // Worked out from the world, never saved.
+    std::shared_ptr<const Parking> parking_ = std::make_shared<Parking>();
+    std::vector<Id> taken_, reserved_; ///< by space: the vehicle in it, and the vehicle it belongs to
+    std::vector<Id> standing_;         ///< vehicles that stand in the street
     mutable std::vector<Id> prevEdge_;
-    mutable std::vector<double> cost_;
+    mutable std::vector<double> cost_, ahead_;
     mutable std::vector<uint32_t> stamp_;
     mutable uint32_t round_ = 0;
 };

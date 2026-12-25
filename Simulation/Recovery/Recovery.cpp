@@ -120,9 +120,8 @@ void Simulation::shatter(Damage& d, double impulse) const {
         d.x = at(w.buildings, d.target).x;
         d.y = at(w.buildings, d.target).y;
     } else if (d.kind == TargetKind::Vehicle) {
-        const Node& n = at(w.nodes, at(w.buildings, at(w.vehicles, d.target).home).node);
-        d.x = n.x;
-        d.y = n.y;
+        double heading;
+        vehiclePosition(at(w.vehicles, d.target), d.x, d.y, heading);
     } else {
         const Edge& e = at(w.edges, d.target);
         const Node &a = at(w.nodes, e.from), &b = at(w.nodes, e.to);
@@ -422,15 +421,16 @@ void Simulation::recoveryDay() {
     for (const auto& [key, id] : queue) {
         Damage& d = at(w.damages, id);
         const bool vehicle = d.kind == TargetKind::Vehicle;
+        // Owners and their insurers pay for vehicles that belong to no agency.
+        Agency* payer =
+            vehicle && at(w.vehicles, d.target).agency != kNone ? &at(w.agencies, at(w.vehicles, d.target).agency) : nullptr;
         d.stall = StallReason::None;
         if (d.stage == RecoveryStage::Assessed) {
             // Work starts when a first instalment is available. Agencies pay for their own vehicles and may overdraw to keep them
             // running.
             const double instalment = vehicle && d.replacement ? d.cost : d.cost * 0.2;
             if (vehicle) {
-                Agency& ag = at(w.agencies, at(w.vehicles, d.target).agency);
-                const double overdraft = w.securityEnvelope * ag.budgetShare / 12;
-                if (ag.balance + overdraft < instalment && d.priority == 0) {
+                if (payer && payer->balance + w.securityEnvelope * payer->budgetShare / 12 < instalment && d.priority == 0) {
                     d.stall = StallReason::Funds;
                     continue;
                 }
@@ -442,13 +442,12 @@ void Simulation::recoveryDay() {
             d.reached[idx(d.stage)] = w.now;
         } else if (d.stage == RecoveryStage::Authorised) {
             if (vehicle && d.replacement) {
-                Agency& ag = at(w.agencies, at(w.vehicles, d.target).agency);
-                ag.balance -= d.cost;
-                ag.spentFleet += d.cost;
+                if (payer) payer->balance -= d.cost, payer->spentFleet += d.cost;
                 d.paid = d.cost;
                 d.stage = RecoveryStage::Contracted;
                 d.reached[idx(d.stage)] = w.now;
-                schedule(w.now + 45 * kDay, EventType::VehicleDelivery, ag.id, static_cast<Id>(at(w.vehicles, d.target).kind));
+                schedule(w.now + (payer ? 45 : 20) * kDay, EventType::VehicleDelivery, payer ? payer->id : kNone,
+                         payer ? static_cast<Id>(at(w.vehicles, d.target).kind) : d.target);
                 continue;
             }
             if (d.done > 0) { // nobody returns to an unfinished site for a day's work
@@ -473,7 +472,11 @@ void Simulation::recoveryDay() {
                 break;
             }
         } else if (d.stage == RecoveryStage::Contracted) {
-            if (vehicle && d.replacement) continue; // waiting for delivery
+            if (vehicle && d.replacement) continue;             // waiting for delivery
+            if (vehicle && !atBase(at(w.vehicles, d.target))) { // still where it broke down
+                strand(d.target);
+                continue;
+            }
             if (w.materials < std::min(d.materials * 0.1, 40.0)) {
                 d.stall = StallReason::Materials;
                 continue;
@@ -490,7 +493,8 @@ void Simulation::recoveryDay() {
                 std::min(d.crews * k.productivity * (foul && !vehicle ? 0.4 : 1.0) * r.range(0.8, 1.1), d.labour - d.done);
             const double share = d.labour > 0 ? work / d.labour : 1;
             const double tonnes = share * d.materials, bill = share * d.cost;
-            double& purse = vehicle ? at(w.agencies, at(w.vehicles, d.target).agency).balance : w.recoveryFunds;
+            double insured = bill;
+            double& purse = payer ? payer->balance : vehicle ? insured : w.recoveryFunds;
             if (tonnes > w.materials || (!vehicle && bill > purse)) { // the site stands idle until supplies or money arrive
                 d.stall = tonnes > w.materials ? StallReason::Materials : StallReason::Funds;
                 if (++d.idleDays >= model.standDownDays) leaveSite(d);
@@ -501,9 +505,9 @@ void Simulation::recoveryDay() {
             purse -= bill;
             d.paid += bill;
             d.done += work;
-            if (vehicle)
-                at(w.agencies, at(w.vehicles, d.target).agency).spentFleet += bill;
-            else
+            if (payer)
+                payer->spentFleet += bill;
+            else if (!vehicle)
                 w.recoverySpent += bill;
             if (d.done >= d.labour * model.clearanceShare) liftCordon(d);
             if (d.done < d.labour - 1e-9) continue;

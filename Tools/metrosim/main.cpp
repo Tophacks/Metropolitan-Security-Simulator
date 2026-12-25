@@ -253,6 +253,8 @@ int serve(Simulation& sim) {
             reply = detailJson(sim, text("kind"), id("id"));
         else if (op == "sites")
             reply = sitesJson(sim, number("x", 0), number("y", 0), SiteBudget{});
+        else if (op == "entities")
+            reply = entitiesJson(sim, number("x", 0), number("y", 0), EntityBudget{});
         else if (op == "advance") {
             const double dt = number("seconds", 0);
             if (!(dt >= 0 && dt <= 366.0 * kDay))

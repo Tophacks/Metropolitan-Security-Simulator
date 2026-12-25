@@ -1,0 +1,398 @@
+// SPDX-License-Identifier: Apache-2.0
+// The persistent physical world: every person and vehicle is somewhere, keeps its identity, and gets from place to place by
+// moving.
+#include "Institutions/Fleet.h"
+#include "World/Identity.h"
+#include "World/Simulation.h"
+#include "World/View.h"
+
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <set>
+
+using namespace metro;
+
+namespace {
+
+int failures = 0, checks = 0;
+std::string dataFolder;
+#define CHECK(cond)                                                                                                              \
+    do {                                                                                                                         \
+        ++checks;                                                                                                                \
+        if (!(cond)) ++failures, std::printf("  FAILED %s:%d: %s\n", __FILE__, __LINE__, #cond);                                 \
+    } while (0)
+
+std::string slurp(const std::string& name) {
+    std::ifstream f(dataFolder + "/" + name, std::ios::binary);
+    return {std::istreambuf_iterator<char>(f), {}};
+}
+Scenario scenario(const char* name = "prototype_district.json") {
+    Scenario s;
+    const std::string problem = loadScenario(slurp(name), slurp("incident_types.json"), s);
+    if (!problem.empty()) std::printf("  %s\n", problem.c_str());
+    CHECK(problem.empty());
+    return s;
+}
+Scenario quiet() {
+    Scenario s = scenario();
+    s.tuning.incidentRate = 0;
+    return s;
+}
+Command cmd(CommandType t, Id a = kNone, Id b = kNone, Id c = kNone, double x = 0) { return {0, t, a, b, c, x}; }
+struct Spot {
+    double x = 0, y = 0, h = 0;
+};
+Spot where(const Simulation& s, const Vehicle& v) {
+    Spot p;
+    s.vehiclePosition(v, p.x, p.y, p.h);
+    return p;
+}
+Spot where(const Simulation& s, const Body& b) {
+    Spot p;
+    s.bodyPosition(b, p.x, p.y, p.h);
+    return p;
+}
+double apart(const Spot& a, const Spot& b) { return std::hypot(a.x - b.x, a.y - b.y); }
+
+/// Everything has exactly one place, and all records of it agree.
+void consistent(const Simulation& s) {
+    int homeless = 0, unplaced = 0, doubled = 0, mismatched = 0;
+    std::set<Id> spaces;
+    for (const auto& v : s.w.vehicles) {
+        if (v.mover != kNone) {
+            const Mover& m = at(s.w.movers, v.mover);
+            mismatched += !m.active || m.vehicle != v.id;
+            continue;
+        }
+        unplaced += v.place.kind == PlaceKind::None && v.status != VehicleStatus::WrittenOff;
+        if (v.place.kind != PlaceKind::Space) continue;
+        const bool alone = spaces.insert(v.place.id).second, known = s.parkedIn(v.place.id) == v.id;
+        if (alone && known) continue;
+        ++doubled;
+        std::printf("  %s: %s %d is in space %d, which holds %d (status %d, stood since %s)\n", clockText(s.w.now).c_str(),
+                    nameOf(kVehicleKindNames, v.kind), v.id, v.place.id, s.parkedIn(v.place.id), static_cast<int>(v.status),
+                    clockText(v.stood).c_str());
+    }
+    for (Id k = 0; k < sizeOf(s.parking().spaces); ++k)
+        if (const Id v = s.parkedIn(k); v != kNone && !spaces.count(k)) mismatched += at(s.w.vehicles, v).mover == kNone;
+    const auto body = [&](const Body& b, MoverKind kind, Id id) {
+        homeless += b.mover == kNone && b.at.kind == PlaceKind::None;
+        if (b.mover != kNone) {
+            const Mover& m = at(s.w.movers, b.mover);
+            mismatched += !m.active || m.kind != kind || m.owner != id;
+        }
+        if (b.car != kNone) {
+            const Vehicle& c = at(s.w.vehicles, b.car);
+            mismatched += (kind == MoverKind::Civilian ? c.owner : c.ownerOfficer) != id;
+        }
+    };
+    for (const auto& c : s.w.civilians) {
+        body(c.body, MoverKind::Civilian, c.id);
+        mismatched += c.body.mover != c.mover;
+        if (c.inside != kNone) mismatched += !c.body.at.is(PlaceKind::Building, c.inside);
+    }
+    for (const auto& p : s.w.people) {
+        body(p.body, MoverKind::Officer, p.id);
+        if (p.unit != kNone) { // out with the vehicle, or on the way to it
+            const Unit& u = at(s.w.units, p.unit);
+            const Vehicle& v = at(s.w.vehicles, u.vehicle);
+            if (u.mover != kNone) mismatched += !p.body.at.is(PlaceKind::Vehicle, v.id);
+            if (u.status == UnitStatus::OnScene) mismatched += apart(where(s, p.body), where(s, v)) > 8;
+        }
+    }
+    CHECK(homeless == 0);
+    CHECK(unplaced == 0);
+    CHECK(doubled == 0);
+    CHECK(mismatched == 0);
+}
+
+/// Acceptance tests 1, 2 and 4: a resident's working day, door to door, in one and the same car.
+void commute() {
+    Simulation s;
+    CHECK(s.create(quiet(), 21).empty());
+    consistent(s);
+    int complete = 0, watched = 0;
+    struct Day {
+        std::vector<Leg> legs;
+        std::vector<PlaceKind> places;
+        Id car = kNone, space = kNone;
+        bool parkedAtWork = false, back = false;
+    };
+    std::map<Id, Day> days;
+    for (const auto& c : s.w.civilians)
+        if (c.work != kNone && c.body.car != kNone) days[c.id].car = c.body.car;
+    CHECK(days.size() > 60);
+    const auto vehicles = s.w.vehicles.size();
+    while (s.w.now < 30 * kHour) {
+        s.advance(5);
+        for (auto& [id, d] : days) {
+            const Civilian& c = at(s.w.civilians, id);
+            if (d.legs.empty() ? c.body.leg != Leg::None : c.body.leg != d.legs.back()) d.legs.push_back(c.body.leg);
+            const Vehicle& car = at(s.w.vehicles, d.car);
+            if (c.body.leg == Leg::Driving) {
+                if (car.mover != c.mover || !c.body.at.is(PlaceKind::Vehicle, d.car) || car.driver != id) ++failures;
+            }
+            if (c.state == CivilianState::Working && car.mover == kNone && d.legs.size() > 3 && !s.atBase(car)) {
+                d.parkedAtWork = true;
+                d.space = car.place.id;
+                if (c.body.at.id != c.work) ++failures;
+            }
+            if (d.parkedAtWork && c.state == CivilianState::Home && s.atBase(car)) d.back = true;
+        }
+    }
+    for (const auto& [id, d] : days) {
+        const std::vector<Leg> toWork{Leg::ToCar, Leg::Driving, Leg::FromCar, Leg::None};
+        const bool drove = d.legs.size() >= 4 && std::equal(toWork.begin(), toWork.end(), d.legs.begin());
+        watched += drove;
+        complete += drove && d.parkedAtWork && d.back;
+        CHECK(at(s.w.civilians, id).body.car == d.car);
+    }
+    std::printf("  %d of %d drivers went to work and came home in the same car\n", complete, watched);
+    CHECK(watched > 25 && complete > watched * 7 / 10);
+    CHECK(s.w.vehicles.size() == vehicles); // travelling neither makes nor removes a vehicle
+    consistent(s);
+    int parked = 0, owned = 0;
+    for (const auto& v : s.w.vehicles)
+        if (v.owner != kNone) ++owned, parked += v.mover == kNone && v.place.kind == PlaceKind::Space;
+    CHECK(parked > owned * 8 / 10);
+}
+
+/// Nothing jumps. Every vehicle and person is followed through a day at short intervals.
+void continuity() {
+    Simulation s;
+    CHECK(s.create(scenario(), 5).empty());
+    s.advanceTo(5 * kHour + 30 * kMinute);
+    std::map<Id, Spot> cars, folk, crew;
+    std::map<Id, bool> admitted;
+    int jumps = 0;
+    const SimTime step = 3;
+    const auto follow = [&](std::map<Id, Spot>& last, Id id, const Spot& now, const char* what, double fastest) {
+        const auto old = last.find(id);
+        if (old != last.end() && apart(old->second, now) > fastest * step + 7 && jumps++ < 12)
+            std::printf("  %s %d jumps %.0f m at %s\n", what, id, apart(old->second, now), clockText(s.w.now).c_str());
+        last[id] = now;
+    };
+    const auto lost = s.w.strandedTrips;
+    while (s.w.now < 24 * kHour) {
+        s.advance(step);
+        for (const auto& v : s.w.vehicles)
+            if (v.place.kind != PlaceKind::None && !isVessel(v.kind))
+                follow(cars, v.id, where(s, v), kVehicleKindNames[idx(v.kind)], 35);
+        for (const auto& c : s.w.civilians) {
+            const bool ill = c.state == CivilianState::Hospital;
+            if (ill != admitted[c.id]) folk.erase(c.id);
+            admitted[c.id] = ill;
+            follow(folk, c.id, where(s, c.body), "resident", 30);
+        }
+        for (const auto& p : s.w.people) follow(crew, p.id, where(s, p.body), "officer", 35);
+    }
+    CHECK(s.w.strandedTrips == lost); // nobody had to be sent round outside the network, which would hide a jump
+    CHECK(jumps == 0);
+    consistent(s);
+}
+
+/// Acceptance test 3: an officer comes in, is equipped, drives an assigned vehicle and brings it back.
+void shift() {
+    Simulation s;
+    CHECK(s.create(scenario(), 11).empty());
+    s.advanceTo(4 * kHour);
+    struct Seen {
+        bool home = false, travelled = false, station = false, unarmed = false, equipped = false, rode = false, returned = false,
+             left = false;
+        Id vehicle = kNone;
+    };
+    std::map<Id, Seen> seen;
+    for (const auto& p : s.w.people)
+        if (s.rostered(p, 6 * kHour) && p.body.at.is(PlaceKind::Building, p.home)) seen[p.id].home = true;
+    CHECK(seen.size() > 10);
+    while (s.w.now < 17 * kHour) {
+        s.advance(20);
+        for (auto& [id, k] : seen) {
+            const Person& p = at(s.w.people, id);
+            const bool inside = p.body.mover == kNone && p.body.at.kind == PlaceKind::Building && p.body.at.id != p.home;
+            k.travelled |= p.body.mover != kNone;
+            k.station |= k.travelled && inside;
+            k.unarmed |= k.station && !p.equipped && p.onDuty;
+            k.equipped |= k.unarmed && p.equipped;
+            if (p.unit != kNone && p.body.at.kind == PlaceKind::Vehicle && k.equipped)
+                k.rode = true, k.vehicle = at(s.w.units, p.unit).vehicle;
+            if (k.rode && inside && s.w.now > 13 * kHour) k.returned = true;
+            k.left |= k.returned && !p.equipped && p.body.at.is(PlaceKind::Building, p.home) && p.body.mover == kNone;
+        }
+    }
+    int crews = 0, whole = 0;
+    for (const auto& [id, k] : seen) {
+        crews += k.rode;
+        whole += k.rode && k.returned && k.left;
+        if (k.rode) CHECK(k.travelled && k.station);
+        if (k.left && k.vehicle != kNone) {
+            const Vehicle& v = at(s.w.vehicles, k.vehicle);
+            CHECK(v.place.kind != PlaceKind::None);
+        }
+    }
+    std::printf("  %d of %d crew members completed the whole shift, home to home\n", whole, crews);
+    CHECK(crews > 5 && whole > crews / 2);
+    consistent(s);
+}
+
+/// Acceptance test 10 for the physical world.
+void persistence() {
+    Simulation a, b;
+    CHECK(a.create(scenario(), 31).empty());
+    a.advanceTo(3 * kDay + 8 * kHour + 7 * kMinute + 11);
+    int moving = 0;
+    for (const auto& v : a.w.vehicles) moving += v.mover != kNone;
+    CHECK(moving > 1);
+    CHECK(b.load(a.save()).empty());
+    CHECK(a.stateHash() == b.stateHash());
+    double drift = 0;
+    for (const auto& v : a.w.vehicles) drift += apart(where(a, v), where(b, at(b.w.vehicles, v.id)));
+    for (const auto& c : a.w.civilians) drift += apart(where(a, c.body), where(b, at(b.w.civilians, c.id).body));
+    for (const auto& p : a.w.people) drift += apart(where(a, p.body), where(b, at(b.w.people, p.id).body));
+    CHECK(drift == 0);
+    for (Id k = 0; k < sizeOf(a.parking().spaces); ++k) CHECK(a.parkedIn(k) == b.parkedIn(k));
+    a.advance(2 * kDay), b.advance(2 * kDay);
+    CHECK(a.stateHash() == b.stateHash());
+    consistent(b);
+    // Loading at any moment of the rush hour, with cars halfway in or out of a space, gives the same city.
+    for (int k = 0; k < 40; ++k) {
+        a.advance(97);
+        Simulation c;
+        CHECK(c.load(a.save()).empty());
+        int different = 0;
+        for (Id s = 0; s < sizeOf(a.parking().spaces); ++s) different += a.parkedIn(s) != c.parkedIn(s);
+        CHECK(different == 0);
+    }
+    // Identity follows from the save as well.
+    CHECK(identityOf(a.w.civilians[3].body.look).name == identityOf(b.w.civilians[3].body.look).name);
+}
+
+/// A vehicle that breaks down stays where it is until it is fetched, and is mended only at its base.
+void breakdown() {
+    Simulation s;
+    CHECK(s.create(quiet(), 17).empty());
+    s.advanceTo(9 * kHour);
+    Id out = kNone;
+    while (out == kNone && s.w.now < 13 * kHour) {
+        s.advance(kMinute);
+        for (const auto& u : s.w.units)
+            if (u.status == UnitStatus::Patrolling && u.mover != kNone && at(s.w.movers, u.mover).stage == Stage::Network)
+                out = u.vehicle;
+    }
+    CHECK(out != kNone);
+    if (out == kNone) return;
+    const Spot before = where(s, at(s.w.vehicles, out));
+    const std::vector<Id> crew = at(s.w.units, at(s.w.vehicles, out).unit).crew;
+    CHECK(s.apply(cmd(CommandType::ReportPhysicalDamage, static_cast<Id>(TargetKind::Vehicle), out, kNone, 0.6)).empty());
+    const Vehicle& v = at(s.w.vehicles, out);
+    CHECK(v.mover == kNone && v.place.kind == PlaceKind::Point && v.status == VehicleStatus::AwaitingRepair && v.unit == kNone);
+    CHECK(apart(before, where(s, v)) < 1);
+    for (Id p : crew) CHECK(apart(before, where(s, at(s.w.people, p).body)) < 6);
+    s.advance(3 * kMinute);
+    CHECK(apart(before, where(s, v)) < 1);
+    bool carried = false;
+    for (int k = 0; k < 24 * 60 && !s.atBase(v); ++k) s.advance(kMinute), carried |= v.place.kind == PlaceKind::Vehicle;
+    CHECK(carried && s.atBase(v));
+    CHECK(v.status == VehicleStatus::AwaitingRepair && v.condition < 0.5);
+    s.advance(40 * kDay);
+    CHECK(v.status != VehicleStatus::AwaitingRepair && v.condition > 0.5);
+    bool noted = false;
+    for (const auto& h : v.history) noted |= h.find("recovered by") != std::string::npos;
+    CHECK(noted);
+    consistent(s);
+}
+
+/// A city saved by version 3, which knew only junctions, gets its places, cars and spaces, and its trips go on.
+void migration() {
+    const std::string old = slurp("../../Tests/simulation/saves/version_3.json");
+    CHECK(old.find("\"save_version\":3") != std::string::npos);
+    Simulation s, again;
+    const std::string problem = s.load(old);
+    if (!problem.empty()) std::printf("  %s\n", problem.c_str());
+    CHECK(problem.empty() && again.load(old).empty());
+    if (!problem.empty()) return;
+    CHECK(s.w.saveVersion == kSaveVersion && s.w.migratedFrom == 3);
+    int trips = 0, cars = 0, homes = 0;
+    for (const auto& m : s.w.movers) trips += m.active;
+    for (const auto& v : s.w.vehicles) cars += isPrivate(v.kind);
+    for (const auto& p : s.w.people) homes += p.home != kNone;
+    CHECK(trips > 0 && cars > 20 && homes == sizeOf(s.w.people));
+    consistent(s);
+    Simulation copy;
+    CHECK(copy.load(s.save()).empty() && copy.stateHash() == s.stateHash());
+    for (int d = 0; d < 20; ++d) s.advance(kDay), consistent(s);
+    again.advanceTo(s.w.now);
+    CHECK(s.stateHash() == again.stateHash());
+}
+
+/// Acceptance tests 4 and 11: whoever looks away and back, near or far, finds the same individuals where they belong.
+void observers() {
+    Simulation watched, alone;
+    CHECK(watched.create(scenario(), 9).empty() && alone.create(scenario(), 9).empty());
+    Rng eye{4};
+    std::map<int64_t, Id> known;
+    int parked = 0, people = 0, misplaced = 0, doubled = 0, renamed = 0, hidden = 0;
+    for (int k = 0; k < 200; ++k) {
+        watched.advance(11 * kMinute);
+        EntityBudget near{60 + 40.0 * eye.index(8), 20 + eye.index(200), 5 + eye.index(60)}, far{1e6, 1000000, 1000000};
+        const double x = eye.range(0, 900), y = eye.range(0, 700);
+        const auto few = visibleEntities(watched, x, y, near), all = visibleEntities(watched, x, y, far);
+        std::map<int64_t, EntityView> whole;
+        for (const auto& e : all) {
+            doubled += !whole.emplace(e.key, e).second;
+            const auto [was, fresh] = known.emplace(e.key, e.id);
+            renamed += !fresh && was->second != e.id;
+            people += e.person;
+            if (e.person) continue;
+            const Vehicle& v = at(watched.w.vehicles, e.id);
+            const Spot p = where(watched, v);
+            misplaced += p.x != e.x || p.y != e.y;
+            parked += v.mover == kNone && v.place.kind == PlaceKind::Space;
+        }
+        for (const auto& e : few) { // the same ones in the same places, only fewer
+            const auto f = whole.find(e.key);
+            misplaced += f == whole.end() || f->second.x != e.x || f->second.y != e.y;
+        }
+        // Every vehicle that stands in the open is in the full view.
+        for (const auto& v : watched.w.vehicles)
+            if (v.mover == kNone && v.place.kind == PlaceKind::Point) hidden += !whole.count(4 * int64_t{v.id});
+    }
+    CHECK(doubled == 0 && misplaced == 0 && renamed == 0 && hidden == 0);
+    CHECK(parked > 200 * 50 && people > 200);
+    alone.advanceTo(watched.w.now);
+    CHECK(alone.stateHash() == watched.stateHash()); // watching changes nothing
+}
+
+/// Months of ordinary life leave nothing lost, doubled or stuck.
+void endurance() {
+    Simulation s;
+    CHECK(s.create(scenario(), 3).empty());
+    for (int d = 0; d < 60; ++d) {
+        s.advance(kDay);
+        if (d % 5 == 0) consistent(s);
+    }
+    consistent(s);
+    int abandoned = 0;
+    for (const auto& v : s.w.vehicles)
+        abandoned += v.mover == kNone && v.place.kind == PlaceKind::Point && v.agency != kNone && !isVessel(v.kind) &&
+                     v.unit == kNone && s.w.now - v.stood > 2 * kDay;
+    CHECK(abandoned == 0);
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 3) return 2;
+    dataFolder = argv[1];
+    const std::map<std::string, void (*)()> groups{
+        {"commute", commute},     {"continuity", continuity}, {"shift", shift},         {"persistence", persistence},
+        {"breakdown", breakdown}, {"observers", observers},   {"migration", migration}, {"endurance", endurance}};
+    const auto g = groups.find(argv[2]);
+    if (g == groups.end()) return 2;
+    g->second();
+    std::printf("%s: %d checks, %d failed\n", argv[2], checks, failures);
+    return failures ? 1 : 0;
+}

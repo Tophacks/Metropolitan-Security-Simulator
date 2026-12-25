@@ -81,10 +81,18 @@ enum class VehicleKind : int {
     FireEngine,
     PatrolBoat,
     CutterVessel,
+    Sedan, ///< from here on: private and service vehicles
+    Hatchback,
+    PrivateSuv,
+    DeliveryVan,
+    CityBus,
+    RecoveryTruck,
+    CargoVessel,
     Count
 };
-constexpr const char* kVehicleKindNames[] = {"patrol_car", "suv",         "unmarked_car", "armoured_response",
-                                             "ambulance",  "fire_engine", "patrol_boat",  "cutter_vessel"};
+constexpr const char* kVehicleKindNames[] = {
+    "patrol_car", "suv",       "unmarked_car", "armoured_response", "ambulance", "fire_engine",    "patrol_boat", "cutter_vessel",
+    "sedan",      "hatchback", "private_suv",  "delivery_van",      "city_bus",  "recovery_truck", "cargo_vessel"};
 
 enum class VehicleStatus : int { Available, InUse, AwaitingRepair, InRepair, WrittenOff, Servicing, Count };
 constexpr const char* kVehicleStatusNames[] = {"available", "in_use", "awaiting_repair", "in_repair", "written_off", "servicing"};
@@ -174,8 +182,8 @@ constexpr const char* kReactionNames[] = {"none", "observe", "report", "help", "
 enum class UnitStatus : int { Station, Patrolling, Responding, OnScene, Returning, OffDuty, Count };
 constexpr const char* kUnitStatusNames[] = {"station", "patrolling", "responding", "on_scene", "returning", "off_duty"};
 
-enum class MoverKind : int { Civilian, Unit, Bus, Delivery, Works, Vessel, Count };
-constexpr const char* kMoverKindNames[] = {"civilian", "unit", "bus", "delivery", "works", "vessel"};
+enum class MoverKind : int { Civilian, Unit, Bus, Delivery, Works, Vessel, Officer, Count };
+constexpr const char* kMoverKindNames[] = {"civilian", "unit", "bus", "delivery", "works", "vessel", "officer"};
 
 enum class TargetKind : int { Road, Building, Vehicle, Prop, Count };
 constexpr const char* kTargetKindNames[] = {"road", "building", "vehicle", "prop"};

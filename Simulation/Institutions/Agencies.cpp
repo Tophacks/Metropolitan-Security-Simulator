@@ -80,6 +80,12 @@ Id Simulation::createVehicle(Agency& ag, VehicleKind kind) {
     v.history.push_back("Day " + std::to_string(w.now / kDay) + ": entered service");
     ag.vehicles.push_back(v.id);
     w.vehicles.push_back(v);
+    if (!parking_->spaces.empty()) { // while a new city is being built, settle() places everything
+        Vehicle& stored = w.vehicles.back();
+        assignBay(stored);
+        const Id node = homeNode(stored), space = isVessel(kind) ? kNone : findSpace(stored, stored.home, node, true);
+        putVehicle(stored, space == kNone ? kerbAt(node, kNone, vehicleLength(kind)) : Place{PlaceKind::Space, space});
+    }
     return v.id;
 }
 
@@ -230,8 +236,38 @@ void Simulation::resolveRequest(Request& r, bool approve, const std::string& by)
     log(LogCategory::Director, 1, ag.shortName + " request " + r.resolution + ": " + r.text, ag.id);
 }
 
+void Simulation::scrap(Id vehicle) {
+    Vehicle& v = at(w.vehicles, vehicle);
+    haltVehicle(vehicle);
+    putVehicle(v, {});
+    if (v.bay != kNone && at(reserved_, v.bay) == vehicle) at(reserved_, v.bay) = kNone;
+    v.bay = kNone;
+    v.status = VehicleStatus::WrittenOff;
+    w.towQueue.erase(std::remove(w.towQueue.begin(), w.towQueue.end(), vehicle), w.towQueue.end());
+    v.history.push_back("Day " + std::to_string(w.now / kDay) + ": scrapped");
+}
+
 void Simulation::vehicleDelivery(Id agency, int kind) {
+    if (agency == kNone) { // `kind` is a private car that was written off; its owner buys another
+        const Vehicle old = at(w.vehicles, kind);
+        scrap(kind);
+        Rng r{w.seed ^ static_cast<uint64_t>(kind + 1) * 0xD1B54A32D192ED03ull};
+        giveCar(old.owner != kNone ? at(w.civilians, old.owner).body : at(w.people, old.ownerOfficer).body, old.home, old.owner,
+                old.ownerOfficer, r);
+        for (auto& d : w.damages)
+            if (d.kind == TargetKind::Vehicle && d.target == kind && d.stage == RecoveryStage::Contracted)
+                d.stage = RecoveryStage::Reopened, d.hits.clear(), d.done = d.labour,
+                d.reached[idx(RecoveryStage::Reopened)] = w.now;
+        return;
+    }
     Agency& ag = at(w.agencies, agency);
+    // The dealer takes the old one away, which frees its bay.
+    for (Id old : ag.vehicles)
+        if (const Vehicle& o = at(w.vehicles, old); o.status == VehicleStatus::WrittenOff && o.place.kind != PlaceKind::None &&
+                                                    static_cast<int>(o.kind) == kind && o.unit == kNone) {
+            scrap(old);
+            break;
+        }
     const Id v = createVehicle(ag, static_cast<VehicleKind>(kind));
     log(LogCategory::Agency, 0, ag.shortName + " takes delivery of " + at(w.vehicles, v).callsign + ".", agency);
     // A delivery may complete a write-off's recovery record.
