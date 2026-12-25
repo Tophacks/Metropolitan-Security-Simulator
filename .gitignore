@@ -1,0 +1,30 @@
+# Builds
+/build*/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+compile_commands.json
+
+# Generated assets: reproducible with `python -m CityAssets build`
+/CityAssets/Exports/
+
+# Unreal Engine
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+*.sln
+.vs/
+.vscode/
+.idea/
+
+# Never commit: City Sample, engine or NVIDIA files (see THIRD_PARTY_NOTICES.md)
+/Game/Content/CitySample/
+/Game/Plugins/DLSS/
+/Game/Plugins/Streamline*/
+/Game/Plugins/NVIDIA*/
+/Reference/
+
+# Local saves
+*.save.json

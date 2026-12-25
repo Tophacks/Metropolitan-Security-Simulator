@@ -1,0 +1,302 @@
+{
+  "key": "prototype_district",
+  "name": "Harrowgate",
+  "civilians": 500,
+  "districts": [
+    {
+      "key": "harrowgate",
+      "name": "Harrowgate Centre",
+      "kind": "downtown",
+      "column": 0,
+      "row": 0,
+      "blocks_x": 8,
+      "blocks_y": 6,
+      "represented_residents": 85000,
+      "resident_share": 1.0,
+      "job_share": 1.0
+    }
+  ],
+  "links": [],
+  "facilities": [
+    {
+      "kind": "police_headquarters",
+      "name": "Harrowgate Police Headquarters",
+      "district": "harrowgate",
+      "agency": "metropolitan_police"
+    },
+    {
+      "kind": "police_station",
+      "name": "Beacon Avenue Station",
+      "district": "harrowgate",
+      "agency": "metropolitan_police"
+    },
+    {
+      "kind": "police_station",
+      "name": "Provincial Detachment, Harrowgate",
+      "district": "harrowgate",
+      "agency": "provincial_police"
+    },
+    {
+      "kind": "fire_station",
+      "name": "Fire Station 1",
+      "district": "harrowgate",
+      "agency": "fire_ems"
+    },
+    {
+      "kind": "fire_station",
+      "name": "Fire Station 2",
+      "district": "harrowgate",
+      "agency": "fire_ems"
+    },
+    {
+      "kind": "hospital",
+      "name": "Harrowgate General Hospital",
+      "district": "harrowgate",
+      "agency": ""
+    },
+    {
+      "kind": "operations_centre",
+      "name": "Emergency Operations Centre",
+      "district": "harrowgate",
+      "agency": ""
+    },
+    {
+      "kind": "government_building",
+      "name": "Harrowgate City Hall",
+      "district": "harrowgate",
+      "agency": ""
+    },
+    {
+      "kind": "railway_station",
+      "name": "Harrowgate Central Station",
+      "district": "harrowgate",
+      "agency": ""
+    },
+    {
+      "kind": "maintenance_depot",
+      "name": "Civil Works Depot",
+      "district": "harrowgate",
+      "agency": ""
+    }
+  ],
+  "agencies": [
+    {
+      "key": "metropolitan_police",
+      "name": "Metropolitan Police Service",
+      "short_name": "Metro Police",
+      "colour": "#2f6fb5",
+      "capabilities": [
+        "patrol",
+        "investigation",
+        "tactical"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "property_crime",
+            "violent_crime",
+            "armed_incident",
+            "civil_disturbance",
+            "peaceful_demonstration",
+            "traffic_collision",
+            "missing_person",
+            "infrastructure_failure",
+            "storm_damage"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": true
+        },
+        {
+          "incidents": [
+            "security_threat"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        },
+        {
+          "incidents": [
+            "fire",
+            "medical_emergency"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 44,
+      "annual_budget": 5300000.0,
+      "patrol_share": 0.6,
+      "fleet": {
+        "patrol_car": 7,
+        "unmarked_car": 2,
+        "armoured_response": 1
+      },
+      "policies": {
+        "visible_patrol": 0.6,
+        "community_engagement": 0.5,
+        "transparency": 0.55
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "General policing in every city district"
+      ],
+      "legal_limits": [
+        "Needs a warrant to enter private premises",
+        "May not restrict a lawful assembly because of its message"
+      ]
+    },
+    {
+      "key": "provincial_police",
+      "name": "Provincial Police Service",
+      "short_name": "Provincial",
+      "colour": "#8a5a2b",
+      "capabilities": [
+        "patrol",
+        "investigation",
+        "tactical"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "traffic_collision",
+            "infrastructure_failure"
+          ],
+          "district_kinds": [],
+          "road_kinds": [
+            "arterial",
+            "highway",
+            "bridge",
+            "tunnel"
+          ],
+          "primary": true
+        },
+        {
+          "incidents": [
+            "armed_incident",
+            "missing_person"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": true
+        },
+        {
+          "incidents": [
+            "property_crime",
+            "violent_crime",
+            "armed_incident",
+            "civil_disturbance",
+            "peaceful_demonstration",
+            "traffic_collision",
+            "missing_person",
+            "infrastructure_failure",
+            "storm_damage",
+            "security_threat"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 24,
+      "annual_budget": 3050000.0,
+      "patrol_share": 0.6,
+      "fleet": {
+        "suv": 4,
+        "unmarked_car": 2,
+        "armoured_response": 1
+      },
+      "policies": {
+        "investigation_focus": 0.6,
+        "visible_patrol": 0.45
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Policing of arterial roads and highways",
+        "Major-case support to municipal services"
+      ],
+      "legal_limits": [
+        "Enters municipal cases on request or by shared mandate"
+      ]
+    },
+    {
+      "key": "fire_ems",
+      "name": "Fire and Emergency Medical Services",
+      "short_name": "Fire & EMS",
+      "colour": "#c0392b",
+      "capabilities": [
+        "medical",
+        "fire"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "fire",
+            "medical_emergency",
+            "storm_damage"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": true
+        },
+        {
+          "incidents": [],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 42,
+      "annual_budget": 5600000.0,
+      "patrol_share": 0.0,
+      "fleet": {
+        "ambulance": 5,
+        "fire_engine": 3
+      },
+      "policies": {
+        "preparedness": 0.7,
+        "mutual_aid": 0.7
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Command of fire and rescue scenes"
+      ],
+      "legal_limits": [
+        "No powers of arrest",
+        "Shares patient information only with consent or court order"
+      ]
+    }
+  ],
+  "contractors": [
+    {
+      "name": "Northgate Civil Works",
+      "crews": 9,
+      "productivity": 1.0,
+      "roads": true,
+      "buildings": true,
+      "vehicles": false
+    },
+    {
+      "name": "Tidewater Construction",
+      "crews": 8,
+      "productivity": 1.1,
+      "roads": false,
+      "buildings": true,
+      "vehicles": false
+    },
+    {
+      "name": "Municipal Fleet Garage",
+      "crews": 4,
+      "productivity": 1.0,
+      "roads": false,
+      "buildings": false,
+      "vehicles": true
+    }
+  ],
+  "tuning": {
+    "annual_recovery_budget": 11000000.0,
+    "buses_per_district": 4,
+    "delivery_vans": 8
+  }
+}

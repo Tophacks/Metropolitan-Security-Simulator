@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+cmake_minimum_required(VERSION 3.20)
+project(MetropolitanSecurity VERSION 0.1.0 LANGUAGES CXX)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+option(METRO_SANITIZE "Build with address and undefined-behaviour sanitizers" OFF)
+
+# The simulation core has no dependencies. The same sources are compiled into the Unreal plugin through
+# Game/Plugins/MetroSim/Source/MetroSim/Private/MetroSimCore.cpp, so keep the two lists in step (a test checks this).
+file(GLOB_RECURSE METRO_CORE_SOURCES CONFIGURE_DEPENDS
+  ${CMAKE_SOURCE_DIR}/Simulation/*.cpp ${CMAKE_SOURCE_DIR}/Intelligence/*.cpp ${CMAKE_SOURCE_DIR}/Physics/*.cpp)
+add_library(metrosim_core STATIC ${METRO_CORE_SOURCES})
+target_include_directories(metrosim_core PUBLIC ${CMAKE_SOURCE_DIR}/Simulation ${CMAKE_SOURCE_DIR})
+if(MSVC)
+  target_compile_options(metrosim_core PUBLIC /W4 /fp:precise /utf-8 /EHsc)
+else()
+  # Contraction into fused multiply-add would make results depend on the compiler and CPU.
+  target_compile_options(metrosim_core PUBLIC -Wall -Wextra -Wshadow -ffp-contract=off)
+  target_compile_options(metrosim_core PRIVATE -fno-exceptions -fno-rtti)
+endif()
+if(METRO_SANITIZE)
+  target_compile_options(metrosim_core PUBLIC -fsanitize=address,undefined -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS)
+  target_link_options(metrosim_core PUBLIC -fsanitize=address,undefined)
+endif()
+
+add_executable(metrosim Tools/metrosim/main.cpp)
+target_link_libraries(metrosim PRIVATE metrosim_core)
+
+enable_testing()
+add_executable(metrosim_tests Tests/simulation/tests.cpp)
+target_link_libraries(metrosim_tests PRIVATE metrosim_core)
+set(METRO_TEST_GROUPS core map institutions leadership events recovery population determinism save commands region)
+foreach(group ${METRO_TEST_GROUPS})
+  add_test(NAME simulation.${group} COMMAND metrosim_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
+endforeach()

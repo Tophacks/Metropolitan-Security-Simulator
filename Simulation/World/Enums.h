@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: Apache-2.0
+// Enumerations and their data-file names. Values are stored in saves: append only, never reorder.
+#pragma once
+#include <cstdint>
+#include <string_view>
+
+namespace metro {
+
+#define METRO_ENUM_COUNT(E) constexpr int k##E##Count = static_cast<int>(E::Count)
+
+enum class DistrictKind : int { Downtown, Residential, Industrial, Harbour, Airport, Civic, Count };
+constexpr const char* kDistrictKindNames[] = {"downtown", "residential", "industrial", "harbour", "airport", "civic"};
+
+enum class RoadKind : int { Street, Arterial, Highway, Bridge, Tunnel, Water, Count };
+constexpr const char* kRoadKindNames[] = {"street", "arterial", "highway", "bridge", "tunnel", "water"};
+
+enum class BuildingKind : int {
+    House, Apartment, Shop, Office, Factory, Warehouse, School, Hospital, PoliceStation, PoliceHeadquarters, FireStation,
+    GovernmentBuilding, IntelligenceHeadquarters, OperationsCentre, MarineFacility, AirportTerminal, RailwayStation, Prison,
+    MaintenanceDepot, Count
+};
+constexpr const char* kBuildingKindNames[] = {
+    "house", "apartment", "shop", "office", "factory", "warehouse", "school", "hospital", "police_station", "police_headquarters",
+    "fire_station", "government_building", "intelligence_headquarters", "operations_centre", "marine_facility", "airport_terminal",
+    "railway_station", "prison", "maintenance_depot"};
+
+enum class Capability : int {
+    Patrol, Medical, Fire, Investigation, Tactical, Marine, Intelligence, Protective, Corrections, Border, Count
+};
+constexpr const char* kCapabilityNames[] = {"patrol", "medical", "fire", "investigation", "tactical",
+                                            "marine", "intelligence", "protective", "corrections", "border"};
+
+enum class VehicleKind : int { PatrolCar, Suv, UnmarkedCar, ArmouredResponse, Ambulance, FireEngine, PatrolBoat, CutterVessel, Count };
+constexpr const char* kVehicleKindNames[] = {"patrol_car", "suv", "unmarked_car", "armoured_response",
+                                             "ambulance", "fire_engine", "patrol_boat", "cutter_vessel"};
+
+enum class VehicleStatus : int { Available, InUse, AwaitingRepair, InRepair, WrittenOff, Count };
+constexpr const char* kVehicleStatusNames[] = {"available", "in_use", "awaiting_repair", "in_repair", "written_off"};
+
+enum class PersonStatus : int { Active, Training, Injured, Suspended, Retired, Resigned, Dismissed, Count };
+constexpr const char* kPersonStatusNames[] = {"active", "training", "injured", "suspended", "retired", "resigned", "dismissed"};
+
+enum class Policy : int {
+    VisiblePatrol, CommunityEngagement, InvestigationFocus, ForceRestraint, Prevention, OvertimeUse, FleetMaintenance,
+    Transparency, MutualAid, Preparedness, Count
+};
+constexpr const char* kPolicyNames[] = {"visible_patrol", "community_engagement", "investigation_focus", "force_restraint",
+                                        "prevention", "overtime_use", "fleet_maintenance", "transparency",
+                                        "mutual_aid", "preparedness"};
+
+enum class Priority : int { PublicSafety, CrimeReduction, CivilLiberties, EmergencyReadiness, InfrastructureResilience, Count };
+constexpr const char* kPriorityNames[] = {"public_safety", "crime_reduction", "civil_liberties", "emergency_readiness",
+                                          "infrastructure_resilience"};
+
+enum class Reform : int { IndependentOversight, TrainingOverhaul, CommunityProgramme, ShiftModernisation, Count };
+constexpr const char* kReformNames[] = {"independent_oversight", "training_overhaul", "community_programme", "shift_modernisation"};
+
+enum class IncidentStatus : int { Undetected, Reported, OnScene, Resolved, Expired, Administrative, Count };
+constexpr const char* kIncidentStatusNames[] = {"undetected", "reported", "on_scene", "resolved", "expired", "administrative"};
+
+enum class CivilianState : int { Home, Travelling, Working, Leisure, Hospital, Count };
+constexpr const char* kCivilianStateNames[] = {"home", "travelling", "working", "leisure", "hospital"};
+
+enum class TravelMode : int { Walk, Drive, Transit, Count };
+constexpr const char* kTravelModeNames[] = {"walk", "drive", "transit"};
+
+enum class Reaction : int { None, Observe, Report, Help, Avoid, Flee, Count };
+constexpr const char* kReactionNames[] = {"none", "observe", "report", "help", "avoid", "flee"};
+
+enum class UnitStatus : int { Station, Patrolling, Responding, OnScene, Returning, OffDuty, Count };
+constexpr const char* kUnitStatusNames[] = {"station", "patrolling", "responding", "on_scene", "returning", "off_duty"};
+
+enum class MoverKind : int { Civilian, Unit, Bus, Delivery, Works, Vessel, Count };
+constexpr const char* kMoverKindNames[] = {"civilian", "unit", "bus", "delivery", "works", "vessel"};
+
+enum class TargetKind : int { Road, Building, Vehicle, Prop, Count };
+constexpr const char* kTargetKindNames[] = {"road", "building", "vehicle", "prop"};
+
+/// The eight stages of infrastructure recovery, in order.
+enum class RecoveryStage : int {
+    Occurred, Recorded, Assessed, Authorised, Contracted, Reconstructing, Inspection, Reopened, Count
+};
+constexpr const char* kRecoveryStageNames[] = {"occurred",   "recorded",       "assessed",   "authorised",
+                                               "contracted", "reconstructing", "inspection", "reopened"};
+
+enum class Weather : int { Clear, Rain, Storm, Snow, Heat, Count };
+constexpr const char* kWeatherNames[] = {"clear", "rain", "storm", "snow", "heat"};
+
+enum class RequestKind : int { Funding, Reform, Vehicles, Count };
+constexpr const char* kRequestKindNames[] = {"funding", "reform", "vehicles"};
+
+enum class LogCategory : int { Incident, Agency, Leadership, Recovery, Accountability, Population, Economy, Director, System, Count };
+constexpr const char* kLogCategoryNames[] = {"incident",   "agency",  "leadership", "recovery", "accountability",
+                                             "population", "economy", "director",   "system"};
+
+METRO_ENUM_COUNT(DistrictKind);
+METRO_ENUM_COUNT(BuildingKind);
+METRO_ENUM_COUNT(Capability);
+METRO_ENUM_COUNT(VehicleKind);
+METRO_ENUM_COUNT(Policy);
+METRO_ENUM_COUNT(Priority);
+METRO_ENUM_COUNT(Reform);
+METRO_ENUM_COUNT(RecoveryStage);
+#undef METRO_ENUM_COUNT
+
+/// Name lookup. Returns -1 when the name is unknown.
+template <size_t N> constexpr int indexOfName(const char* const (&names)[N], std::string_view name) {
+    for (size_t i = 0; i < N; ++i)
+        if (name == names[i]) return static_cast<int>(i);
+    return -1;
+}
+template <class E, size_t N> constexpr const char* nameOf(const char* const (&names)[N], E e) {
+    static_assert(N == static_cast<size_t>(E::Count));
+    return names[static_cast<int>(e)];
+}
+
+} // namespace metro

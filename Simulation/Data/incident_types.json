@@ -1,0 +1,476 @@
+{
+  "incident_types": [
+    {
+      "key": "traffic_collision",
+      "label": "traffic collision",
+      "rate_per_day": 2.2,
+      "severity_min": 0.05,
+      "severity_max": 1,
+      "scene_minutes": 25,
+      "scene_minutes_severe": 60,
+      "detect_minutes": 3,
+      "casualty_chance": 0.3,
+      "damage_chance": 0.25,
+      "damage_target": "road",
+      "escalation_per_hour": 0.05,
+      "blocks_road": true,
+      "confidence_cost": 0.002,
+      "investigation_chance": 0.05,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 1
+        },
+        {
+          "capability": "medical",
+          "base": 0,
+          "per_severity": 2
+        }
+      ],
+      "hazard": {
+        "traffic": 2.5,
+        "wear": 1.0,
+        "storm": 1.2,
+        "night": 0.2,
+        "patrol_relief": 0.2
+      }
+    },
+    {
+      "key": "medical_emergency",
+      "label": "medical emergency",
+      "rate_per_day": 4.5,
+      "severity_min": 0.1,
+      "severity_max": 1,
+      "scene_minutes": 25,
+      "scene_minutes_severe": 35,
+      "detect_minutes": 3,
+      "casualty_chance": 0.55,
+      "escalation_per_hour": 0.25,
+      "confidence_cost": 0.003,
+      "report_noise": 0.2,
+      "needs": [
+        {
+          "capability": "medical",
+          "base": 1,
+          "per_severity": 0.6
+        }
+      ],
+      "hazard": {
+        "heat": 0.6,
+        "night": -0.3
+      }
+    },
+    {
+      "key": "fire",
+      "label": "fire",
+      "rate_per_day": 0.4,
+      "severity_min": 0.1,
+      "severity_max": 1,
+      "scene_minutes": 50,
+      "scene_minutes_severe": 180,
+      "detect_minutes": 6,
+      "casualty_chance": 0.18,
+      "damage_chance": 0.8,
+      "damage_target": "building",
+      "escalation_per_hour": 0.6,
+      "blocks_road": true,
+      "confidence_cost": 0.008,
+      "investigation_chance": 0.25,
+      "mistaken_for": "medical_emergency",
+      "mistaken_chance": 0.05,
+      "needs": [
+        {
+          "capability": "fire",
+          "base": 1,
+          "per_severity": 2
+        },
+        {
+          "capability": "medical",
+          "base": 0,
+          "per_severity": 1.2
+        },
+        {
+          "capability": "patrol",
+          "base": 0,
+          "per_severity": 1
+        }
+      ],
+      "hazard": {
+        "heat": 0.8,
+        "wear": 0.5,
+        "prevention_relief": 0.25
+      }
+    },
+    {
+      "key": "peaceful_demonstration",
+      "label": "peaceful demonstration",
+      "rate_per_day": 0.35,
+      "severity_min": 0.1,
+      "severity_max": 0.9,
+      "scene_minutes": 150,
+      "scene_minutes_severe": 120,
+      "detect_minutes": 1,
+      "lawful": true,
+      "blocks_road": true,
+      "escalates_to": "civil_disturbance",
+      "escalates_chance": 0.02,
+      "report_noise": 0.05,
+      "district_kinds": [
+        "downtown",
+        "civic",
+        "residential"
+      ],
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 1
+        }
+      ],
+      "hazard": {
+        "distrust": 1.5,
+        "night": -0.9,
+        "storm": -0.6
+      }
+    },
+    {
+      "key": "civil_disturbance",
+      "label": "civil disturbance",
+      "rate_per_day": 0.05,
+      "severity_min": 0.2,
+      "severity_max": 1,
+      "scene_minutes": 60,
+      "scene_minutes_severe": 150,
+      "detect_minutes": 4,
+      "casualty_chance": 0.25,
+      "damage_chance": 0.5,
+      "damage_target": "building",
+      "escalation_per_hour": 0.3,
+      "confidence_cost": 0.02,
+      "investigation_chance": 0.5,
+      "mistaken_for": "peaceful_demonstration",
+      "mistaken_chance": 0.15,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 2,
+          "per_severity": 3
+        },
+        {
+          "capability": "medical",
+          "base": 0,
+          "per_severity": 1
+        },
+        {
+          "capability": "tactical",
+          "base": 0,
+          "per_severity": 1
+        }
+      ],
+      "hazard": {
+        "distrust": 5,
+        "night": 0.6,
+        "heat": 0.4,
+        "prevention_relief": 0.3
+      }
+    },
+    {
+      "key": "property_crime",
+      "label": "property crime",
+      "rate_per_day": 4.0,
+      "severity_min": 0.05,
+      "severity_max": 0.7,
+      "scene_minutes": 30,
+      "scene_minutes_severe": 40,
+      "detect_minutes": 25,
+      "confidence_cost": 0.004,
+      "investigation_chance": 0.3,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 0.4
+        }
+      ],
+      "hazard": {
+        "night": 0.6,
+        "distrust": 1.2,
+        "prevention_relief": 0.35,
+        "patrol_relief": 0.3
+      }
+    },
+    {
+      "key": "violent_crime",
+      "label": "assault",
+      "rate_per_day": 0.9,
+      "severity_min": 0.2,
+      "severity_max": 1,
+      "scene_minutes": 40,
+      "scene_minutes_severe": 60,
+      "detect_minutes": 6,
+      "casualty_chance": 0.5,
+      "escalation_per_hour": 0.2,
+      "confidence_cost": 0.012,
+      "investigation_chance": 0.8,
+      "escalates_to": "armed_incident",
+      "escalates_chance": 0.02,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 1.5
+        },
+        {
+          "capability": "medical",
+          "base": 0,
+          "per_severity": 1.2
+        }
+      ],
+      "hazard": {
+        "night": 1.0,
+        "distrust": 1.5,
+        "heat": 0.3,
+        "prevention_relief": 0.3,
+        "patrol_relief": 0.25
+      }
+    },
+    {
+      "key": "armed_incident",
+      "label": "armed incident",
+      "rate_per_day": 0.12,
+      "severity_min": 0.35,
+      "severity_max": 1,
+      "scene_minutes": 60,
+      "scene_minutes_severe": 120,
+      "detect_minutes": 3,
+      "casualty_chance": 0.4,
+      "damage_chance": 0.2,
+      "damage_target": "building",
+      "escalation_per_hour": 0.4,
+      "blocks_road": true,
+      "confidence_cost": 0.03,
+      "investigation_chance": 1.0,
+      "mistaken_for": "violent_crime",
+      "mistaken_chance": 0.3,
+      "report_noise": 0.25,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 2,
+          "per_severity": 2
+        },
+        {
+          "capability": "tactical",
+          "base": 0,
+          "per_severity": 1.6
+        },
+        {
+          "capability": "medical",
+          "base": 0,
+          "per_severity": 1.5
+        }
+      ],
+      "hazard": {
+        "night": 0.7,
+        "distrust": 1.5,
+        "prevention_relief": 0.35
+      }
+    },
+    {
+      "key": "security_threat",
+      "label": "suspected security threat",
+      "rate_per_day": 0.05,
+      "severity_min": 0.2,
+      "severity_max": 1,
+      "scene_minutes": 90,
+      "scene_minutes_severe": 180,
+      "detect_minutes": 30,
+      "escalation_per_hour": 0.15,
+      "confidence_cost": 0.025,
+      "investigation_chance": 1.0,
+      "report_noise": 0.35,
+      "district_kinds": [
+        "downtown",
+        "civic",
+        "airport",
+        "harbour"
+      ],
+      "needs": [
+        {
+          "capability": "investigation",
+          "base": 1,
+          "per_severity": 1
+        },
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 1.5
+        },
+        {
+          "capability": "tactical",
+          "base": 0,
+          "per_severity": 1
+        }
+      ],
+      "hazard": {
+        "distrust": 0.8,
+        "prevention_relief": 0.4
+      }
+    },
+    {
+      "key": "storm_damage",
+      "label": "storm damage",
+      "rate_per_day": 0.02,
+      "severity_min": 0.2,
+      "severity_max": 1,
+      "scene_minutes": 60,
+      "scene_minutes_severe": 160,
+      "detect_minutes": 15,
+      "casualty_chance": 0.12,
+      "damage_chance": 0.9,
+      "damage_target": "building",
+      "escalation_per_hour": 0.15,
+      "confidence_cost": 0.006,
+      "needs": [
+        {
+          "capability": "fire",
+          "base": 1,
+          "per_severity": 1
+        },
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 1
+        }
+      ],
+      "hazard": {
+        "storm": 40,
+        "wear": 1.0
+      }
+    },
+    {
+      "key": "infrastructure_failure",
+      "label": "infrastructure failure",
+      "rate_per_day": 0.06,
+      "severity_min": 0.2,
+      "severity_max": 1,
+      "scene_minutes": 60,
+      "scene_minutes_severe": 90,
+      "detect_minutes": 12,
+      "damage_chance": 1.0,
+      "damage_target": "road",
+      "blocks_road": true,
+      "escalation_per_hour": 0.05,
+      "confidence_cost": 0.008,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 0.6
+        }
+      ],
+      "hazard": {
+        "wear": 6,
+        "storm": 1.5
+      }
+    },
+    {
+      "key": "missing_person",
+      "label": "missing person",
+      "rate_per_day": 0.3,
+      "severity_min": 0.2,
+      "severity_max": 0.8,
+      "scene_minutes": 180,
+      "scene_minutes_severe": 240,
+      "detect_minutes": 120,
+      "escalation_per_hour": 0.08,
+      "confidence_cost": 0.01,
+      "investigation_chance": 0.6,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 1
+        },
+        {
+          "capability": "investigation",
+          "base": 0,
+          "per_severity": 1
+        }
+      ],
+      "hazard": {}
+    },
+    {
+      "key": "vessel_distress",
+      "label": "vessel in distress",
+      "rate_per_day": 1.2,
+      "severity_min": 0.2,
+      "severity_max": 0.9,
+      "scene_minutes": 50,
+      "scene_minutes_severe": 90,
+      "detect_minutes": 8,
+      "casualty_chance": 0.3,
+      "escalation_per_hour": 0.4,
+      "confidence_cost": 0.006,
+      "district_kinds": [
+        "harbour"
+      ],
+      "needs": [
+        {
+          "capability": "marine",
+          "base": 1,
+          "per_severity": 1
+        },
+        {
+          "capability": "medical",
+          "base": 0,
+          "per_severity": 1
+        }
+      ],
+      "hazard": {
+        "storm": 5,
+        "night": 0.2
+      }
+    },
+    {
+      "key": "misconduct",
+      "label": "alleged misconduct",
+      "rate_per_day": 0,
+      "severity_min": 0.1,
+      "severity_max": 0.9,
+      "scene_minutes": 0,
+      "scene_minutes_severe": 0,
+      "detect_minutes": 0,
+      "administrative": true,
+      "needs": [],
+      "hazard": {}
+    },
+    {
+      "key": "intelligence_conflict",
+      "label": "conflicting intelligence reports",
+      "rate_per_day": 0,
+      "severity_min": 0.2,
+      "severity_max": 0.8,
+      "scene_minutes": 0,
+      "scene_minutes_severe": 0,
+      "detect_minutes": 0,
+      "administrative": true,
+      "needs": [],
+      "hazard": {}
+    },
+    {
+      "key": "interagency_dispute",
+      "label": "interagency dispute",
+      "rate_per_day": 0,
+      "severity_min": 0.1,
+      "severity_max": 1,
+      "scene_minutes": 0,
+      "scene_minutes_severe": 0,
+      "detect_minutes": 0,
+      "administrative": true,
+      "needs": [],
+      "hazard": {}
+    }
+  ]
+}

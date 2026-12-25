@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "World/Simulation.h"
+
+#include <algorithm>
+
+namespace metro {
+
+namespace {
+bool later(const Event& a, const Event& b) { return a.t != b.t ? a.t > b.t : a.seq > b.seq; }
+constexpr size_t kLogKept = 600;
+} // namespace
+
+std::string Simulation::create(const Scenario& scenario, uint64_t seed) {
+    if (std::string problem = validate(scenario); !problem.empty()) return problem;
+    w = World{};
+    w.scenario = scenario;
+    w.seed = seed;
+    Rng root{seed ^ 0x6d6574726f73696dull};
+    for (auto& r : w.rng) r.state = root.next();
+
+    const Tuning& tune = w.scenario.tuning;
+    w.recoveryAnnual = tune.annualRecoveryBudget;
+    w.recoveryFunds = w.recoveryAnnual / 4;
+    w.materials = tune.materialsPerWeek * 2;
+    for (const auto& c : scenario.contractors)
+        w.contractors.push_back({c.name, c.crews, 0, 0, c.crews, c.productivity, c.roads, c.buildings, c.vehicles});
+
+    buildMap();
+    createAgencies();
+    createOfficials();
+    createCivilians();
+    createServices();
+    w.today.day = 0;
+
+    schedule(0, EventType::HourTick);
+    schedule(kDay, EventType::DayTick);
+    schedule(kDay * kDaysPerMonth, EventType::MonthTick);
+    schedule(0, EventType::ShiftChange, 2);
+    schedule(6 * kHour, EventType::ShiftChange, 0);
+    log(LogCategory::System, 1, "The Office of the Director of Metropolitan Security opens in " + scenario.name + ".");
+    return {};
+}
+
+std::string Simulation::save() const {
+    JsonWriter out;
+    out.write(w);
+    return std::move(out.out);
+}
+
+std::string Simulation::load(const std::string& text) {
+    Json root;
+    std::string error;
+    if (!parseJson(text, root, error)) return "save file: " + error;
+    const Json* version = root.find("save_version");
+    if (!version || version->type != Json::Type::Int) return "not a Metropolitan Security save";
+    if (version->integer != kSaveVersion)
+        return "save version " + std::to_string(version->integer) + " is not supported by this build (expects " + std::to_string(kSaveVersion) + ")";
+    World loaded;
+    JsonReader reader(root);
+    reader.read(root, loaded);
+    if (!reader.ok()) return "save file: " + reader.error;
+    if (std::string problem = validate(loaded.scenario); !problem.empty()) return "save file: " + problem;
+    w = std::move(loaded);
+    stamp_.clear();
+    return {};
+}
+
+void Simulation::schedule(SimTime t, EventType type, Id a, Id b) {
+    w.events.push_back({std::max(t, w.now), w.eventSeq++, type, a, b});
+    std::push_heap(w.events.begin(), w.events.end(), later);
+}
+
+void Simulation::advanceTo(SimTime t) {
+    while (!w.events.empty() && w.events.front().t <= t) {
+        std::pop_heap(w.events.begin(), w.events.end(), later);
+        const Event e = w.events.back();
+        w.events.pop_back();
+        w.now = e.t;
+        ++w.eventsProcessed;
+        process(e);
+    }
+    w.now = std::max(w.now, t);
+}
+
+void Simulation::process(const Event& e) {
+    switch (e.type) {
+    case EventType::HourTick: hourTick(); break;
+    case EventType::DayTick: dayTick(); break;
+    case EventType::MonthTick: monthTick(); break;
+    case EventType::ShiftChange:
+        shiftChange();
+        // The bootstrap shift at midnight (a = 2) does not repeat; the 06:00 one recurs every eight hours.
+        if (e.a == 0) schedule(w.now + 8 * kHour, EventType::ShiftChange, 0);
+        break;
+    case EventType::CivilianNext: civilianNext(e.a, e.b); break;
+    case EventType::MoverStep: moverStep(e.a, e.b); break;
+    case EventType::IncidentReport: incidentReport(e.a); break;
+    case EventType::IncidentUpdate: incidentUpdate(e.a); break;
+    case EventType::RecoveryStep: recoveryStep(e.a); break;
+    case EventType::VehicleDelivery: vehicleDelivery(e.a, e.b); break;
+    case EventType::PatrolNext: patrolNext(e.a, e.b); break;
+    case EventType::ServiceNext: serviceNext(static_cast<MoverKind>(e.b), e.a); break;
+    case EventType::PersonRecovered: personRecovered(e.a); break;
+    case EventType::CivilianRecovered: civilianRecovered(e.a); break;
+    case EventType::WorksReturn:
+    case EventType::Count: break;
+    }
+}
+
+void Simulation::log(LogCategory c, int level, std::string text, Id agency, Id incident) {
+    w.logHash = fnv1a(text, w.logHash);
+    w.log.push_back({w.logSeq++, w.now, c, level, agency, incident, std::move(text)});
+    if (w.log.size() > kLogKept * 2) w.log.erase(w.log.begin(), w.log.end() - static_cast<std::ptrdiff_t>(kLogKept));
+}
+
+void Simulation::hourTick() {
+    incidentsHour();
+    accountabilityHour();
+    schedule(w.now + kHour, EventType::HourTick);
+}
+
+void Simulation::dayTick() {
+    // Weather is a small Markov chain; storms and snow are short-lived.
+    Rng& r = rng(Stream::World);
+    if (r.chance(w.weather == Weather::Clear ? 0.35 : 0.6)) {
+        const double u = r.uniform();
+        const bool winter = (w.now / kDay) % kDaysPerYear < 80 || (w.now / kDay) % kDaysPerYear > 330;
+        w.weather = u < 0.55 ? Weather::Clear : u < 0.85 ? Weather::Rain : u < 0.92 ? Weather::Storm : winter ? Weather::Snow : Weather::Heat;
+        if (w.weather == Weather::Storm) log(LogCategory::System, 1, "Severe storm warning issued for the region.");
+    }
+
+    for (auto& ag : w.agencies) {
+        policyDay(ag);
+        personnelDay(ag);
+    }
+    officialsDay();
+    investigationsDay();
+    trafficDay();
+    recoveryDay();
+    economyDay();
+    confidenceDay();
+    requestsDay();
+
+    DayRecord& d = w.today;
+    double confidence = 0, residents = 0;
+    for (const auto& k : w.districts) {
+        confidence += k.confidence * k.representedResidents;
+        residents += k.representedResidents;
+    }
+    d.confidence = residents > 0 ? confidence / residents : 0;
+    d.responseMinutes = w.todayResponses ? w.todayResponse / w.todayResponses / 60 : 0;
+    d.recoveryFunds = w.recoveryFunds;
+    for (const auto& x : w.damages) d.openDamage += x.stage != RecoveryStage::Reopened;
+    for (const auto& e : w.edges) d.roadsClosed += e.closures > 0;
+    for (const auto& ag : w.agencies) {
+        d.personnel += headcount(ag);
+        d.vehiclesReady += vehiclesReady(ag);
+    }
+    w.days.push_back(d);
+    w.today = {};
+    w.today.day = static_cast<int>(w.now / kDay);
+    w.todayResponse = 0;
+    w.todayResponses = 0;
+    schedule(w.now + kDay, EventType::DayTick);
+}
+
+void Simulation::monthTick() {
+    economyMonth();
+    for (auto& ag : w.agencies) {
+        personnelMonth(ag);
+        commanderDecision(ag);
+        agencyMonth(ag);
+    }
+    schedule(w.now + kDay * kDaysPerMonth, EventType::MonthTick);
+}
+
+std::string Simulation::apply(Command c) {
+    c.t = w.now;
+    const auto agencyOk = [&](Id i) { return i >= 0 && i < sizeOf(w.agencies); };
+    const auto unit = [&] { return c.x >= 0 && c.x <= 1; }; // false for NaN as well
+    const auto percent = [](double v) { return std::to_string(static_cast<int>(v * 100 + 0.5)) + "%"; };
+
+    switch (c.type) {
+    case CommandType::AppointLeader: {
+        if (!agencyOk(c.a) || c.b < 0 || c.b >= sizeOf(at(w.agencies, c.a).positions)) return "unknown position";
+        if (c.c < 0 || c.c >= sizeOf(w.officials)) return "unknown official";
+        if (!at(w.officials, c.c).available) return at(w.officials, c.c).name + " is not available";
+        appoint(at(w.agencies, c.a), c.b, c.c, false);
+        break;
+    }
+    case CommandType::DismissLeader: {
+        if (!agencyOk(c.a) || c.b < 0 || c.b >= sizeOf(at(w.agencies, c.a).positions)) return "unknown position";
+        if (at(at(w.agencies, c.a).positions, c.b).holder == kNone) return "that position is already vacant";
+        vacate(at(w.agencies, c.a), c.b, "dismissed by the Director");
+        break;
+    }
+    case CommandType::SetPolicy: {
+        if (!agencyOk(c.a) || c.b < 0 || c.b >= kPolicyCount) return "unknown agency or policy";
+        if (!unit()) return "a policy level must be between 0 and 1";
+        Agency& ag = at(w.agencies, c.a);
+        at(ag.directive, c.b) = c.x;
+        log(LogCategory::Director, 1, "Directive to " + ag.shortName + ": " + kPolicyNames[c.b] + " set to " + percent(c.x) + ".", c.a);
+        break;
+    }
+    case CommandType::SetPriority:
+        if (c.a < 0 || c.a >= kPriorityCount) return "unknown priority";
+        if (!unit()) return "a priority must be between 0 and 1";
+        at(w.priorities, c.a) = c.x;
+        log(LogCategory::Director, 1, std::string("Strategic priority ") + kPriorityNames[c.a] + " set to " + percent(c.x) + ".");
+        break;
+    case CommandType::SetBudgetShare: {
+        if (!agencyOk(c.a)) return "unknown agency";
+        if (!unit()) return "a budget share must be between 0 and 1";
+        // The envelope is fixed: the other agencies absorb the difference in proportion to their shares.
+        Agency& target = at(w.agencies, c.a);
+        const double others = 1 - target.budgetShare;
+        if (w.agencies.size() == 1) return "the only agency always receives the whole envelope";
+        for (auto& ag : w.agencies)
+            if (ag.id != c.a) ag.budgetShare = others > 1e-9 ? ag.budgetShare / others * (1 - c.x) : (1 - c.x) / static_cast<double>(w.agencies.size() - 1);
+        target.budgetShare = c.x;
+        log(LogCategory::Director, 1, target.shortName + " now receives " + percent(c.x) + " of the security budget.", c.a);
+        break;
+    }
+    case CommandType::AuthoriseReform: {
+        if (!agencyOk(c.a) || c.b < 0 || c.b >= kReformCount) return "unknown agency or reform";
+        if (std::string problem = startReform(at(w.agencies, c.a), static_cast<Reform>(c.b)); !problem.empty()) return problem;
+        break;
+    }
+    case CommandType::SetCooperation:
+        if (!agencyOk(c.a) || !agencyOk(c.b) || c.a == c.b) return "choose two different agencies";
+        if (!unit()) return "cooperation must be between 0 and 1";
+        at(at(w.agencies, c.a).cooperation, c.b) = at(at(w.agencies, c.b).cooperation, c.a) = c.x;
+        log(LogCategory::Director, 1, "Cooperation agreement between " + at(w.agencies, c.a).shortName + " and " + at(w.agencies, c.b).shortName + " set to " + percent(c.x) + ".");
+        break;
+    case CommandType::DecideRequest: {
+        if (c.a < 0 || c.a >= sizeOf(w.requests)) return "unknown request";
+        if (!at(w.requests, c.a).open) return "that request is already settled";
+        resolveRequest(at(w.requests, c.a), c.b != 0, "the Director");
+        break;
+    }
+    case CommandType::ReviewInvestigation: {
+        if (c.a < 0 || c.a >= sizeOf(w.investigations)) return "unknown investigation";
+        Investigation& inv = at(w.investigations, c.a);
+        if (inv.open) return "the investigation is still open";
+        if (inv.reviewed) return "already reviewed";
+        inv.reviewed = true;
+        if (inv.accountability && inv.subjectAgency != kNone) {
+            Agency& ag = at(w.agencies, inv.subjectAgency);
+            ag.culture = clamp01(ag.culture + 0.01);
+            ag.reputation = clamp01(ag.reputation + 0.01);
+        }
+        log(LogCategory::Director, 0, "The Director reviewed: " + inv.title + ".", inv.agency);
+        break;
+    }
+    case CommandType::SetRecoveryBudget:
+        if (!(c.x >= 0 && c.x <= 1e10)) return "the recovery budget must be between 0 and 10 billion";
+        w.recoveryAnnual = c.x;
+        log(LogCategory::Director, 1, "Annual infrastructure recovery budget set to " + std::to_string(static_cast<int64_t>(c.x)) + ".");
+        break;
+    case CommandType::PrioritiseDamage:
+        if (c.a < 0 || c.a >= sizeOf(w.damages)) return "unknown damage record";
+        at(w.damages, c.a).priority = c.b != 0 ? 1 : 0;
+        log(LogCategory::Director, 0, at(w.damages, c.a).label + (c.b != 0 ? " moved to the front of the repair queue." : " returned to the normal repair queue."));
+        break;
+    case CommandType::ReportPhysicalDamage: {
+        if (c.a < 0 || c.a >= static_cast<Id>(TargetKind::Count)) return "unknown target kind";
+        const auto kind = static_cast<TargetKind>(c.a);
+        const Id count = kind == TargetKind::Building ? sizeOf(w.buildings) : kind == TargetKind::Vehicle ? sizeOf(w.vehicles) : sizeOf(w.edges);
+        if (c.b < 0 || c.b >= count) return "unknown target";
+        if (!unit()) return "severity must be between 0 and 1";
+        if (addDamage(kind, c.b, c.x, kNone) == kNone) return "too slight to record, or already out of service";
+        if (kind == TargetKind::Vehicle) // an idle crew stands down with its vehicle; a crew at an incident finishes first
+            if (const Id u = at(w.vehicles, c.b).unit; u != kNone && at(w.units, u).incident == kNone) standDown(u);
+        break;
+    }
+    case CommandType::AdviseOfficial:
+        if (c.a < 0 || c.a >= sizeOf(w.officials) || c.b < 0) return "unknown official or option";
+        if (!(c.x >= -1 && c.x <= 1)) return "advice must be between -1 and 1";
+        at(w.officials, c.a).adviceOption = c.b;
+        at(w.officials, c.a).adviceBias = c.x;
+        break;
+    case CommandType::TriggerIncident: {
+        if (c.a < 0 || c.a >= sizeOf(w.scenario.incidentTypes)) return "unknown incident type";
+        if (c.b < 0 || c.b >= sizeOf(w.districts)) return "unknown district";
+        if (at(w.scenario.incidentTypes, c.a).administrative) return "administrative matters arise only from agency conduct";
+        if (!unit()) return "severity must be between 0 and 1";
+        createIncident(c.a, c.b, c.x);
+        break;
+    }
+    case CommandType::Count: return "unknown command";
+    default: return "unknown command";
+    }
+    w.commands.push_back(c);
+    return {};
+}
+
+} // namespace metro

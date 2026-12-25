@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: Apache-2.0
+// Scenario description: everything a designer edits. Plain data loaded from Simulation/Data/*.json and stored inside every save.
+#pragma once
+#include "Core/Json.h"
+#include "World/Enums.h"
+
+namespace metro {
+
+struct NeedDef {
+    std::string capability;
+    double base = 0;        ///< units required at severity 0
+    double perSeverity = 0; ///< additional units at severity 1
+};
+template <class A> void io(A& a, NeedDef& v) {
+    a("capability", v.capability);
+    a("base", v.base);
+    a("per_severity", v.perSeverity);
+}
+
+/// How conditions multiply the base rate: factor = 1 + weight * condition, with each condition in [0, 1].
+struct HazardWeights {
+    double traffic = 0, night = 0, distrust = 0, wear = 0, storm = 0, heat = 0, preventionRelief = 0, patrolRelief = 0;
+};
+template <class A> void io(A& a, HazardWeights& v) {
+    a("traffic", v.traffic);
+    a("night", v.night);
+    a("distrust", v.distrust);
+    a("wear", v.wear);
+    a("storm", v.storm);
+    a("heat", v.heat);
+    a("prevention_relief", v.preventionRelief);
+    a("patrol_relief", v.patrolRelief);
+}
+
+struct IncidentTypeDef {
+    std::string key, label;
+    double ratePerDay = 0; ///< per 100 000 represented residents
+    double severityMin = 0, severityMax = 1;
+    double sceneMinutes = 30;       ///< work per required unit at severity 0
+    double sceneMinutesSevere = 60; ///< additional work at severity 1
+    double detectMinutes = 5;       ///< mean time before somebody reports it
+    double casualtyChance = 0;      ///< per potential casualty at severity 1
+    double damageChance = 0;
+    std::string damageTarget; ///< "road", "building", "vehicle" or empty
+    double escalationPerHour = 0;
+    std::string escalatesTo;
+    double escalatesChance = 0;
+    double confidenceCost = 0;
+    double investigationChance = 0;
+    double reportNoise = 0.15; ///< spread of the first severity estimate
+    std::string mistakenFor;   ///< type an incomplete first report may name
+    double mistakenChance = 0;
+    bool lawful = false;         ///< a protected public activity, not an offence
+    bool administrative = false; ///< handled by review, never by dispatch
+    bool blocksRoad = false;
+    std::vector<std::string> districtKinds; ///< empty means everywhere
+    std::vector<NeedDef> needs;
+    HazardWeights hazard;
+};
+template <class A> void io(A& a, IncidentTypeDef& v) {
+    a("key", v.key);
+    a("label", v.label);
+    a("rate_per_day", v.ratePerDay);
+    a("severity_min", v.severityMin);
+    a("severity_max", v.severityMax);
+    a("scene_minutes", v.sceneMinutes);
+    a("scene_minutes_severe", v.sceneMinutesSevere);
+    a("detect_minutes", v.detectMinutes);
+    a("casualty_chance", v.casualtyChance);
+    a("damage_chance", v.damageChance);
+    a("damage_target", v.damageTarget);
+    a("escalation_per_hour", v.escalationPerHour);
+    a("escalates_to", v.escalatesTo);
+    a("escalates_chance", v.escalatesChance);
+    a("confidence_cost", v.confidenceCost);
+    a("investigation_chance", v.investigationChance);
+    a("report_noise", v.reportNoise);
+    a("mistaken_for", v.mistakenFor);
+    a("mistaken_chance", v.mistakenChance);
+    a("lawful", v.lawful);
+    a("administrative", v.administrative);
+    a("blocks_road", v.blocksRoad);
+    a("district_kinds", v.districtKinds);
+    a("needs", v.needs);
+    a("hazard", v.hazard);
+}
+
+struct DistrictDef {
+    std::string key, name, kind = "residential";
+    int column = 0, row = 0;       ///< position in the regional grid
+    int blocksX = 6, blocksY = 6;
+    double representedResidents = 50000;
+    double residentShare = 1, jobShare = 1; ///< relative weights for homes and workplaces
+};
+template <class A> void io(A& a, DistrictDef& v) {
+    a("key", v.key);
+    a("name", v.name);
+    a("kind", v.kind);
+    a("column", v.column);
+    a("row", v.row);
+    a("blocks_x", v.blocksX);
+    a("blocks_y", v.blocksY);
+    a("represented_residents", v.representedResidents);
+    a("resident_share", v.residentShare);
+    a("job_share", v.jobShare);
+}
+
+struct LinkDef {
+    std::string from, to, kind = "highway";
+};
+template <class A> void io(A& a, LinkDef& v) {
+    a("from", v.from);
+    a("to", v.to);
+    a("kind", v.kind);
+}
+
+struct FacilityDef {
+    std::string kind, name, district, agency;
+};
+template <class A> void io(A& a, FacilityDef& v) {
+    a("kind", v.kind);
+    a("name", v.name);
+    a("district", v.district);
+    a("agency", v.agency);
+}
+
+/// One line of an agency's mandate. Empty lists match everything.
+struct JurisdictionDef {
+    std::vector<std::string> incidents, districtKinds, roadKinds;
+    bool primary = true;
+};
+template <class A> void io(A& a, JurisdictionDef& v) {
+    a("incidents", v.incidents);
+    a("district_kinds", v.districtKinds);
+    a("road_kinds", v.roadKinds);
+    a("primary", v.primary);
+}
+
+struct AgencyDef {
+    std::string key, name, shortName, colour = "#4a6fa5";
+    std::vector<std::string> capabilities;
+    std::vector<JurisdictionDef> jurisdiction;
+    std::vector<std::string> legalAuthority, legalLimits;
+    int strength = 30;
+    double annualBudget = 5e6;
+    double patrolShare = 0.6;            ///< share of on-duty units kept on patrol rather than in station
+    std::map<std::string, int> fleet;   ///< vehicle kind -> count
+    std::map<std::string, double> policies;
+};
+template <class A> void io(A& a, AgencyDef& v) {
+    a("key", v.key);
+    a("name", v.name);
+    a("short_name", v.shortName);
+    a("colour", v.colour);
+    a("capabilities", v.capabilities);
+    a("jurisdiction", v.jurisdiction);
+    a("legal_authority", v.legalAuthority);
+    a("legal_limits", v.legalLimits);
+    a("strength", v.strength);
+    a("annual_budget", v.annualBudget);
+    a("patrol_share", v.patrolShare);
+    a("fleet", v.fleet);
+    a("policies", v.policies);
+}
+
+struct ContractorDef {
+    std::string name;
+    int crews = 2;
+    double productivity = 1;
+    bool roads = true, buildings = true, vehicles = false;
+};
+template <class A> void io(A& a, ContractorDef& v) {
+    a("name", v.name);
+    a("crews", v.crews);
+    a("productivity", v.productivity);
+    a("roads", v.roads);
+    a("buildings", v.buildings);
+    a("vehicles", v.vehicles);
+}
+
+struct Tuning {
+    double incidentRate = 1;      ///< multiplies every incident rate
+    double repairDuration = 1;    ///< multiplies labour, so 10 turns weeks into months
+    double repairCost = 1;
+    double annualRecoveryBudget = 9e6;
+    double materialsPerWeek = 260; ///< tonnes delivered
+    double materialPrice = 420;    ///< per tonne
+    double monthlyWage = 6200;     ///< crown currency per employee
+    double blockMetres = 120;
+    int busesPerDistrict = 3, deliveryVans = 6;
+};
+template <class A> void io(A& a, Tuning& v) {
+    a("incident_rate", v.incidentRate);
+    a("repair_duration", v.repairDuration);
+    a("repair_cost", v.repairCost);
+    a("annual_recovery_budget", v.annualRecoveryBudget);
+    a("materials_per_week", v.materialsPerWeek);
+    a("material_price", v.materialPrice);
+    a("monthly_wage", v.monthlyWage);
+    a("block_metres", v.blockMetres);
+    a("buses_per_district", v.busesPerDistrict);
+    a("delivery_vans", v.deliveryVans);
+}
+
+struct Scenario {
+    std::string key, name;
+    int civilians = 500;
+    std::vector<DistrictDef> districts;
+    std::vector<LinkDef> links;
+    std::vector<FacilityDef> facilities;
+    std::vector<AgencyDef> agencies;
+    std::vector<ContractorDef> contractors;
+    std::vector<IncidentTypeDef> incidentTypes;
+    Tuning tuning;
+};
+template <class A> void io(A& a, Scenario& v) {
+    a("key", v.key);
+    a("name", v.name);
+    a("civilians", v.civilians);
+    a("districts", v.districts);
+    a("links", v.links);
+    a("facilities", v.facilities);
+    a("agencies", v.agencies);
+    a("contractors", v.contractors);
+    a("incident_types", v.incidentTypes);
+    a("tuning", v.tuning);
+}
+
+/// Checks names and cross references. Returns an empty string when the scenario is usable, otherwise the first problem.
+std::string validate(const Scenario& s);
+
+} // namespace metro

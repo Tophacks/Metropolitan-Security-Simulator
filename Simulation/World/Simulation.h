@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: Apache-2.0
+// The simulation: advances World by processing events in (time, sequence) order. Each group of methods is implemented in the
+// folder of its subsystem. Nothing here depends on rendering, wall-clock time or Unreal Engine.
+#pragma once
+#include "World/World.h"
+
+namespace metro {
+
+class CognitionProvider;
+
+/// Element access by entity id.
+template <class V> auto& at(V& v, Id i) { return v[static_cast<size_t>(i)]; }
+/// Moves an opinion in 0..1 by `change`. The closer it already is to an extreme, the less it moves.
+constexpr double sway(double opinion, double change) { return clamp01(opinion + change * (change < 0 ? opinion : 1 - opinion) * 2); }
+template <class V> Id sizeOf(const V& v) { return static_cast<Id>(v.size()); }
+
+class Simulation {
+public:
+    World w;
+
+    // --- World/ -------------------------------------------------------------------------------------------------------------
+    /// Builds a new world. Returns an empty string, or a description of what is wrong with the scenario.
+    std::string create(const Scenario& scenario, uint64_t seed);
+    std::string save() const;
+    std::string load(const std::string& text);
+    /// Hash of the complete state. Two runs are identical exactly when their hashes are.
+    uint64_t stateHash() const { return fnv1a(save()); }
+    /// Processes every event up to and including `t`. Splitting a span into smaller calls never changes the result.
+    void advanceTo(SimTime t);
+    void advance(SimTime dt) { advanceTo(w.now + dt); }
+    /// Applies and records an outside decision at the current time. Returns an empty string, or why it was refused.
+    std::string apply(Command c);
+
+    // --- Transportation/ ----------------------------------------------------------------------------------------------------
+    std::vector<Id> findPath(Id from, Id to, bool water, bool emergency) const;
+    double pathSeconds(const std::vector<Id>& path, bool emergency) const;
+    double edgeSeconds(const Edge& e) const;
+    void closeEdge(Id edge);
+    void openEdge(Id edge);
+    /// Position of a mover at the current time, interpolated along its edge.
+    void moverPosition(const Mover& m, double& x, double& y, double& heading) const;
+
+    // --- Institutions/ ------------------------------------------------------------------------------------------------------
+    /// Ranks the agencies competent for an incident, best first. Scores within 0.5 of each other mean contested jurisdiction.
+    struct Claim {
+        Id agency = kNone;
+        double score = 0;
+        bool primary = false;
+    };
+    std::vector<Claim> jurisdictionFor(const Incident& inc) const;
+    const Official* chief(const Agency& ag) const;
+    Official* chief(const Agency& ag);
+    int headcount(const Agency& ag) const;
+    int vehiclesReady(const Agency& ag) const;
+    bool holdsPost(const Person& p) const;
+
+    // --- Events/ ------------------------------------------------------------------------------------------------------------
+    Id typeIndex(const std::string& key) const;
+    double hazard(const IncidentTypeDef& def, const District& d) const; ///< expected incidents per day in this district now
+    Id createIncident(Id type, Id district, double severity, Id parent = kNone, Id edge = kNone, Id building = kNone);
+
+    // --- Recovery/ ----------------------------------------------------------------------------------------------------------
+    Id addDamage(TargetKind kind, Id target, double severity, Id incident);
+
+    /// Optional richer model for senior officials. Its influence is bounded; see Intelligence/Cognition.h.
+    const CognitionProvider* cognition = nullptr;
+
+private:
+    // World
+    Rng& rng(Stream s) { return w.rng[static_cast<size_t>(s)]; }
+    void schedule(SimTime t, EventType type, Id a = kNone, Id b = kNone);
+    void process(const Event& e);
+    void log(LogCategory c, int level, std::string text, Id agency = kNone, Id incident = kNone);
+    void buildMap();
+    void hourTick();
+    void dayTick();
+    void monthTick();
+
+    // Transportation
+    Id startMover(MoverKind kind, Id owner, Id from, Id to, TravelMode mode, double speedFactor, bool water, bool emergency, SimTime delay = 0);
+    void enterEdge(Id mover, SimTime delay = 0);
+    void leaveEdge(Mover& m);
+    void moverStep(Id mover, int generation);
+    void stopMover(Id mover);
+    void moverArrived(Id mover);
+    void createServices();
+    void serviceNext(MoverKind kind, Id index);
+    void trafficDay();
+
+    // Population
+    void createCivilians();
+    void civilianNext(Id civilian, int chain);
+    void planCivilian(Id civilian, SimTime delay);
+    void civilianArrived(Id civilian);
+    void civilianTravel(Civilian& c, Id building, CivilianState then);
+    void civilianEnter(Civilian& c, Id building);
+    void civilianLeave(Civilian& c);
+    void civilianRecovered(Id civilian);
+    void injureCivilians(Incident& inc, int count);
+    void reactToIncident(Incident& inc);
+    std::string makeName(Rng& r);
+
+    // Institutions
+    void createAgencies();
+    Id createPerson(Agency& ag, double age, double experience, int rank);
+    Id createVehicle(Agency& ag, VehicleKind kind);
+    void shiftChange();
+    void standDown(Id unit);
+    void patrolNext(Id unit, int chain);
+    void planPatrol(Id unit, int minMinutes, int maxMinutes);
+    void unitArrived(Id unit);
+    void personRecovered(Id person);
+    void releaseUnit(Id unit);
+    void sendUnit(Id unit, Id node, UnitStatus status);
+    void personnelDay(Agency& ag);
+    void personnelMonth(Agency& ag);
+    void agencyMonth(Agency& ag);
+    void policyDay(Agency& ag);
+    void requestsDay();
+    void resolveRequest(Request& r, bool approve, const std::string& by);
+    std::string startReform(Agency& ag, Reform kind);
+    double effectOf(const Agency& ag, Policy p) const { return ag.effective[idx(p)]; }
+    bool reformed(const Agency& ag, Reform r) const;
+
+    // Intelligence
+    void createOfficials();
+    Id createOfficial(Agency& ag, Id person);
+    void officialsDay();
+    void commanderDecision(Agency& ag);
+    void remember(Official& o, const std::string& kind, double valence, double salience);
+    void appoint(Agency& ag, int position, Id official, bool acting);
+    void vacate(Agency& ag, int position, const std::string& why);
+
+    // Events
+    void incidentsHour();
+    int unitsNeeded(const NeedDef& n, double severity) const;
+    void incidentReport(Id incident);
+    void incidentUpdate(Id incident);
+    void dispatch(Incident& inc);
+    void closeIncident(Incident& inc, IncidentStatus status, const std::string& outcome);
+    void openInvestigation(const Incident& inc);
+    void investigationsDay();
+    void accountabilityHour();
+    void incidentDamage(Incident& inc);
+    const IncidentTypeDef& def(const Incident& inc) const { return at(w.scenario.incidentTypes, inc.type); }
+
+    // Recovery and economy
+    void recoveryStep(Id damage);
+    void recoveryDay();
+    void applyDamageEffect(Damage& d);
+    void restore(Damage& d);
+    void confidenceDay();
+    void economyDay();
+    void economyMonth();
+    void vehicleDelivery(Id agency, int kind);
+
+    mutable std::vector<Id> prevEdge_;
+    mutable std::vector<double> cost_;
+    mutable std::vector<uint32_t> stamp_;
+    mutable uint32_t round_ = 0;
+};
+
+/// Loads a scenario file's text together with the shared incident catalogue.
+std::string loadScenario(const std::string& scenarioText, const std::string& incidentCatalogueText, Scenario& out);
+
+} // namespace metro

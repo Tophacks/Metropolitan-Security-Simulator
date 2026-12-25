@@ -1,0 +1,752 @@
+// SPDX-License-Identifier: Apache-2.0
+// Persistent world state. Plain structs, no behaviour: every field is listed in io(), so saving, loading and hashing cannot drift apart.
+#pragma once
+#include "Core/Json.h"
+#include "Core/Rng.h"
+#include "World/Enums.h"
+#include "World/Scenario.h"
+
+namespace metro {
+
+using Id = int32_t;
+using SimTime = int64_t; ///< seconds since midnight of day 0
+constexpr Id kNone = -1;
+constexpr SimTime kMinute = 60, kHour = 3600, kDay = 86400;
+constexpr int kDaysPerMonth = 30, kDaysPerYear = 360;
+
+template <class E> constexpr size_t idx(E e) { return static_cast<size_t>(e); }
+constexpr double clamp01(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+constexpr double lerp(double a, double b, double t) { return a + (b - a) * t; }
+
+enum class EventType : int {
+    HourTick, DayTick, MonthTick, ShiftChange, CivilianNext, MoverStep, IncidentReport, IncidentUpdate, RecoveryStep,
+    VehicleDelivery, PatrolNext, ServiceNext, PersonRecovered, CivilianRecovered, WorksReturn, Count
+};
+struct Event {
+    SimTime t = 0;
+    uint64_t seq = 0;
+    EventType type = EventType::HourTick;
+    Id a = kNone, b = kNone;
+};
+inline void io(auto& a, Event& v) {
+    a("t", v.t);
+    a("s", v.seq);
+    a("e", v.type);
+    a("a", v.a);
+    a("b", v.b);
+}
+
+struct District {
+    Id id = kNone;
+    std::string key, name;
+    DistrictKind kind = DistrictKind::Residential;
+    double x = 0, y = 0, width = 0, height = 0;
+    double representedResidents = 0;
+    double confidence = 0.6; ///< public confidence, 0..1
+    double commerce = 0;     ///< visits to shops today
+    double commerceTrend = 0;
+    std::vector<Id> roadNodes, waterNodes, edges, buildings;
+};
+inline void io(auto& a, District& v) {
+    a("id", v.id);
+    a("key", v.key);
+    a("name", v.name);
+    a("kind", v.kind);
+    a("x", v.x);
+    a("y", v.y);
+    a("w", v.width);
+    a("h", v.height);
+    a("residents", v.representedResidents);
+    a("confidence", v.confidence);
+    a("commerce", v.commerce);
+    a("commerce_trend", v.commerceTrend);
+    a("nodes", v.roadNodes);
+    a("water", v.waterNodes);
+    a("edges", v.edges);
+    a("buildings", v.buildings);
+}
+
+struct Node {
+    double x = 0, y = 0;
+    Id district = kNone;
+    std::vector<Id> edges;
+};
+inline void io(auto& a, Node& v) {
+    a("x", v.x);
+    a("y", v.y);
+    a("d", v.district);
+    a("e", v.edges);
+}
+
+struct Edge {
+    Id from = kNone, to = kNone, district = kNone;
+    RoadKind kind = RoadKind::Street;
+    double length = 0, speed = 13.9, capacity = 1;
+    double condition = 1; ///< 1 is new
+    double load = 0;      ///< vehicles on the edge now
+    double dayVolume = 0, volumeTrend = 0;
+    int closures = 0;     ///< count of independent reasons for closure; open when 0
+    std::string name;
+};
+inline void io(auto& a, Edge& v) {
+    a("f", v.from);
+    a("to", v.to);
+    a("d", v.district);
+    a("k", v.kind);
+    a("len", v.length);
+    a("spd", v.speed);
+    a("cap", v.capacity);
+    a("cond", v.condition);
+    a("load", v.load);
+    a("vol", v.dayVolume);
+    a("trend", v.volumeTrend);
+    a("closed", v.closures);
+    a("name", v.name);
+}
+
+struct Building {
+    Id id = kNone, district = kNone, node = kNone, agency = kNone;
+    BuildingKind kind = BuildingKind::House;
+    std::string name;
+    double x = 0, y = 0, width = 20, depth = 20;
+    int floors = 2;
+    double condition = 1;
+    double value = 1e6;
+    int occupants = 0; ///< people inside now (homes and workplaces)
+    std::vector<std::string> history;
+};
+inline void io(auto& a, Building& v) {
+    a("id", v.id);
+    a("d", v.district);
+    a("n", v.node);
+    a("ag", v.agency);
+    a("k", v.kind);
+    a("name", v.name);
+    a("x", v.x);
+    a("y", v.y);
+    a("w", v.width);
+    a("dp", v.depth);
+    a("fl", v.floors);
+    a("cond", v.condition);
+    a("val", v.value);
+    a("occ", v.occupants);
+    a("hist", v.history);
+}
+
+struct Vehicle {
+    Id id = kNone, agency = kNone, home = kNone, unit = kNone;
+    VehicleKind kind = VehicleKind::PatrolCar;
+    VehicleStatus status = VehicleStatus::Available;
+    std::string callsign;
+    double condition = 1, metres = 0;
+    std::vector<std::string> history;
+};
+inline void io(auto& a, Vehicle& v) {
+    a("id", v.id);
+    a("ag", v.agency);
+    a("home", v.home);
+    a("unit", v.unit);
+    a("k", v.kind);
+    a("st", v.status);
+    a("cs", v.callsign);
+    a("cond", v.condition);
+    a("m", v.metres);
+    a("hist", v.history);
+}
+
+struct Person {
+    Id id = kNone, agency = kNone, unit = kNone, official = kNone;
+    std::string name;
+    int rank = 0; ///< 0 constable, 1 sergeant, 2 inspector, 3 superintendent
+    int shift = 0;
+    PersonStatus status = PersonStatus::Active;
+    SimTime hired = 0, statusUntil = 0, lastPromotion = 0;
+    double ageYears = 30, experience = 1, skill = 0.5, integrity = 0.8, fatigue = 0, morale = 0.6;
+    int commendations = 0, complaints = 0;
+};
+inline void io(auto& a, Person& v) {
+    a("id", v.id);
+    a("ag", v.agency);
+    a("unit", v.unit);
+    a("off", v.official);
+    a("name", v.name);
+    a("rank", v.rank);
+    a("shift", v.shift);
+    a("st", v.status);
+    a("hired", v.hired);
+    a("until", v.statusUntil);
+    a("promoted", v.lastPromotion);
+    a("age", v.ageYears);
+    a("exp", v.experience);
+    a("skill", v.skill);
+    a("int", v.integrity);
+    a("fat", v.fatigue);
+    a("mor", v.morale);
+    a("com", v.commendations);
+    a("cpl", v.complaints);
+}
+
+/// A crewed vehicle for one shift.
+struct Unit {
+    Id id = kNone, agency = kNone, vehicle = kNone, node = kNone, mover = kNone, incident = kNone;
+    UnitStatus status = UnitStatus::Station;
+    int chain = 0; ///< invalidates patrol events scheduled for earlier crews
+    std::vector<Id> crew;
+};
+inline void io(auto& a, Unit& v) {
+    a("id", v.id);
+    a("ag", v.agency);
+    a("veh", v.vehicle);
+    a("n", v.node);
+    a("mv", v.mover);
+    a("inc", v.incident);
+    a("st", v.status);
+    a("ch", v.chain);
+    a("crew", v.crew);
+}
+
+struct Memory {
+    SimTime t = 0;
+    std::string kind;
+    double valence = 0, salience = 0;
+};
+inline void io(auto& a, Memory& v) {
+    a("t", v.t);
+    a("k", v.kind);
+    a("v", v.valence);
+    a("s", v.salience);
+}
+
+struct Relation {
+    Id other = kNone;
+    double trust = 0; ///< -1..1
+};
+inline void io(auto& a, Relation& v) {
+    a("o", v.other);
+    a("t", v.trust);
+}
+
+/// A senior official: the richly modelled minority of characters.
+struct Official {
+    Id id = kNone, person = kNone, agency = kNone; ///< `agency` is the home organisation
+    std::string name;
+    double experience = 15; ///< years
+    double leadership = 0.5, integrity = 0.7, crisis = 0.5, communication = 0.5, loyalty = 0.5;
+    /// openness, conscientiousness, extraversion, agreeableness, neuroticism
+    std::array<double, 5> traits{0.5, 0.5, 0.5, 0.5, 0.5};
+    std::array<double, kPolicyCount> preferences{};
+    double stress = 0.2, mood = 0; ///< mood in -1..1
+    double directorTrust = 0.5;
+    std::vector<Relation> relations;
+    std::vector<Memory> memories;
+    std::vector<std::string> career;
+    std::string lastDecision, lastReason;
+    int adviceOption = kNone; ///< suggestion waiting for the next monthly decision
+    double adviceBias = 0;
+    bool available = true;
+};
+inline void io(auto& a, Official& v) {
+    a("id", v.id);
+    a("person", v.person);
+    a("ag", v.agency);
+    a("name", v.name);
+    a("exp", v.experience);
+    a("lead", v.leadership);
+    a("int", v.integrity);
+    a("crisis", v.crisis);
+    a("comm", v.communication);
+    a("loyal", v.loyalty);
+    a("traits", v.traits);
+    a("prefs", v.preferences);
+    a("stress", v.stress);
+    a("mood", v.mood);
+    a("trust", v.directorTrust);
+    a("rel", v.relations);
+    a("mem", v.memories);
+    a("career", v.career);
+    a("decision", v.lastDecision);
+    a("reason", v.lastReason);
+    a("advice", v.adviceOption);
+    a("advice_bias", v.adviceBias);
+    a("avail", v.available);
+}
+
+struct Position {
+    std::string title;
+    Id holder = kNone; ///< official
+    bool acting = false;
+    SimTime since = 0;
+};
+inline void io(auto& a, Position& v) {
+    a("title", v.title);
+    a("holder", v.holder);
+    a("acting", v.acting);
+    a("since", v.since);
+}
+
+struct ReformProgress {
+    Reform kind = Reform::IndependentOversight;
+    SimTime ends = 0;
+    bool complete = false;
+};
+inline void io(auto& a, ReformProgress& v) {
+    a("k", v.kind);
+    a("ends", v.ends);
+    a("done", v.complete);
+}
+
+struct AgencyStats {
+    int handled = 0, resolved = 0, expired = 0, mutualAid = 0, disputes = 0, misconduct = 0, hired = 0, left = 0, promoted = 0;
+    double responseSeconds = 0;
+    int responses = 0;
+};
+inline void io(auto& a, AgencyStats& v) {
+    a("handled", v.handled);
+    a("resolved", v.resolved);
+    a("expired", v.expired);
+    a("aid", v.mutualAid);
+    a("disputes", v.disputes);
+    a("misconduct", v.misconduct);
+    a("hired", v.hired);
+    a("left", v.left);
+    a("promoted", v.promoted);
+    a("resp_s", v.responseSeconds);
+    a("resp_n", v.responses);
+}
+
+struct Agency {
+    Id id = kNone;
+    std::string key, name, shortName, colour;
+    std::array<bool, kCapabilityCount> can{};
+    std::vector<JurisdictionDef> jurisdiction;
+    std::vector<std::string> legalAuthority, legalLimits;
+    std::vector<Id> facilities, vehicles;
+    std::vector<Position> positions; ///< 0 chief, 1 operations deputy, 2 administration deputy
+    int authorisedStrength = 0;
+    double patrolShare = 0.6;
+    double budgetShare = 0; ///< share of the security envelope
+    double balance = 0;
+    double spentPayroll = 0, spentFleet = 0, spentTraining = 0, spentReform = 0; ///< since the start
+    std::array<double, kPolicyCount> directive{}, effective{};
+    double reputation = 0.6, culture = 0.6;
+    std::vector<ReformProgress> reforms;
+    std::vector<double> cooperation; ///< with every agency, 0..1
+    AgencyStats stats, monthStats;
+    std::vector<std::string> history;
+};
+inline void io(auto& a, Agency& v) {
+    a("id", v.id);
+    a("key", v.key);
+    a("name", v.name);
+    a("short", v.shortName);
+    a("colour", v.colour);
+    a("can", v.can);
+    a("jur", v.jurisdiction);
+    a("authority", v.legalAuthority);
+    a("limits", v.legalLimits);
+    a("fac", v.facilities);
+    a("veh", v.vehicles);
+    a("pos", v.positions);
+    a("auth", v.authorisedStrength);
+    a("patrol", v.patrolShare);
+    a("share", v.budgetShare);
+    a("bal", v.balance);
+    a("pay", v.spentPayroll);
+    a("fleet", v.spentFleet);
+    a("train", v.spentTraining);
+    a("reform_cost", v.spentReform);
+    a("dir", v.directive);
+    a("eff", v.effective);
+    a("rep", v.reputation);
+    a("culture", v.culture);
+    a("reforms", v.reforms);
+    a("coop", v.cooperation);
+    a("stats", v.stats);
+    a("month", v.monthStats);
+    a("history", v.history);
+}
+
+struct Civilian {
+    Id id = kNone, home = kNone, work = kNone, node = kNone, mover = kNone, inside = kNone;
+    CivilianState state = CivilianState::Home, destinationState = CivilianState::Home;
+    TravelMode mode = TravelMode::Drive;
+    Id destination = kNone;
+    int workMinute = 540; ///< minute of the day at which work starts
+    double bravery = 0.5, empathy = 0.5, trust = 0.6;
+    Reaction reaction = Reaction::None;
+    SimTime reactionUntil = 0;
+    int trips = 0, injuries = 0;
+    int chain = 0; ///< invalidates routine events scheduled before a hospital stay
+};
+inline void io(auto& a, Civilian& v) {
+    a("id", v.id);
+    a("h", v.home);
+    a("w", v.work);
+    a("n", v.node);
+    a("mv", v.mover);
+    a("in", v.inside);
+    a("s", v.state);
+    a("ds", v.destinationState);
+    a("m", v.mode);
+    a("dst", v.destination);
+    a("wm", v.workMinute);
+    a("br", v.bravery);
+    a("em", v.empathy);
+    a("tr", v.trust);
+    a("re", v.reaction);
+    a("ru", v.reactionUntil);
+    a("trips", v.trips);
+    a("inj", v.injuries);
+    a("ch", v.chain);
+}
+
+/// Anything travelling on the network. Slots are reused; `generation` invalidates events of a previous occupant.
+struct Mover {
+    MoverKind kind = MoverKind::Civilian;
+    Id owner = kNone;
+    int generation = 0;
+    bool active = false;
+    double speedFactor = 1;
+    TravelMode mode = TravelMode::Drive;
+    std::vector<Id> path; ///< edges
+    int step = 0;         ///< index of the edge being travelled
+    Id node = kNone, target = kNone; ///< node the current edge started at, and the destination
+    SimTime entered = 0, leaves = 0;
+};
+inline void io(auto& a, Mover& v) {
+    a("k", v.kind);
+    a("o", v.owner);
+    a("g", v.generation);
+    a("on", v.active);
+    a("sf", v.speedFactor);
+    a("m", v.mode);
+    a("p", v.path);
+    a("i", v.step);
+    a("n", v.node);
+    a("t", v.target);
+    a("t0", v.entered);
+    a("t1", v.leaves);
+}
+
+struct ServiceVehicle { ///< buses and delivery vans
+    Id mover = kNone, district = kNone, node = kNone;
+    std::vector<Id> stops;
+    int next = 0;
+    int served = 0;
+};
+inline void io(auto& a, ServiceVehicle& v) {
+    a("mv", v.mover);
+    a("d", v.district);
+    a("n", v.node);
+    a("stops", v.stops);
+    a("next", v.next);
+    a("served", v.served);
+}
+
+struct Incident {
+    Id id = kNone, type = kNone, reportedType = kNone;
+    IncidentStatus status = IncidentStatus::Undetected;
+    double severity = 0, reportedSeverity = 0, certainty = 0;
+    Id district = kNone, edge = kNone, node = kNone, building = kNone;
+    SimTime created = 0, reported = 0, arrived = 0, closed = 0;
+    Id lead = kNone, parent = kNone, subject = kNone, subjectPerson = kNone;
+    std::vector<double> work;     ///< outstanding unit-minutes per need
+    std::vector<Id> units, assisting;
+    int casualties = 0;
+    bool blocking = false, disputed = false;
+    std::string outcome;
+};
+inline void io(auto& a, Incident& v) {
+    a("id", v.id);
+    a("ty", v.type);
+    a("rty", v.reportedType);
+    a("st", v.status);
+    a("sev", v.severity);
+    a("rsev", v.reportedSeverity);
+    a("cert", v.certainty);
+    a("d", v.district);
+    a("e", v.edge);
+    a("n", v.node);
+    a("b", v.building);
+    a("t0", v.created);
+    a("tr", v.reported);
+    a("ta", v.arrived);
+    a("tc", v.closed);
+    a("lead", v.lead);
+    a("par", v.parent);
+    a("sub", v.subject);
+    a("subp", v.subjectPerson);
+    a("work", v.work);
+    a("units", v.units);
+    a("aid", v.assisting);
+    a("cas", v.casualties);
+    a("blk", v.blocking);
+    a("disp", v.disputed);
+    a("out", v.outcome);
+}
+
+struct Investigation {
+    Id id = kNone, incident = kNone, agency = kNone, subjectAgency = kNone, subjectPerson = kNone;
+    std::string title, finding;
+    double effort = 10, progress = 0, evidence = 0.5;
+    SimTime opened = 0, closed = 0;
+    bool accountability = false, reviewed = false, open = true, substantiated = false;
+};
+inline void io(auto& a, Investigation& v) {
+    a("id", v.id);
+    a("inc", v.incident);
+    a("ag", v.agency);
+    a("sub", v.subjectAgency);
+    a("subp", v.subjectPerson);
+    a("title", v.title);
+    a("finding", v.finding);
+    a("effort", v.effort);
+    a("prog", v.progress);
+    a("evid", v.evidence);
+    a("t0", v.opened);
+    a("t1", v.closed);
+    a("acc", v.accountability);
+    a("rev", v.reviewed);
+    a("open", v.open);
+    a("subst", v.substantiated);
+}
+
+struct Damage {
+    Id id = kNone, incident = kNone, target = kNone, contractor = kNone;
+    TargetKind kind = TargetKind::Road;
+    RecoveryStage stage = RecoveryStage::Occurred;
+    double severity = 0, x = 0, y = 0;
+    double cost = 0, paid = 0, materials = 0, labour = 0, done = 0; ///< currency, tonnes, crew-days
+    int crews = 0, reworks = 0, priority = 0;
+    bool closesRoad = false, replacement = false;
+    std::string label;
+    std::array<SimTime, kRecoveryStageCount> reached{};
+};
+inline void io(auto& a, Damage& v) {
+    a("id", v.id);
+    a("inc", v.incident);
+    a("tgt", v.target);
+    a("con", v.contractor);
+    a("k", v.kind);
+    a("st", v.stage);
+    a("sev", v.severity);
+    a("x", v.x);
+    a("y", v.y);
+    a("cost", v.cost);
+    a("paid", v.paid);
+    a("mat", v.materials);
+    a("lab", v.labour);
+    a("done", v.done);
+    a("crews", v.crews);
+    a("rework", v.reworks);
+    a("prio", v.priority);
+    a("closes", v.closesRoad);
+    a("repl", v.replacement);
+    a("label", v.label);
+    a("at", v.reached);
+}
+
+struct Contractor {
+    std::string name;
+    int crews = 0, busy = 0, completed = 0;
+    int baseCrews = 0;
+    double productivity = 1;
+    bool roads = true, buildings = true, vehicles = false;
+};
+inline void io(auto& a, Contractor& v) {
+    a("name", v.name);
+    a("crews", v.crews);
+    a("busy", v.busy);
+    a("done", v.completed);
+    a("base", v.baseCrews);
+    a("prod", v.productivity);
+    a("roads", v.roads);
+    a("bld", v.buildings);
+    a("veh", v.vehicles);
+}
+
+/// Something a commander asks the Director to decide. The deputy director's office settles it if the Director does not.
+struct Request {
+    Id id = kNone, agency = kNone;
+    RequestKind kind = RequestKind::Funding;
+    int detail = 0;
+    double amount = 0;
+    SimTime created = 0;
+    std::string text, resolution;
+    bool open = true;
+};
+inline void io(auto& a, Request& v) {
+    a("id", v.id);
+    a("ag", v.agency);
+    a("k", v.kind);
+    a("detail", v.detail);
+    a("amount", v.amount);
+    a("t", v.created);
+    a("text", v.text);
+    a("res", v.resolution);
+    a("open", v.open);
+}
+
+struct LogEntry {
+    int64_t seq = 0;
+    SimTime t = 0;
+    LogCategory category = LogCategory::System;
+    int level = 0; ///< 0 routine, 1 notable, 2 serious
+    Id agency = kNone, incident = kNone;
+    std::string text;
+};
+inline void io(auto& a, LogEntry& v) {
+    a("seq", v.seq);
+    a("t", v.t);
+    a("c", v.category);
+    a("lv", v.level);
+    a("ag", v.agency);
+    a("inc", v.incident);
+    a("text", v.text);
+}
+
+struct DayRecord {
+    int day = 0;
+    double confidence = 0, responseMinutes = 0, recoveryFunds = 0, congestion = 0;
+    int incidents = 0, resolved = 0, casualties = 0, openDamage = 0, roadsClosed = 0, personnel = 0, vehiclesReady = 0;
+};
+inline void io(auto& a, DayRecord& v) {
+    a("day", v.day);
+    a("confidence", v.confidence);
+    a("response_min", v.responseMinutes);
+    a("recovery_funds", v.recoveryFunds);
+    a("congestion", v.congestion);
+    a("incidents", v.incidents);
+    a("resolved", v.resolved);
+    a("casualties", v.casualties);
+    a("open_damage", v.openDamage);
+    a("roads_closed", v.roadsClosed);
+    a("personnel", v.personnel);
+    a("vehicles_ready", v.vehiclesReady);
+}
+
+enum class CommandType : int {
+    AppointLeader, DismissLeader, SetPolicy, SetPriority, SetBudgetShare, AuthoriseReform, SetCooperation, DecideRequest,
+    ReviewInvestigation, SetRecoveryBudget, PrioritiseDamage, ReportPhysicalDamage, AdviseOfficial, TriggerIncident, Count
+};
+constexpr const char* kCommandNames[] = {
+    "appoint_leader", "dismiss_leader", "set_policy", "set_priority", "set_budget_share", "authorise_reform", "set_cooperation",
+    "decide_request", "review_investigation", "set_recovery_budget", "prioritise_damage", "report_physical_damage",
+    "advise_official", "trigger_incident"};
+
+/// Every outside influence on the simulation is a command. Scenario + seed + command list reproduces a run exactly.
+struct Command {
+    SimTime t = 0;
+    CommandType type = CommandType::SetPolicy;
+    Id a = kNone, b = kNone, c = kNone;
+    double x = 0;
+};
+inline void io(auto& a, Command& v) {
+    a("t", v.t);
+    a("type", v.type);
+    a("a", v.a);
+    a("b", v.b);
+    a("c", v.c);
+    a("x", v.x);
+}
+
+constexpr int kSaveVersion = 1;
+
+struct World {
+    int saveVersion = kSaveVersion;
+    Scenario scenario;
+    uint64_t seed = 0;
+    std::array<Rng, static_cast<size_t>(Stream::Count)> rng{};
+    SimTime now = 0;
+    uint64_t eventSeq = 0, eventsProcessed = 0;
+    std::vector<Event> events; ///< binary heap ordered by (t, seq)
+
+    std::vector<District> districts;
+    std::vector<Node> nodes;
+    std::vector<Edge> edges;
+    std::vector<Building> buildings;
+    std::vector<Vehicle> vehicles;
+    std::vector<Person> people;
+    std::vector<Unit> units;
+    std::vector<Official> officials;
+    std::vector<Agency> agencies;
+    std::vector<Civilian> civilians;
+    std::vector<Mover> movers;
+    std::vector<Id> freeMovers;
+    std::vector<ServiceVehicle> buses, vans, vessels;
+    std::vector<Incident> incidents; ///< all incidents; index is the id
+    std::vector<Id> activeIncidents;
+    std::vector<Investigation> investigations;
+    std::vector<Damage> damages;
+    std::vector<Contractor> contractors;
+    std::vector<Request> requests;
+    std::vector<LogEntry> log; ///< most recent entries only
+    std::vector<DayRecord> days;
+    std::vector<Command> commands;
+
+    Weather weather = Weather::Clear;
+    std::array<double, kPriorityCount> priorities{0.5, 0.5, 0.5, 0.5, 0.5};
+    double recoveryFunds = 0, recoveryAnnual = 0, recoverySpent = 0, materials = 0;
+    double securityEnvelope = 0; ///< per year
+    double economyIndex = 1;
+    int64_t logSeq = 0;
+    uint64_t logHash = 0xcbf29ce484222325ull;
+    DayRecord today;
+    double todayResponse = 0;
+    int todayResponses = 0;
+    std::array<int64_t, 3> tripsByMode{};
+    int64_t reroutes = 0, strandedTrips = 0;
+};
+inline void io(auto& a, World& v) {
+    a("save_version", v.saveVersion);
+    a("scenario", v.scenario);
+    a("seed", v.seed);
+    a("rng", v.rng);
+    a("now", v.now);
+    a("event_seq", v.eventSeq);
+    a("events_processed", v.eventsProcessed);
+    a("events", v.events);
+    a("districts", v.districts);
+    a("nodes", v.nodes);
+    a("edges", v.edges);
+    a("buildings", v.buildings);
+    a("vehicles", v.vehicles);
+    a("people", v.people);
+    a("units", v.units);
+    a("officials", v.officials);
+    a("agencies", v.agencies);
+    a("civilians", v.civilians);
+    a("movers", v.movers);
+    a("free_movers", v.freeMovers);
+    a("buses", v.buses);
+    a("vans", v.vans);
+    a("vessels", v.vessels);
+    a("incidents", v.incidents);
+    a("active_incidents", v.activeIncidents);
+    a("investigations", v.investigations);
+    a("damages", v.damages);
+    a("contractors", v.contractors);
+    a("requests", v.requests);
+    a("log", v.log);
+    a("days", v.days);
+    a("commands", v.commands);
+    a("weather", v.weather);
+    a("priorities", v.priorities);
+    a("recovery_funds", v.recoveryFunds);
+    a("recovery_annual", v.recoveryAnnual);
+    a("recovery_spent", v.recoverySpent);
+    a("materials", v.materials);
+    a("security_envelope", v.securityEnvelope);
+    a("economy_index", v.economyIndex);
+    a("log_seq", v.logSeq);
+    a("log_hash", v.logHash);
+    a("today", v.today);
+    a("today_response", v.todayResponse);
+    a("today_responses", v.todayResponses);
+    a("trips_by_mode", v.tripsByMode);
+    a("reroutes", v.reroutes);
+    a("stranded_trips", v.strandedTrips);
+}
+inline void io(auto& a, Rng& v) { a("state", v.state); }
+
+} // namespace metro

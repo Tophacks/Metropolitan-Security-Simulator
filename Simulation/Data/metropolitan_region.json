@@ -1,0 +1,1015 @@
+{
+  "key": "metropolitan_region",
+  "name": "Greater Harrowgate",
+  "civilians": 3000,
+  "districts": [
+    {
+      "key": "harrowgate",
+      "name": "Harrowgate Centre",
+      "kind": "downtown",
+      "column": 1,
+      "row": 1,
+      "blocks_x": 8,
+      "blocks_y": 6,
+      "represented_residents": 110000,
+      "resident_share": 1,
+      "job_share": 1.4
+    },
+    {
+      "key": "fernhill",
+      "name": "Fernhill",
+      "kind": "residential",
+      "column": 0,
+      "row": 1,
+      "blocks_x": 8,
+      "blocks_y": 7,
+      "represented_residents": 140000,
+      "resident_share": 1.6,
+      "job_share": 0.5
+    },
+    {
+      "key": "ironworks",
+      "name": "Ironworks",
+      "kind": "industrial",
+      "column": 2,
+      "row": 1,
+      "blocks_x": 7,
+      "blocks_y": 6,
+      "represented_residents": 45000,
+      "resident_share": 0.6,
+      "job_share": 1.2
+    },
+    {
+      "key": "saltmarsh",
+      "name": "Saltmarsh Harbour",
+      "kind": "harbour",
+      "column": 1,
+      "row": 2,
+      "blocks_x": 8,
+      "blocks_y": 5,
+      "represented_residents": 60000,
+      "resident_share": 0.8,
+      "job_share": 0.9
+    },
+    {
+      "key": "parliament",
+      "name": "Parliament Hill",
+      "kind": "civic",
+      "column": 1,
+      "row": 0,
+      "blocks_x": 6,
+      "blocks_y": 5,
+      "represented_residents": 50000,
+      "resident_share": 0.6,
+      "job_share": 1.2
+    },
+    {
+      "key": "skyfield",
+      "name": "Skyfield",
+      "kind": "airport",
+      "column": 2,
+      "row": 0,
+      "blocks_x": 6,
+      "blocks_y": 5,
+      "represented_residents": 15000,
+      "resident_share": 0.3,
+      "job_share": 0.8
+    }
+  ],
+  "links": [
+    {
+      "from": "fernhill",
+      "to": "harrowgate",
+      "kind": "bridge"
+    },
+    {
+      "from": "fernhill",
+      "to": "harrowgate",
+      "kind": "highway"
+    },
+    {
+      "from": "harrowgate",
+      "to": "ironworks",
+      "kind": "highway"
+    },
+    {
+      "from": "harrowgate",
+      "to": "ironworks",
+      "kind": "bridge"
+    },
+    {
+      "from": "harrowgate",
+      "to": "saltmarsh",
+      "kind": "tunnel"
+    },
+    {
+      "from": "harrowgate",
+      "to": "saltmarsh",
+      "kind": "arterial"
+    },
+    {
+      "from": "harrowgate",
+      "to": "parliament",
+      "kind": "arterial"
+    },
+    {
+      "from": "harrowgate",
+      "to": "parliament",
+      "kind": "bridge"
+    },
+    {
+      "from": "parliament",
+      "to": "skyfield",
+      "kind": "highway"
+    },
+    {
+      "from": "ironworks",
+      "to": "skyfield",
+      "kind": "highway"
+    }
+  ],
+  "contractors": [
+    {
+      "name": "Northgate Civil Works",
+      "crews": 24,
+      "productivity": 1.0,
+      "roads": true,
+      "buildings": true,
+      "vehicles": false
+    },
+    {
+      "name": "Tidewater Construction",
+      "crews": 20,
+      "productivity": 1.1,
+      "roads": false,
+      "buildings": true,
+      "vehicles": false
+    },
+    {
+      "name": "Municipal Fleet Garage",
+      "crews": 12,
+      "productivity": 1.0,
+      "roads": false,
+      "buildings": false,
+      "vehicles": true
+    }
+  ],
+  "tuning": {
+    "annual_recovery_budget": 32000000.0,
+    "materials_per_week": 900,
+    "delivery_vans": 24,
+    "incident_rate": 0.55
+  },
+  "agencies": [
+    {
+      "key": "metropolitan_police",
+      "name": "Metropolitan Police Service",
+      "short_name": "Metro Police",
+      "colour": "#2f6fb5",
+      "capabilities": [
+        "patrol",
+        "investigation",
+        "tactical"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "property_crime",
+            "violent_crime",
+            "armed_incident",
+            "civil_disturbance",
+            "peaceful_demonstration",
+            "traffic_collision",
+            "missing_person",
+            "infrastructure_failure",
+            "storm_damage"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": true
+        },
+        {
+          "incidents": [
+            "security_threat"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        },
+        {
+          "incidents": [
+            "fire",
+            "medical_emergency"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 150,
+      "annual_budget": 17500000.0,
+      "patrol_share": 0.6,
+      "fleet": {
+        "patrol_car": 25,
+        "unmarked_car": 6,
+        "armoured_response": 1
+      },
+      "policies": {
+        "visible_patrol": 0.6,
+        "community_engagement": 0.5,
+        "transparency": 0.55
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "General policing in every city district"
+      ],
+      "legal_limits": [
+        "Needs a warrant to enter private premises",
+        "May not restrict a lawful assembly because of its message"
+      ]
+    },
+    {
+      "key": "provincial_police",
+      "name": "Provincial Police Service",
+      "short_name": "Provincial",
+      "colour": "#8a5a2b",
+      "capabilities": [
+        "patrol",
+        "investigation",
+        "tactical"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "traffic_collision",
+            "infrastructure_failure"
+          ],
+          "district_kinds": [],
+          "road_kinds": [
+            "arterial",
+            "highway",
+            "bridge",
+            "tunnel"
+          ],
+          "primary": true
+        },
+        {
+          "incidents": [
+            "armed_incident",
+            "missing_person"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": true
+        },
+        {
+          "incidents": [
+            "property_crime",
+            "violent_crime",
+            "armed_incident",
+            "civil_disturbance",
+            "peaceful_demonstration",
+            "traffic_collision",
+            "missing_person",
+            "infrastructure_failure",
+            "storm_damage",
+            "security_threat"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 80,
+      "annual_budget": 9600000.0,
+      "patrol_share": 0.6,
+      "fleet": {
+        "suv": 11,
+        "unmarked_car": 4,
+        "armoured_response": 1
+      },
+      "policies": {
+        "investigation_focus": 0.6,
+        "visible_patrol": 0.45
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Policing of arterial roads and highways",
+        "Major-case support to municipal services"
+      ],
+      "legal_limits": [
+        "Enters municipal cases on request or by shared mandate"
+      ]
+    },
+    {
+      "key": "fire_ems",
+      "name": "Fire and Emergency Medical Services",
+      "short_name": "Fire & EMS",
+      "colour": "#c0392b",
+      "capabilities": [
+        "medical",
+        "fire"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "fire",
+            "medical_emergency",
+            "storm_damage"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": true
+        },
+        {
+          "incidents": [],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 150,
+      "annual_budget": 19000000.0,
+      "patrol_share": 0.0,
+      "fleet": {
+        "ambulance": 16,
+        "fire_engine": 10
+      },
+      "policies": {
+        "preparedness": 0.7,
+        "mutual_aid": 0.7
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Command of fire and rescue scenes"
+      ],
+      "legal_limits": [
+        "No powers of arrest",
+        "Shares patient information only with consent or court order"
+      ]
+    },
+    {
+      "key": "federal_police",
+      "name": "Federal Police Service",
+      "short_name": "Federal Police",
+      "colour": "#5b4b8a",
+      "capabilities": [
+        "patrol",
+        "investigation",
+        "tactical"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "security_threat"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": true
+        },
+        {
+          "incidents": [
+            "property_crime",
+            "violent_crime",
+            "armed_incident",
+            "civil_disturbance"
+          ],
+          "district_kinds": [
+            "civic"
+          ],
+          "road_kinds": [],
+          "primary": true
+        },
+        {
+          "incidents": [
+            "property_crime",
+            "violent_crime",
+            "armed_incident",
+            "civil_disturbance"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 60,
+      "annual_budget": 8400000.0,
+      "patrol_share": 0.6,
+      "fleet": {
+        "suv": 7,
+        "unmarked_car": 4,
+        "armoured_response": 2
+      },
+      "policies": {
+        "investigation_focus": 0.65
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Federal offences and threats that cross jurisdictions"
+      ],
+      "legal_limits": [
+        "Local offences only at the request of the local service"
+      ]
+    },
+    {
+      "key": "federal_guard",
+      "name": "Federal Guard",
+      "short_name": "Federal Guard",
+      "colour": "#5c6b3c",
+      "capabilities": [
+        "patrol",
+        "tactical",
+        "protective"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "civil_disturbance",
+            "storm_damage"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        },
+        {
+          "incidents": [
+            "security_threat"
+          ],
+          "district_kinds": [
+            "civic"
+          ],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 60,
+      "annual_budget": 7600000.0,
+      "patrol_share": 0.1,
+      "fleet": {
+        "suv": 6,
+        "armoured_response": 3
+      },
+      "policies": {
+        "preparedness": 0.75,
+        "force_restraint": 0.65
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Assists civil authorities when they ask for it"
+      ],
+      "legal_limits": [
+        "No independent powers of arrest",
+        "Deploys only under civilian command"
+      ]
+    },
+    {
+      "key": "investigative_bureau",
+      "name": "Federal Investigative Bureau",
+      "short_name": "Investigative Bureau",
+      "colour": "#34495e",
+      "capabilities": [
+        "investigation"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "security_threat",
+            "armed_incident"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 40,
+      "annual_budget": 6400000.0,
+      "patrol_share": 0.2,
+      "fleet": {
+        "unmarked_car": 10
+      },
+      "policies": {
+        "investigation_focus": 0.8,
+        "transparency": 0.45
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Complex and institutional investigations"
+      ],
+      "legal_limits": [
+        "Surveillance requires judicial approval"
+      ]
+    },
+    {
+      "key": "intelligence_service",
+      "name": "Intelligence Service",
+      "short_name": "Intelligence",
+      "colour": "#1f7a7a",
+      "capabilities": [
+        "intelligence"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "security_threat"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 36,
+      "annual_budget": 6000000.0,
+      "patrol_share": 0.1,
+      "fleet": {
+        "unmarked_car": 6
+      },
+      "policies": {
+        "transparency": 0.25,
+        "investigation_focus": 0.7
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Threat assessment for the government"
+      ],
+      "legal_limits": [
+        "No powers of arrest",
+        "May not collect on lawful protest"
+      ]
+    },
+    {
+      "key": "marine_police",
+      "name": "Marine Police",
+      "short_name": "Marine Police",
+      "colour": "#2980b9",
+      "capabilities": [
+        "patrol",
+        "marine"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "vessel_distress"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": true
+        },
+        {
+          "incidents": [
+            "property_crime"
+          ],
+          "district_kinds": [
+            "harbour"
+          ],
+          "road_kinds": [],
+          "primary": true
+        }
+      ],
+      "strength": 30,
+      "annual_budget": 4400000.0,
+      "patrol_share": 0.6,
+      "fleet": {
+        "patrol_boat": 5,
+        "patrol_car": 2
+      },
+      "policies": {},
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Policing of inland waters and the harbour"
+      ],
+      "legal_limits": [
+        "Hands coastal rescue command to the Coast Guard"
+      ]
+    },
+    {
+      "key": "coast_guard",
+      "name": "Coast Guard",
+      "short_name": "Coast Guard",
+      "colour": "#d35400",
+      "capabilities": [
+        "marine"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "vessel_distress"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": true
+        }
+      ],
+      "strength": 32,
+      "annual_budget": 5000000.0,
+      "patrol_share": 0.3,
+      "fleet": {
+        "cutter_vessel": 2,
+        "patrol_boat": 3
+      },
+      "policies": {
+        "preparedness": 0.7,
+        "mutual_aid": 0.7
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Search and rescue at sea"
+      ],
+      "legal_limits": [
+        "No general policing powers"
+      ]
+    },
+    {
+      "key": "border_services",
+      "name": "Border Services",
+      "short_name": "Border Services",
+      "colour": "#7f8c3d",
+      "capabilities": [
+        "patrol",
+        "border"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "property_crime",
+            "security_threat"
+          ],
+          "district_kinds": [
+            "airport",
+            "harbour"
+          ],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 30,
+      "annual_budget": 3900000.0,
+      "patrol_share": 0.4,
+      "fleet": {
+        "suv": 5
+      },
+      "policies": {},
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Inspection at ports of entry"
+      ],
+      "legal_limits": [
+        "Authority ends at the port of entry"
+      ]
+    },
+    {
+      "key": "airport_police",
+      "name": "Airport Police",
+      "short_name": "Airport Police",
+      "colour": "#16a085",
+      "capabilities": [
+        "patrol"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "property_crime",
+            "violent_crime",
+            "armed_incident",
+            "civil_disturbance",
+            "peaceful_demonstration",
+            "traffic_collision",
+            "missing_person",
+            "infrastructure_failure",
+            "storm_damage",
+            "security_threat"
+          ],
+          "district_kinds": [
+            "airport"
+          ],
+          "road_kinds": [],
+          "primary": true
+        }
+      ],
+      "strength": 27,
+      "annual_budget": 3500000.0,
+      "patrol_share": 0.6,
+      "fleet": {
+        "patrol_car": 5
+      },
+      "policies": {
+        "visible_patrol": 0.7
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Policing of airport land"
+      ],
+      "legal_limits": [
+        "Authority ends at the airport boundary"
+      ]
+    },
+    {
+      "key": "transit_police",
+      "name": "Transit Police",
+      "short_name": "Transit Police",
+      "colour": "#8e44ad",
+      "capabilities": [
+        "patrol"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "property_crime",
+            "violent_crime"
+          ],
+          "district_kinds": [
+            "downtown"
+          ],
+          "road_kinds": [],
+          "primary": true
+        },
+        {
+          "incidents": [
+            "traffic_collision"
+          ],
+          "district_kinds": [],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 30,
+      "annual_budget": 3800000.0,
+      "patrol_share": 0.6,
+      "fleet": {
+        "patrol_car": 6
+      },
+      "policies": {
+        "community_engagement": 0.6
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Policing of stations, buses and rail"
+      ],
+      "legal_limits": [
+        "Hands serious cases to the police of jurisdiction"
+      ]
+    },
+    {
+      "key": "protective_services",
+      "name": "Protective Services",
+      "short_name": "Protective Services",
+      "colour": "#2c3e50",
+      "capabilities": [
+        "protective",
+        "patrol"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [
+            "security_threat",
+            "peaceful_demonstration"
+          ],
+          "district_kinds": [
+            "civic"
+          ],
+          "road_kinds": [],
+          "primary": false
+        }
+      ],
+      "strength": 27,
+      "annual_budget": 3700000.0,
+      "patrol_share": 0.3,
+      "fleet": {
+        "suv": 4,
+        "unmarked_car": 2
+      },
+      "policies": {
+        "force_restraint": 0.7
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Protection of officials and public buildings"
+      ],
+      "legal_limits": [
+        "No investigative powers"
+      ]
+    },
+    {
+      "key": "corrections_service",
+      "name": "Corrections Service",
+      "short_name": "Corrections",
+      "colour": "#6d4c41",
+      "capabilities": [
+        "corrections"
+      ],
+      "jurisdiction": [
+        {
+          "incidents": [],
+          "district_kinds": [],
+          "road_kinds": [
+            "water"
+          ],
+          "primary": false
+        }
+      ],
+      "strength": 33,
+      "annual_budget": 4100000.0,
+      "patrol_share": 0.0,
+      "fleet": {
+        "suv": 3
+      },
+      "policies": {
+        "transparency": 0.4
+      },
+      "legal_authority": [
+        "Acts under the fictional Metropolitan Security Act",
+        "Custody ordered by a court"
+      ],
+      "legal_limits": [
+        "Subject to inspection by the independent ombudsman"
+      ]
+    }
+  ],
+  "facilities": [
+    {
+      "kind": "police_headquarters",
+      "name": "Metropolitan Police Headquarters",
+      "district": "harrowgate",
+      "agency": "metropolitan_police"
+    },
+    {
+      "kind": "police_station",
+      "name": "Fernhill Station",
+      "district": "fernhill",
+      "agency": "metropolitan_police"
+    },
+    {
+      "kind": "police_station",
+      "name": "Ironworks Station",
+      "district": "ironworks",
+      "agency": "metropolitan_police"
+    },
+    {
+      "kind": "police_station",
+      "name": "Saltmarsh Station",
+      "district": "saltmarsh",
+      "agency": "metropolitan_police"
+    },
+    {
+      "kind": "police_station",
+      "name": "Provincial Detachment, Fernhill",
+      "district": "fernhill",
+      "agency": "provincial_police"
+    },
+    {
+      "kind": "police_station",
+      "name": "Provincial Detachment, Ironworks",
+      "district": "ironworks",
+      "agency": "provincial_police"
+    },
+    {
+      "kind": "fire_station",
+      "name": "Fire Station 1",
+      "district": "harrowgate",
+      "agency": "fire_ems"
+    },
+    {
+      "kind": "fire_station",
+      "name": "Fire Station 2",
+      "district": "fernhill",
+      "agency": "fire_ems"
+    },
+    {
+      "kind": "fire_station",
+      "name": "Fire Station 3",
+      "district": "ironworks",
+      "agency": "fire_ems"
+    },
+    {
+      "kind": "fire_station",
+      "name": "Fire Station 4",
+      "district": "saltmarsh",
+      "agency": "fire_ems"
+    },
+    {
+      "kind": "fire_station",
+      "name": "Fire Station 5",
+      "district": "parliament",
+      "agency": "fire_ems"
+    },
+    {
+      "kind": "police_station",
+      "name": "Federal Police Regional Office",
+      "district": "parliament",
+      "agency": "federal_police"
+    },
+    {
+      "kind": "government_building",
+      "name": "Federal Guard Armoury",
+      "district": "ironworks",
+      "agency": "federal_guard"
+    },
+    {
+      "kind": "government_building",
+      "name": "Bureau Field Office",
+      "district": "harrowgate",
+      "agency": "investigative_bureau"
+    },
+    {
+      "kind": "intelligence_headquarters",
+      "name": "Intelligence Headquarters",
+      "district": "parliament",
+      "agency": "intelligence_service"
+    },
+    {
+      "kind": "marine_facility",
+      "name": "Marine Police Pier",
+      "district": "saltmarsh",
+      "agency": "marine_police"
+    },
+    {
+      "kind": "marine_facility",
+      "name": "Coast Guard Base Saltmarsh",
+      "district": "saltmarsh",
+      "agency": "coast_guard"
+    },
+    {
+      "kind": "government_building",
+      "name": "Border Services Hall",
+      "district": "skyfield",
+      "agency": "border_services"
+    },
+    {
+      "kind": "police_station",
+      "name": "Airport Police Station",
+      "district": "skyfield",
+      "agency": "airport_police"
+    },
+    {
+      "kind": "police_station",
+      "name": "Transit Police Office",
+      "district": "harrowgate",
+      "agency": "transit_police"
+    },
+    {
+      "kind": "government_building",
+      "name": "Protective Services House",
+      "district": "parliament",
+      "agency": "protective_services"
+    },
+    {
+      "kind": "prison",
+      "name": "Ironworks Remand Centre",
+      "district": "ironworks",
+      "agency": "corrections_service"
+    },
+    {
+      "kind": "hospital",
+      "name": "Harrowgate General Hospital",
+      "district": "harrowgate",
+      "agency": ""
+    },
+    {
+      "kind": "hospital",
+      "name": "Fernhill Community Hospital",
+      "district": "fernhill",
+      "agency": ""
+    },
+    {
+      "kind": "operations_centre",
+      "name": "Regional Operations Centre",
+      "district": "harrowgate",
+      "agency": ""
+    },
+    {
+      "kind": "government_building",
+      "name": "Parliament House",
+      "district": "parliament",
+      "agency": ""
+    },
+    {
+      "kind": "government_building",
+      "name": "Ministry of Public Safety",
+      "district": "parliament",
+      "agency": ""
+    },
+    {
+      "kind": "airport_terminal",
+      "name": "Skyfield Terminal",
+      "district": "skyfield",
+      "agency": ""
+    },
+    {
+      "kind": "railway_station",
+      "name": "Harrowgate Central Station",
+      "district": "harrowgate",
+      "agency": ""
+    },
+    {
+      "kind": "railway_station",
+      "name": "Fernhill Station Halt",
+      "district": "fernhill",
+      "agency": ""
+    },
+    {
+      "kind": "maintenance_depot",
+      "name": "Ironworks Civil Works Depot",
+      "district": "ironworks",
+      "agency": ""
+    }
+  ]
+}
