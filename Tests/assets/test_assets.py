@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from CityAssets.core.mesh import Mesh
-from CityAssets.core.skeleton import ANIMATIONS, grounded
+from CityAssets.core.skeleton import ANIMATIONS, FLOOR, ONCE, clip_library, grounded
 from CityAssets.registry import bindings, generate, specifications
 from CityAssets.validate import check
 
@@ -69,18 +69,29 @@ def test_all_people_share_one_skeleton_and_differ_in_body():
 @pytest.mark.parametrize("name", ANIMATIONS)
 def test_animation_loops_stays_grounded_and_moves_smoothly(name):
     a = generate(SPECS["municipal_officer"], 2)
-    parts = [p for p in a.parts if p.name in ("shoes", "bottom", "head")]
+    parts = [p for p in a.parts if p.name in ("shoes", "bottom", "head") or (name in FLOOR and p.name in ("top", "arms"))]
     first = [a.skeleton.skin(p, grounded(a.skeleton, name, 0.0)) for p in parts]
     last = [a.skeleton.skin(p, grounded(a.skeleton, name, 1.0)) for p in parts]
-    assert all(np.abs(x - y).max() < 1e-6 for x, y in zip(first, last))
+    if name not in ONCE:
+        assert all(np.abs(x - y).max() < 1e-6 for x, y in zip(first, last))
     previous = first
     for k in range(1, 25):
         now = [a.skeleton.skin(p, grounded(a.skeleton, name, k / 24)) for p in parts]
         low = min(x[:, 2].min() for x in now)
-        assert -0.035 < low < (0.08 if name == "run" else 0.03)
+        assert -0.035 < low < (0.08 if name in ("run", "sprint") else 0.05 if name in FLOOR else 0.03)
         speed = max(np.abs(x - y).max() for x, y in zip(now, previous)) / (ANIMATIONS[name][0] / 24)
-        assert speed < 9.0  # m/s relative to the body; a jump cut would be far faster
+        assert speed < (18.0 if name in ("sprint", "dodge") else 9.0)  # m/s relative to the body. A sprinting toe and a rolling head peak smoothly at 14 to 17; a jump cut is faster
         previous = now
+
+
+def test_browser_clips_match_the_generator():
+    """The browser plays a committed export of these clips, so a change here must be exported again: python -m CityAssets clips"""
+    saved, fresh = json.loads((ROOT / "Tools/command_centre/static/physical/clips.json").read_text()), clip_library()
+    assert saved["bones"] == fresh["bones"]
+    assert saved["clips"].keys() == fresh["clips"].keys() == ANIMATIONS.keys()
+    for name, c in fresh["clips"].items():
+        assert np.abs(np.array(saved["clips"][name]["rotation"]) - c["rotation"]).max() < 2e-4, name
+        assert np.abs(np.array(saved["clips"][name]["offset"]) - c["offset"]).max() < 2e-4, name
 
 
 def test_bindings_cover_every_name_the_simulation_uses():

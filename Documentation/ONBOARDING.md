@@ -46,6 +46,7 @@ pip install -r CityAssets/requirements.txt -r CityAssets/requirements-blender.tx
 | `python -m CityAssets validate` | checks size, budget, winding, sockets and skinning |
 | `python -m CityAssets build` | writes GLB files to `CityAssets/Exports` (not committed) |
 | `python -m CityAssets render` | renders the review sheets |
+| `python -m CityAssets clips` | exports the animation clips that the browser plays |
 | `python -m CityAssets registry` | updates `ASSET_REGISTRY.md` after you change an asset |
 
 To add a vehicle, copy an entry in `CityAssets/Specifications/vehicles.json`, change it, run `registry` and look at a render.

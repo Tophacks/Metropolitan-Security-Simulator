@@ -33,6 +33,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install --break-system-packages clang-format==18.1.8 && find Simulation Intelligence Physics Tests Tools -name "*.h" -o -name "*.cpp" | xargs clang-format --dry-run --Werror
+  physical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: node --test "Tests/physical/*.test.mjs"
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && node Tests/physical/browser.mjs
   assets:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

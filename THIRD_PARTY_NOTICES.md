@@ -5,6 +5,7 @@
 | Component | Version | Licence | Where |
 |---|---|---|---|
 | three.js, with GLTFLoader and SkeletonUtils | 0.188.0 | MIT | `Tools/command_centre/static/vendor/three.min.js`, text in `three.LICENSE` next to it |
+| Jolt Physics, compiled to WebAssembly (JoltPhysics.js) | 1.1.2 | MIT | `Tools/command_centre/static/vendor/jolt-physics.js`, text in `jolt-physics.LICENSE` next to it |
 
 ## Used by tools, not included
 
@@ -13,6 +14,9 @@
 | NumPy | BSD-3-Clause | geometry generation |
 | Blender as a Python module (`bpy`) | GPL-3.0-or-later | exporting and rendering assets. It runs as a separate development tool and no part of it ships with the game |
 | pytest | MIT | tests |
+| Playwright | Apache-2.0 | browser test and measurements |
+| Rapier (`@dimforge/rapier3d-compat`) | Apache-2.0 | comparison in `Benchmarks/physical` only |
+| cannon-es | MIT | comparison in `Benchmarks/physical` only |
 | Pillow | MIT-CMU | render contact sheets |
 
 ## Must never be committed

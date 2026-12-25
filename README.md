@@ -1,6 +1,6 @@
 # Metropolitan Security Simulator
 
-You are the Director of Metropolitan Security. You choose leaders, set policy, share out money and answer for the results. You do not drive the patrol car. The agencies, their staff, the traffic and several hundred residents run themselves, and they keep going while you look away.
+You are the Director of Metropolitan Security. You choose leaders, set policy, share out money and answer for the results. The agencies, their staff, the traffic and several hundred residents run themselves, and they keep going while you look away.
 
 ![The district observer, showing a repair site](Documentation/images/observer.jpg)
 
@@ -15,6 +15,7 @@ This is an early prototype.
 | Simulation core (C++20, no dependencies) | Works. Tested with GCC and Clang, and with address and undefined-behaviour sanitizers |
 | Command centre (browser) | Works. Policy, appointments, budgets, map, incidents, repairs, history, saves |
 | 3D observer (browser, WebGL) | Works. Seven cameras, animated people, vehicles, damage and worksites |
+| [Physical layer](Documentation/PHYSICAL.md) (browser) | Works. Walk, drive and interact on foot, in the city or a training yard. Frame rate not yet measured on a graphics card |
 | Asset library | 61 original assets at 3 levels of detail, generated and validated by script |
 | Unreal Engine 5.8 project | **Written, but never compiled or run in Unreal.** Its engine-free half is built and tested |
 | City Sample, NVIDIA features | Not started. See [Unreal setup](Documentation/UNREAL.md) and [NVIDIA](Integrations/NVIDIA.md) |
@@ -39,6 +40,8 @@ pip install -r CityAssets/requirements.txt -r CityAssets/requirements-blender.tx
 
 `bpy` needs one exact Python version. If pip cannot find it, see [CityAssets in the onboarding guide](Documentation/ONBOARDING.md#assets).
 
+To walk around yourself, choose "On foot" in the observer. The training yard needs no build at all: `python3 Tools/command_centre/server.py --yard`, then http://127.0.0.1:8710/physical.html.
+
 ## What is simulated
 
 - **Fourteen agencies** in the region scenario and three in the prototype district, each with staff, vehicles, stations, budgets and legal powers. Jurisdiction can be contested.
@@ -53,6 +56,7 @@ pip install -r CityAssets/requirements.txt -r CityAssets/requirements-blender.tx
 | | |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the parts fit together |
+| [Documentation/PHYSICAL.md](Documentation/PHYSICAL.md) | Bodies, vehicles and the player |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to make a change |
 | [Documentation/ONBOARDING.md](Documentation/ONBOARDING.md) | Your first day |
 | [Documentation/TASKS.md](Documentation/TASKS.md) | Work you can pick up now |

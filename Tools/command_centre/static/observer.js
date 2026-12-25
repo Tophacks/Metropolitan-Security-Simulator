@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Free-roaming 3D view of the running simulation in WebGL. It only reads state, so watching never changes what happens.
+// Free-roaming 3D view of the running simulation in WebGL. It only reads state, so watching never changes what happens. "On foot" is the
+// exception: it adds a playable character (physical/city.js), whose crashes into buildings are sent to the simulation as orders.
 // Simulation (x, y) in metres maps to scene (x, z). Models face +X; building fronts face +Z.
 import * as T from './vendor/three.min.js';
 
@@ -53,8 +54,9 @@ const matrix = (x, y, z, yaw = 0, sx = 1, sy = sx, sz = sx) => new T.Matrix4().c
 // --- city -----------------------------------------------------------------------------------------------------------------------------
 const SIZE = {};
 let buildingMeshes = [];
+const lampPosts = [];
 async function construct() {
-  city.clear(); buildingMeshes = [];
+  city.clear(); buildingMeshes = []; lampPosts.length = 0;
   const box = new T.BoxGeometry(1, 1, 1), flatBoxes = (list, colour, rough = 0.95) => {
     if (!list.length) return;
     const m = new T.InstancedMesh(box, new T.MeshStandardMaterial({ color: colour, roughness: rough }), list.length);
@@ -63,7 +65,7 @@ async function construct() {
   const ground = new T.Mesh(new T.PlaneGeometry(12000, 12000), new T.MeshStandardMaterial({ color: 0x5f6d55, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.25; ground.receiveShadow = true; city.add(ground);
   flatBoxes(map.districts.map(d => matrix(d.x + d.w / 2, -0.06, d.y + d.h / 2, 0, d.w + 20, 0.28, d.h + 20)), 0x8d8c86);
-  const roads = [], water = [], lines = [], lamps = [];
+  const roads = [], water = [], lines = [], lamps = lampPosts;
   for (const e of map.edges) {
     const dx = e.x2 - e.x1, dz = e.y2 - e.y1, len = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx), cx = (e.x1 + e.x2) / 2, cz = (e.y1 + e.y2) / 2, w = ROAD[e.kind];
     if (e.kind === 'water') { water.push(matrix(cx, -0.05, cz, yaw, len + 40, 0.1, 200)); continue; }
@@ -272,17 +274,34 @@ function daylight() {
 }
 
 // --- cameras --------------------------------------------------------------------------------------------------------------------------
-const MODES = { free: 'Free', street: 'Street', vehicle: 'Vehicle', person: 'Person', headquarters: 'Headquarters', worksite: 'Worksite', aerial: 'Aerial' };
+const MODES = { free: 'Free', street: 'Street', vehicle: 'Vehicle', person: 'Person', headquarters: 'Headquarters', worksite: 'Worksite', aerial: 'Aerial', foot: 'On foot' };
 let mode = 'aerial', following = null, pick = 0, yaw = 0.6, pitch = -0.5, spin = 0;
 const keys = new Set(), centreOf = () => { const d = map.districts[0]; return [d.x + d.w / 2, d.y + d.h / 2]; };
 for (const [k, name] of Object.entries(MODES)) $('cameras').append(Object.assign(document.createElement('button'), { textContent: name, onclick: () => setMode(k) }));
 function setMode(m) {
-  mode = m; pick = 0; following = null;
+  if (m === 'foot' && mode !== 'foot') enter(); else if (m !== 'foot') leave();
+  mode = m; pick = 0; following = null; $('next').hidden = m === 'foot';
   [...$('cameras').children].forEach((b, i) => b.setAttribute('aria-pressed', String(Object.keys(MODES)[i] === m)));
   if (m === 'street') { const e = map.edges.reduce((best, e) => { const f = e => Math.hypot((e.x1 + e.x2) / 2 - camera.position.x, (e.y1 + e.y2) / 2 - camera.position.z); return e.kind !== 'water' && f(e) < f(best) ? e : best; }); camera.position.set((e.x1 + e.x2) / 2, 1.8, (e.y1 + e.y2) / 2 + ROAD[e.kind] / 2 + 1); pitch = 0; }
   if (m === 'free' && camera.position.y < 12) camera.position.y = 12;
   next(0);
 }
+// --- on foot --------------------------------------------------------------------------------------------------------------------------
+let walk = null, entering = 0;
+/** Start beside the street nearest to the camera. The city must run in real time or slower, or its people would outrun their bodies. */
+async function enter() {
+  const turn = ++entering, e = map.edges.filter(e => !['water', 'tunnel', 'highway', 'bridge'].includes(e.kind)).reduce((a, b) => { const f = e => Math.hypot((e.x1 + e.x2) / 2 - camera.position.x, (e.y1 + e.y2) / 2 - camera.position.z); return f(b) < f(a) ? b : a; });
+  const dx = e.x2 - e.x1, dz = e.y2 - e.y1, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len, cx = (e.x1 + e.x2) / 2, cz = (e.y1 + e.y2) / 2, side = o => ({ x: cx - uz * o, z: cz + ux * o }), w = ROAD[e.kind] / 2;
+  if (speed > 1) await post('/api/speed', { speed: 1 });
+  $('target').textContent = 'Loading';
+  try {
+    const { CityWalk } = await import('./physical/city.js'), extra = lampPosts.map(m => ({ look: 'metal', x: m.elements[12], y: 2, z: m.elements[14], hx: 0.12, hy: 2, hz: 0.12 }));
+    const made = await CityWalk.create({ scene, camera, canvas: $('view'), map, load: model, actors: () => actors, detail: Q.near, extra, start: { ...side(w + 2.2), road: side(w - 1.2), along: Math.atan2(-uz, ux) }, report: (a, b, x) => post('/api/command', { type: 'report_physical_damage', a, b, x }).then(poll) });
+    if (turn !== entering || mode !== 'foot') made.free(); else walk = made;
+    $('target').textContent = '';
+  } catch (e) { if (turn === entering) { setMode('street'); $('target').textContent = 'The physical layer could not be loaded: ' + e.message; } }
+}
+function leave() { entering++; walk?.free(); walk = null; }
 function next(step = 1) {
   pick += step; let text = '';
   if (mode === 'vehicle' || mode === 'person') {
@@ -298,6 +317,7 @@ $('next').onclick = () => next();
 const look = (x, y, z) => { camera.lookAt(x, y, z); };
 const look3 = (x, z, angle, r) => { camera.position.set(x + Math.cos(angle) * r, r * 0.3 - pitch * 6, z + Math.sin(angle) * r); look(x, 2.5, z); };
 function steer(dt) {
+  if (mode === 'foot') { walk?.update(dt); return; }
   if (mode === 'free' || mode === 'street') {
     const v = (keys.has('ShiftLeft') ? 4 : 1) * (mode === 'street' ? 4 : 8 + camera.position.y * 0.8) * dt, f = +(keys.has('KeyW') || keys.has('ArrowUp')) - +(keys.has('KeyS') || keys.has('ArrowDown')), r = +(keys.has('KeyD') || keys.has('ArrowRight')) - +(keys.has('KeyA') || keys.has('ArrowLeft'));
     camera.position.x += (Math.cos(yaw) * f - Math.sin(yaw) * r) * v; camera.position.z += (Math.sin(yaw) * f + Math.cos(yaw) * r) * v;
@@ -326,21 +346,21 @@ $('view').addEventListener('pointerdown', e => { dragging = true; $('view').setP
 $('view').addEventListener('pointerup', () => { dragging = false; });
 $('view').addEventListener('pointermove', e => { if (dragging) { yaw += e.movementX * 0.005 * (mode === 'free' || mode === 'street' ? -1 : 1); pitch = Math.max(-1.45, Math.min(1, pitch + e.movementY * 0.004)); } });
 $('view').addEventListener('wheel', e => { if (mode === 'free') camera.position.y = Math.max(1.6, camera.position.y * Math.exp(e.deltaY * 0.001)); }, { passive: true });
-addEventListener('keydown', e => { if (/SELECT|INPUT/.test(e.target.tagName)) return; keys.add(e.code); if (/^Digit[1-7]$/.test(e.code)) setMode(Object.keys(MODES)[+e.code[5] - 1]); if (e.code === 'KeyN') next(); if (e.code.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keydown', e => { if (/SELECT|INPUT/.test(e.target.tagName)) return; keys.add(e.code); if (/^Digit[1-8]$/.test(e.code)) setMode(Object.keys(MODES)[+e.code[5] - 1]); if (e.code === 'KeyN' && mode !== 'foot') next(); if (e.code === 'KeyV' && mode === 'foot') setMode('street'); if (e.code.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 
 for (const [v, name] of [[0, 'Pause'], [1, 'Real time'], [60, '1×'], [300, '5×'], [1200, '20×'], [6000, '100×']]) $('speeds').append(Object.assign(document.createElement('button'), { textContent: name, value: String(v), onclick: () => post('/api/speed', { speed: v }).then(poll) }));
 
 // --- loop -----------------------------------------------------------------------------------------------------------------------------
 function settle() { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.ratio)); renderer.shadowMap.enabled = Q.shadow > 0; sun.castShadow = Q.shadow > 0; if (Q.shadow) { sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.mapSize.set(Q.shadow, Q.shadow); const c = sun.shadow.camera; c.left = c.bottom = -190; c.right = c.top = 190; c.near = 100; c.far = 1300; c.updateProjectionMatrix(); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.08; } }
-$('quality').onchange = async e => { Q = QUALITY[e.target.value]; settle(); for (const a of actors.values()) live.remove(a.object); actors.clear(); worksKey = ''; await construct(); };
+$('quality').onchange = async e => { Q = QUALITY[e.target.value]; settle(); for (const a of actors.values()) live.remove(a.object); actors.clear(); worksKey = ''; if (mode === 'foot') setMode('street'); await construct(); };
 let frames = 0, since = performance.now(), before = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.25, (now - before) / 1000); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
-  motion(dt); steer(dt); daylight(); renderer.render(scene, camera);
+  motion(dt); steer(Math.min(dt, 0.1)); daylight(); renderer.render(scene, camera);
   frames++;
   if (now - since > 1000) { $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws`; frames = 0; since = now; }
 }
@@ -360,7 +380,7 @@ async function start() {
   if (!r.assets) { $('message').textContent = 'The 3D models have not been built yet. Run: python -m CityAssets build'; return; }
   settle(); await construct(); await poll();
   $('message').textContent = ''; setMode('aerial'); setInterval(poll, 400); requestAnimationFrame(loop);
-  window.observer = { setMode, next, actors, camera, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
+  window.observer = { walk: () => walk, setMode, next, actors, camera, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
 }
 $('quality').value = Object.keys(QUALITY).find(k => QUALITY[k] === Q);
 start().catch(e => { $('message').textContent = 'The city could not be loaded: ' + e.message; });
