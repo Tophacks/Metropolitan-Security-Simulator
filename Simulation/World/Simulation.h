@@ -169,6 +169,9 @@ class Simulation {
     void createOfficials();
     Id createOfficial(Agency& ag, Id person);
     void officialsDay();
+    Id chooseCommander(const Agency& ag, int position, const Official* chooser) const;
+    void fillPosts(Agency& ag);
+    void reviewCommanders(Agency& ag);
     void commanderDecision(Agency& ag);
     void remember(Official& o, const std::string& kind, double valence, double salience);
     void appoint(Agency& ag, int position, Id official, bool acting);

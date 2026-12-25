@@ -193,10 +193,7 @@ void reshuffle(Simulation& sim, Id agency, bool best) {
         if (o.available && o.agency == agency)
             pool.push_back({(best ? -1 : 1) * (0.5 * o.leadership + 0.2 * o.communication + 0.3 * o.integrity), o.id});
     std::sort(pool.begin(), pool.end());
-    for (Id post = 0; post < sizeOf(at(sim.w.agencies, agency).positions) && post < sizeOf(pool); ++post) {
-        if (at(at(sim.w.agencies, agency).positions, post).role > PostRole::Deputy) break;
-        sim.apply({0, CommandType::AppointLeader, agency, post, at(pool, post).second, 0}); // refused when nothing would change
-    }
+    if (!pool.empty()) sim.apply({0, CommandType::AppointLeader, agency, 0, pool[0].second, 0}); // refused if already chief
 }
 
 /// Compares leadership decisions in otherwise identical cities, 30, 90 and 365 days after the decision.
@@ -206,7 +203,7 @@ int leadership(const Options& o, const Simulation& first) {
     for (const auto& a : first.w.agencies)
         if (a.key == o.get("agency", first.w.agencies[0].key)) agency = a.id;
     if (agency == kNone) return fail("unknown agency '" + o.get("agency", "") + "'");
-    constexpr const char* names[] = {"unchanged", "strongest team", "weakest team", "chief every 60 days"};
+    constexpr const char* names[] = {"unchanged", "strongest chief", "weakest chief", "chief every 60 days"};
     constexpr int days[] = {30, 90, 365};
     std::array<std::array<AgencyMeasures, 3>, 4> sum{};
     std::array<std::array<double, 3>, 4> response{}, closing{};

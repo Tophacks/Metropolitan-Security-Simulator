@@ -602,19 +602,46 @@ void organisation() {
     }
     CHECK(tiers.size() == static_cast<size_t>(AgencyTier::Count));
 
-    // The Director fills every post, from the chief to the district commanders, not only the first.
+    // The Director appoints the chief only. The chief chooses everybody below, and an able chief chooses better.
+    for (Id k = 1; k < sizeOf(s.w.agencies[0].positions); ++k) {
+        CHECK(s.apply(cmd(CommandType::DismissLeader, 0, k)).find("chooses deputies") != std::string::npos);
+        CHECK(s.apply(cmd(CommandType::AppointLeader, 0, k, s.w.agencies[0].positions[0].holder)).find("chooses deputies") !=
+              std::string::npos);
+    }
     {
-        Simulation d = s;
-        for (Id k = 0; k < sizeOf(d.w.agencies[0].positions); ++k) {
-            Id candidate = kNone;
-            for (const auto& o : d.w.officials)
-                if (o.available && !d.postOf(at(d.w.people, o.person))) candidate = o.id;
-            CHECK(candidate != kNone);
-            CHECK(d.apply(cmd(CommandType::DismissLeader, 0, k)).empty());
-            CHECK(d.apply(cmd(CommandType::AppointLeader, 0, k, candidate)).empty());
-            const Position& post = at(d.w.agencies[0].positions, k);
-            CHECK(post.holder == candidate && !post.acting);
+        double quality[2] = {};
+        for (const bool able : {false, true}) {
+            Simulation d = s;
+            const Id boss = d.w.agencies[0].positions[0].holder;
+            Official& o = at(d.w.officials, boss);
+            o.leadership = o.integrity = able ? 1 : 0;
+            at(d.w.people, o.person).ageYears = 45; // not about to retire
+            for (auto& other : d.w.officials)       // the capable are not the flatterers
+                if (other.id != boss) other.loyalty = 1 - other.leadership;
+            for (auto& p : d.w.agencies[0].positions)
+                if (p.role != PostRole::Chief) p.holder = kNone, p.since = d.w.now;
+            const auto lower = [&](const auto& check) {
+                int n = 0;
+                for (const auto& p : d.w.agencies[0].positions) n += p.role != PostRole::Chief && check(p);
+                return n;
+            };
+            d.advance(5 * kDay);
+            CHECK(lower([](const Position& p) { return p.holder == kNone || p.acting; }) == 0);
+            for (const auto& p : d.w.agencies[0].positions)
+                if (p.role != PostRole::Chief) quality[able] += at(d.w.officials, p.holder).leadership;
+
+            // Without a chief, vacancies are only covered. The next chief settles them.
+            CHECK(d.apply(cmd(CommandType::DismissLeader, 0, 0)).empty());
+            d.w.agencies[0].positions[1].holder = kNone;
+            d.advance(10 * kDay); // long enough for a post left by the acting chief to be covered in turn
+            CHECK(d.w.agencies[0].positions[0].acting && d.w.agencies[0].positions[1].acting);
+            const Id next = d.w.agencies[0].positions[0].holder;
+            at(d.w.people, at(d.w.officials, next).person).ageYears = 45;
+            CHECK(d.apply(cmd(CommandType::AppointLeader, 0, 0, next)).empty());
+            d.advance(20 * kDay);
+            CHECK(lower([](const Position& p) { return p.holder == kNone || p.acting; }) == 0);
         }
+        CHECK(quality[1] > quality[0]);
     }
 
     // The Director reshapes a department; transfers and recruitment carry it out over the following months.
@@ -871,8 +898,8 @@ void migration() {
     CHECK(!again.load(broken).empty());
 }
 
-/// The same city twice: on day 10 the same three people take over the police service, able in one city and unable in the other.
-/// Everything else is equal, so any difference comes from who leads.
+/// The same city twice: on day 10 the same person becomes chief of police, able in one city and unable in the other. The chief
+/// then chooses the deputies and commanders. Everything else is equal, so any difference comes from that one appointment.
 struct Effect {
     AgencyMeasures good, bad; ///< totals count from the day of the appointment
 };
@@ -886,16 +913,15 @@ std::vector<Effect> changeLeaders(int days, int seeds) {
             Simulation s;
             CHECK(s.create(sc, static_cast<uint64_t>(seed)).empty());
             s.advanceTo(10 * kDay);
-            std::vector<Id> pool;
+            Id successor = kNone;
             for (const auto& o : s.w.officials)
-                if (o.agency == 0 && o.available && !s.postOf(at(s.w.people, o.person)) && pool.size() < 3) pool.push_back(o.id);
-            CHECK(pool.size() == 3);
-            for (Id k = 0; k < sizeOf(pool); ++k) {
-                Official& o = at(s.w.officials, at(pool, k));
-                o.leadership = o.communication = o.crisis = o.integrity = o.traits[1] = able ? 0.9 : 0.2;
-                at(s.w.people, o.person).ageYears = 45; // not about to retire
-                CHECK(s.apply(cmd(CommandType::AppointLeader, 0, k, o.id)).empty());
-            }
+                if (o.agency == 0 && o.available && !s.postOf(at(s.w.people, o.person)) && successor == kNone) successor = o.id;
+            CHECK(successor != kNone);
+            if (successor == kNone) return all;
+            Official& o = at(s.w.officials, successor);
+            o.leadership = o.communication = o.crisis = o.integrity = o.traits[1] = able ? 0.9 : 0.2;
+            at(s.w.people, o.person).ageYears = 45; // not about to retire
+            CHECK(s.apply(cmd(CommandType::AppointLeader, 0, 0, successor)).empty());
             const AgencyMeasures from = measure(s, 0);
             s.advance(days * kDay);
             AgencyMeasures m = measure(s, 0);
@@ -930,7 +956,7 @@ void effects30() { // a month: the tone changes, the institution hardly does
 }
 void effects90() { // a season: morale, standing and the pace of work follow
     const auto e = changeLeaders(90, 4);
-    CHECK(advantage(e, [](const auto& m) { return m.command; }, true) > 0.3);
+    CHECK(advantage(e, [](const auto& m) { return m.command; }, true) > 0.2);
     CHECK(advantage(e, [](const auto& m) { return m.morale; }, true) > 0.12);
     CHECK(advantage(e, [](const auto& m) { return m.reputation; }, true) > 0.05);
     CHECK(advantage(e, closing, true) > 5);
@@ -938,9 +964,9 @@ void effects90() { // a season: morale, standing and the pace of work follow
 }
 void effects365() { // a year: staffing, skill, public confidence and the budget as well
     const auto e = changeLeaders(365, 4);
-    CHECK(advantage(e, [](const auto& m) { return m.morale; }, true) > 0.25);
+    CHECK(advantage(e, [](const auto& m) { return m.morale; }, true) > 0.2);
     CHECK(advantage(e, [](const auto& m) { return m.reputation; }, true) > 0.2);
-    CHECK(advantage(e, [](const auto& m) { return m.skill; }, true) > 0.03);
+    CHECK(advantage(e, [](const auto& m) { return m.skill; }, true) > 0.02);
     CHECK(advantage(e, [](const auto& m) { return m.confidence; }, true) > 0.05);
     CHECK(advantage(e, [](const auto& m) { return static_cast<double>(-m.left); }) > 2);
     CHECK(advantage(e, closing, true) > 8);

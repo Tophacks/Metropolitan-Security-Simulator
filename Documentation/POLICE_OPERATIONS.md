@@ -33,16 +33,22 @@ Recruitment follows vacancies, money, academy places and the agency's reputation
 
 ## What the Director decides
 
-You appoint leaders and set policy. You never give an order to an officer.
+You appoint the chief of each agency and set policy. The chief chooses the deputies and commanders. You never give an order to an officer.
 
 | Decision | Command |
 |---|---|
-| Appoint or dismiss a commissioner, deputy, or division or district commander | `appoint_leader`, `dismiss_leader` |
+| Appoint or dismiss the chief or commissioner of an agency | `appoint_leader`, `dismiss_leader` |
 | Thirteen policies, among them training investment, staff welfare and recruitment standards | `set_policy` |
 | Size of an agency and of its departments | `set_strength`, `set_staffing` |
 | Which agency leads when two claim the same work | `set_protocol` |
 | Funding of the oversight commission | `set_oversight_funding` |
 | Overrule or uphold an agency that refuses the commission's advice | `answer_recommendation` |
+
+## How a chief builds a team
+
+A confirmed chief fills a vacancy after three days. An able and honest chief judges candidates on merit; a weak one prefers people who are loyal and liked. Two weeks after taking office a new chief confirms or replaces acting leaders. Once a month a settled chief may replace one deputy or commander who has had half a year in post, if somebody without a post looks clearly better.
+
+While an agency has no confirmed chief, its vacancies are covered by acting leaders, who are less effective. If you dislike a commander, you can replace the chief or change policy, but you cannot remove the commander.
 
 ## How leaders matter
 
@@ -50,21 +56,21 @@ Each branch has a command quality from 0 to 1. Its target combines the chief (40
 
 ### Measured effect
 
-The same city was run twice. On day 10 the same three people became chief and deputies of the Metropolitan Police. In one run their abilities were set to 0.9, in the other to 0.2. Nothing else differed. The table shows the mean over eight seeds in the prototype district with 30 residents, able leaders first.
+The same city was run twice. On day 10 the same person became chief of the Metropolitan Police. In one run their abilities were set to 0.9, in the other to 0.2. Nothing else differed, and the chief chose the rest of the team. The table shows the mean over eight seeds in the prototype district with 30 residents, the able chief first.
 
 | Days after the change | 30 | 90 | 365 |
 |---|---|---|---|
-| Command quality | 0.66 / 0.43 | 0.78 / 0.33 | 0.82 / 0.30 |
-| Morale | 0.71 / 0.65 | 0.80 / 0.54 | 0.89 / 0.42 |
-| Reputation | 0.66 / 0.63 | 0.71 / 0.53 | 0.78 / 0.36 |
-| Public confidence | 0.64 / 0.59 | 0.63 / 0.55 | 0.65 / 0.50 |
-| Skill | 0.60 / 0.59 | 0.61 / 0.59 | 0.65 / 0.59 |
-| Members who left | 0.4 / 0.3 | 1.0 / 1.3 | 2.9 / 9.1 |
-| Minutes from report to closure | 63 / 80 | 64 / 82 | 61 / 82 |
-| Overdue reports | 7 / 30 | 29 / 118 | 29 / 360 |
-| Change in balance | +$29k / +$12k | +$88k / −$47k | +$401k / −$332k |
+| Command quality | 0.64 / 0.50 | 0.71 / 0.43 | 0.75 / 0.41 |
+| Morale | 0.71 / 0.67 | 0.77 / 0.59 | 0.82 / 0.54 |
+| Reputation | 0.67 / 0.64 | 0.70 / 0.58 | 0.74 / 0.48 |
+| Public confidence | 0.62 / 0.63 | 0.62 / 0.59 | 0.68 / 0.56 |
+| Skill | 0.60 / 0.59 | 0.61 / 0.59 | 0.65 / 0.60 |
+| Members who left | 0.0 / 0.4 | 0.1 / 1.1 | 2.6 / 6.6 |
+| Minutes from report to closure | 64 / 74 | 64 / 76 | 62 / 78 |
+| Overdue reports | 13 / 39 | 24 / 115 | 34 / 288 |
+| Change in balance | +$11k / +$26k | +$21k / +$35k | +$282k / −$151k |
 
-In a month, morale and the pace of work change; after a season, reputation and money follow; skill and staffing take a year. Headcount itself hardly moves in either run, because recruitment replaces those who leave.
+In a month, morale and the pace of work change; after a season, reputation follows. Public confidence and money differ by chance until then, and need the full year to show who leads, as do skill and staffing. Headcount itself hardly moves in either run, because recruitment replaces those who leave.
 
 These abilities are extremes. Real candidates lie closer together, so expect smaller differences in play. The tests `simulation.effects_30`, `effects_90` and `effects_365` repeat the experiment on four seeds.
 
@@ -82,6 +88,6 @@ The oversight commission belongs to no agency. It audits agencies in turn, takes
 
 ## Limits
 
-- Leaders are not removed for poor results unless you do it, and there are no unions, courts or elections yet.
+- Chiefs are not removed for poor results unless you do it, and there are no unions, courts or elections yet.
 - When a protocol names a lead, that agency leads every contested incident of the kind. The other one then has much less to do.
 - Large emergency services gather overdue reports faster than their few clerks clear them. Raise the share of administration if it matters to you.

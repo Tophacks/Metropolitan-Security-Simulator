@@ -218,6 +218,7 @@ void Simulation::monthTick() {
     for (auto& ag : w.agencies) {
         personnelMonth(ag);
         commanderDecision(ag);
+        reviewCommanders(ag);
         agencyMonth(ag);
     }
     schedule(w.now + kDay * kDaysPerMonth, EventType::MonthTick);
@@ -232,6 +233,7 @@ std::string Simulation::apply(Command c) {
     switch (c.type) {
     case CommandType::AppointLeader: {
         if (!agencyOk(c.a) || c.b < 0 || c.b >= sizeOf(at(w.agencies, c.a).positions)) return "unknown position";
+        if (c.b != 0) return "the chief of the " + at(w.agencies, c.a).shortName + " chooses deputies and commanders";
         if (c.c < 0 || c.c >= sizeOf(w.officials)) return "unknown official";
         if (!at(w.officials, c.c).available) return at(w.officials, c.c).name + " is not available";
         if (at(at(w.agencies, c.a).positions, c.b).holder == c.c && !at(at(w.agencies, c.a).positions, c.b).acting)
@@ -241,6 +243,7 @@ std::string Simulation::apply(Command c) {
     }
     case CommandType::DismissLeader: {
         if (!agencyOk(c.a) || c.b < 0 || c.b >= sizeOf(at(w.agencies, c.a).positions)) return "unknown position";
+        if (c.b != 0) return "the chief of the " + at(w.agencies, c.a).shortName + " chooses deputies and commanders";
         if (at(at(w.agencies, c.a).positions, c.b).holder == kNone) return "that position is already vacant";
         vacate(at(w.agencies, c.a), c.b, "dismissed by the Director");
         break;

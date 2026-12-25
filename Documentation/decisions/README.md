@@ -24,4 +24,4 @@ One paragraph each. Add a number and never rewrite an old record; add a new one 
 
 **11. Old saves are converted, not replayed.** Version 1 saves gain departments, duties and an oversight commission when loaded. Their command log no longer reproduces them, so replay is refused instead of giving a wrong answer. Cost: exact replay starts again with the new version.
 
-**12. The Director fills every senior post.** Chiefs, deputies, division commanders and district commanders are all appointed and dismissed by the Director. A chief does not choose the others; an acting leader only covers a vacancy until the Director decides. Cost: more appointments to make in a large region.
+**12. The Director appoints heads of agencies; chiefs appoint everybody below them.** The game is about choosing leaders and living with what they decide, so the core refuses an order for any lower post. An able chief picks on merit and a weak one on loyalty, so one appointment shapes a whole agency. This replaces an earlier rule on this branch, never merged, that the Director fills all posts. Cost: a Director who dislikes a commander can only replace the chief or change policy.
