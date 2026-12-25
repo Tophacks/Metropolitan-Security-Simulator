@@ -17,7 +17,7 @@ def main(home):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as saves:
         p = subprocess.Popen([str(home / "runtime/python.exe"), str(home / "Tools/command_centre/server.py"), "--port", "0", "--saves", saves], stdout=subprocess.PIPE, text=True, cwd=saves)
         try:
-            address = re.search(r"http://localhost:\d+/", p.stdout.readline())[0]
+            address = re.search(r"http://127\.0\.0\.1:\d+/", p.stdout.readline())[0]
             get = lambda path: urllib.request.urlopen(address + path, timeout=60).read()
             post = lambda path, body: json.loads(urllib.request.urlopen(urllib.request.Request(address + path, json.dumps(body).encode(), {"Content-Type": "application/json"}), timeout=120).read())
             before = json.loads(get("api/state"))

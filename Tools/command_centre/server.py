@@ -195,7 +195,7 @@ def main():
     Handler.saves = a.saves
     server = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     server.daemon_threads = True
-    here = f"http://localhost:{server.server_port}/"
+    here = f"http://127.0.0.1:{server.server_port}/"  # by number: Windows tries IPv6 for "localhost" first, which costs seconds per request
     print(f"Training yard: {here}physical.html" if a.yard else f"Command centre: {here}   3D observer: {here}observer.html   Training yard: {here}physical.html", flush=True)
     if a.open:
         print("Close this window to stop the city.", flush=True)

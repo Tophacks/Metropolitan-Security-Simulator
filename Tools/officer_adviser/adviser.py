@@ -108,7 +108,7 @@ def round_of_advice(centre, adviser, last, every, report=print):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--url", default="http://localhost:8710")
+    ap.add_argument("--url", default="http://127.0.0.1:8710")
     ap.add_argument("--command", help="program that answers; without it, built-in rules do")
     ap.add_argument("--timeout", type=float, default=30, help="seconds the program may take")
     ap.add_argument("--every", type=float, default=8, help="simulated hours between questions about the same officer")
