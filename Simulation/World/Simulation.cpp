@@ -158,12 +158,19 @@ void Simulation::migrate(const Json& root) {
         w.logSeq = seq;
     }
     if (from < 4) settle();
-    for (const auto& m : w.movers) {
-        if (!m.active || m.mode != TravelMode::Drive || m.stage != Stage::Network || m.step >= sizeOf(m.path)) continue;
-        Edge& e = at(w.edges, at(m.path, m.step));
-        if (e.kind == RoadKind::Water) continue;
-        SimTime& next = e.trafficNext[e.from == m.node ? 0 : 1];
-        next = std::max(next, m.leaves + kTrafficHeadway);
+    if (from < 5)
+        for (const auto& m : w.movers) {
+            if (!m.active || m.mode != TravelMode::Drive || m.stage != Stage::Network || m.step >= sizeOf(m.path)) continue;
+            Edge& e = at(w.edges, at(m.path, m.step));
+            if (e.kind == RoadKind::Water) continue;
+            SimTime& next = e.trafficNext[e.from == m.node ? 0 : 1];
+            next = std::max(next, m.leaves + kTrafficHeadway);
+        }
+    // Older builds booked outreach, recruitment drives and joint operations as training.
+    // The historical total survives separately; it is not safe to invent a breakdown.
+    for (auto& ag : w.agencies) {
+        ag.legacyTrainingLedger += ag.spentTraining;
+        ag.spentTraining = 0;
     }
     if (!w.migratedFrom) w.migratedFrom = from;
     w.saveVersion = kSaveVersion;

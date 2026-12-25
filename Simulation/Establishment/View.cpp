@@ -531,6 +531,10 @@ bool detail(const Simulation& sim, const std::string& kind, Id id, Obj& j, std::
         o.num("payroll", ag.spentPayroll, 0);
         o.num("fleet", ag.spentFleet, 0);
         o.num("recruit_training", ag.spentTraining, 0);
+        o.num("recruitment_drives", ag.spentRecruitment, 0);
+        o.num("community_outreach", ag.spentOutreach, 0);
+        o.num("joint_operations", ag.spentJointOperations, 0);
+        o.num("legacy_training_ledger", ag.legacyTrainingLedger, 0);
         o.num("reforms", ag.spentReform, 0);
         o.num("division_running_costs", i.overheads, 0);
         o.num("leadership_changes", i.turnover, 0);

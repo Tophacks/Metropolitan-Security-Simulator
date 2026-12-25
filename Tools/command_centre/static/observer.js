@@ -5,6 +5,7 @@
 import * as T from './vendor/three.min.js';
 import { Destruction, dent } from './destruction.js';
 import { equipment, UNIFORM } from './equipment.js';
+import { SignalView } from './signals.js';
 
 const $ = id => document.getElementById(id);
 const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url); return r.json(); };
@@ -60,9 +61,9 @@ const matrix = (x, y, z, yaw = 0, sx = 1, sy = sx, sz = sx) => new T.Matrix4().c
 
 // --- city -----------------------------------------------------------------------------------------------------------------------------
 const SIZE = {};
-let buildingMeshes = [];
+let buildingMeshes = [], signals;
 async function construct() {
-  city.clear(); buildingMeshes = [];
+  signals?.dispose(); city.clear(); buildingMeshes = [];
   const box = new T.BoxGeometry(1, 1, 1), flatBoxes = (list, colour, rough = 0.95) => {
     if (!list.length) return;
     const m = new T.InstancedMesh(box, new T.MeshStandardMaterial({ color: colour, roughness: rough }), list.length);
@@ -79,6 +80,7 @@ async function construct() {
     for (let t = 12; t < len - 10; t += 9) lines.push(matrix(e.x1 + dx * t / len, 0.108, e.y1 + dz * t / len, yaw, 3.2, 0.01, 0.16));
   }
   flatBoxes(roads, 0x34363a); flatBoxes(lines, 0xd8d8d2); flatBoxes(water, 0x2d5a6b, 0.2);
+  signals = new SignalView(city, map); signals.update(S);
   // Marked parking spaces: a line at each side.
   flatBoxes(map.spaces.flatMap(([x, y, h, kind]) => kind === 0 ? [] : [-1, 1].map(s => matrix(x - Math.sin(h) * s * 1.3, 0.1, y + Math.cos(h) * s * 1.3, -h, 4.8, 0.02, 0.1))), 0xc9c9c3);
   flatBoxes(map.spaces.filter(s => s[3] === 0).map(([x, y, h]) => matrix(x, 0.09, y, -h, 5.6, 0.02, 2.8)), 0x77777a);
@@ -462,7 +464,7 @@ let polling = false;
 async function poll() {
   if (polling) return; polling = true;
   try {
-    const r = await get('/api/state'); S = r.state; speed = r.speed; const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
+    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
     [...$('speeds').children].forEach(b => b.setAttribute('aria-pressed', String(+b.value === speed)));
     await damage();
   } catch { /* the next poll tries again */ } finally { polling = false; }

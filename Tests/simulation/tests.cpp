@@ -1550,6 +1550,29 @@ void migration() {
     std::string broken = old;
     broken.replace(broken.find("\"agencies\":["), 12, "\"agencies\":7,\"x\":[");
     CHECK(!again.load(broken).empty());
+
+    // Version 5 has a mixed training ledger. Preserve its value without pretending
+    // the historical amounts can be split into the new accounting categories.
+    Simulation v5;
+    CHECK(v5.create(quiet(), 21).empty());
+    v5.advance(kDay);
+    v5.w.saveVersion = 5;
+    v5.w.agencies[0].spentTraining = 12345.5;
+    const auto balance = v5.w.agencies[0].balance;
+    const auto trafficNext = v5.w.edges[0].trafficNext;
+    std::string legacy = v5.save();
+    for (const char* key : {"recruitment_cost", "outreach_cost", "joint_operations_cost", "legacy_training_ledger"}) {
+        const std::string field = std::string(",\"") + key + "\":0";
+        size_t pos;
+        while ((pos = legacy.find(field)) != std::string::npos) legacy.erase(pos, field.size());
+    }
+    CHECK(copy.load(legacy).empty());
+    const auto& migrated = copy.w.agencies[0];
+    CHECK(copy.w.saveVersion == kSaveVersion && copy.w.migratedFrom == 5);
+    CHECK(migrated.balance == balance && migrated.legacyTrainingLedger == 12345.5 && migrated.spentTraining == 0);
+    CHECK(migrated.spentRecruitment == 0 && migrated.spentOutreach == 0 && migrated.spentJointOperations == 0);
+    CHECK(copy.w.edges[0].trafficNext == trafficNext);
+    CHECK(again.load(copy.save()).empty() && again.save() == copy.save());
 }
 
 /// The same city twice: on day 10 the same person becomes chief of police, able in one city and unable in the other. The chief

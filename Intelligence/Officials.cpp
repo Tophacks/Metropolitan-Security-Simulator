@@ -319,7 +319,15 @@ void Simulation::commanderDecision(Agency& ag) {
     std::array<double, static_cast<size_t>(Option::Count)> u{};
     u[idx(Option::HoldCourse)] = 0.30 + 0.15 * T[Conscientiousness] - 0.10 * T[Openness];
     u[idx(Option::RequestFunding)] = pendingMoney ? 0 : poverty * (0.8 + 0.5 * o->communication);
-    u[idx(Option::TrainingProgramme)] = (1 - skill) * (0.5 + 0.6 * T[Conscientiousness]) * (1 - poverty);
+    // Effective policy is the chief's current mandate and capacity for extra courses.
+    // At the neutral 0.5 policy the original need-based weight is unchanged. Even a low
+    // policy leaves room for professional judgement, rather than banning training.
+    const double courseCost = 900.0 * people;
+    u[idx(Option::TrainingProgramme)] =
+        people > 0 && ag.balance >= courseCost
+            ? (1 - skill) * (0.5 + 0.6 * T[Conscientiousness]) * (1 - poverty) *
+                  (0.5 + effectOf(ag, Policy::TrainingInvestment))
+            : 0;
     u[idx(Option::CommunityOutreach)] = (1 - confidence) * (0.4 + 0.5 * T[Agreeableness] + 0.3 * o->communication);
     u[idx(Option::PatrolSurge)] = (0.6 * lateness + 0.5 * lost) * (0.6 + 0.5 * T[Extraversion]);
     u[idx(Option::InternalReview)] = (1 - ag.culture) * (0.3 + 0.9 * o->integrity);
@@ -360,9 +368,9 @@ void Simulation::commanderDecision(Agency& ag) {
     for (size_t i = 0; i < u.size(); ++i)
         if (i != best && u[i] > second) second = u[i], runnerUp = i;
 
-    const auto spend = [&](double v) {
+    const auto spend = [&](double& account, double v) {
         ag.balance -= v;
-        ag.spentTraining += v;
+        account += v;
     };
     const auto shift = [&](Policy p, double v) { ag.effective[idx(p)] = clamp01(ag.effective[idx(p)] + v); };
     const auto request = [&](RequestKind k, int detail, double amount, std::string text) {
@@ -381,12 +389,12 @@ void Simulation::commanderDecision(Agency& ag) {
         request(RequestKind::Funding, 0, monthly * 0.25, "supplementary funding to cover a shortfall");
         break;
     case Option::TrainingProgramme:
-        spend(900.0 * people);
+        spend(ag.spentTraining, courseCost);
         for (auto& p : w.people)
             if (p.agency == ag.id && p.status == PersonStatus::Active) p.skill = clamp01(p.skill + 0.012);
         break;
     case Option::CommunityOutreach:
-        spend(350.0 * people);
+        spend(ag.spentOutreach, 350.0 * people);
         shift(Policy::CommunityEngagement, 0.08);
         ag.reputation = clamp01(ag.reputation + 0.01 + 0.015 * o->communication);
         break;
@@ -428,7 +436,7 @@ void Simulation::commanderDecision(Agency& ag) {
         break;
     }
     case Option::RecruitmentDrive:
-        spend(250.0 * people);
+        spend(ag.spentRecruitment, 250.0 * people);
         ag.recruitDrive = 0.4 + 0.6 * o->communication;
         break;
     case Option::WelfareProgramme:
@@ -441,7 +449,7 @@ void Simulation::commanderDecision(Agency& ag) {
         break;
     case Option::JointOperation:
         w.jointOperations.push_back({ag.id, ally, w.now, w.now + 60 * kDay, false});
-        spend(300.0 * people);
+        spend(ag.spentJointOperations, 300.0 * people);
         log(LogCategory::Agency, 1,
             "The " + ag.shortName + " and the " + at(w.agencies, ally).shortName + " begin a joint operation of two months.",
             ag.id);

@@ -474,6 +474,8 @@ struct Agency {
     double caseMinutes = 0;       ///< investigators' time not yet spent on a case
     double recruitDrive = 0;      ///< extra interest in the next recruitment round
     double spentWelfare = 0, spentEquipment = 0, spentOverhead = 0, spentOversight = 0;
+    double spentRecruitment = 0, spentOutreach = 0, spentJointOperations = 0;
+    double legacyTrainingLedger = 0; ///< pre-v6 mixed programme spending; cannot be classified reliably
     OperationsStats ops;
     std::vector<MonthRecord> record;
     int authorisedStrength = 0;
@@ -508,6 +510,10 @@ inline void io(auto& a, Agency& v) {
     a("pay", v.spentPayroll);
     a("fleet", v.spentFleet);
     a("train", v.spentTraining);
+    a("recruitment_cost", v.spentRecruitment);
+    a("outreach_cost", v.spentOutreach);
+    a("joint_operations_cost", v.spentJointOperations);
+    a("legacy_training_ledger", v.legacyTrainingLedger);
     a("reform_cost", v.spentReform);
     a("dir", v.directive);
     a("eff", v.effective);
@@ -970,7 +976,7 @@ inline void io(auto& a, Command& v) {
 
 /// Version 4 gave every person and vehicle a physical place. Version 3 joined the damage, officer, agency and establishment
 /// formats. Older saves are converted when they are loaded.
-constexpr int kOldestSaveVersion = 1, kSaveVersion = 5;
+constexpr int kOldestSaveVersion = 1, kSaveVersion = 6;
 constexpr int kMostFocused = 12; ///< officers who may be advised from outside at the same time
 
 struct World {

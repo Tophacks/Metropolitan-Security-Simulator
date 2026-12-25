@@ -901,6 +901,10 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
             j.num("payroll", ag.spentPayroll, 0);
             j.num("fleet", ag.spentFleet, 0);
             j.num("training", ag.spentTraining, 0);
+            j.num("recruitment_drives", ag.spentRecruitment, 0);
+            j.num("community_outreach", ag.spentOutreach, 0);
+            j.num("joint_operations", ag.spentJointOperations, 0);
+            j.num("legacy_training_ledger", ag.legacyTrainingLedger, 0);
             j.num("reform", ag.spentReform, 0);
             j.num("welfare", ag.spentWelfare, 0);
             j.num("equipment", ag.spentEquipment, 0);

@@ -255,7 +255,7 @@ async function record(a) {
     h('h3', {}, 'Leadership by branch'), table(d.command.map((v, k) => [words(map.branches[k]), pct(v)])),
     h('h3', {}, 'How working time is spent'), table(d.minutes.map((m, k) => [words(map.duties[k]), pct(m / worked)])),
     h('h3', {}, 'Operations and careers so far'), table(Object.entries(d.operations).map(([k, v]) => [words(k), v])),
-    h('h3', {}, 'Spending so far'), table(['payroll', 'fleet', 'training', 'welfare', 'equipment', 'overhead', 'oversight', 'reform'].map(k => [words(k), money(d[k])])),
+    h('h3', {}, 'Spending so far'), table(['payroll', 'fleet', 'training', 'recruitment_drives', 'community_outreach', 'joint_operations', 'legacy_training_ledger', 'welfare', 'equipment', 'overhead', 'oversight', 'reform'].filter(k => k !== 'legacy_training_ledger' || d[k] > 0).filter(k => Number.isFinite(d[k])).map(k => [words(k), money(d[k])])),
     h('p', { class: 'muted' }, `Academy ${d.academy_days} days, probation ${d.probation_days} days, retirement at ${d.retirement_age}.`),
     h('h3', {}, 'Vehicles'),
     h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Callsign'), h('th', {}, 'Type'), h('th', {}, 'Status'), h('th', { class: 'r' }, 'Condition'), h('th', { class: 'r' }, 'km'))), h('tbody', {}, d.vehicles.map(v => h('tr', {}, h('td', {}, v.callsign), h('td', {}, words(v.kind)), h('td', {}, words(v.status)), h('td', { class: 'r' }, pct(v.condition)), h('td', { class: 'r' }, String(v.km)))))),

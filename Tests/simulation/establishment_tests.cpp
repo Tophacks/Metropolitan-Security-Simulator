@@ -206,6 +206,7 @@ void recruitment() {
     CHECK(!s.apply(core(CommandType::AppointLeader, 1, 0, 9999)).empty());
 
     // A vacancy nobody fills: somebody acts, a search opens by itself, and the post is filled within three months.
+    const SimTime vacancy = s.w.now;
     CHECK(s.apply(core(CommandType::DismissLeader, 1, 0)).empty());
     s.advance(8 * kDay);
     CHECK(s.w.agencies[1].positions[0].acting);
@@ -213,7 +214,24 @@ void recruitment() {
     for (const auto& x : e.searches) searching |= x.open && x.agency == 1;
     CHECK(searching);
     s.advance(85 * kDay);
-    CHECK(s.w.agencies[1].positions[0].holder != kNo && !s.w.agencies[1].positions[0].acting);
+    // Measure time to actually fill the vacancy, not whether the same chief
+    // survives until the sampling date. A subsequent departure is a new vacancy.
+    const Tenure* appointment = nullptr;
+    for (const auto& tenure : e.agencies[1].chiefs)
+        if (!tenure.acting && tenure.from >= vacancy && tenure.from - vacancy <= 90 * kDay) {
+            appointment = &tenure;
+            break;
+        }
+    CHECK(appointment);
+    if (appointment && appointment->to >= 0 && s.w.now - appointment->to >= 8 * kDay) {
+        bool renewed = false;
+        for (const auto& search : e.searches)
+            renewed |= search.agency == 1 && search.opened >= appointment->to;
+        CHECK(renewed);
+        std::printf("  chief appointed on day %lld; subsequent departure: %s on day %lld\n",
+                    static_cast<long long>(appointment->from / kDay), appointment->why.c_str(),
+                    static_cast<long long>(appointment->to / kDay));
+    }
     consistent(s);
 }
 

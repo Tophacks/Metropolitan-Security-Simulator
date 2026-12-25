@@ -264,6 +264,138 @@
         "delta": 0.153583,
         "spend_delta": 161618.63
       }
+    ],
+    "corrected": [
+      {
+        "seed": 15,
+        "policy": "training",
+        "low": 0.590126,
+        "high": 0.693138,
+        "delta": 0.103013,
+        "spend_delta": 436968.35
+      },
+      {
+        "seed": 15,
+        "policy": "welfare",
+        "low": 0.729923,
+        "high": 0.877372,
+        "delta": 0.14745,
+        "spend_delta": 160645.42
+      },
+      {
+        "seed": 16,
+        "policy": "training",
+        "low": 0.609443,
+        "high": 0.677022,
+        "delta": 0.06758,
+        "spend_delta": 371071.99
+      },
+      {
+        "seed": 16,
+        "policy": "welfare",
+        "low": 0.701337,
+        "high": 0.816573,
+        "delta": 0.115236,
+        "spend_delta": 33621.2
+      },
+      {
+        "seed": 17,
+        "policy": "training",
+        "low": 0.663349,
+        "high": 0.763453,
+        "delta": 0.100104,
+        "spend_delta": 434167.93
+      },
+      {
+        "seed": 17,
+        "policy": "welfare",
+        "low": 0.743082,
+        "high": 0.885498,
+        "delta": 0.142416,
+        "spend_delta": 160209.91
+      },
+      {
+        "seed": 18,
+        "policy": "training",
+        "low": 0.600911,
+        "high": 0.693522,
+        "delta": 0.092611,
+        "spend_delta": 390726.67
+      },
+      {
+        "seed": 18,
+        "policy": "welfare",
+        "low": 0.671581,
+        "high": 0.79728,
+        "delta": 0.1257,
+        "spend_delta": 85084.52
+      },
+      {
+        "seed": 19,
+        "policy": "training",
+        "low": 0.637779,
+        "high": 0.706343,
+        "delta": 0.068564,
+        "spend_delta": 380142.46
+      },
+      {
+        "seed": 19,
+        "policy": "welfare",
+        "low": 0.722746,
+        "high": 0.878821,
+        "delta": 0.156075,
+        "spend_delta": 142421.57
+      },
+      {
+        "seed": 20,
+        "policy": "training",
+        "low": 0.6499,
+        "high": 0.735251,
+        "delta": 0.085351,
+        "spend_delta": 303517.38
+      },
+      {
+        "seed": 20,
+        "policy": "welfare",
+        "low": 0.71095,
+        "high": 0.852902,
+        "delta": 0.141952,
+        "spend_delta": 156646.72
+      },
+      {
+        "seed": 21,
+        "policy": "training",
+        "low": 0.601241,
+        "high": 0.699834,
+        "delta": 0.098593,
+        "spend_delta": 434001.61
+      },
+      {
+        "seed": 21,
+        "policy": "welfare",
+        "low": 0.710251,
+        "high": 0.834849,
+        "delta": 0.124598,
+        "spend_delta": 157752.02
+      },
+      {
+        "seed": 22,
+        "policy": "training",
+        "low": 0.584767,
+        "high": 0.693964,
+        "delta": 0.109197,
+        "spend_delta": 530817.19
+      },
+      {
+        "seed": 22,
+        "policy": "welfare",
+        "low": 0.78409,
+        "high": 0.937673,
+        "delta": 0.153583,
+        "spend_delta": 161618.63
+      }
     ]
-  }
+  },
+  "accounting_note": "Base and traffic trial training spending included outreach, recruitment drives and joint operations; corrected training spending excludes those. Spending deltas across those versions are not directly comparable.",
+  "correction": "Training utility multiplied by (0.5 + effective training investment) and optional courses limited to available balance; no change to career threshold."
 }
