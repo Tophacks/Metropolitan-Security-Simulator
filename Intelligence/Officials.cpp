@@ -9,7 +9,7 @@
 namespace metro {
 
 namespace {
-enum Trait { Openness, Conscientiousness, Extraversion, Agreeableness, Neuroticism };
+enum { Openness, Conscientiousness, Extraversion, Agreeableness, Neuroticism };
 constexpr size_t kMemories = 12;
 
 std::string percent(double v) { return std::to_string(static_cast<int>(std::lround(v * 100))) + "%"; }

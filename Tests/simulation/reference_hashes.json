@@ -2,5 +2,9 @@
  "prototype_district seed 1 days 200": "ba826ff85d5d1f7b",
  "prototype_district seed 2 days 200": "7923585e8fdd87b1",
  "prototype_district seed 3 days 200": "64034cfb7d166b74",
- "metropolitan_region seed 1 days 25": "9787e06ddceb495e"
+ "metropolitan_region seed 1 days 25": "9787e06ddceb495e",
+ "prototype_district seed 1 days 200 officers": "9900a455368fc814",
+ "prototype_district seed 2 days 200 officers": "b0b3120b3feb8106",
+ "prototype_district seed 3 days 200 officers": "6e96278978849719",
+ "metropolitan_region seed 1 days 25 officers": "13d45e0e06bf9019"
 }

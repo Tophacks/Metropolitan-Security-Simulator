@@ -19,3 +19,5 @@ One paragraph each. Add a number and never rewrite an old record; add a new one 
 **8. No code from the reference projects.** Their licences did not allow it at the time; see `THIRD_PARTY_NOTICES.md`.
 
 **9. NVIDIA features stay outside the core and off by default.** The game must work on any graphics card.
+
+**10. Officers are characters, and old cities keep their old rules.** Each officer has a state machine, utilities, a short plan and beliefs instead of a language model, because hundreds of them must run at thousands of times real time and replay exactly. An outside model may advise a few followed officers, under the limits of record 5. Version 1 saves continue bit for bit until a recorded command converts them, so there are two sets of rules to keep working. Cost: more time and larger saves, measured in `Benchmarks/README.md`.
