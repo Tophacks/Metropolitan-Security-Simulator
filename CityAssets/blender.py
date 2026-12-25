@@ -6,6 +6,7 @@ import math
 import os
 
 import bpy
+import bmesh  # only exists once bpy is loaded
 import mathutils
 import numpy as np
 
@@ -148,7 +149,7 @@ def mesh_object(part, livery, prefix="", asset=None):
     if part.shading:
         me.normals_split_custom_set_from_vertices(part.shading)
     elif any(part.smooth) and not part.morphs:  # skin that moves has no hard edges
-        me.set_sharp_from_angle(angle=math.radians(42))
+        me.set_sharp_from_angle(angle=math.radians(95 if part.name == "arms" else 42))  # bent fingers stay round
     if not part.morphs and not part.shading:
         me.validate()
     ob = bpy.data.objects.new(prefix + part.name, me)
@@ -185,6 +186,21 @@ def armature(sk, name):
             b.parent = arm.edit_bones[p]
     bpy.ops.object.mode_set(mode="OBJECT")
     return ob
+
+
+def trim(ob, keep):
+    """Remove the vertices for which `keep` is false; used to show a part of a model."""
+    b = bmesh.new()
+    b.from_mesh(ob.data)
+    bmesh.ops.delete(b, geom=[v for v in b.verts if not keep(v.co)], context="VERTS")
+    b.to_mesh(ob.data)
+    b.free()
+
+
+def turn(ob, axes, centre, at):
+    """Rotate so that the rows of `axes` become x, y and z, with `centre` of the model placed at `at`."""
+    shift = [at[i] - sum(axes[i][k] * centre[k] for k in range(3)) for i in range(3)]
+    ob.matrix_world = mathutils.Matrix([[*axes[i], shift[i]] for i in range(3)] + [[0, 0, 0, 1]])
 
 
 def set_pose(ob, pose):

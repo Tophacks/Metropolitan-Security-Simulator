@@ -7,11 +7,13 @@ from ..core.mesh import Asset, Mesh
 from ..people import insignia, limbs, skin
 from ..people.anatomy import body
 from ..people.hair import beard, hair_parts, head_scarf
+from ..people.hands import hand_images, hands
 from ..people.head import head_parts
 from ..people.headgear import LINE, headgear
 from ..people.wardrobe import Outfit
 
 FACE_PIXELS = (1024, 512, 256)
+HAND_PIXELS = (512, 256)
 
 
 def character(spec, lod):
@@ -33,8 +35,9 @@ def character(spec, lod):
     fit.bottom()
     arms = Mesh("arms")
     gloves = "gloves" in fit.gear or "white_gloves" in fit.gear
-    limbs.hands(arms, bd, lod, "glove" if gloves else "skin", None if gloves else "nail", 0.0016 if "white_gloves" in fit.gear else 0.0030 if gloves else 0.0)
-    if fit.sleeve_end < 1.5:
+    hands(arms, bd, lod, "glove" if gloves else "hand" if lod < 2 else "skin", None if gloves else "nail", 0.0016 if "white_gloves" in fit.gear else 0.0030 if gloves else 0.0,
+          sleeve=fit.sleeve_end - 0.20 if fit.sleeve_end < 1.5 and not gloves else None)
+    if fit.sleeve_end < 1.5 and gloves:
         limbs.bare_arms(arms, bd, lod, fit.sleeve_end - 0.20)
     if gloves:
         from ..people.cloth import Wear, limb_grid, wrap
@@ -75,6 +78,8 @@ def character(spec, lod):
 
     eyes = f.get("eyes", "brown")
     a.images.update(skin.face_images(hd, FACE_PIXELS[lod], tone, hair if style != "scarf" else "hair_dark", min(1.0, f.get("beard", 0.0)), recede, f.get("makeup", False), lod == 2, style not in ("bald", None, "scarf")))
+    if lod < 2 and not gloves:
+        a.images.update(hand_images(bd, HAND_PIXELS[lod], tone, hd.seed % 9973))
     a.images["eye"] = lambda: skin.eye_image(eyes, hd.seed)
     if spec.get("agency"):
         ground = FINISHES[livery.get("vest" if o.get("vest") else "top", "cloth_navy")]["color"] if o.get("vest") != "hi_vis" else None

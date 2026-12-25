@@ -57,6 +57,7 @@ FINISHES = {
     "skin_4": dict(color=(0.640, 0.415, 0.315), rough=0.50, tile="skin", skin=True),
     "skin_5": dict(color=(0.450, 0.250, 0.150), rough=0.49, tile="skin", skin=True),
     "skin_6": dict(color=(0.200, 0.095, 0.055), rough=0.46, tile="skin", skin=True),
+    "skin_hand": dict(color=(1, 1, 1), rough=0.50, image="hand", normal="hand_normal", skin=True),
     "skin_face": dict(color=(1, 1, 1), rough=0.54, spec=0.40, image="face", normal="face_normal", skin=True),
     "skin_lips": dict(color=(1, 1, 1), rough=0.34, image="face", normal="face_normal", skin=True),
     "skin_wet": dict(color=(0.46, 0.24, 0.20), rough=0.16, spec=0.6),
@@ -122,7 +123,7 @@ DEFAULTS = {
     "ground": "paving", "road": "asphalt", "marking": "road_paint", "concrete": "concrete", "timber": "timber", "sign": "white",
     "skin": "skin_1", "skin_ear": "skin_1", "hair": "hair_dark", "scalp": "hair_dark", "top": "cloth_blue", "legs": "denim", "shoes": "leather", "hat": "cloth_navy", "vest": "webbing", "vest_band": "reflective", "belt": "leather",
     "shirt": "cloth_white", "glove": "leather", "sole": "rubber", "hat_band": "cloth_black", "peak": "leather_polished", "tie": "cloth_wine", "lanyard": "metro_blue", "bag": "orange",
-    "face": "skin_face", "face_lips": "skin_lips", "face_wet": "skin_wet", "eye": "eyeball", "mouth_dark": "mouth_inside", "tongue": "tongue", "teeth": "tooth", "lash": "eyelash", "nail": "nail",
+    "face": "skin_face", "hand": "skin_hand", "face_lips": "skin_lips", "face_wet": "skin_wet", "eye": "eyeball", "mouth_dark": "mouth_inside", "tongue": "tongue", "teeth": "tooth", "lash": "eyelash", "nail": "nail",
     "button": "button", "buckle": "nickel", "polymer": "polymer", "patch": "patch", "lettering": "lettering", "rank": "silver_braid", "piping": "cloth_white", "laces": "webbing", "strap": "webbing", "lens": "visor", "tank": "works_yellow", "cord": "gold_braid",
 }
 #: roles that fall back to another role instead of a finish

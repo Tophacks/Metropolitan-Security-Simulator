@@ -6,8 +6,10 @@ import json
 import math
 from functools import lru_cache
 
+import numpy as np
+
 from . import blender
-from .core.skeleton import grounded
+from .core.skeleton import grounded, hand_pose
 from .generators import characters
 from .registry import ROOT, generate, merge, specifications
 
@@ -24,6 +26,9 @@ AGENCIES = ["metropolitan", "provincial", "guard", "bureau", "marine", "coast_gu
 PATROL = {"metropolitan": "municipal_officer", "provincial": "provincial_officer", "guard": "federal_guard", "bureau": "investigative_agent"}
 PORTRAITS = ["civilian_a", "civilian_b", "civilian_c", "government_official", "paramedic", "marine_administrative", "coast_guard_administrative", "protective_administrative"]
 FACE = ["", "eyeBlinkLeft eyeBlinkRight", "mouthSmileLeft mouthSmileRight eyeSquintLeft eyeSquintRight", "jawOpen browInnerUp eyeWideLeft eyeWideRight", "browDownLeft browDownRight noseSneerLeft noseSneerRight mouthFrownLeft mouthFrownRight", "mouthPucker", "mouthFunnel jawOpen:0.4", "cheekPuff eyeLookInLeft eyeLookOutRight"]
+#: character, pose and view of each hand on the hands sheet
+HAND_ROWS = [[("civilian_a", "", v) for v in ("back", "palm", "side")] + [("civilian_a", "relaxed", "side"), ("civilian_a", "loose_fist", "front")],
+             [("government_official", p, v) for p, v in (("relaxed", "back"), ("point", "side"), ("press", "palm"))] + [("paramedic", "grip", "front"), ("coast_guard_formal", "relaxed", "back")]]
 #: physique for the anatomy sheet; the models wear a plain fitted base layer
 BODIES = [dict(height=1.58, weight=49, age=24, fat=0.21, frame=0.05), dict(height=1.66, weight=62, age=35, fat=0.27, frame=0.10), dict(height=1.64, weight=88, age=52, fat=0.40, frame=0.10), dict(height=1.76, weight=64, age=22, fat=0.12, frame=0.85), dict(height=1.80, weight=84, age=34, fat=0.15, frame=1.0), dict(height=1.76, weight=108, age=49, fat=0.35, frame=0.9), dict(height=1.70, weight=68, age=78, fat=0.24, frame=0.8)]
 POSES = ["idle", "walk", "run", "limp", "crouch", "radio", "work"]
@@ -75,7 +80,7 @@ SHEETS = {
     "people_backs": lambda: (lineup(named(["civilian_a", "municipal_officer", "provincial_officer", "transit_patrol", "coast_guard_formal", "government_official", "firefighter", "paramedic"]), 0.92, 162), front(1.0, 9, 7.2)),
     "people_lods": lambda: (lineup([(s, n) for s in named(["municipal_officer", "civilian_b"]) for n in (0, 1, 2)], 0.92, -18), front(1.0, 9, 5.8)),
     "people_materials": lambda: (lineup(named(["municipal_officer", "coast_guard_formal", "firefighter"]), 0.62, -25, 1.6), front(1.36, 4, 1.75)),
-    "people_hands": lambda: (lineup(named(["civilian_a", "government_official", "paramedic"]), 0.95, 60, 1.55), front(0.84, 4, 2.6)),
+    "people_hands": lambda: (left_hands(HAND_ROWS), front(0.8, 4, 0.98)),
     "people_comparison": lambda: (comparison(), front(1.0, 9, 7.2)),
     "vehicles_civilian": lambda: (row(CIVIL, 0.6, -55, 5, 9), dict(camera=(0, -28, 8.0), target=(1, 0.3, 1.2), lens=30)),
     "vehicles_security": lambda: (row(POLICE, 0.5, -55, 5, 9), dict(camera=(0, -24, 6.2), target=(0, 0, 1.2), lens=30)),
@@ -105,6 +110,31 @@ def lineup(items, gap, yaw=0.0, level=None, pose="idle"):
                 keys = getattr(part.data, "shape_keys", None)
                 if keys and name in keys.key_blocks:
                     keys.key_blocks[name].value = float(amount or 1)
+
+
+def left_hands(rows, gap=0.19, rise=0.26):
+    """Left hands cut off above the wrist, seen from chosen sides in chosen poses."""
+    specs = specifications()
+    for n, line in enumerate(rows):
+        for c, (name, pose, view) in enumerate(line):
+            a = generate(specs[name], 0)
+            a.parts = [p for p in a.parts if p.name == "arms"]
+            wrist = np.array(a.skeleton.head["hand_l"])
+            along = np.array(a.skeleton.tail["hand_l"]) - wrist
+            along /= np.linalg.norm(along)
+            x = np.array((1.0, 0, 0))
+            palm = np.cross(along, x)
+            toward = {"back": -palm, "palm": palm, "side": x * 0.9 + palm * 0.25, "front": palm * 0.7 + along * 0.6 + x * 0.4}[view]
+            up = palm * 0.6 - along if view == "front" else -along
+            ob = blender.build(a)
+            for part in (o for o in ob.children_recursive if o.type == "MESH"):
+                blender.trim(part, lambda p: p[1] > 0 and (np.array(p) - wrist) @ along > -0.05)
+            if pose:
+                blender.set_pose(ob, hand_pose(pose))
+            toward = toward / np.linalg.norm(toward)
+            up = up - toward * (up @ toward)
+            up /= np.linalg.norm(up)
+            blender.turn(ob, np.stack((toward, np.cross(up, toward), up)), wrist + along * 0.075, (0, (c - (len(line) - 1) / 2) * gap, ((len(rows) - 1) / 2 - n) * rise + 0.8))
 
 
 def gallery(items, per_row, gap, rise, yaw=-12):
@@ -182,7 +212,7 @@ def ways():
 
 
 #: sheets that show faces closely enough to need the full texture
-CLOSE = ("people_portraits", "people_faces", "people_expressions", "people_materials")
+CLOSE = ("people_portraits", "people_faces", "people_expressions", "people_materials", "people_hands")
 
 
 def sheet(name, path, size=(1600, 900), samples=40):

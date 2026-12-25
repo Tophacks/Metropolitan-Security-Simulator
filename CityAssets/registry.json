@@ -673,21 +673,21 @@
   "generator": "character",
   "size_m": [
    0.36,
-   1.37,
+   1.28,
    1.8
   ],
   "lods": [
    {
-    "triangles": 64518,
-    "digest": "44c1195a2271b622"
+    "triangles": 66990,
+    "digest": "5073c60b3f5cffaa"
    },
    {
-    "triangles": 18366,
-    "digest": "251f765d41c74812"
+    "triangles": 18458,
+    "digest": "3e467f6b7baf7c91"
    },
    {
-    "triangles": 4540,
-    "digest": "e8d28e08820011d0"
+    "triangles": 4692,
+    "digest": "226de25fe86942ae"
    }
   ],
   "parts": [
@@ -717,21 +717,21 @@
   "generator": "character",
   "size_m": [
    0.37,
-   1.25,
+   1.17,
    1.67
   ],
   "lods": [
    {
-    "triangles": 80202,
-    "digest": "906da55a3b9d57b5"
+    "triangles": 81850,
+    "digest": "b37c39c895249117"
    },
    {
-    "triangles": 22368,
-    "digest": "5ac0694513b0e78b"
+    "triangles": 22404,
+    "digest": "46bcd869c931330f"
    },
    {
-    "triangles": 5152,
-    "digest": "bcf4fafb4705282b"
+    "triangles": 5280,
+    "digest": "0749548ab741372f"
    }
   ],
   "parts": [
@@ -761,21 +761,21 @@
   "generator": "character",
   "size_m": [
    0.38,
-   1.3,
+   1.22,
    1.71
   ],
   "lods": [
    {
-    "triangles": 67818,
-    "digest": "3fb945d337942304"
+    "triangles": 69466,
+    "digest": "f2fd24f11dd6b106"
    },
    {
-    "triangles": 20266,
-    "digest": "66455c466a1ada2a"
+    "triangles": 20302,
+    "digest": "682248a9b324e413"
    },
    {
-    "triangles": 4764,
-    "digest": "d761cd5f79d67830"
+    "triangles": 4892,
+    "digest": "ddaf2a3ed6a965b0"
    }
   ],
   "parts": [
@@ -805,21 +805,21 @@
   "generator": "character",
   "size_m": [
    0.36,
-   1.22,
+   1.15,
    1.64
   ],
   "lods": [
    {
-    "triangles": 64974,
-    "digest": "f0671f5b91060a54"
+    "triangles": 66622,
+    "digest": "86d23f751451794d"
    },
    {
-    "triangles": 19934,
-    "digest": "67cfad8692b4d91e"
+    "triangles": 19970,
+    "digest": "f7d63669c61521aa"
    },
    {
-    "triangles": 4972,
-    "digest": "de47ee6c997094ec"
+    "triangles": 5100,
+    "digest": "b0f5d0b5dbfe6bac"
    }
   ],
   "parts": [
@@ -848,21 +848,21 @@
   "generator": "character",
   "size_m": [
    0.38,
-   1.35,
+   1.27,
    1.78
   ],
   "lods": [
    {
-    "triangles": 65546,
-    "digest": "2d43faf6fa8ee628"
+    "triangles": 67194,
+    "digest": "576e250df54cc562"
    },
    {
-    "triangles": 19670,
-    "digest": "99c4b913e1f3564c"
+    "triangles": 19706,
+    "digest": "cf9eeefd3463f9b6"
    },
    {
-    "triangles": 4648,
-    "digest": "ce80b14ba38a7d83"
+    "triangles": 4776,
+    "digest": "0519741805e663f3"
    }
   ],
   "parts": [
@@ -893,21 +893,21 @@
   "generator": "character",
   "size_m": [
    0.37,
-   1.39,
+   1.3,
    1.83
   ],
   "lods": [
    {
-    "triangles": 81974,
-    "digest": "e3e19e1f49452d02"
+    "triangles": 84446,
+    "digest": "b2e564451d0b086e"
    },
    {
-    "triangles": 30318,
-    "digest": "6eeb5511fbc5a6c5"
+    "triangles": 30410,
+    "digest": "4437949972b0200a"
    },
    {
-    "triangles": 6392,
-    "digest": "2eaa548040429f03"
+    "triangles": 6544,
+    "digest": "08db550fda5cf41b"
    }
   ],
   "parts": [
@@ -940,21 +940,21 @@
   "generator": "character",
   "size_m": [
    0.37,
-   1.3,
+   1.22,
    1.75
   ],
   "lods": [
    {
-    "triangles": 86886,
-    "digest": "66ddfa98ef1fe3c3"
+    "triangles": 88534,
+    "digest": "3f0c4aad50207cee"
    },
    {
-    "triangles": 31250,
-    "digest": "ab1a6f8633c6019a"
+    "triangles": 31286,
+    "digest": "3a5682efda0069d8"
    },
    {
-    "triangles": 6598,
-    "digest": "34be0511d3a81004"
+    "triangles": 6726,
+    "digest": "5db7f645e0d64c2c"
    }
   ],
   "parts": [
@@ -987,21 +987,21 @@
   "generator": "character",
   "size_m": [
    0.39,
-   1.43,
+   1.34,
    1.87
   ],
   "lods": [
    {
-    "triangles": 70446,
-    "digest": "6364f7ae5e24adaa"
+    "triangles": 72094,
+    "digest": "934bcdd83ed540d0"
    },
    {
-    "triangles": 24652,
-    "digest": "d5dda69e0e953a27"
+    "triangles": 24688,
+    "digest": "a337ec3444427e0a"
    },
    {
-    "triangles": 5032,
-    "digest": "698377e775896cbf"
+    "triangles": 5160,
+    "digest": "4a3ab52e92a92488"
    }
   ],
   "parts": [
@@ -1033,21 +1033,21 @@
   "generator": "character",
   "size_m": [
    0.35,
-   1.28,
+   1.2,
    1.71
   ],
   "lods": [
    {
-    "triangles": 71134,
-    "digest": "348a6471c22038a5"
+    "triangles": 72782,
+    "digest": "243b6c7d83b742b1"
    },
    {
-    "triangles": 21470,
-    "digest": "4f6efa49b17cfbf2"
+    "triangles": 21506,
+    "digest": "d6a40d51aa5ce5a7"
    },
    {
-    "triangles": 4830,
-    "digest": "9a2dfc1dacd9b347"
+    "triangles": 4958,
+    "digest": "aaad8c3ee7e65feb"
    }
   ],
   "parts": [
@@ -1078,21 +1078,21 @@
   "generator": "character",
   "size_m": [
    0.49,
-   1.27,
+   1.19,
    1.7
   ],
   "lods": [
    {
-    "triangles": 81378,
-    "digest": "b236edaf73203049"
+    "triangles": 82826,
+    "digest": "fb28e9d09378866a"
    },
    {
-    "triangles": 28020,
-    "digest": "7382366e831af361"
+    "triangles": 28056,
+    "digest": "50ed058eeef0d4e7"
    },
    {
-    "triangles": 6476,
-    "digest": "36a83d308a6293ef"
+    "triangles": 6604,
+    "digest": "d78761c4d1225c55"
    }
   ],
   "parts": [
@@ -1124,21 +1124,21 @@
   "generator": "character",
   "size_m": [
    0.55,
-   1.41,
+   1.32,
    1.88
   ],
   "lods": [
    {
-    "triangles": 68810,
-    "digest": "684a05b69aa55efe"
+    "triangles": 70258,
+    "digest": "2e73b6029c469dd2"
    },
    {
-    "triangles": 23560,
-    "digest": "44b6166e07b3998a"
+    "triangles": 23596,
+    "digest": "2dbbff0a2318bf9c"
    },
    {
-    "triangles": 6084,
-    "digest": "47858807b667ccc2"
+    "triangles": 6212,
+    "digest": "c139cee604d9bad2"
    }
   ],
   "parts": [
@@ -1170,21 +1170,21 @@
   "generator": "character",
   "size_m": [
    0.41,
-   1.37,
+   1.28,
    1.81
   ],
   "lods": [
    {
-    "triangles": 84968,
-    "digest": "8a85e70a881ab8ea"
+    "triangles": 86416,
+    "digest": "964433c4580e7f9b"
    },
    {
-    "triangles": 25726,
-    "digest": "a08b0f580c284e78"
+    "triangles": 25762,
+    "digest": "3230ed140721e1ff"
    },
    {
-    "triangles": 6236,
-    "digest": "c528f7d3390a584f"
+    "triangles": 6364,
+    "digest": "b0b088e1e4524e52"
    }
   ],
   "parts": [
@@ -1218,21 +1218,21 @@
   "generator": "character",
   "size_m": [
    0.38,
-   1.36,
+   1.28,
    1.78
   ],
   "lods": [
    {
-    "triangles": 68338,
-    "digest": "1b13736b9f83c62f"
+    "triangles": 69986,
+    "digest": "e944eaa655c68ab8"
    },
    {
-    "triangles": 20668,
-    "digest": "0082686d78aa11c7"
+    "triangles": 20704,
+    "digest": "dd845a209d79b5db"
    },
    {
-    "triangles": 4764,
-    "digest": "1f5932c748fb4e96"
+    "triangles": 4892,
+    "digest": "3b7134d3b4274684"
    }
   ],
   "parts": [
@@ -1568,21 +1568,21 @@
   "generator": "character",
   "size_m": [
    0.35,
-   1.34,
+   1.25,
    1.75
   ],
   "lods": [
    {
-    "triangles": 67506,
-    "digest": "666b5391a8a67967"
+    "triangles": 69154,
+    "digest": "ea8f5cc51e526411"
    },
    {
-    "triangles": 22806,
-    "digest": "5ba379437cc7963b"
+    "triangles": 22842,
+    "digest": "d3168756abc29674"
    },
    {
-    "triangles": 4656,
-    "digest": "bbc34e2d2e4d1e6f"
+    "triangles": 4784,
+    "digest": "3910d4c89a31f4ae"
    }
   ],
   "parts": [
@@ -1613,21 +1613,21 @@
   "generator": "character",
   "size_m": [
    0.36,
-   1.28,
+   1.2,
    1.73
   ],
   "lods": [
    {
-    "triangles": 71510,
-    "digest": "2d77e42aaf57b10a"
+    "triangles": 72958,
+    "digest": "da4ce0906d7d7d28"
    },
    {
-    "triangles": 25130,
-    "digest": "dfb0edfb3d5e7c27"
+    "triangles": 25166,
+    "digest": "5801c5ab307b6d31"
    },
    {
-    "triangles": 5378,
-    "digest": "0d79e6646cfb66cf"
+    "triangles": 5506,
+    "digest": "8068fd077faab990"
    }
   ],
   "parts": [
@@ -1659,21 +1659,21 @@
   "generator": "character",
   "size_m": [
    0.39,
-   1.37,
+   1.29,
    1.82
   ],
   "lods": [
    {
-    "triangles": 86254,
-    "digest": "36b37cd29ee70d54"
+    "triangles": 87702,
+    "digest": "cc345ee2d764eebb"
    },
    {
-    "triangles": 31170,
-    "digest": "7558395175de156a"
+    "triangles": 31206,
+    "digest": "71f09373d4c7f864"
    },
    {
-    "triangles": 6128,
-    "digest": "5b00326af2ebc808"
+    "triangles": 6256,
+    "digest": "a89f0bcead1a4d5d"
    }
   ],
   "parts": [
@@ -1706,21 +1706,21 @@
   "generator": "character",
   "size_m": [
    0.35,
-   1.31,
+   1.22,
    1.75
   ],
   "lods": [
    {
-    "triangles": 79702,
-    "digest": "4e0fc96973a3c812"
+    "triangles": 81350,
+    "digest": "f14c3c81f677df01"
    },
    {
-    "triangles": 24904,
-    "digest": "926b293d7e129eda"
+    "triangles": 24940,
+    "digest": "ef7c6041d903bfa2"
    },
    {
-    "triangles": 5044,
-    "digest": "bf268b28de8aff0a"
+    "triangles": 5172,
+    "digest": "3418e75473f0d35b"
    }
   ],
   "parts": [
@@ -1751,21 +1751,21 @@
   "generator": "character",
   "size_m": [
    0.39,
-   1.4,
+   1.31,
    1.84
   ],
   "lods": [
    {
-    "triangles": 70978,
-    "digest": "ff995211b2f7ed4b"
+    "triangles": 72426,
+    "digest": "b5c5f51f5a99680a"
    },
    {
-    "triangles": 24822,
-    "digest": "9fc895c52bb58c5c"
+    "triangles": 24858,
+    "digest": "f4558a643a253da6"
    },
    {
-    "triangles": 5560,
-    "digest": "792b416eb1798e83"
+    "triangles": 5688,
+    "digest": "59b0a6d2f8d14986"
    }
   ],
   "parts": [
@@ -1797,21 +1797,21 @@
   "generator": "character",
   "size_m": [
    0.36,
-   1.23,
+   1.16,
    1.68
   ],
   "lods": [
    {
-    "triangles": 86322,
-    "digest": "42f3aa6d2a960379"
+    "triangles": 87770,
+    "digest": "5aa871e1f99d211f"
    },
    {
-    "triangles": 31418,
-    "digest": "d2544f0647bc8694"
+    "triangles": 31454,
+    "digest": "aa56ab84692afde2"
    },
    {
-    "triangles": 6194,
-    "digest": "0e7185e5d6d0aca3"
+    "triangles": 6322,
+    "digest": "ff82276eaca372b9"
    }
   ],
   "parts": [
@@ -1844,21 +1844,21 @@
   "generator": "character",
   "size_m": [
    0.37,
-   1.42,
+   1.34,
    1.88
   ],
   "lods": [
    {
-    "triangles": 87846,
-    "digest": "034b1d860bb91d8b"
+    "triangles": 89494,
+    "digest": "03eb521312fa611c"
    },
    {
-    "triangles": 26094,
-    "digest": "648160b8fa70f0e1"
+    "triangles": 26130,
+    "digest": "431aaad4f1223ef4"
    },
    {
-    "triangles": 4656,
-    "digest": "3933746a1f717452"
+    "triangles": 4784,
+    "digest": "4ebe990d627609e7"
    }
   ],
   "parts": [
@@ -1890,21 +1890,21 @@
   "generator": "character",
   "size_m": [
    0.35,
-   1.26,
+   1.18,
    1.71
   ],
   "lods": [
    {
-    "triangles": 71574,
-    "digest": "912e404b16d6c635"
+    "triangles": 73022,
+    "digest": "ad41c1632ad3cf9b"
    },
    {
-    "triangles": 25126,
-    "digest": "7cf01194437f3d69"
+    "triangles": 25162,
+    "digest": "a1c4f89f1275cbba"
    },
    {
-    "triangles": 5378,
-    "digest": "f6013214c190de9f"
+    "triangles": 5506,
+    "digest": "f32e2035d4182856"
    }
   ],
   "parts": [
@@ -1936,21 +1936,21 @@
   "generator": "character",
   "size_m": [
    0.38,
-   1.35,
+   1.27,
    1.79
   ],
   "lods": [
    {
-    "triangles": 83394,
-    "digest": "0e25f43bc7251902"
+    "triangles": 84842,
+    "digest": "4794bcd3a4443719"
    },
    {
-    "triangles": 30764,
-    "digest": "5c53b1716182712a"
+    "triangles": 30800,
+    "digest": "5a75fb3dbe2a0663"
    },
    {
-    "triangles": 6128,
-    "digest": "ba425c9d9f3e2b31"
+    "triangles": 6256,
+    "digest": "f8a0c160710f6af8"
    }
   ],
   "parts": [
@@ -1983,21 +1983,21 @@
   "generator": "character",
   "size_m": [
    0.37,
-   1.3,
+   1.22,
    1.73
   ],
   "lods": [
    {
-    "triangles": 81158,
-    "digest": "13f411b0c5f02b77"
+    "triangles": 82806,
+    "digest": "23af3717e1e73e42"
    },
    {
-    "triangles": 23348,
-    "digest": "36dcc7e04d3d47a0"
+    "triangles": 23384,
+    "digest": "4f4c8b2ec4288a82"
    },
    {
-    "triangles": 5152,
-    "digest": "9eb1dfcf159f12c0"
+    "triangles": 5280,
+    "digest": "8277150bde478413"
    }
   ],
   "parts": [
@@ -2028,21 +2028,21 @@
   "generator": "character",
   "size_m": [
    0.38,
-   1.38,
+   1.29,
    1.82
   ],
   "lods": [
    {
-    "triangles": 71602,
-    "digest": "ed663a0a49976bbe"
+    "triangles": 73050,
+    "digest": "a5a41f16c0cb10af"
    },
    {
-    "triangles": 24878,
-    "digest": "9d8767495c0a5262"
+    "triangles": 24914,
+    "digest": "6bb11878fd77ff50"
    },
    {
-    "triangles": 5312,
-    "digest": "ad327579a9a50a61"
+    "triangles": 5440,
+    "digest": "948b64faadfb89ad"
    }
   ],
   "parts": [
@@ -2074,21 +2074,21 @@
   "generator": "character",
   "size_m": [
    0.39,
-   1.22,
+   1.15,
    1.64
   ],
   "lods": [
    {
-    "triangles": 83562,
-    "digest": "201cdde2fea97ff7"
+    "triangles": 85010,
+    "digest": "966cd08dd07b1c15"
    },
    {
-    "triangles": 29934,
-    "digest": "03c96ce9fd326576"
+    "triangles": 29970,
+    "digest": "e39cd38f24f660ba"
    },
    {
-    "triangles": 6350,
-    "digest": "cfa9aac46c0aabf8"
+    "triangles": 6478,
+    "digest": "61b0d13a450fc377"
    }
   ],
   "parts": [
@@ -2121,21 +2121,21 @@
   "generator": "character",
   "size_m": [
    0.38,
-   1.4,
+   1.31,
    1.84
   ],
   "lods": [
    {
-    "triangles": 80398,
-    "digest": "ffd19b998eb28a66"
+    "triangles": 82870,
+    "digest": "889582ec634dddd3"
    },
    {
-    "triangles": 27290,
-    "digest": "42e9e2241223d8c8"
+    "triangles": 27382,
+    "digest": "0cc6481cc972cd53"
    },
    {
-    "triangles": 6256,
-    "digest": "ee197f934d61d1bc"
+    "triangles": 6408,
+    "digest": "a9819619e23efbd8"
    }
   ],
   "parts": [
@@ -2168,21 +2168,21 @@
   "generator": "character",
   "size_m": [
    0.34,
-   1.25,
+   1.17,
    1.67
   ],
   "lods": [
    {
-    "triangles": 70054,
-    "digest": "a7097c43bdfbd512"
+    "triangles": 71702,
+    "digest": "4ec2551dc4cb11b7"
    },
    {
-    "triangles": 23414,
-    "digest": "a3318fb715e7c26b"
+    "triangles": 23450,
+    "digest": "226a608b90f4800a"
    },
    {
-    "triangles": 4722,
-    "digest": "91c7b6560d9bdfca"
+    "triangles": 4850,
+    "digest": "1d95b664428328b5"
    }
   ],
   "parts": [
@@ -2213,21 +2213,21 @@
   "generator": "character",
   "size_m": [
    0.39,
-   1.43,
+   1.34,
    1.89
   ],
   "lods": [
    {
-    "triangles": 71778,
-    "digest": "b41a82d266a53e2a"
+    "triangles": 73226,
+    "digest": "09156c1635541c78"
    },
    {
-    "triangles": 24914,
-    "digest": "d14dca65269862a7"
+    "triangles": 24950,
+    "digest": "5d646365b61abad0"
    },
    {
-    "triangles": 5312,
-    "digest": "0d092860e44d3910"
+    "triangles": 5440,
+    "digest": "8ba8a95144ac537f"
    }
   ],
   "parts": [
@@ -2259,21 +2259,21 @@
   "generator": "character",
   "size_m": [
    0.41,
-   1.27,
+   1.19,
    1.73
   ],
   "lods": [
    {
-    "triangles": 83058,
-    "digest": "c8aff466ee02de0e"
+    "triangles": 84506,
+    "digest": "f20cafb0eb64a923"
    },
    {
-    "triangles": 27962,
-    "digest": "a891fb30bb25536e"
+    "triangles": 27998,
+    "digest": "6b67f67b11b48a67"
    },
    {
-    "triangles": 6690,
-    "digest": "bbb676f2c111b2d2"
+    "triangles": 6818,
+    "digest": "d7052c855ae502b1"
    }
   ],
   "parts": [
@@ -2306,21 +2306,21 @@
   "generator": "character",
   "size_m": [
    0.4,
-   1.36,
+   1.27,
    1.78
   ],
   "lods": [
    {
-    "triangles": 80718,
-    "digest": "4bbb9c58e4ab3189"
+    "triangles": 82366,
+    "digest": "c2930e7244477bb4"
    },
    {
-    "triangles": 27946,
-    "digest": "46bbf49c645cca75"
+    "triangles": 27982,
+    "digest": "b67fdc05dffa15b6"
    },
    {
-    "triangles": 6148,
-    "digest": "0c89ec6572865b19"
+    "triangles": 6276,
+    "digest": "07b3970a369896b7"
    }
   ],
   "parts": [
@@ -2353,21 +2353,21 @@
   "generator": "character",
   "size_m": [
    0.35,
-   1.3,
+   1.22,
    1.74
   ],
   "lods": [
    {
-    "triangles": 72190,
-    "digest": "8ec05c71f366f14f"
+    "triangles": 73838,
+    "digest": "d823ceb11ee2d541"
    },
    {
-    "triangles": 22804,
-    "digest": "5628a9ee98de1579"
+    "triangles": 22840,
+    "digest": "cba44ff666965be4"
    },
    {
-    "triangles": 5092,
-    "digest": "03f182f14bf1fced"
+    "triangles": 5220,
+    "digest": "1feb716ddb31ae93"
    }
   ],
   "parts": [
@@ -2398,21 +2398,21 @@
   "generator": "character",
   "size_m": [
    0.38,
-   1.39,
+   1.3,
    1.83
   ],
   "lods": [
    {
-    "triangles": 71594,
-    "digest": "926b4e2150380f37"
+    "triangles": 73042,
+    "digest": "d545522f689dfb8d"
    },
    {
-    "triangles": 24882,
-    "digest": "7ddabefc86ee5100"
+    "triangles": 24918,
+    "digest": "6a99861494416ffe"
    },
    {
-    "triangles": 5312,
-    "digest": "c47b08f182034ddc"
+    "triangles": 5440,
+    "digest": "37e087cab3aabbae"
    }
   ],
   "parts": [
@@ -2444,21 +2444,21 @@
   "generator": "character",
   "size_m": [
    0.4,
-   1.23,
+   1.15,
    1.67
   ],
   "lods": [
    {
-    "triangles": 83034,
-    "digest": "03899f84810b578e"
+    "triangles": 84482,
+    "digest": "b44ca12866e242ef"
    },
    {
-    "triangles": 27934,
-    "digest": "06eff30f3209381a"
+    "triangles": 27970,
+    "digest": "5c1775707a16a6f9"
    },
    {
-    "triangles": 6690,
-    "digest": "6776d1c3feca8fb7"
+    "triangles": 6818,
+    "digest": "8c3794c7ff5b72f0"
    }
   ],
   "parts": [
@@ -2491,21 +2491,21 @@
   "generator": "character",
   "size_m": [
    0.39,
-   1.42,
+   1.33,
    1.86
   ],
   "lods": [
    {
-    "triangles": 82490,
-    "digest": "c7ed9e0593251410"
+    "triangles": 84962,
+    "digest": "a5cd1fd03fec71db"
    },
    {
-    "triangles": 29086,
-    "digest": "35409727012710d2"
+    "triangles": 29178,
+    "digest": "5949c2900cd5ed64"
    },
    {
-    "triangles": 6316,
-    "digest": "5a3305c66b31bb8e"
+    "triangles": 6468,
+    "digest": "7464b13dfb27eb07"
    }
   ],
   "parts": [
@@ -2538,21 +2538,21 @@
   "generator": "character",
   "size_m": [
    0.34,
-   1.25,
+   1.17,
    1.68
   ],
   "lods": [
    {
-    "triangles": 82102,
-    "digest": "00566b2d1367dc18"
+    "triangles": 83750,
+    "digest": "6ace7440be5d2f3f"
    },
    {
-    "triangles": 24324,
-    "digest": "5735214cdb9778d3"
+    "triangles": 24360,
+    "digest": "a48543d74b565597"
    },
    {
-    "triangles": 5444,
-    "digest": "eb8a53391b7aacf7"
+    "triangles": 5572,
+    "digest": "2aaf5dcebbba73be"
    }
   ],
   "parts": [
@@ -2583,21 +2583,21 @@
   "generator": "character",
   "size_m": [
    0.37,
-   1.34,
+   1.26,
    1.77
   ],
   "lods": [
    {
-    "triangles": 71802,
-    "digest": "072fc7a115c73ae5"
+    "triangles": 73250,
+    "digest": "084df5a85bdfe09b"
    },
    {
-    "triangles": 24934,
-    "digest": "821e4b2ab9e41203"
+    "triangles": 24970,
+    "digest": "ecb22b0283725fe5"
    },
    {
-    "triangles": 5312,
-    "digest": "673bba3b50abf458"
+    "triangles": 5440,
+    "digest": "d2a684159882cf9b"
    }
   ],
   "parts": [
@@ -2629,21 +2629,21 @@
   "generator": "character",
   "size_m": [
    0.38,
-   1.28,
+   1.21,
    1.74
   ],
   "lods": [
    {
-    "triangles": 86282,
-    "digest": "4cc61932263fd906"
+    "triangles": 87730,
+    "digest": "c36e96e26bd8c0cf"
    },
    {
-    "triangles": 31394,
-    "digest": "9978428fcd02dfcf"
+    "triangles": 31430,
+    "digest": "b2c4f862e7a60596"
    },
    {
-    "triangles": 6194,
-    "digest": "be2db9d1102907cd"
+    "triangles": 6322,
+    "digest": "c58cccce0ca16ddd"
    }
   ],
   "parts": [
@@ -2676,21 +2676,21 @@
   "generator": "character",
   "size_m": [
    0.38,
-   1.37,
+   1.28,
    1.79
   ],
   "lods": [
    {
-    "triangles": 75716,
-    "digest": "573124c987e0ac74"
+    "triangles": 77364,
+    "digest": "d944c64a8a67556d"
    },
    {
-    "triangles": 22726,
-    "digest": "2b5c3482e5d6a48f"
+    "triangles": 22762,
+    "digest": "fecae849e6f3d3b5"
    },
    {
-    "triangles": 4764,
-    "digest": "896105264cdbfa38"
+    "triangles": 4892,
+    "digest": "7448040e9682fea6"
    }
   ],
   "parts": [
@@ -2722,21 +2722,21 @@
   "generator": "character",
   "size_m": [
    0.37,
-   1.31,
+   1.23,
    1.75
   ],
   "lods": [
    {
-    "triangles": 71630,
-    "digest": "ee7f01425d1a9113"
+    "triangles": 73278,
+    "digest": "a89901ab8381bae4"
    },
    {
-    "triangles": 21982,
-    "digest": "bcf7a800ceb85a4f"
+    "triangles": 22018,
+    "digest": "5388aa9447598504"
    },
    {
-    "triangles": 5122,
-    "digest": "250361f4fc89d030"
+    "triangles": 5250,
+    "digest": "bd62c06461e442b3"
    }
   ],
   "parts": [
@@ -2767,21 +2767,21 @@
   "generator": "character",
   "size_m": [
    0.38,
-   1.39,
+   1.31,
    1.84
   ],
   "lods": [
    {
-    "triangles": 71522,
-    "digest": "3c53f763b972a1ec"
+    "triangles": 72970,
+    "digest": "b5147fe91ad41b1d"
    },
    {
-    "triangles": 24890,
-    "digest": "e8fd97cd397100fd"
+    "triangles": 24926,
+    "digest": "ca1c89b5d2218388"
    },
    {
-    "triangles": 5312,
-    "digest": "8fc405b1f8275485"
+    "triangles": 5440,
+    "digest": "af5957de284efe89"
    }
   ],
   "parts": [
@@ -2813,21 +2813,21 @@
   "generator": "character",
   "size_m": [
    0.37,
-   1.24,
+   1.16,
    1.68
   ],
   "lods": [
    {
-    "triangles": 86186,
-    "digest": "15cb96fbbec83905"
+    "triangles": 87634,
+    "digest": "693da54b43e6e3c1"
    },
    {
-    "triangles": 31418,
-    "digest": "f8af2d10c8cd2acf"
+    "triangles": 31454,
+    "digest": "bea25fdc706d2918"
    },
    {
-    "triangles": 6194,
-    "digest": "3bfab583c5a9f15d"
+    "triangles": 6322,
+    "digest": "423f4aa52212b1f9"
    }
   ],
   "parts": [

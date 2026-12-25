@@ -10,10 +10,12 @@ import numpy as np
 import pytest
 
 from CityAssets.core.mesh import Mesh
+from CityAssets.core.skeleton import ANIMATIONS, HANDS, hand_pose
 from CityAssets.core.texture import TILES, strands, tile
 from CityAssets.people import evaluate, insignia
 from CityAssets.people.anatomy import body
 from CityAssets.people.hair import STYLES, hair_parts
+from CityAssets.people.hands import Hand, hands
 from CityAssets.people.head import GENES, Head, genes
 from CityAssets.people.skin import hairline
 from CityAssets.people.wardrobe import TOPS
@@ -172,6 +174,64 @@ def test_hands_have_five_jointed_fingers(officer):
     arms = next(p for p in officer.parts if p.name == "arms")
     used = {b for w in arms.bones for b, _ in w}
     assert {f"{f}_0{i}_{s}" for f in ("thumb", "index", "middle", "ring", "pinky") for i in (1, 2, 3) for s in "lr"} <= used
+
+
+@pytest.mark.parametrize("lod", (0, 1, 2))
+@pytest.mark.parametrize("grow", (0.0, 0.003))
+def test_each_hand_is_one_closed_surface(lod, grow):
+    """Fingers, palm and a bare arm share their vertices, and no edge is open or wound against its neighbour."""
+    for sleeve in (None, 0.4):
+        m = Mesh("hands")
+        hands(m, body({}), lod, nail=None, grow=grow, sleeve=sleeve)
+        assert len(m.islands()) == 2
+        edges = [(f[i - 1], f[i]) for f in m.faces for i in range(len(f))]
+        assert len(set(edges)) == len(edges) and {(b, a) for a, b in edges} == set(edges)
+        v = np.array(m.verts)
+        half = len(v) // 2
+        assert np.allclose(v[:half] * (1, -1, 1), v[half:])
+        assert all(m._face_volumes()[g].sum() > 0 for g in m.islands())
+
+
+@pytest.mark.parametrize("name", [None, *HANDS])
+def test_fingers_do_not_pass_through_each_other(name):
+    for shape in ({}, dict(height=1.93, weight=108, frame=1.0), dict(height=1.55, weight=50, frame=0.0)):
+        contact = evaluate.hand_contact(body(shape), name)
+        assert max(contact.values()) < 2.0, contact
+
+
+def test_hand_poses_close_the_fingers_toward_the_palm():
+    """The gap between fingertip and palm shrinks from open to relaxed to fist, and pointing leaves only the index finger out."""
+    bd = body({})
+    hand, sk = Hand(bd), bd.skeleton
+
+    def gap(name):
+        mats = sk.matrices(hand_pose(name))
+        tips = {f: hand.local((mats[f"{f}_03_l"] @ np.append(sk.tail[f"{f}_03_l"], 1))[:3]) for f in ("index", "middle", "ring", "pinky")}
+        right = sk.matrices(hand_pose(name))["index_03_r"] @ np.append(sk.tail["index_03_r"], 1)
+        assert np.allclose(right[:3] * (1, -1, 1), hand.world(tips["index"])), "the right hand mirrors the left"
+        return {f: float(t[1]) for f, t in tips.items()}
+
+    wide, rest, fist, point = (gap(n) for n in ("open", "relaxed", "loose_fist", "point"))
+    assert all(wide[f] > rest[f] > fist[f] + 0.15 for f in wide)
+    assert point["index"] > 0.9 and point["middle"] < 0.7
+
+
+def test_palms_face_the_body(officer):
+    """On a hanging arm fingers curl toward the thigh with the thumb in front. The other way round is a left hand on a right arm."""
+    sk = officer.skeleton
+    mats = sk.matrices(ANIMATIONS["idle"][1](0.0))
+    at = lambda bone, ends: (mats[bone] @ np.append(ends[bone], 1))[:3]
+    for s, sign in (("l", 1), ("r", -1)):
+        knuckle, tip, thumb, little = at(f"middle_01_{s}", sk.head), at(f"middle_03_{s}", sk.tail), at(f"thumb_03_{s}", sk.tail), at(f"pinky_01_{s}", sk.head)
+        assert sign * tip[1] < sign * knuckle[1] - 0.02
+        assert thumb[0] > little[0] + 0.03
+
+
+@pytest.mark.parametrize("clip", sorted(ANIMATIONS))
+def test_every_clip_poses_the_fingers(clip):
+    for t in (0.0, 0.5):
+        pose = ANIMATIONS[clip][1](t)
+        assert {f"{f}_0{i}_{s}" for f in ("thumb", "index", "middle", "ring", "pinky") for i in (1, 2, 3) for s in "lr"} <= set(pose), clip
 
 
 @pytest.mark.parametrize("style", sorted(STYLES))
