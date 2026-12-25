@@ -163,7 +163,12 @@ class Outfit:
         rows, cols = ((46 if long else 20, 30), (22 if long else 10, 18), (8 if long else 4, 9))[lod]
         self.arms = {}
         for s in "lr":
-            G = limb_grid([f"upperarm_{s}", f"lowerarm_{s}"], self.sk, w, -0.12, end, rows, cols, 0.105 * k + t["ease"])
+            # Start just inside the shoulder: any earlier and the first ring would close to a point.
+            joint, down = np.array(self.sk.head[f"upperarm_{s}"]), np.array(self.sk.head[f"lowerarm_{s}"]) - np.array(self.sk.head[f"upperarm_{s}"])
+            tries = np.linspace(-0.12, 0.0, 49)
+            start = float(tries[np.argmax(w(joint + down * tries[:, None]) < -0.012 * k)])
+            ts = np.linspace(start, end, rows) if lod < 2 else np.array([start, start + 0.03, 0.02, 0.14] + ([0.80, 1.0, 1.2] if long else []) + [end])
+            G = limb_grid([f"upperarm_{s}", f"lowerarm_{s}"], self.sk, w, start, end, ts, cols, 0.105 * k + t["ease"])
             self.arms[s] = G
             wrap(m, G, "top", self.arm, 0.005)
             if self.fine and self.kind not in ("base", "tshirt"):
@@ -358,13 +363,14 @@ class Outfit:
             wear = Wear(bd, "leg", room, folds, self.seed + 23, side=y)
             O, D = [], []
             kz, az_ = self.sk.head[f"calf_{s}"], self.sk.head[f"foot_{s}"]
-            for i, z in enumerate(zl):
+            for i, z in enumerate(np.maximum(zl, 0.046)):  # the leg ends at the ankle; a longer hem keeps the width it has there
                 x = np.interp(z * h, (az_[2], kz[2], self.sk.head[f"thigh_{s}"][2]), (az_[0], kz[0], 0.0))
                 a = ang + (even - ang) * float(smooth(0, 0.5, i / lrows))
                 O.append(np.broadcast_to((x, hy, z * h), (count, 3)))
                 D.append(np.stack((np.cos(a), np.sin(a) * y, 0 * a), 1))
             O, D = np.stack(O), np.stack(D)
             G = O + D * cast(wear, O.reshape(-1, 3), D.reshape(-1, 3), 0.17 * k, samples=16).reshape(lrows, count, 1)
+            G[..., 2] = zl[:, None] * h
             if half > 6:  # let the seat run out into the inseam gradually
                 reach = half // 3
                 for centre, way in ((0, 1), (half, -1)):

@@ -112,6 +112,15 @@ def test_clothing_keeps_its_volume_in_motion(asset_id):
     assert evaluate.torn(evaluate.deformation(generate(PEOPLE[asset_id], 1), phases=3)) == []
 
 
+@pytest.mark.parametrize("lod", [0, 1, 2])
+@pytest.mark.parametrize("asset_id", ["civilian_b", "municipal_officer", "firefighter", "guard_formal", "provincial_officer", "transit_response"])
+def test_hems_and_sleeves_do_not_close_to_a_point(asset_id, lod):
+    """A ring of points that all coincide loses its faces, which leaves an open rim."""
+    for part in generate(PEOPLE[asset_id], lod).parts:
+        if part.name in ("top", "bottom"):
+            assert len(evaluate._rims(part)) == 0, part.name
+
+
 def test_volume_counts_open_rims_as_closed():
     """A box without its lid still has the volume of the box, so open garments are really measured."""
     v = np.array([(x, y, z) for z in (0, 1) for x, y in ((0, 0), (2, 0), (2, 3), (0, 3))], float)
