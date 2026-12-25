@@ -12,10 +12,10 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
-| `sedan` | Family sedan |  | 4.91 × 2.21 × 1.46 | 8456 / 4176 / 1912 | mover:civilian | `43e16eb9c86e62ed` |
-| `hatchback` | Compact hatchback |  | 4.14 × 2.12 × 1.5 | 8552 / 4224 / 1912 |  | `ec9420f2055c963f` |
-| `suv` | Civilian SUV |  | 4.98 × 2.33 × 1.85 | 8672 / 4392 / 2008 |  | `9547c9a0297257c1` |
-| `delivery_van` | Delivery van |  | 5.91 × 2.38 × 2.52 | 8648 / 4128 / 1768 | mover:delivery | `f11adb9c1302cda0` |
+| `sedan` | Family sedan |  | 4.91 × 2.21 × 1.46 | 8456 / 4176 / 1912 | vehicle:sedan, mover:civilian, mover:officer | `43e16eb9c86e62ed` |
+| `hatchback` | Compact hatchback |  | 4.14 × 2.12 × 1.5 | 8552 / 4224 / 1912 | vehicle:hatchback | `ec9420f2055c963f` |
+| `suv` | Civilian SUV |  | 4.98 × 2.33 × 1.85 | 8672 / 4392 / 2008 | vehicle:private_suv | `9547c9a0297257c1` |
+| `delivery_van` | Delivery van |  | 5.91 × 2.38 × 2.52 | 8648 / 4128 / 1768 | vehicle:delivery_van, mover:delivery | `f11adb9c1302cda0` |
 | `patrol_car` | Metropolitan Police patrol car | metropolitan_police | 5 × 2.21 × 2.01 | 9264 / 4580 / 1980 | vehicle:patrol_car | `5c9c4f04e866858e` |
 | `patrol_suv` | Provincial Police patrol SUV | provincial_police | 5.07 × 2.33 × 2.33 | 9360 / 4724 / 2076 | vehicle:suv | `e5aee5a4fd7d0580` |
 | `unmarked_car` | Federal Investigative Bureau sedan | investigative_bureau | 4.91 × 2.21 × 2.01 | 8476 / 4176 / 1912 | vehicle:unmarked_car | `2833cf1f44f17d43` |
@@ -23,10 +23,10 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 | `armoured_response` | Armoured emergency response vehicle | metropolitan_police | 6.46 × 2.54 × 2.85 | 4936 / 2168 / 800 | vehicle:armoured_response | `1540703f8e87c533` |
 | `ambulance` | Ambulance | fire_ems | 6.71 × 2.44 × 2.72 | 5164 / 2240 / 744 | vehicle:ambulance | `a1e35e904bfb1eee` |
 | `fire_engine` | Fire engine | fire_ems | 9.07 × 3.06 × 3.3 | 5952 / 2356 / 824 | vehicle:fire_engine | `6e5ece59ea2e67e3` |
-| `city_bus` | City bus |  | 12.57 × 2.85 × 3.3 | 4640 / 2112 / 688 | mover:bus | `cee6fa5ddfc0bf9b` |
+| `city_bus` | City bus |  | 12.57 × 2.85 × 3.3 | 4640 / 2112 / 688 | vehicle:city_bus, mover:bus | `cee6fa5ddfc0bf9b` |
 | `dump_truck` | Dump truck | public_works | 8.34 × 2.96 × 3.1 | 7136 / 3232 / 964 | prop:dump_truck | `82eb0d918e9beac9` |
-| `tow_truck` | Recovery truck | public_works | 8.12 × 2.82 × 2.58 | 5000 / 2264 / 840 | prop:tow_truck | `bea6a5a220ec88ea` |
-| `repair_van` | Utility repair truck | public_works | 6.54 × 2.72 × 2.84 | 4844 / 2140 / 716 | mover:works, prop:repair_van | `2f34410ceaee44dd` |
+| `tow_truck` | Recovery truck | public_works | 8.12 × 2.82 × 2.58 | 5000 / 2264 / 840 | vehicle:recovery_truck, mover:works, prop:tow_truck | `bea6a5a220ec88ea` |
+| `repair_van` | Utility repair truck | public_works | 6.54 × 2.72 × 2.84 | 4844 / 2140 / 716 | prop:repair_van | `2f34410ceaee44dd` |
 | `excavator` | Tracked excavator | public_works | 7 × 2.66 × 4.24 | 1120 / 800 / 296 | prop:excavator | `28642b3e7551da65` |
 
 ## Vessel
@@ -34,7 +34,7 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
 | `patrol_boat` | Marine Police patrol boat | marine_police | 10.13 × 3.1 × 5.39 | 2288 / 1088 / 424 | vehicle:patrol_boat | `aa0584227248968d` |
-| `cutter_vessel` | Coast Guard cutter | coast_guard | 38.38 × 7.6 × 10.61 | 2424 / 1256 / 592 | vehicle:cutter_vessel, mover:vessel | `d7c95121bef96d88` |
+| `cutter_vessel` | Coast Guard cutter | coast_guard | 38.38 × 7.6 × 10.61 | 2424 / 1256 / 592 | vehicle:cutter_vessel, vehicle:cargo_vessel, mover:vessel | `d7c95121bef96d88` |
 
 ## Aircraft
 
