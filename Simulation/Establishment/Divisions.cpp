@@ -604,9 +604,21 @@ void Establishment::incidentClosed(const Incident& inc, bool good) {
         if (inc.severity > 0.65)
             note(x, std::string(good ? "supported a serious " : "could not prevent the loss of a serious ") + t.label);
     }
-    if (!good && !t.lawful && inc.severity > 0.3)
+    if (!good && !t.lawful && inc.severity > 0.3) {
+        // Complaints about the same agency and district are looked into together.
+        const std::string& where = at(w.districts, inc.district).name;
+        for (size_t k = e.cases.size(); k-- > 0 && w.now - e.cases[k].opened < 120 * kDay;) {
+            Case& c = e.cases[k];
+            if (c.kind != "service_failure" || c.agency != lead.id || c.stage == CaseStage::Closed ||
+                !c.text.ends_with(where + "."))
+                continue;
+            ++c.similar;
+            c.severity = clamp01(c.severity + 0.01);
+            return;
+        }
         openCase("service_failure", lead.id, kNo, 0.2 + 0.5 * inc.severity, 0.6,
-                 "Residents complain that nobody dealt with a " + t.label + " in " + at(w.districts, inc.district).name + ".");
+                 "Residents complain that nobody dealt with a " + t.label + " in " + where + ".");
+    }
 }
 
 void Establishment::day() {

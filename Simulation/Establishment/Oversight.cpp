@@ -263,8 +263,10 @@ void Establishment::casesDay() {
         if (c.stage == CaseStage::Closed && c.upheld) {
             if (c.person != kNo) i.sustained += 0.5 + c.severity; // conduct, as opposed to a poor service
             ag.reputation = clamp01(ag.reputation - 0.012 * c.severity);
-            ag.culture = clamp01(ag.culture + 0.003); // facing a fault is how a culture improves
-            s.log(LogCategory::Accountability, c.severity > 0.5 ? 1 : 0, c.text + " " + c.outcome, ag.id);
+            // Facing a member's fault helps a little, up to a point; a habit of faults is not made good this way.
+            if (c.person != kNo) ag.culture += 0.004 * std::max(0.0, 0.8 - ag.culture);
+            s.log(LogCategory::Accountability, c.severity > 0.5 ? 1 : 0,
+                  c.text + (c.similar ? " " + std::to_string(c.similar) + " similar complaints. " : " ") + c.outcome, ag.id);
         }
     }
 }

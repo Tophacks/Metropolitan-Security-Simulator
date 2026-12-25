@@ -547,6 +547,7 @@ inline void io(auto& a, Encounter& v) {
 
 /// A complaint or loss that goes through screening, review and, if serious, a hearing.
 struct Case {
+    int similar = 0; ///< further complaints about the same thing, handled together
     Id id = kNo, agency = kNo, person = kNo, reviewer = kNo, item = kNo; ///< reviewer kNo is the independent commission
     std::string kind, text, outcome;
     CaseStage stage = CaseStage::Lodged;
@@ -555,6 +556,7 @@ struct Case {
     bool upheld = false;
 };
 inline void io(auto& a, Case& v) {
+    a("similar", v.similar);
     a("id", v.id);
     a("ag", v.agency);
     a("p", v.person);

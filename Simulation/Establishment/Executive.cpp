@@ -186,6 +186,10 @@ void Establishment::month(Agency& ag) {
         chief == kNo ? 0.45
                      : 0.62 + 0.3 * profile(chief).stability * official(chief).leadership + (ag.positions[0].acting ? -0.1 : 0);
     i.stability = lerp(i.stability, clamp01(steady), 0.07);
+    // Conduct follows the example at the top and the conditions people work in, over years and in both directions.
+    const double example = chief == kNo ? 0.4 : official(chief).integrity;
+    const double decent = 0.24 + 0.55 * example + 0.12 * i.stability - 0.15 * i.shortage - (ag.balance < 0 ? 0.08 : 0);
+    ag.culture = lerp(ag.culture, clamp01(decent), 0.025);
     // People notice within weeks whether they are led and told what is going on.
     const double tone =
         chief == kNo ? -0.02 : 0.07 * (official(chief).leadership - 0.5) + 0.03 * (official(chief).communication - 0.5);

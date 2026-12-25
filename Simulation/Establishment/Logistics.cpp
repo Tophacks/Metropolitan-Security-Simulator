@@ -430,15 +430,31 @@ void Establishment::ordersDay() {
                 at(e.models, at(e.items, x).model).category == m.category && at(e.items, x).condition < 0.4)
                 old.push_back({at(e.items, x).condition, x});
         std::sort(old.begin(), old.end());
+        // Losses that were written up come first in the replacement record.
+        std::vector<char> covered(e.items.size(), 0);
+        for (const auto& x : e.items)
+            if (x.replaces != kNo) at(covered, x.replaces) = 1;
+        std::vector<std::pair<double, Id>> lost;
+        for (Id gap = 0; gap < sizeOf(e.items); ++gap) {
+            const Item& x = at(e.items, gap);
+            if (x.agency == ag.id && x.status == ItemStatus::Missing && x.inspected >= 0 && !at(covered, gap) &&
+                at(e.models, x.model).category == m.category)
+                lost.push_back({0, gap});
+        }
+        old.insert(old.begin(), lost.begin(), lost.end());
         for (int n = 0; n < o.quantity; ++n) {
             const Id item = createItem(o.model, ag, poor ? 0.62 : 1.0);
             at(e.items, item).division = o.division;
             if (static_cast<size_t>(n) < old.size()) {
                 const Id gone = old[static_cast<size_t>(n)].second;
                 at(e.items, item).replaces = gone;
-                stow(gone);
-                at(e.items, gone).status = ItemStatus::Retired;
-                record(at(e.items, gone), w.now, "replaced and withdrawn");
+                if (at(e.items, gone).status == ItemStatus::Missing) {
+                    record(at(e.items, gone), w.now, "written off and replaced");
+                } else {
+                    stow(gone);
+                    at(e.items, gone).status = ItemStatus::Retired;
+                    record(at(e.items, gone), w.now, "replaced and withdrawn");
+                }
             }
         }
         if (poor) o.note = "a poor batch: already worn on arrival";

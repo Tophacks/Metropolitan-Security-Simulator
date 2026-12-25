@@ -82,7 +82,9 @@ void consistent(const Simulation& s) {
     for (const auto& i : e.items) {
         CHECK(i.condition <= 1);
         if (i.status == ItemStatus::InService) CHECK(i.person != kNo);
-        if (i.replaces != kNo) CHECK(at(e.items, i.replaces).status == ItemStatus::Retired);
+        if (i.replaces != kNo)
+            CHECK(
+                (at(e.items, i.replaces).status == ItemStatus::Retired || at(e.items, i.replaces).status == ItemStatus::Missing));
     }
     for (const auto& i : e.agencies) {
         double split = 0;
@@ -286,6 +288,7 @@ void equipment() {
         late += o.delays > 0;
     }
     for (const auto& i : e.items) missing += i.status == ItemStatus::Missing, replaced += i.replaces != kNo;
+    std::printf("  %d orders delivered, %d late, %d items missing, %d replaced\n", delivered, late, missing, replaced);
     CHECK(delivered > 10 && late > 0 && missing > 0 && replaced > 0);
     bool accounted = false;
     for (const auto& x : e.cases) accounted |= x.kind == "missing_equipment";

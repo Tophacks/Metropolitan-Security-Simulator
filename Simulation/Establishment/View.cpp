@@ -172,7 +172,7 @@ void writeCase(const World& w, const Case& c, std::string& out) {
     o.integer("id", c.id);
     o.integer("agency", c.agency);
     o.str("kind", c.kind);
-    o.str("text", c.text);
+    o.str("text", c.text + (c.similar ? " " + std::to_string(c.similar) + " similar complaints." : ""));
     o.str("stage", nameOf(kCaseStageNames, c.stage));
     o.str("reviewer", c.reviewer == kNo ? "Independent commission" : at(w.establishment.divisions, c.reviewer).name);
     o.str("outcome", c.outcome);
