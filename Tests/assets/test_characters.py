@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Characters: anatomy, faces, clothing, rigging and compatibility with the rest of the project."""
+import copy
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from CityAssets.core.texture import TILES, strands, tile
+from CityAssets.people import evaluate, insignia
+from CityAssets.people.anatomy import body
+from CityAssets.people.head import GENES, Head, genes
+from CityAssets.people.wardrobe import TOPS
+from CityAssets.registry import generate, specifications
+from CityAssets.validate import check
+
+ROOT = Path(__file__).parents[2]
+SPECS = specifications()
+PEOPLE = {i: s for i, s in SPECS.items() if s["category"] == "character"}
+#: ids that the simulation, the observer and the Unreal bridge refer to by name
+FIRST = ["civilian_a", "civilian_b", "civilian_c", "civilian_d", "suspect", "municipal_officer", "provincial_officer", "federal_guard", "investigative_agent", "paramedic", "firefighter", "construction_worker", "government_official"]
+#: bones the first generator shipped with
+BONES = {"root": None, "pelvis": "root", "spine_01": "pelvis", "spine_02": "spine_01", "spine_03": "spine_02", "neck_01": "spine_03", "head": "neck_01",
+         **{f"{b}_{s}": (p if p == "spine_03" or p == "pelvis" else f"{p}_{s}") for s in "lr" for b, p in (("clavicle", "spine_03"), ("upperarm", "clavicle"), ("lowerarm", "upperarm"), ("hand", "lowerarm"), ("thigh", "pelvis"), ("calf", "thigh"), ("foot", "calf"), ("ball", "foot"))}}
+
+
+@pytest.fixture(scope="module")
+def officer():
+    return generate(SPECS["municipal_officer"], 0)
+
+
+def test_first_ids_bones_and_sockets_are_kept(officer):
+    assert set(FIRST) <= set(PEOPLE)
+    assert BONES.items() <= officer.skeleton.parent.items()
+    assert {"hand_r", "hand_l", "head", "back"} <= set(officer.sockets)
+
+
+@pytest.mark.parametrize("asset_id", PEOPLE)
+def test_body_is_plausible_and_weighs_what_was_asked(asset_id):
+    assert evaluate.implausible(body(PEOPLE[asset_id]["physique"])) == []
+
+
+def test_height_weight_and_composition_change_the_body():
+    m = lambda **p: evaluate.proportions(body({"height": 1.75, "weight": 75, "fat": 0.2, "frame": 0.8, "age": 35, **p}))
+    base = m()
+    assert m(weight=95, fat=0.32)["waist_girth"] > base["waist_girth"] + 0.08
+    assert m(weight=95, fat=0.12)["upper_arm_girth"] > base["upper_arm_girth"] + 0.02  # same weight, more muscle
+    assert m(weight=95, fat=0.12)["waist_girth"] < m(weight=95, fat=0.32)["waist_girth"]
+    assert m(frame=0.0)["hip_girth"] / m(frame=0.0)["waist_girth"] > base["hip_girth"] / base["waist_girth"]
+    assert body({"height": 1.90}).skeleton.head["head"][2] > body({"height": 1.60}).skeleton.head["head"][2] + 0.25
+
+
+def test_implausible_bodies_are_reported():
+    assert evaluate.implausible(body({"height": 1.75, "weight": 200, "fat": 0.2, "frame": 0.8, "age": 35}))
+
+
+def test_faces_follow_their_seed():
+    assert genes("a") == genes("a") != genes("b")
+    assert set(genes("a")) == set(GENES)
+    bd = body({})
+    grid = np.random.default_rng(0).uniform((0.05, -0.05, 0.0), (0.12, 0.05, 0.17), (400, 3))
+    d = [Head(bd, s).field(grid) for s in ("a", "a", "b")]
+    assert (d[0] == d[1]).all() and np.abs(d[0] - d[2]).max() > 0.001
+    old = Head(body({"age": 75}), "a")
+    assert np.abs(old.relief(grid)).max() > 2 * np.abs(Head(bd, "a").relief(grid)).max()
+
+
+def test_same_specification_gives_the_same_mesh_in_a_new_process():
+    code = "from CityAssets.registry import *; print(generate(specifications()['civilian_b'], 1).digest())"
+    seen = {subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True, env={"PYTHONHASHSEED": s, "PATH": ""}).stdout for s in ("1", "2")}
+    assert seen == {generate(SPECS["civilian_b"], 1).digest() + "\n"}
+
+
+def test_every_agency_has_four_distinct_uniforms():
+    table = {}
+    for s in PEOPLE.values():
+        if "agency" in s:
+            table.setdefault(s["agency"], []).append(s)
+    for agency in ("metropolitan_police", "provincial_police", "federal_guard", "investigative_bureau", "marine_police", "coast_guard", "transit_police", "protective_services"):
+        worn = [json.dumps({k: v for k, v in s["outfit"].items() if k != "hair"}, sort_keys=True) for s in table[agency]]
+        assert len(set(worn)) == 4, agency
+    look = lambda s: (s["livery"]["top"], s["livery"]["legs"], s["livery"].get("hat"), s["livery"].get("trouser_stripe"))
+    formal = [look(s) for i, s in PEOPLE.items() if i.endswith("_formal")]
+    assert len(formal) == 8 == len(set(formal))
+
+
+def test_agency_marks_are_all_different():
+    marks = [insignia.MARKS[a][1:3] for a in insignia.MARKS]
+    assert len({m[1] for m in marks}) == len(marks)
+    pictures = [insignia.atlas(a, size=64) for a in insignia.MARKS]
+    assert all(np.abs(a - b).mean() > 0.01 for i, a in enumerate(pictures) for b in pictures[:i])
+    assert all(p.min() >= 0 and p.max() <= 1 for p in pictures)
+
+
+@pytest.mark.parametrize("top", [t for t in TOPS if t != "base"])
+def test_equipment_is_interchangeable(top):
+    """Any top works with any body, vest and kit, without changing the specification format."""
+    spec = copy.deepcopy(PEOPLE["civilian_b"])
+    pick = list(TOPS).index(top)
+    spec["agency"] = "transit_police"
+    spec["physique"].update(weight=90, fat=0.38)
+    spec["outfit"].update(top=top, bottom=["trousers", "cargo", "slacks"][pick % 3], vest=[None, "duty", "hi_vis", "life_jacket", "armour"][pick % 5], headwear=["cap", "beret", "helmet", "peaked_cap", "knit_cap", "campaign_hat"][pick % 6], rank=["bar:2", "chevron:2", "pip:3"][pick % 3], epaulettes=True, gear=["belt", "badge", "name", "radio", "gloves", ["bag", "air_tank", "tie"][pick % 3]])
+    assert check(spec, generate(spec, 1)) == []
+
+
+@pytest.mark.parametrize("asset_id", ["municipal_officer", "marine_response", "civilian_b"])
+def test_clothing_keeps_its_volume_in_motion(asset_id):
+    for name, worst in evaluate.deformation(generate(PEOPLE[asset_id], 1), phases=3).items():
+        assert worst["volume"] is None or 0.85 < worst["volume"] < 1.12, (name, worst)
+        assert worst["collapsed"] < 0.03, (name, worst)
+        assert worst["stretch99"] < 3.2, (name, worst)
+
+
+def test_blend_shapes_do_what_they_say(officer):
+    head = next(p for p in officer.parts if p.name == "head")
+    rest = evaluate.eye_exposure(officer)
+    assert rest > 60
+    assert evaluate.eye_exposure(officer, "eyeBlinkLeft") < 0.05 * rest
+    assert evaluate.eye_exposure(officer, "eyeWideLeft") > 1.1 * rest
+    assert evaluate.eye_exposure(officer, "eyeBlinkRight") == pytest.approx(rest)  # the other eye stays open
+    v = np.array(head.verts)
+    lips = np.array(sorted({i for f, r in zip(head.faces, head.roles) if r == "face_lips" for i in f}))
+    assert head.morphs["jawOpen"][lips][:, 2].min() < -0.010
+    assert head.morphs["mouthSmileLeft"][lips][:, 2].max() > 0.003 > abs(head.morphs["mouthSmileLeft"][lips][v[lips][:, 1] < -0.012][:, 2]).max()
+    still = v[:, 2] > v[:, 2].max() - 0.03
+    assert all(np.abs(d[still]).max() < 0.002 for d in head.morphs.values())
+
+
+def test_hands_have_five_jointed_fingers(officer):
+    arms = next(p for p in officer.parts if p.name == "arms")
+    used = {b for w in arms.bones for b, _ in w}
+    assert {f"{f}_0{i}_{s}" for f in ("thumb", "index", "middle", "ring", "pinky") for i in (1, 2, 3) for s in "lr"} <= used
+
+
+def test_textures_are_seamless_and_in_range():
+    for name in TILES:
+        t = tile(name, 64)
+        assert t.shape == (64, 64, 3) and 0 <= t.min() and t.max() <= 1
+        inner = np.abs(np.diff(t, axis=0)).max(), np.abs(np.diff(t, axis=1)).max()
+        assert np.abs(t[0] - t[-1]).max() <= inner[0] * 1.5 + 0.02 and np.abs(t[:, 0] - t[:, -1]).max() <= inner[1] * 1.5 + 0.02, name
+    assert 0.2 < strands(64)[..., 3].mean() < 0.95
+
+
+def test_validation_catches_broken_faces(officer):
+    a = generate(SPECS["civilian_a"], 1)
+    head = next(p for p in a.parts if p.name == "head")
+    del head.morphs["eyeBlinkLeft"]
+    head.morphs["jawOpen"] = head.morphs["jawOpen"] * 20
+    found = " ".join(check(SPECS["civilian_a"], a))
+    assert "eyeBlinkLeft is missing" in found and "jawOpen of head moves" in found

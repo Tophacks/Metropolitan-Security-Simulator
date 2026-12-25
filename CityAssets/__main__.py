@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Command line for the asset pipeline: python -m CityAssets <list|validate|build|render|registry>"""
+"""Command line for the asset pipeline: python -m CityAssets <list|validate|build|render|registry|people>"""
 from __future__ import annotations
 
 import argparse
@@ -47,6 +47,27 @@ def render(job):
     return path
 
 
+def measure(asset_id):
+    from .people import evaluate
+    from .people.anatomy import body
+    spec = specifications()[asset_id]
+    a = generate(spec, 0)
+    return asset_id, evaluate.proportions(body(spec["physique"])), evaluate.implausible(body(spec["physique"])), evaluate.deformation(a), evaluate.defects(a), [evaluate.eye_exposure(a, s) for s in (None, "eyeBlinkLeft")]
+
+
+def people_report(rows):
+    """Table of measurements, and True when something is out of range."""
+    print("| Character | Chest / waist / hip (cm) | Worst volume kept: top / trousers | 99th percentile stretch: top / trousers | Folded-over area | Slivers | Eye open / blink (mm²) |\n|---|---|---|---|---|---|---|")
+    bad = False
+    for i, m, wrong, d, f, eye in rows:
+        t, b = d["top"], d["bottom"]
+        print(f"| `{i}` | {m['chest_girth'] * 100:.0f} / {m['waist_girth'] * 100:.0f} / {m['hip_girth'] * 100:.0f} | {t['volume']:.2f} / {b['volume']:.2f} | {t['stretch99']:.2f} / {b['stretch99']:.2f} | {max(t['collapsed'], b['collapsed']) * 100:.1f}% | {f['slivers']} of {f['triangles']} | {eye[0]:.0f} / {eye[1]:.0f} |")
+        for w in wrong:
+            bad = True
+            print(f"{i}: {w}", file=sys.stderr)
+    return bad
+
+
 def registry_markdown(entries):
     bound = {}
     for group, table in bindings().items():
@@ -69,7 +90,7 @@ def registry_markdown(entries):
 
 def main():
     ap = argparse.ArgumentParser(prog="python -m CityAssets", description=__doc__)
-    ap.add_argument("command", choices=["list", "validate", "build", "render", "registry"])
+    ap.add_argument("command", choices=["list", "validate", "build", "render", "registry", "people"])
     ap.add_argument("ids", nargs="*", help="asset ids, or sheet names for render (default: all)")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--size", default="1600x900")
@@ -85,6 +106,9 @@ def main():
             print(f"{i:28}{specs[i]['category']:16}{specs[i]['name']}")
         return 0
     with ProcessPoolExecutor(args.jobs) as pool:
+        if args.command == "people":
+            chosen = [i for i in ids if specs[i]["category"] == "character"]
+            return int(people_report(pool.map(measure, chosen)))
         if args.command == "build":
             for i in pool.map(build, ids):
                 print("built", i)

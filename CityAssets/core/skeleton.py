@@ -23,30 +23,31 @@ class Skeleton:
 
     @staticmethod
     def human(h, shoulders=1.0, hips=1.0):
+        """Fifty-three bones named like the Unreal mannequin, in an A-pose. Fractions of stature follow Drillis and Contini (1966)."""
         s = Skeleton()
+        k = h / 1.75
         s.bone("root", None, (0, 0, 0), (0.12, 0, 0))
         s.bone("pelvis", "root", (0, 0, 0.535 * h), (0, 0, 0.575 * h))
         s.bone("spine_01", "pelvis", (0, 0, 0.575 * h), (0, 0, 0.635 * h))
         s.bone("spine_02", "spine_01", (0, 0, 0.635 * h), (0, 0, 0.705 * h))
-        s.bone("spine_03", "spine_02", (0, 0, 0.705 * h), (0, 0, 0.822 * h))
-        s.bone("neck_01", "spine_03", (-0.006 * h, 0, 0.822 * h), (0, 0, 0.872 * h))
-        s.bone("head", "neck_01", (0, 0, 0.872 * h), (0, 0, h))
-        k = h / 1.75
+        s.bone("spine_03", "spine_02", (0, 0, 0.705 * h), (-0.012 * k, 0, 0.828 * h))
+        s.bone("neck_01", "spine_03", (-0.020 * k, 0, 0.828 * h), (-0.004 * k, 0, 0.872 * h))
+        s.bone("head", "neck_01", (-0.004 * k, 0, 0.872 * h), (0, 0, h))
         droop = math.radians(52)
         for side, y in (("l", 1), ("r", -1)):
-            sh = 0.166 * k * shoulders
-            s.bone(f"clavicle_{side}", "spine_03", (0, y * 0.02 * k, 0.800 * h), (0, y * sh, 0.786 * h))
-            p = np.array((0, y * sh, 0.786 * h))
+            sh = 0.187 * k * shoulders
+            s.bone(f"clavicle_{side}", "spine_03", (0, y * 0.02 * k, 0.808 * h), (0, y * sh, 0.803 * h))
+            p = np.array((-0.008 * k, y * sh, 0.803 * h))
             d = np.array((0, y * math.cos(droop), -math.sin(droop)))
-            e = p + d * 0.168 * h
-            w = e + (d + np.array((0.10, 0, 0))) / np.linalg.norm(d + np.array((0.10, 0, 0))) * 0.150 * h
-            t = w + d * 0.104 * h
+            e = p + d * 0.176 * h
+            fore = d + np.array((0.10, 0, 0))
+            w = e + fore / np.linalg.norm(fore) * 0.146 * h
             s.bone(f"upperarm_{side}", f"clavicle_{side}", p, e)
             s.bone(f"lowerarm_{side}", f"upperarm_{side}", e, w)
-            s.bone(f"hand_{side}", f"lowerarm_{side}", w, t)
+            hand(s, side, w, d, 0.108 * h)
             hy = y * 0.090 * k * hips
-            s.bone(f"thigh_{side}", "pelvis", (0, hy, 0.515 * h), (0.006 * k, hy, 0.283 * h))
-            s.bone(f"calf_{side}", f"thigh_{side}", (0.006 * k, hy, 0.283 * h), (-0.012 * k, hy, 0.047 * h))
+            s.bone(f"thigh_{side}", "pelvis", (0, hy, 0.520 * h), (0.006 * k, hy, 0.285 * h))
+            s.bone(f"calf_{side}", f"thigh_{side}", (0.006 * k, hy, 0.285 * h), (-0.012 * k, hy, 0.047 * h))
             s.bone(f"foot_{side}", f"calf_{side}", (-0.012 * k, hy, 0.047 * h), (0.105 * k, hy, 0.014 * h))
             s.bone(f"ball_{side}", f"foot_{side}", (0.105 * k, hy, 0.014 * h), (0.180 * k, hy, 0.014 * h))
         return s
@@ -68,11 +69,42 @@ class Skeleton:
     def skin(self, mesh, pose):
         mats = self.matrices(pose)
         v = np.c_[np.array(mesh.verts), np.ones(len(mesh.verts))]
+        index = {n: i for i, n in enumerate(mats)}
+        table = np.stack(list(mats.values()))
+        rows = np.array([(i, index[n], x) for i, w in enumerate(mesh.bones) for n, x in w])
+        i, b = rows[:, 0].astype(int), rows[:, 1].astype(int)
         out = np.zeros((len(v), 3))
-        for i, w in enumerate(mesh.bones):
-            for name, weight in w:
-                out[i] += weight * (mats[name] @ v[i])[:3]
+        np.add.at(out, i, rows[:, 2:3] * np.einsum("kij,kj->ki", table[b], v[i])[:, :3])
         return out
+
+
+#: finger -> (start along the hand, offset toward the thumb, lengths of the three phalanges), as fractions of hand length
+FINGERS = {"index": (0.500, 0.125, (0.215, 0.135, 0.100)), "middle": (0.520, 0.020, (0.235, 0.150, 0.105)), "ring": (0.495, -0.085, (0.215, 0.140, 0.100)), "pinky": (0.450, -0.180, (0.170, 0.105, 0.090))}
+THUMB = (0.130, 0.150, (0.225, 0.175, 0.140))
+
+
+def hand(s, side, wrist, d, length):
+    """Hand and finger bones. `d` points along the arm; the thumb is toward +X and the palm faces the body."""
+    y = 1 if side == "l" else -1
+    d = np.asarray(d, float)
+    toward = np.array((1.0, 0, 0))
+    palm = np.cross(toward, d) * y  # unit vector out of the palm
+    s.bone(f"hand_{side}", f"lowerarm_{side}", wrist, wrist + d * length * 0.50)
+    for name, (start, across, bones) in FINGERS.items():
+        spread = across * 0.32
+        a, parent = wrist + (d * start + toward * across) * length, f"hand_{side}"
+        for i, ln in enumerate(bones):
+            curl = math.radians((9, 26, 34)[i])
+            v = d * math.cos(curl) + palm * math.sin(curl) + toward * spread
+            b = a + v / np.linalg.norm(v) * ln * length
+            s.bone(f"{name}_0{i + 1}_{side}", parent, a, b)
+            a, parent = b, f"{name}_0{i + 1}_{side}"
+    a, parent = wrist + (d * THUMB[0] + toward * THUMB[1] + palm * 0.04) * length, f"hand_{side}"
+    for i, ln in enumerate(THUMB[2]):
+        v = d * (0.78, 0.92, 0.96)[i] + toward * (0.44, 0.22, 0.06)[i] + palm * (0.42, 0.34, 0.34)[i]
+        b = a + v / np.linalg.norm(v) * ln * length
+        s.bone(f"thumb_0{i + 1}_{side}", parent, a, b)
+        a, parent = b, f"thumb_0{i + 1}_{side}"
 
 
 def rotation(rx, ry, rz):

@@ -27,7 +27,10 @@ def specifications():
     for path in sorted(SPECIFICATIONS.glob("*.json")):
         doc = json.loads(path.read_text())
         for raw in doc.get("assets", []):
-            spec = merge(doc["bases"][raw["base"]], raw) if "base" in raw else copy.deepcopy(raw)
+            spec = {}
+            for base in [raw["base"]] if isinstance(raw.get("base"), str) else raw.get("base", []):  # later bases win
+                spec = merge(spec, doc["bases"][base])
+            spec = merge(spec, raw)
             if spec["id"] in out:
                 raise ValueError(f"duplicate asset id '{spec['id']}'")
             spec["source"] = path.name
