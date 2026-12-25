@@ -20,6 +20,8 @@ Phases overlap. A box is ticked only when the work has been tested.
 
 **4. Institutions in depth**
 - [x] Fourteen agencies with contested jurisdiction
+- [x] Departments, daily duties, careers and independent oversight
+- [x] Leadership effects tested over 30, 90 and 365 days
 - [ ] Courts, legislature and elections
 - [ ] Agency culture that changes over years
 

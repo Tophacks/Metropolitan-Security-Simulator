@@ -15,12 +15,12 @@ These tasks are independent unless "needs" says otherwise. Open an issue to clai
 ## Core and institutions
 | # | Task | Size | Done when |
 |---|---|---|---|
-| 7 | Save migrations: load version N-1 files | M | test with a stored old save |
 | 8 | Profile the 12,000-resident region and remove the largest cost | M | before and after benchmark |
 | 9 | Courts: cases follow investigations | L | verdicts reach confidence and careers |
 | 10 | Legislature that votes on budgets and powers | L | the Director can lose a vote |
 | 11 | Union and staff morale negotiations | M | a contract changes retention |
-| 12 | Mutual-aid agreements between agencies | M | borrowed units return, and costs are shared |
+| 12 | Mutual-aid agreements between agencies | M | the cost of borrowed units is shared |
+| 37 | Protocols by district, so that a contested kind of work is divided | M | both marine agencies keep a fair share |
 
 ## People and AI
 | # | Task | Size | Done when |

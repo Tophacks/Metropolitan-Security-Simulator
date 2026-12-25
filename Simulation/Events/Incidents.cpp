@@ -208,8 +208,17 @@ void Simulation::incidentReport(Id id) {
             Rng& r = rng(Stream::Dispatch);
             const Id a = claims[0].agency, b = claims[1].agency;
             const double cooperation = at(at(w.agencies, a).cooperation, b);
-            inc.lead = r.chance(0.5) ? a : b;
-            if (r.chance(0.35 * (1 - cooperation))) {
+            Protocol* agreed = nullptr;
+            for (auto& p : w.protocols)
+                if (p.type == inc.reportedType && p.until > w.now &&
+                    ((p.lead == a && p.other == b) || (p.lead == b && p.other == a)))
+                    agreed = &p;
+            bool allied = false; // agencies working a joint operation rarely quarrel
+            for (const auto& j : w.jointOperations) allied |= !j.complete && ((j.a == a && j.b == b) || (j.a == b && j.b == a));
+            const bool coin = r.chance(0.5), quarrel = r.chance((allied ? 0.1 : 0.35) * (1 - cooperation));
+            inc.lead = agreed ? agreed->lead : coin ? a : b;
+            if (agreed) ++agreed->used;
+            if (!agreed && quarrel) {
                 inc.disputed = true;
                 for (Id x : {a, b}) ++at(w.agencies, x).stats.disputes;
                 at(at(w.agencies, a).cooperation, b) = at(at(w.agencies, b).cooperation, a) = clamp01(cooperation - 0.02);
@@ -274,12 +283,20 @@ void Simulation::dispatch(Incident& inc) {
                 double skill = 0, fatigue = 0;
                 for (Id p : u.crew) skill += at(w.people, p).skill, fatigue += at(w.people, p).fatigue;
                 const double crew = std::max<double>(1, static_cast<double>(u.crew.size()));
-                const double score = -metres / 1000 - penalty + 2 * skill / crew - 1.5 * fatigue / crew; // roughly minutes
+                // Interrupting a crew has a price, but never so high that a distant free crew is sent to something nearby.
+                const double interruption = u.duty == Duty::Break      ? 1.5
+                                            : u.duty == Duty::Briefing ? 1.0
+                                            : u.duty == Duty::Standby  ? 0
+                                                                       : 0.4;
+                const double score =
+                    -metres / 1000 - penalty - interruption + 2 * skill / crew - 1.5 * fatigue / crew; // roughly minutes
                 if (score > bestScore) bestScore = score, best = u.id;
             }
             if (best == kNone) break;
             Unit& u = at(w.units, best);
             u.incident = inc.id;
+            if (u.duty == Duty::Briefing) u.briefing *= 0.6; // they leave before the end of it
+            setDuty(u, Duty::Response);
             inc.units.push_back(best);
             if (u.agency != lead.id && !std::count(inc.assisting.begin(), inc.assisting.end(), u.agency)) {
                 inc.assisting.push_back(u.agency);
@@ -309,8 +326,10 @@ void Simulation::incidentUpdate(Id id) {
                 double skill = 0;
                 for (Id p : u.crew) skill += at(w.people, p).skill * (1 - 0.4 * at(w.people, p).fatigue);
                 const Official* o = chief(ag);
+                const double support =
+                    1 + 0.15 * (u.briefing - 0.6) + 0.15 * (u.kit - 0.6) + 0.4 * (commandOf(ag, Branch::Patrol) - 0.6);
                 power += (0.5 + skill / std::max<double>(1, static_cast<double>(u.crew.size()))) *
-                         (0.85 + 0.3 * (o ? o->crisis : 0.3));
+                         (0.85 + 0.3 * (o ? o->crisis : 0.3)) * support;
             }
             if (inc.work[i] > 0 && power == 0) {
                 unserved = true;
@@ -426,8 +445,12 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
     const Id id = inc.id;
     const bool rough = !t.lawful && inc.severity > 0.35 && t.confidenceCost > 0;
     for (Id u : units) {
+        const int reports = inc.severity > 0.4 ? 2 : 1;
+        at(w.units, u).reports += reports;
+        at(w.agencies, at(w.units, u).agency).ops.reportsDue += reports;
         for (Id p : at(w.units, u).crew) {
             Person& q = at(w.people, p);
+            ++q.handled;
             q.skill = clamp01(q.skill + 0.0006 * (1 - q.skill));
             q.fatigue = std::min(1.0, q.fatigue + 0.02);
             if (good && inc.severity > 0.6 && r.chance(0.05)) ++q.commendations;

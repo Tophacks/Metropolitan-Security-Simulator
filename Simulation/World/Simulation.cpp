@@ -28,6 +28,10 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed) {
     buildMap();
     createAgencies();
     createOfficials();
+    for (auto& ag : w.agencies) {
+        assignBranches(ag);
+        for (int b = 0; b < kBranchCount; ++b) at(ag.command, b) = commandTarget(ag, static_cast<Branch>(b));
+    }
     createCivilians();
     createServices();
     w.today.day = 0;
@@ -53,6 +57,8 @@ std::string Simulation::load(const std::string& text) {
     if (!parseJson(text, root, error)) return "save file: " + error;
     const Json* version = root.find("save_version");
     if (!version || version->type != Json::Type::Int) return "not a Metropolitan Security save";
+    const bool old = version->integer == 1;
+    if (old) widenVersion1(root);
     if (version->integer != kSaveVersion)
         return "save version " + std::to_string(version->integer) + " is not supported by this build (expects " +
                std::to_string(kSaveVersion) + ")";
@@ -62,6 +68,7 @@ std::string Simulation::load(const std::string& text) {
     if (!reader.ok()) return "save file: " + reader.error;
     if (std::string problem = validate(loaded.scenario); !problem.empty()) return "save file: " + problem;
     w = std::move(loaded);
+    if (old) adoptVersion1();
     stamp_.clear();
     return {};
 }
@@ -129,6 +136,9 @@ void Simulation::process(const Event& e) {
     case EventType::CivilianRecovered:
         civilianRecovered(e.a);
         break;
+    case EventType::VehicleServiced:
+        if (Vehicle& v = at(w.vehicles, e.a); v.status == VehicleStatus::Servicing) v.status = VehicleStatus::Available;
+        break;
     case EventType::WorksReturn:
     case EventType::Count:
         break;
@@ -163,6 +173,7 @@ void Simulation::dayTick() {
 
     for (auto& ag : w.agencies) {
         policyDay(ag);
+        commandDay(ag);
         personnelDay(ag);
     }
     officialsDay();
@@ -172,6 +183,8 @@ void Simulation::dayTick() {
     economyDay();
     confidenceDay();
     requestsDay();
+    oversightDay();
+    jointOperationsDay();
 
     DayRecord& d = w.today;
     double confidence = 0, residents = 0;
@@ -188,6 +201,9 @@ void Simulation::dayTick() {
         d.personnel += headcount(ag);
         d.vehiclesReady += vehiclesReady(ag);
     }
+    for (const auto& p : w.people)
+        if (p.status < PersonStatus::Retired) d.morale += p.morale;
+    d.morale /= std::max(1, d.personnel);
     w.days.push_back(d);
     w.today = {};
     w.today.day = static_cast<int>(w.now / kDay);
@@ -198,6 +214,7 @@ void Simulation::dayTick() {
 
 void Simulation::monthTick() {
     economyMonth();
+    oversightMonth();
     for (auto& ag : w.agencies) {
         personnelMonth(ag);
         commanderDecision(ag);
@@ -217,6 +234,8 @@ std::string Simulation::apply(Command c) {
         if (!agencyOk(c.a) || c.b < 0 || c.b >= sizeOf(at(w.agencies, c.a).positions)) return "unknown position";
         if (c.c < 0 || c.c >= sizeOf(w.officials)) return "unknown official";
         if (!at(w.officials, c.c).available) return at(w.officials, c.c).name + " is not available";
+        if (at(at(w.agencies, c.a).positions, c.b).holder == c.c && !at(at(w.agencies, c.a).positions, c.b).acting)
+            return at(w.officials, c.c).name + " already holds that post";
         appoint(at(w.agencies, c.a), c.b, c.c, false);
         break;
     }
@@ -329,6 +348,53 @@ std::string Simulation::apply(Command c) {
         createIncident(c.a, c.b, c.x);
         break;
     }
+    case CommandType::SetStaffing: {
+        if (!agencyOk(c.a) || c.b < 0 || c.b >= kBranchCount) return "unknown agency or branch";
+        if (!(c.x >= 0 && c.x <= 0.9)) return "a branch can have between 0 and 90% of the members";
+        // The other branches keep their proportions. Transfers and recruitment close the gaps over the following months.
+        auto& staffing = at(w.agencies, c.a).staffing;
+        const double others = 1 - at(staffing, c.b);
+        for (int b = 0; b < kBranchCount; ++b)
+            if (b != c.b) at(staffing, b) = others > 1e-9 ? at(staffing, b) / others * (1 - c.x) : (1 - c.x) / (kBranchCount - 1);
+        at(staffing, c.b) = c.x;
+        log(LogCategory::Director, 1,
+            at(w.agencies, c.a).shortName + " will keep " + percent(c.x) + " of its members in " + kBranchNames[c.b] + ".", c.a);
+        break;
+    }
+    case CommandType::SetStrength: {
+        if (!agencyOk(c.a)) return "unknown agency";
+        Agency& ag = at(w.agencies, c.a);
+        const int least = std::max(3, 2 * sizeOf(ag.positions) - 3);
+        if (c.b < least || c.b > 5000)
+            return "the strength of the " + ag.shortName + " must be between " + std::to_string(least) + " and 5000";
+        ag.authorisedStrength = c.b; // nobody is dismissed: a smaller agency shrinks as people leave
+        log(LogCategory::Director, 1, "The authorised strength of the " + ag.shortName + " is now " + std::to_string(c.b) + ".",
+            c.a);
+        break;
+    }
+    case CommandType::SetOversightFunding:
+        if (!unit()) return "oversight funding must be between 0 and 1";
+        w.oversight.funding = c.x;
+        log(LogCategory::Director, 1, "Funding of the " + w.scenario.oversightName + " set to " + percent(c.x) + ".");
+        break;
+    case CommandType::AnswerRecommendation: {
+        if (c.a < 0 || c.a >= sizeOf(w.oversight.recommendations)) return "unknown recommendation";
+        Recommendation& r = at(w.oversight.recommendations, c.a);
+        if (r.status == AdviceStatus::Open) return "the agency has not answered yet";
+        if (r.status != AdviceStatus::Rejected) return "that recommendation is already settled";
+        settleRecommendation(r, c.b != 0 ? AdviceStatus::Ordered : AdviceStatus::Dropped);
+        break;
+    }
+    case CommandType::SetProtocol:
+        if (!agencyOk(c.a) || !agencyOk(c.b) || c.a == c.b) return "choose two different agencies";
+        if (c.c < 0 || c.c >= sizeOf(w.scenario.incidentTypes) || at(w.scenario.incidentTypes, c.c).administrative)
+            return "unknown incident type";
+        setProtocol(c.a, c.b, c.c, "set by the Director");
+        if (Official* o = chief(at(w.agencies, c.b))) {
+            o->directorTrust = clamp01(o->directorTrust - 0.03);
+            remember(*o, "mandate_lost", -0.3, 0.5);
+        }
+        break;
     case CommandType::Count:
         return "unknown command";
     default:

@@ -27,6 +27,15 @@ std::vector<AgentView> visibleAgents(const Simulation& sim, double observerX, do
 /// Physical props a worksite should show at its present stage, as asset name and count.
 std::vector<std::pair<std::string, int>> worksiteProps(const Damage& d);
 
+/// The state of one agency in a few comparable numbers. Totals run from the start of the city.
+struct AgencyMeasures {
+    double command = 0, morale = 0, skill = 0, culture = 0, reputation = 0, confidence = 0, balance = 0, backlog = 0;
+    int strength = 0, left = 0, responses = 0, resolved = 0;
+    double responseMinutes = 0; ///< total
+    double closingMinutes = 0;  ///< total time from report to closure of the incidents it led and resolved
+};
+AgencyMeasures measure(const Simulation& sim, Id agency);
+
 std::string mapJson(const Simulation& sim);   ///< static layout
 std::string stateJson(const Simulation& sim); ///< everything the command centre shows; safe to poll
 std::string detailJson(const Simulation& sim, const std::string& kind, Id id);

@@ -19,3 +19,7 @@ One paragraph each. Add a number and never rewrite an old record; add a new one 
 **8. No code from the reference projects.** Their licences did not allow it at the time; see `THIRD_PARTY_NOTICES.md`.
 
 **9. NVIDIA features stay outside the core and off by default.** The game must work on any graphics card.
+
+**10. Leaders act through one slow number per branch.** `Agency::command` follows the quality of the people in post over weeks, and morale, training, dispatch, casework and spending read it. Effects can be traced and tested, and no appointment changes an agency overnight. Cost: a leader's particular strengths show less than their overall quality.
+
+**11. Old saves are converted, not replayed.** Version 1 saves gain departments, duties and an oversight commission when loaded. Their command log no longer reproduces them, so replay is refused instead of giving a wrong answer. Cost: exact replay starts again with the new version.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "World/View.h"
+#include "Institutions/Duties.h"
 #include "Intelligence/Cognition.h"
 
 #include <algorithm>
@@ -133,6 +134,31 @@ std::vector<std::pair<std::string, int>> worksiteProps(const Damage& d) {
     return p;
 }
 
+AgencyMeasures measure(const Simulation& sim, Id agency) {
+    const World& w = sim.w;
+    const Agency& ag = at(w.agencies, agency);
+    AgencyMeasures m;
+    for (const auto& p : w.people)
+        if (p.agency == agency && p.status < PersonStatus::Retired) ++m.strength, m.morale += p.morale, m.skill += p.skill;
+    m.morale /= std::max(1, m.strength);
+    m.skill /= std::max(1, m.strength);
+    m.command = sim.commandMean(ag);
+    m.culture = ag.culture;
+    m.reputation = ag.reputation;
+    m.balance = ag.balance;
+    m.backlog = ag.backlog;
+    m.left = ag.stats.left;
+    m.responses = ag.stats.responses;
+    m.responseMinutes = ag.stats.responseSeconds / 60;
+    double residents = 0;
+    for (const auto& d : w.districts) m.confidence += d.confidence * d.representedResidents, residents += d.representedResidents;
+    m.confidence /= std::max(1.0, residents);
+    for (const auto& i : w.incidents)
+        if (i.lead == agency && i.status == IncidentStatus::Resolved && !i.work.empty())
+            ++m.resolved, m.closingMinutes += static_cast<double>(i.closed - i.reported) / 60;
+    return m;
+}
+
 std::string mapJson(const Simulation& sim) {
     const World& w = sim.w;
     std::string out;
@@ -200,6 +226,8 @@ std::string mapJson(const Simulation& sim) {
         names("policies", kPolicyNames);
         names("priorities", kPriorityNames);
         names("reforms", kReformNames);
+        names("branches", kBranchNames);
+        names("duties", kDutyNames);
         names("options", kOptionNames);
         names("stages", kRecoveryStageNames);
         list(j.key("incident_types"), w.scenario.incidentTypes, [&](const IncidentTypeDef& t) {
@@ -258,11 +286,36 @@ std::string stateJson(const Simulation& sim) {
             int duty = 0, training = 0, hurt = 0, out_ = 0;
             for (const auto& p : w.people)
                 if (p.agency == ag.id)
-                    duty += p.unit != kNone, training += p.status == PersonStatus::Training,
+                    duty += p.onDuty && p.status == PersonStatus::Active, training += p.status == PersonStatus::Training,
                         hurt += p.status == PersonStatus::Injured;
             for (Id v : ag.vehicles)
                 out_ += at(w.vehicles, v).status == VehicleStatus::AwaitingRepair ||
                         at(w.vehicles, v).status == VehicleStatus::InRepair;
+            o.str("tier", nameOf(kAgencyTierNames, ag.tier));
+            double morale = 0;
+            int leave = 0, probation = 0, servicing = 0;
+            std::array<int, kBranchCount> members{};
+            std::array<int, kDutyCount> now{};
+            for (const auto& p : w.people) {
+                if (p.agency != ag.id || p.status >= PersonStatus::Retired) continue;
+                morale += p.morale;
+                leave += p.leaveUntil > w.now;
+                probation += p.probationUntil > 0;
+                if (!sim.holdsPost(p)) ++members[idx(p.branch)];
+                if (p.onDuty && p.status == PersonStatus::Active)
+                    ++now[idx(p.unit != kNone ? at(w.units, p.unit).duty : deskDuty(p.branch))];
+            }
+            for (Id v : ag.vehicles) servicing += at(w.vehicles, v).status == VehicleStatus::Servicing;
+            o.num("morale", morale / std::max(1, sim.headcount(ag)));
+            o.num("command", sim.commandMean(ag));
+            o.integer("on_leave", leave);
+            o.integer("on_probation", probation);
+            o.integer("servicing", servicing);
+            o.num("backlog", ag.backlog, 0);
+            o.num("dispatch", ag.dispatchQuality, 2);
+            list(o.key("staffing"), ag.staffing, [&](double v) { appendNumber(out, std::round(v * 1000) / 1000); });
+            list(o.key("members"), members, [&](int v) { out += std::to_string(v); });
+            list(o.key("duties"), now, [&](int v) { out += std::to_string(v); });
             o.integer("on_duty", duty);
             o.integer("training", training);
             o.integer("injured", hurt);
@@ -287,6 +340,7 @@ std::string stateJson(const Simulation& sim) {
             list(o.key("positions"), ag.positions, [&](const Position& p) {
                 Obj f(out);
                 f.str("title", p.title);
+                f.str("role", nameOf(kPostRoleNames, p.role));
                 f.flag("acting", p.acting);
                 f.key("holder");
                 if (p.holder == kNone)
@@ -390,8 +444,45 @@ std::string stateJson(const Simulation& sim) {
             o.str("finding", v.finding);
             o.flag("open", v.open);
             o.flag("accountability", v.accountability);
+            o.flag("oversight", v.oversight);
+            o.str("lead", v.investigator == kNone ? "" : at(w.people, v.investigator).name);
             o.flag("reviewed", v.reviewed);
             o.num("progress", clamp01(v.progress / v.effort), 2);
+        });
+        {
+            Obj o(j.key("oversight"));
+            o.str("name", w.scenario.oversightName);
+            o.num("funding", w.oversight.funding, 2);
+            o.integer("audits", w.oversight.audits);
+            o.integer("cases", w.oversight.cases);
+            o.integer("findings", w.oversight.findings);
+            list(o.key("recommendations"), w.oversight.recommendations, [&](const Recommendation& r) {
+                if (r.status != AdviceStatus::Rejected && w.now - r.issued > 90 * kDay) return;
+                Obj q(out);
+                q.integer("id", r.id);
+                q.integer("agency", r.agency);
+                q.str("policy", nameOf(kPolicyNames, r.policy));
+                q.num("level", r.level, 2);
+                q.str("status", nameOf(kAdviceStatusNames, r.status));
+                q.str("why", r.text);
+            });
+        }
+        list(j.key("protocols"), w.protocols, [&](const Protocol& p) {
+            if (p.until <= w.now) return;
+            Obj o(out);
+            o.integer("lead", p.lead);
+            o.integer("other", p.other);
+            o.str("type", at(w.scenario.incidentTypes, p.type).label);
+            o.integer("type_id", p.type);
+            o.integer("used", p.used);
+            o.integer("days_left", (p.until - w.now) / kDay);
+        });
+        list(j.key("joint_operations"), w.jointOperations, [&](const JointOperation& p) {
+            if (p.complete) return;
+            Obj o(out);
+            o.integer("a", p.a);
+            o.integer("b", p.b);
+            o.integer("days_left", (p.ends - w.now) / kDay);
         });
         list(j.key("log"),
              std::vector<LogEntry>(w.log.end() - static_cast<std::ptrdiff_t>(std::min<size_t>(w.log.size(), 120)), w.log.end()),
@@ -411,7 +502,7 @@ std::string stateJson(const Simulation& sim) {
                 return;
             out += '[' + std::to_string(d.day);
             for (double v : {d.confidence, d.responseMinutes, static_cast<double>(d.incidents), static_cast<double>(d.openDamage),
-                             d.recoveryFunds, static_cast<double>(d.roadsClosed)}) {
+                             d.recoveryFunds, static_cast<double>(d.roadsClosed), d.morale}) {
                 out += ',';
                 appendNumber(out, std::round(v * 1000) / 1000);
             }
@@ -463,6 +554,52 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
             j.num("fleet", ag.spentFleet, 0);
             j.num("training", ag.spentTraining, 0);
             j.num("reform", ag.spentReform, 0);
+            j.num("welfare", ag.spentWelfare, 0);
+            j.num("equipment", ag.spentEquipment, 0);
+            j.num("overhead", ag.spentOverhead, 0);
+            j.num("oversight", ag.spentOversight, 0);
+            j.integer("academy_days", ag.academyDays);
+            j.integer("probation_days", ag.probationDays);
+            j.integer("retirement_age", ag.retirementAge);
+            list(j.key("command"), ag.command, [&](double v) { appendNumber(out, std::round(v * 1000) / 1000); });
+            list(j.key("minutes"), ag.ops.minutes, [&](double v) { appendNumber(out, std::round(v)); });
+            {
+                const OperationsStats& s = ag.ops;
+                Obj q(j.key("operations"));
+                q.integer("briefings", s.briefings);
+                q.integer("breaks", s.breaks);
+                q.integer("missed_breaks", s.missedBreaks);
+                q.integer("handovers", s.handovers);
+                q.integer("missed_handovers", s.missedHandovers);
+                q.integer("community_visits", s.community);
+                q.integer("reports_due", s.reportsDue);
+                q.num("reports_filed", s.reportsFiled, 0);
+                q.integer("vehicle_services", s.services);
+                q.integer("call_backs", s.callBacks);
+                q.integer("applicants", s.applicants);
+                q.integer("graduates", s.graduates);
+                q.integer("academy_failures", s.academyFailures);
+                q.integer("probation_completed", s.confirmed);
+                q.integer("released_on_probation", s.released);
+                q.integer("performance_reviews", s.reviews);
+                q.integer("coached", s.coached);
+                q.integer("transfers", s.transfers);
+                q.integer("promotions", ag.stats.promoted);
+                q.integer("retirements", s.retired);
+                q.integer("resignations", s.resigned);
+            }
+            list(j.key("record"), ag.record, [&](const MonthRecord& r) { // the last two years
+                if (r.month + 24 <= static_cast<int>(ag.record.size())) return;
+                Obj q(out);
+                q.integer("month", r.month);
+                q.integer("strength", r.strength);
+                q.num("morale", r.morale);
+                q.num("skill", r.skill);
+                q.num("command", r.command);
+                q.num("response_min", r.responseMinutes, 1);
+                q.num("backlog", r.backlog, 0);
+                q.num("balance", r.balance, 0);
+            });
             list(j.key("vehicles"), ag.vehicles, [&](Id v) {
                 const Vehicle& c = at(w.vehicles, v);
                 Obj q(out);
