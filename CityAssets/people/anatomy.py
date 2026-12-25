@@ -11,8 +11,8 @@ from functools import lru_cache
 
 import numpy as np
 
-from ..core.field import Tube, cone, ellipsoid, smin, smooth
-from ..core.skeleton import Skeleton
+from ..core.field import Tube, cast, cone, ellipsoid, smin, smooth
+from ..core.skeleton import REST_ARM, Skeleton
 
 DENSITY = 1000.0  # kg per cubic metre, lungs partly filled
 DEFAULTS = {"height": 1.75, "weight": 74.0, "age": 35, "fat": 0.20, "frame": 0.8, "shoulders": 1.0, "hips": 1.0}
@@ -43,6 +43,7 @@ class Body:
         self.old = float(smooth(35, 80, self.p["age"]))
         self.lean = self._solve()
         self._shape(self.lean)
+        self.skeleton.clearance = self._clearance()
 
     # --- form -------------------------------------------------------------------------------------------------------------------------
     def _shape(self, lean):
@@ -101,7 +102,7 @@ class Body:
         return smin(d, self.solids[0][0](q), 0.025 * self.k)
 
     def leg(self, p):
-        fill = 0.030 * self.k * np.exp(-(((p[:, 2] / self.h - 0.482) / 0.022) ** 2))  # the thighs merge where they meet
+        fill = 0.030 * self.k * np.exp(-(((p[:, 2] / self.h - 0.470) / 0.026) ** 2))  # the thighs merge where they meet
         q = np.stack((p[:, 0], np.sqrt(p[:, 1] ** 2 + fill ** 2), p[:, 2]), 1)
         return smin(self.thigh(q), self.calf(q), 0.006 * self.k)
 
@@ -130,6 +131,16 @@ class Body:
             else:
                 hi = mid
         return (lo + hi) / 2
+
+    def _clearance(self):
+        """Degrees by which the arms must hang further out so that the hands pass the hips."""
+        z = np.linspace(0.45, 0.56, 8) * self.h
+        o, d = np.stack((0 * z, 0 * z, z), 1), np.broadcast_to((0.0, 1.0, 0.0), (len(z), 3))
+        wide = max(cast(self.trunk, o, d, 0.40).max(), cast(lambda p: self.leg(np.maximum(p, (-9, 0.01, -9))), o + d * 0.09 * self.k, d, 0.30).max() + 0.09 * self.k)
+        a, b = np.array(self.skeleton.head["upperarm_l"]), np.array(self.skeleton.tail["hand_l"])
+        reach = float(np.linalg.norm(b - a))
+        need = math.degrees(math.asin(np.clip((wide + 0.052 * self.k - a[1]) / reach, -0.5, 0.5)))
+        return float(np.clip(need - (90 - 52 - REST_ARM), 0, 16))
 
     @property
     def mass(self):

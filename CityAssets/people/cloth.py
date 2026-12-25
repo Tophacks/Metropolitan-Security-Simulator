@@ -207,12 +207,14 @@ def trunk_grid(bd, wear, lo, neck, rows, cols, split=0.36):
     az = 2 * np.pi * np.arange(cols) / cols
     r, zf = neck(az)
     pit = np.minimum(0.752, zf - 0.008)  # under a low neckline the rows stop at its edge
+    level = np.minimum(0.668, pit - 0.02)  # rows stay level up to here, so that stripes and hems run straight
     low = int(round(rows * (1 - split)))
     O, D = [], []
     ring = np.stack((np.cos(az), np.sin(az), 0 * az), 1)
     axis = lambda f: np.stack((0 * az, 0 * az, f * h), 1)
     for i in range(low):
-        O.append(axis(lo + (pit - lo) * i / low))
+        f = lo + (0.752 - lo) * i / low
+        O.append(axis(np.where(f > level, level + (f - level) * (pit - level) / (0.752 - level), f)))
         D.append(ring)
     target = np.stack((r * np.cos(az) - 0.012 * k, r * np.sin(az), (zf - pit) * h), 1)
     target /= np.linalg.norm(target, axis=1, keepdims=True)
@@ -223,7 +225,18 @@ def trunk_grid(bd, wear, lo, neck, rows, cols, split=0.36):
         D.append(d / np.linalg.norm(d, axis=1, keepdims=True))
     O, D = np.stack(O), np.stack(D)
     dist = cast(wear, O.reshape(-1, 3), D.reshape(-1, 3), 0.36 * k, samples=18, steps=11)
-    return O + D * dist.reshape(len(O), cols, 1)
+    G = O + D * dist.reshape(len(O), cols, 1)
+    if lo < 0.52 and cols > 20:  # a loose hem hangs across the gap between the legs
+        reach = cols // 8
+        for centre, way in ((0, 1), (cols // 2, -1)):
+            for i in np.nonzero(O[:, centre, 2] < 0.53 * h)[0]:
+                a, b = G[i, (centre - reach) % cols, 0], G[i, (centre + reach) % cols, 0]
+                share = float(smooth(0.53, 0.49, O[i, centre, 2] / h))
+                for n in range(1 - reach, reach):
+                    j = (centre + n) % cols
+                    straight = a + (b - a) * (n + reach) / (2 * reach)
+                    G[i, j, 0] += way * max(0.0, way * (straight - G[i, j, 0])) * share
+    return G
 
 
 def limb_grid(bones, sk, wear, t0, t1, rows, cols, reach, start=(1.0, 0, 0)):

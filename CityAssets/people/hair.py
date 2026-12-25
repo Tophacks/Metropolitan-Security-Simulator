@@ -201,7 +201,9 @@ def _cards(m, hd, bd, st, base, normal, up, recede, count, seed, hat, swell, lod
         p[:, 2] -= 0.10 * size / steps
         p = settle(hd.field, p, 2)
     shift = (_random(seed + 67, count, 3) * 4).astype(int) / 4.0
-    for c in range(count):
+    # Hair combed back never ends on the forehead.
+    stays = hairline(p, recede) > (-0.002 if st.get("back") else -0.05)
+    for c in np.nonzero(stays)[0]:
         b = len(verts)
         for i, (q, w) in enumerate(rows):
             verts += [tuple(q[c] - w[c]), tuple(q[c] + w[c])]

@@ -6,7 +6,7 @@ Every asset here is original work made by this repository's generators. Nothing 
 
 Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0 (see `Licenses/ASSETS.md`).
 
-61 assets, 3 levels of detail each.
+89 assets, 3 levels of detail each.
 
 ## Vehicle
 
@@ -47,19 +47,47 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
-| `civilian_a` | Civilian, casual |  | 0.33 × 1.27 × 1.79 | 5842 / 2810 / 1254 |  | `b6d3df1172104ab0` |
-| `civilian_b` | Civilian, coat |  | 0.34 × 1.15 × 1.67 | 6166 / 2862 / 1230 |  | `d6f73058ad45e23d` |
-| `civilian_c` | Civilian, older adult |  | 0.34 × 1.23 × 1.71 | 6226 / 2962 / 1310 |  | `565808a6f8a47fa1` |
-| `civilian_d` | Civilian, headscarf |  | 0.33 × 1.13 × 1.65 | 6006 / 2790 / 1202 |  | `782d9dddc94c899c` |
-| `suspect` | Fictional offender |  | 0.34 × 1.26 × 1.78 | 6610 / 3114 / 1384 |  | `e24c66513d32374d` |
-| `municipal_officer` | Metropolitan Police officer | metropolitan_police | 0.35 × 1.3 × 1.82 | 7282 / 3762 / 1456 |  | `0e09220f5b96c738` |
-| `provincial_officer` | Provincial Police officer | provincial_police | 0.34 × 1.21 × 1.74 | 7306 / 3730 / 1436 |  | `00dc99d51924b90d` |
-| `federal_guard` | Federal Guard officer | federal_guard | 0.36 × 1.36 × 1.86 | 6914 / 3538 / 1400 |  | `90aa32606b7761a4` |
-| `investigative_agent` | Federal investigative agent | investigative_bureau | 0.34 × 1.18 × 1.71 | 6454 / 3150 / 1366 |  | `402b0bd074b8d89b` |
-| `paramedic` | Paramedic | fire_ems | 0.46 × 1.18 × 1.7 | 6958 / 3526 / 1400 |  | `c24f7709a1a4c383` |
-| `firefighter` | Firefighter | fire_ems | 0.49 × 1.34 × 1.87 | 6898 / 3402 / 1428 |  | `fc72a4be8d3f49d1` |
-| `construction_worker` | Construction worker | public_works | 0.34 × 1.28 × 1.8 | 7062 / 3422 / 1374 | prop:construction_worker | `ef39b1baf49262d2` |
-| `government_official` | Government official |  | 0.34 × 1.27 × 1.78 | 6286 / 3022 / 1310 |  | `21ca1681c4a417e8` |
+| `civilian_a` | Civilian, casual |  | 0.36 × 1.37 × 1.8 | 55908 / 17498 / 3574 |  | `d66945b2e7e00fe0` |
+| `civilian_b` | Civilian, coat |  | 0.37 × 1.25 × 1.68 | 69132 / 20774 / 4166 |  | `e66eda69d64b5bfc` |
+| `civilian_c` | Civilian, older adult |  | 0.38 × 1.3 × 1.71 | 61920 / 19726 / 3834 |  | `d546c0957b843533` |
+| `civilian_d` | Civilian, headscarf |  | 0.36 × 1.22 × 1.63 | 60092 / 19286 / 3826 |  | `99b843e7347d79cf` |
+| `suspect` | Fictional offender |  | 0.38 × 1.35 × 1.78 | 58740 / 18930 / 3718 |  | `bba2e7889005f99e` |
+| `municipal_officer` | Metropolitan Police officer | metropolitan_police | 0.37 × 1.39 × 1.83 | 77440 / 30046 / 5502 |  | `0172b61e14b12a56` |
+| `provincial_officer` | Provincial Police officer | provincial_police | 0.37 × 1.3 × 1.75 | 79764 / 30362 / 5668 |  | `1be8015243ff2b51` |
+| `federal_guard` | Federal Guard officer | federal_guard | 0.39 × 1.43 × 1.86 | 65684 / 24242 / 4102 |  | `1aa1c4f2db4d0099` |
+| `investigative_agent` | Federal investigative agent | investigative_bureau | 0.35 × 1.28 × 1.71 | 63184 / 20550 / 3900 |  | `05e2407f1986b288` |
+| `paramedic` | Paramedic | fire_ems | 0.49 × 1.27 × 1.7 | 73696 / 27232 / 5586 |  | `04fc860cd1b0d1b5` |
+| `firefighter` | Firefighter | fire_ems | 0.55 × 1.41 × 1.88 | 64466 / 23364 / 5264 |  | `2b7c8a1136f135d8` |
+| `construction_worker` | Construction worker | public_works | 0.41 × 1.37 × 1.81 | 73060 / 24210 / 5382 | prop:construction_worker | `6bfcabb218f1fcae` |
+| `government_official` | Government official |  | 0.38 × 1.36 × 1.78 | 62324 / 20118 / 3834 |  | `9254045a6786c937` |
+| `metropolitan_administrative` | Metropolitan Police, administrative uniform | metropolitan_police | 0.35 × 1.34 × 1.75 | 61476 / 22282 / 3726 |  | `f56dd42cdb52b1c1` |
+| `metropolitan_formal` | Metropolitan Police, formal uniform | metropolitan_police | 0.36 × 1.28 × 1.73 | 64486 / 24232 / 4454 |  | `37cc28c3f5b985a7` |
+| `metropolitan_response` | Metropolitan Police, emergency response clothing | metropolitan_police | 0.39 × 1.37 × 1.82 | 79704 / 30622 / 5274 |  | `9afa37ffbb1b06b6` |
+| `provincial_administrative` | Provincial Police, administrative uniform | provincial_police | 0.35 × 1.31 × 1.76 | 68706 / 23340 / 4064 |  | `417f58d9d060fe9a` |
+| `provincial_formal` | Provincial Police, formal uniform | provincial_police | 0.39 × 1.4 × 1.84 | 64832 / 24238 / 4630 |  | `5514e661617daa9f` |
+| `provincial_response` | Provincial Police, emergency response clothing | provincial_police | 0.36 × 1.23 × 1.68 | 79360 / 30686 / 5340 |  | `fadedc69ae09492d` |
+| `guard_administrative` | Federal Guard, administrative uniform | federal_guard | 0.37 × 1.42 × 1.9 | 65816 / 23306 / 3726 |  | `0ca2e7454cf6a1ee` |
+| `guard_formal` | Federal Guard, formal uniform | federal_guard | 0.35 × 1.26 × 1.71 | 64396 / 24266 / 4448 |  | `adf320bcf9d883bb` |
+| `guard_response` | Federal Guard, emergency response clothing | federal_guard | 0.38 × 1.35 × 1.79 | 79028 / 30526 / 5274 |  | `f01df4a0c257f325` |
+| `bureau_administrative` | Federal investigator, administrative uniform | investigative_bureau | 0.37 × 1.3 × 1.74 | 70040 / 21740 / 4172 |  | `7933b4891f644669` |
+| `bureau_formal` | Federal investigator, formal uniform | investigative_bureau | 0.38 × 1.38 × 1.82 | 64752 / 24154 / 4382 |  | `e7ed59af7a8f09eb` |
+| `bureau_response` | Federal investigator, emergency response clothing | investigative_bureau | 0.39 × 1.22 × 1.64 | 76684 / 29186 / 5496 |  | `8bf72ebc34d450fa` |
+| `marine_patrol` | Marine Police, patrol uniform | marine_police | 0.38 × 1.4 × 1.84 | 74264 / 26810 / 5366 |  | `4e4ef8fd4bc0b1ef` |
+| `marine_administrative` | Marine Police, administrative uniform | marine_police | 0.34 × 1.25 × 1.67 | 62188 / 22506 / 3798 |  | `dd15c788cc6b8840` |
+| `marine_formal` | Marine Police, formal uniform | marine_police | 0.39 × 1.43 × 1.89 | 65512 / 24358 / 4382 |  | `3e7a03999295cba2` |
+| `marine_response` | Marine Police, emergency response clothing | marine_police | 0.41 × 1.27 × 1.73 | 76124 / 27194 / 5836 |  | `c5d11f8f6de4b474` |
+| `coast_guard_patrol` | Coast Guard, patrol uniform | coast_guard | 0.4 × 1.36 × 1.78 | 76192 / 27686 / 5294 |  | `504f95164b869a8d` |
+| `coast_guard_administrative` | Coast Guard, administrative uniform | coast_guard | 0.35 × 1.3 × 1.74 | 64286 / 21886 / 4176 |  | `4279e44224d3505b` |
+| `coast_guard_formal` | Coast Guard, formal uniform | coast_guard | 0.38 × 1.39 × 1.83 | 64740 / 24190 / 4382 |  | `6d76f04364c46b71` |
+| `coast_guard_response` | Coast Guard, emergency response clothing | coast_guard | 0.4 × 1.23 × 1.67 | 76068 / 27194 / 5836 |  | `68d5d9df4a76369d` |
+| `transit_patrol` | Transit Police, patrol uniform | transit_police | 0.39 × 1.42 × 1.86 | 76460 / 28526 / 5426 |  | `44297d837a1727f1` |
+| `transit_administrative` | Transit Police, administrative uniform | transit_police | 0.34 × 1.25 × 1.69 | 71046 / 22780 / 4464 |  | `c2ba02deab424e6e` |
+| `transit_formal` | Transit Police, formal uniform | transit_police | 0.37 × 1.34 × 1.77 | 65546 / 24380 / 4396 |  | `e6306531b4d1f6e7` |
+| `transit_response` | Transit Police, emergency response clothing | transit_police | 0.38 × 1.28 × 1.74 | 79388 / 30634 / 5340 |  | `b04c3140528a8178` |
+| `protective_patrol` | Protective Services, patrol uniform | protective_services | 0.38 × 1.37 × 1.79 | 64460 / 21266 / 3834 |  | `59c4e4bab2348307` |
+| `protective_administrative` | Protective Services, administrative uniform | protective_services | 0.37 × 1.31 × 1.75 | 63708 / 21058 / 4192 |  | `c6ff950f2d81c0bb` |
+| `protective_formal` | Protective Services, formal uniform | protective_services | 0.38 × 1.39 × 1.84 | 64804 / 24218 / 4414 |  | `c81d1f59584554ae` |
+| `protective_response` | Protective Services, emergency response clothing | protective_services | 0.37 × 1.24 × 1.68 | 79300 / 30670 / 5340 |  | `e90412e0fbeb6a07` |
 
 ## Building
 

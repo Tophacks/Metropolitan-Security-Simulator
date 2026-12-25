@@ -17,6 +17,7 @@ class Skeleton:
     parent: dict = field(default_factory=dict)
     head: dict = field(default_factory=dict)
     tail: dict = field(default_factory=dict)
+    clearance: float = 0.0  # extra degrees between arm and body in the clips, for wide hips
 
     def bone(self, name, parent, head, tail):
         self.parent[name], self.head[name], self.tail[name] = parent, tuple(map(float, head)), tuple(map(float, tail))
@@ -91,7 +92,7 @@ def hand(s, side, wrist, d, length):
     palm = np.cross(toward, d) * y  # unit vector out of the palm
     s.bone(f"hand_{side}", f"lowerarm_{side}", wrist, wrist + d * length * 0.50)
     for name, (start, across, bones) in FINGERS.items():
-        spread = across * 0.32
+        spread = across * 0.20
         a, parent = wrist + (d * start + toward * across) * length, f"hand_{side}"
         for i, ln in enumerate(bones):
             curl = math.radians((9, 26, 34)[i])
@@ -200,6 +201,9 @@ def grounded(sk, name, t, flight=True):
     """Pose at phase t with the pelvis moved so that the lowest point of either shoe touches the ground."""
     seconds, f = ANIMATIONS[name]
     pose = f(t % 1.0)
+    for side, y in (("l", 1), ("r", -1)):
+        rx, ry, rz = pose[f"upperarm_{side}"]
+        pose[f"upperarm_{side}"] = (rx + y * sk.clearance, ry, rz)
     mats = sk.matrices(pose)
     k = sk.head["head"][2] / (0.872 * 1.75)
     low = min((mats[f"{b}_{s}"] @ np.array((x * k, sk.head[f"foot_{s}"][1], z, 1)))[2] for s in "lr" for b, pts in (("foot", ((-0.075, 0), (0.09, 0))), ("ball", ((0.10, 0), (0.185, 0.01)))) for x, z in pts)

@@ -76,9 +76,9 @@ class Outfit:
         t = {"folds": 1.0, "flare": 0.0, **TOPS[kind]}
         m, k, lod = self.part("top"), self.k, self.lod
         self.kind = kind
+        self.wear = wear = Wear(self.bd, "top", t["ease"] * (1 if kind == "base" else k), t["folds"], self.seed, t["flare"], loose=float(t["lo"] < 0.55))
         if t.get("under"):
             self.under(t)
-        self.wear = wear = Wear(self.bd, "top", t["ease"] * (1 if kind == "base" else k), t["folds"], self.seed, t["flare"], loose=float(t["lo"] < 0.55))
         rows, cols = ((50, 72), (26, 40), (11, 18))[lod]
         G = trunk_grid(self.bd, wear, t["lo"], neckline(t["neck"], k), rows, cols)
         self.grid = G
@@ -89,7 +89,7 @@ class Outfit:
         if t["collar"] == "shirt":
             self.shirt_collar(m, G[-1], "collar", 0.13 if "tie" in self.gear else 0.30)
         elif t["collar"] in ("stand", "high", "band"):
-            self.stand_collar(m, G[-1], {"stand": 0.040, "high": 0.060, "band": 0.014}[t["collar"]], {"stand": 0.004, "high": 0.010, "band": 0.003}[t["collar"]], t["collar"])
+            self.stand_collar(m, G[-1], {"stand": 0.040, "high": 0.046, "band": 0.014}[t["collar"]], {"stand": 0.004, "high": 0.010, "band": 0.003}[t["collar"]], t["collar"])
         elif t["collar"] == "lapel":
             self.lapels(m, G)
         if not self.fine:
@@ -113,14 +113,15 @@ class Outfit:
         for i in range(t.get("buttons", 0)):
             n = t["buttons"]
             f = {2: (0.600, 0.665), 3: (0.560, 0.620, 0.680), 5: (0.600, 0.648, 0.696, 0.744, 0.792)}[n][i]
-            self.button(m, wear, self.ray(wear, 4 if n < 5 else 0, f), 0.0085 if n == 5 else 0.0072, "badge" if n == 5 else "button")
+            self.button(m, wear, self.ray(wear, 4 if n < 5 else 0, f), 0.0085 if n == 5 else 0.0072, "badge" if n == 5 else "button", 0.0035)
         covered = self.o.get("vest") in ("duty", "armour", "life_jacket", "hi_vis")
         if t.get("pockets") == "flap" and not covered:
             for y in (1, -1):
                 at = self.ray(wear, 34 * y, 0.728)
                 panel(m, wear, at, FRONT, UP, (0.108 * k, 0.118 * k), "pocket", self.trunk, 0.0022, (7, 7), lambda s, t: (s, t + 0.10 * np.abs(s) * (t < -0.3)))
                 panel(m, wear, at + UP * 0.050 * k, FRONT, UP, (0.114 * k, 0.040 * k), "pocket", self.trunk, 0.0046, (7, 4), lambda s, t: (s, t - 0.55 * (0.5 - np.abs(s)) * (0.5 - t)))
-                self.button(m, wear, at + UP * 0.034 * k, 0.0055, lift=0.005)
+                if y < 0 or "medals" not in self.gear:
+                    self.button(m, wear, at + UP * 0.034 * k, 0.0055, lift=0.005)
         elif t.get("pockets") == "low":
             for y in (1, -1):
                 panel(m, wear, self.ray(wear, 48 * y, 0.545), np.array((-0.55 * y, 0.83, 0)) * 1.0, UP, (0.125 * k, 0.046 * k), "pocket", self.trunk, 0.0040, (7, 4))
@@ -216,6 +217,11 @@ class Outfit:
         wave = 1 + (0.10 * noise(np.stack((az * 2, 0 * az, 0 * az), 1), self.seed) if kind == "high" else 0)
         lean = {"stand": -0.10, "high": 0.18, "band": -0.05}[kind]
         rows = [at - UP * 0.010 * k + out * thick * k, at + UP * 0.45 * height * k + out * (thick + lean * height * 0.45) * k, at + UP * (height * wave)[:, None] * k + out * (thick + lean * height) * k if kind == "high" else at + UP * height * k + out * (thick + lean * height) * k]
+        if kind != "band":  # the chin rests inside the collar, not through it
+            for r in rows[1:]:
+                q = self.hd.local(r)
+                near = np.maximum(0, 0.012 - self.hd.field(q)) * (np.abs(az - math.pi) > 1.6)
+                r += np.array((1.0, 0, 0)) * (near * 1.4 * self.hd.scale)[:, None]
         role = "collar"
         if kind == "band":
             wrap(m, np.stack(rows), role, self.trunk, 0.004)
@@ -302,7 +308,7 @@ class Outfit:
         room = lambda p: ease + (spread + 0.010 * k * bump(p[:, 2] / h, 0.09, 0.06) * (kind != "shorts")) * low(p) + (0.010 * k * bump(p[:, 2] / h, 0.19, 0.05) if tucked else 0) - (0.008 * k * smooth(0.165, 0.130, p[:, 2] / h) if tucked else 0)
         hips = Wear(bd, "hips", ease, 0.0 if kind == "shorts" else 0.6, self.seed + 21)
         half, inner = ((20, 9), (12, 5), (6, 3))[lod]
-        top, crotch = 0.606, 0.482
+        top, crotch = 0.606, 0.468
         rows = (12, 7, 3)[lod]
         cols = 2 * half
         # Columns run from the front centre round the left side to the back centre and return on the right.
@@ -312,6 +318,15 @@ class Outfit:
         O = np.stack([np.broadcast_to((-0.006 * k, 0, z * h), (cols, 3)) for z in zs])
         D = np.broadcast_to(ring, O.shape)
         H = O + D * cast(hips, O.reshape(-1, 3), D.reshape(-1, 3), 0.36 * k, samples=18).reshape(rows, cols, 1)
+        if half > 6:  # cloth spans the hollow between the thighs instead of following it
+            reach = half // 5
+            for centre, way in ((0, 1), (half, -1)):
+                for i in range(rows // 2, rows):
+                    a, b = H[i][(centre - reach) % cols], H[i][(centre + reach) % cols]
+                    for n in range(1 - reach, reach):
+                        straight = a[0] + (b[0] - a[0]) * (n + reach) / (2 * reach)
+                        j = (centre + n) % cols
+                        H[i][j][0] = way * max(way * H[i][j][0], way * straight)
         verts, faces, roles = [tuple(x) for x in H.reshape(-1, 3)], [], []
         for i in range(rows - 1):
             for j in range(cols):
@@ -326,7 +341,7 @@ class Outfit:
         bridge = []
         for i in range(1, inner + 1):
             t = i / (inner + 1)
-            bridge.append((b0 * (1 - t) + f0 * t) * np.array((1, 0, 1)) - UP * 0.034 * k * math.sin(math.pi * t) ** 0.7)
+            bridge.append((b0 * (1 - t) + f0 * t) * np.array((1, 0, 1)) - UP * 0.012 * k * math.sin(math.pi * t) ** 0.7)
         mid = len(verts)
         verts += [tuple(x) for x in bridge]
         self.legs = {}
@@ -350,6 +365,14 @@ class Outfit:
                 D.append(np.stack((np.cos(a), np.sin(a) * y, 0 * a), 1))
             O, D = np.stack(O), np.stack(D)
             G = O + D * cast(wear, O.reshape(-1, 3), D.reshape(-1, 3), 0.17 * k, samples=16).reshape(lrows, count, 1)
+            if half > 6:  # let the seat run out into the inseam gradually
+                reach = half // 3
+                for centre, way in ((0, 1), (half, -1)):
+                    seat = H[-1][centre][0]
+                    for i in range(int((zl > crotch - 0.075).sum())):
+                        for n in range(reach):
+                            q = G[i][centre + n if way > 0 else centre - n]
+                            q[0] += way * max(0.0, way * (seat - q[0])) * float(smooth(crotch - 0.075, crotch - 0.005, zl[i])) * float(smooth(reach, 0, n))
             self.legs[s] = (G, wear)
             start = len(verts)
             verts += [tuple(x) for x in G.reshape(-1, 3)]
@@ -463,8 +486,8 @@ class Outfit:
         turn = np.degrees(np.abs((2 * np.pi * (np.arange(cols) + 0.5) / cols + np.pi) % (2 * np.pi) - np.pi))[None] * np.ones_like(ay)
         arm = (level < -0.30) | (turn < 58) | (turn > 124)
         if kind == "hi_vis":
-            keep = arm & ~((ay < 0.006) & front)
-            band = lambda i, j: "vest_band" if 0.575 < f[i, j] < 0.602 or 0.640 < f[i, j] < 0.667 or (f[i, j] > 0.667 and 0.062 < ay[i, j] < 0.095) else "vest"
+            keep = arm
+            band = lambda i, j: "vest_band" if 0.575 < f[i, j] < 0.602 or 0.640 < f[i, j] < 0.667 or (f[i, j] > 0.667 and (26 < turn[i, j] < 42 or 138 < turn[i, j] < 154)) else "vest"
         else:
             strap = ((turn > 32) & (turn < 58)) | ((turn > 124) & (turn < 152))
             keep = arm & ((level < np.where(front, 0.30, 0.50)) | strap)
@@ -545,12 +568,12 @@ class Outfit:
             c, r, u, n = block(m, w, self.ray(w, 0, 0.700), (0.044 * k, 0.062 * k, 0.018), "polymer", self.chest_bones, 0.006)
             m.cylinder(tuple(c + n * 0.008 + u * 0.014), tuple(c + n * 0.0125 + u * 0.014), 0.0085, "lens", 14, bone="spine_03")
         if "cord" in g:
-            for i, sag in enumerate((0.075, 0.110)):
-                a, b = np.array((0.02 * k, -0.150 * k, 0.838 * h)), self.ray(w, -12, 0.785 - 0.01 * i)
+            for i, sag in enumerate((0.045, 0.070)):
+                a, b = np.array((0.03 * k, -0.118 * k, 0.836 * h)), self.ray(w, -12, 0.785 - 0.01 * i)
                 t = np.linspace(0, 1, 22)[:, None]
                 p = a + (b - a) * t - UP * sag * k * np.sin(math.pi * t)
                 p = settle(w, p, 9)
-                p = p + gradient(w, p) * 0.008
+                p = p + gradient(w, p) * 0.013  # over the pocket flaps
                 tube(m, p, 0.0034, "cord", self.trunk, 6)
         if "lanyard" in g:
             low = self.ray(w, 0, 0.660) + np.array((0.008, 0, 0))
@@ -629,12 +652,6 @@ class Outfit:
                 for q in (0.62, 0.72):
                     rings = [[(c + 0.0865 * k * math.cos(a), 0.0865 * k * math.sin(a), q * h + d) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)] for d in (-0.012, 0.012)]
                     m.loft(rings, "strap", False, bone="spine_02")
-                path = [(c + 0.02, -0.03 * k, 0.560 * h), (c + 0.03, -0.14 * k, 0.585 * h), (at[0] + 0.05, -0.215 * k, 0.66 * h), (0.08 * k, -0.17 * k, 0.70 * h), (self.ray(w, -20, 0.73)[0] + 0.012, -0.055 * k, 0.725 * h)]
-                t = np.linspace(0, 4, 26)
-                P = np.stack([np.interp(t, range(5), [q[i] for q in path]) for i in range(3)], 1)
-                for _ in range(3):
-                    P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
-                tube(m, P, 0.0085, "polymer", self.trunk, 8)
         if ("bag" in g or "air_tank" in g) and self.fine:
             for y in (1, -1):
                 pts = np.array([(at[0] + 0.004, y * 0.085 * k, 0.785 * h), (-0.03 * k, y * 0.100 * k, 0.842 * h), (0.07 * k, y * 0.100 * k, 0.800 * h), (0.12 * k, y * 0.105 * k, 0.72 * h), (0.09 * k, y * 0.140 * k, 0.65 * h), (-0.03 * k, y * 0.150 * k, 0.625 * h), (at[0], y * 0.090 * k, 0.620 * h)])

@@ -8,6 +8,7 @@ from functools import lru_cache
 
 from . import blender
 from .core.skeleton import grounded
+from .generators import characters
 from .registry import ROOT, generate, merge, specifications
 
 CIVIL = ["sedan", "hatchback", "suv", "delivery_van", "city_bus"]
@@ -90,7 +91,7 @@ SHEETS = {
 def lineup(items, gap, yaw=0.0, level=None, pose="idle"):
     """Specs from left to right as seen from +X. `level` puts every head at that height."""
     for i, item in enumerate(items):
-        spec, lod, shapes = (item + (0, ""))[:3] if isinstance(item, tuple) else (item, 0, "")
+        spec, lod, shapes = item + ("",) * (3 - len(item)) if isinstance(item, tuple) else (item, 0, "")
         ob, a = place(spec, (0, (i - (len(items) - 1) / 2) * gap, 0), yaw, lod)
         if level is not None:
             ob.location.z = level - a.skeleton.head["head"][2]
@@ -178,8 +179,14 @@ def ways():
     place(s["city_bus"], (30, -13.5, 0.05), 0)
 
 
+#: sheets that show faces closely enough to need the full texture
+CLOSE = ("people_portraits", "people_expressions", "people_materials")
+
+
 def sheet(name, path, size=(1600, 900), samples=40):
     blender.reset()
+    if name not in CLOSE:
+        characters.FACE_PIXELS = (384, 256, 256)
     _, view = SHEETS[name]()
     blender.stage(size, samples=samples, **view)
     blender.render(path)

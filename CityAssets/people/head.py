@@ -166,6 +166,10 @@ class Head:
         x = np.sqrt(np.maximum(r * r - (0.74 * y) ** 2 - z * z, 1e-9))
         return self.eye + np.stack((x, y, z), -1)
 
+    def mouth_line(self, c):
+        """Height where the lips meet; c runs from 0 in the middle to 1 at the corners."""
+        return MOUTH_Z + 0.0006 * np.cos(c * math.pi) - 0.0003 - 0.0010 * self.old * c * c
+
     def lip(self, phi, edge):
         """edge 1 is the border of the lips, 0 the line where they meet. phi = 0 at the left corner."""
         c, s = np.cos(phi), np.sin(phi)
@@ -173,8 +177,7 @@ class Head:
         f = self.full
         up = 0.0088 * f * np.abs(s) ** 1.15 * (1 - 0.20 * bump(y, 0, 0.0030) + 0.08 * bump(np.abs(y), 0.0062, 0.004))
         low = -0.0098 * f * np.abs(s) ** 1.0
-        middle = 0.0006 * np.cos(c * math.pi) - 0.0003 - 0.0010 * self.old * c * c
-        z = MOUTH_Z + middle + np.where(s >= 0, up * edge + 0.00012 * np.abs(s), low * edge - 0.00012 * np.abs(s))
+        z = self.mouth_line(c) + np.where(s >= 0, up * edge + 0.00012 * np.abs(s), low * edge - 0.00012 * np.abs(s))
         return y, z
 
     def build(self, lod):
@@ -314,8 +317,8 @@ class Head:
     def shapes(self, lod):
         """Blend shapes as name -> function from local positions to offsets. Names follow the common 52-shape facial capture set."""
         c, half = self.eye, self.half
-        z_line = lambda y: MOUTH_Z - 0.0002
-        lower = lambda p: smooth(0.00015, -0.00015, p[:, 2] - z_line(p[:, 1])) * (np.abs(p[:, 1]) < half) + (np.abs(p[:, 1]) >= half) * smooth(0.010, -0.012, p[:, 2] - z_line(p[:, 1]))
+        z_line = lambda y: self.mouth_line(np.minimum(np.abs(y) / (half * 0.98), 1))
+        lower = lambda p: smooth(0.00006, -0.00006, p[:, 2] - z_line(p[:, 1])) * (np.abs(p[:, 1]) < half) + (np.abs(p[:, 1]) >= half) * smooth(0.010, -0.012, p[:, 2] - z_line(p[:, 1]))
         front = lambda p: smooth(0.0, 0.045, p[:, 0])
 
         def g(p, at, r, side=1):
@@ -473,9 +476,9 @@ class Head:
             for k in range(nn + 1):
                 t = -1 + 2 * k / nn
                 a = t * 1.25
-                pts.append((0.0565 + 0.0275 * math.cos(a), 0.0225 * math.sin(a), abs(math.sin(t * 7 * math.pi / 1.0 + (0 if upper else 0.5)))))
+                pts.append(((0.0565 if upper else 0.0525) + 0.0275 * math.cos(a), 0.0225 * math.sin(a), abs(math.sin(t * 7 * math.pi / 1.0 + (0 if upper else 0.5)))))
             z0 = MOUTH_Z + 0.0085 if upper else MOUTH_Z - 0.0090
-            z1 = MOUTH_Z - 0.0004 if upper else MOUTH_Z - 0.0012
+            z1 = MOUTH_Z - 0.0032 if upper else MOUTH_Z - 0.0014  # the upper arch overlaps the lower one
             rings = []
             for x, y, notch in pts:
                 e = z1 + (0.0007 if upper else -0.0007) * (1 - min(1, notch * 3))

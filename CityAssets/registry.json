@@ -672,22 +672,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.33,
-   1.27,
-   1.79
+   0.36,
+   1.37,
+   1.8
   ],
   "lods": [
    {
-    "triangles": 5842,
-    "digest": "b6d3df1172104ab0"
+    "triangles": 55908,
+    "digest": "d66945b2e7e00fe0"
    },
    {
-    "triangles": 2810,
-    "digest": "c1b58513297f79ae"
+    "triangles": 17498,
+    "digest": "001412af4cb74018"
    },
    {
-    "triangles": 1254,
-    "digest": "831dc612bff96441"
+    "triangles": 3574,
+    "digest": "87fdbfde2f57f271"
    }
   ],
   "parts": [
@@ -696,7 +696,9 @@
    "bottom",
    "shoes",
    "head",
-   "hair"
+   "lashes",
+   "hair",
+   "hair_strands"
   ],
   "sockets": [
    "back",
@@ -704,7 +706,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "civilian_b",
@@ -714,22 +716,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.34,
-   1.15,
-   1.67
+   0.37,
+   1.25,
+   1.68
   ],
   "lods": [
    {
-    "triangles": 6166,
-    "digest": "d6f73058ad45e23d"
+    "triangles": 69132,
+    "digest": "e66eda69d64b5bfc"
    },
    {
-    "triangles": 2862,
-    "digest": "b4c9d4b92a01c4f5"
+    "triangles": 20774,
+    "digest": "7b05b655b8238d63"
    },
    {
-    "triangles": 1230,
-    "digest": "602515d382190c1e"
+    "triangles": 4166,
+    "digest": "1d95101ba5130607"
    }
   ],
   "parts": [
@@ -738,7 +740,9 @@
    "bottom",
    "shoes",
    "head",
-   "hair"
+   "lashes",
+   "hair",
+   "hair_strands"
   ],
   "sockets": [
    "back",
@@ -746,7 +750,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "civilian_c",
@@ -756,22 +760,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.34,
-   1.23,
+   0.38,
+   1.3,
    1.71
   ],
   "lods": [
    {
-    "triangles": 6226,
-    "digest": "565808a6f8a47fa1"
+    "triangles": 61920,
+    "digest": "d546c0957b843533"
    },
    {
-    "triangles": 2962,
-    "digest": "7e23ade0cd4012a0"
+    "triangles": 19726,
+    "digest": "f07f4eb39ef5fa1b"
    },
    {
-    "triangles": 1310,
-    "digest": "fd36812239532023"
+    "triangles": 3834,
+    "digest": "a7ebcca958b31e18"
    }
   ],
   "parts": [
@@ -780,7 +784,9 @@
    "bottom",
    "shoes",
    "head",
-   "hair"
+   "lashes",
+   "hair",
+   "hair_strands"
   ],
   "sockets": [
    "back",
@@ -788,7 +794,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "civilian_d",
@@ -798,22 +804,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.33,
-   1.13,
-   1.65
+   0.36,
+   1.22,
+   1.63
   ],
   "lods": [
    {
-    "triangles": 6006,
-    "digest": "782d9dddc94c899c"
+    "triangles": 60092,
+    "digest": "99b843e7347d79cf"
    },
    {
-    "triangles": 2790,
-    "digest": "b6c845a8a5370e30"
+    "triangles": 19286,
+    "digest": "f6433d559647018e"
    },
    {
-    "triangles": 1202,
-    "digest": "828d182dd5ea6646"
+    "triangles": 3826,
+    "digest": "7f324cf46e30137c"
    }
   ],
   "parts": [
@@ -822,6 +828,7 @@
    "bottom",
    "shoes",
    "head",
+   "lashes",
    "hair"
   ],
   "sockets": [
@@ -830,7 +837,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "suspect",
@@ -840,22 +847,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.34,
-   1.26,
+   0.38,
+   1.35,
    1.78
   ],
   "lods": [
    {
-    "triangles": 6610,
-    "digest": "e24c66513d32374d"
+    "triangles": 58740,
+    "digest": "bba2e7889005f99e"
    },
    {
-    "triangles": 3114,
-    "digest": "b101b42b6895b33f"
+    "triangles": 18930,
+    "digest": "f8edb1012d12885d"
    },
    {
-    "triangles": 1384,
-    "digest": "9399973430afb82f"
+    "triangles": 3718,
+    "digest": "155db8bfa6919195"
    }
   ],
   "parts": [
@@ -864,7 +871,9 @@
    "bottom",
    "shoes",
    "head",
+   "lashes",
    "hair",
+   "hair_strands",
    "headwear"
   ],
   "sockets": [
@@ -873,7 +882,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "municipal_officer",
@@ -883,22 +892,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.35,
-   1.3,
-   1.82
+   0.37,
+   1.39,
+   1.83
   ],
   "lods": [
    {
-    "triangles": 7282,
-    "digest": "0e09220f5b96c738"
+    "triangles": 77440,
+    "digest": "0172b61e14b12a56"
    },
    {
-    "triangles": 3762,
-    "digest": "d3d629ffddd1b0b8"
+    "triangles": 30046,
+    "digest": "cf927179db8eb882"
    },
    {
-    "triangles": 1456,
-    "digest": "0a845ef840ad5566"
+    "triangles": 5502,
+    "digest": "e8821d58a9ebb011"
    }
   ],
   "parts": [
@@ -907,7 +916,9 @@
    "bottom",
    "shoes",
    "head",
+   "lashes",
    "hair",
+   "hair_strands",
    "headwear",
    "vest",
    "gear"
@@ -918,7 +929,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "provincial_officer",
@@ -928,22 +939,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.34,
-   1.21,
-   1.74
+   0.37,
+   1.3,
+   1.75
   ],
   "lods": [
    {
-    "triangles": 7306,
-    "digest": "00dc99d51924b90d"
+    "triangles": 79764,
+    "digest": "1be8015243ff2b51"
    },
    {
-    "triangles": 3730,
-    "digest": "d902b7b10176d178"
+    "triangles": 30362,
+    "digest": "5246fd3e20c3a3db"
    },
    {
-    "triangles": 1436,
-    "digest": "f5080bc6aac5bc48"
+    "triangles": 5668,
+    "digest": "adef5830be405337"
    }
   ],
   "parts": [
@@ -952,7 +963,9 @@
    "bottom",
    "shoes",
    "head",
+   "lashes",
    "hair",
+   "hair_strands",
    "headwear",
    "vest",
    "gear"
@@ -963,7 +976,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "federal_guard",
@@ -973,22 +986,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.36,
-   1.36,
+   0.39,
+   1.43,
    1.86
   ],
   "lods": [
    {
-    "triangles": 6914,
-    "digest": "90aa32606b7761a4"
+    "triangles": 65684,
+    "digest": "1aa1c4f2db4d0099"
    },
    {
-    "triangles": 3538,
-    "digest": "34cabe71e02385f8"
+    "triangles": 24242,
+    "digest": "058eb3ee25020451"
    },
    {
-    "triangles": 1400,
-    "digest": "4f0d952fed49a754"
+    "triangles": 4102,
+    "digest": "d0c7d8b472e39f0b"
    }
   ],
   "parts": [
@@ -997,7 +1010,9 @@
    "bottom",
    "shoes",
    "head",
+   "lashes",
    "hair",
+   "hair_strands",
    "headwear",
    "gear"
   ],
@@ -1007,7 +1022,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "investigative_agent",
@@ -1017,22 +1032,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.34,
-   1.18,
+   0.35,
+   1.28,
    1.71
   ],
   "lods": [
    {
-    "triangles": 6454,
-    "digest": "402b0bd074b8d89b"
+    "triangles": 63184,
+    "digest": "05e2407f1986b288"
    },
    {
-    "triangles": 3150,
-    "digest": "c0037293373f8b75"
+    "triangles": 20550,
+    "digest": "4051ace673fd17e0"
    },
    {
-    "triangles": 1366,
-    "digest": "7139c9f21290c95d"
+    "triangles": 3900,
+    "digest": "b3d836204705fa79"
    }
   ],
   "parts": [
@@ -1041,7 +1056,9 @@
    "bottom",
    "shoes",
    "head",
+   "lashes",
    "hair",
+   "hair_strands",
    "gear"
   ],
   "sockets": [
@@ -1050,7 +1067,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "paramedic",
@@ -1060,22 +1077,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.46,
-   1.18,
+   0.49,
+   1.27,
    1.7
   ],
   "lods": [
    {
-    "triangles": 6958,
-    "digest": "c24f7709a1a4c383"
+    "triangles": 73696,
+    "digest": "04fc860cd1b0d1b5"
    },
    {
-    "triangles": 3526,
-    "digest": "024f6ae21c998b13"
+    "triangles": 27232,
+    "digest": "222582e2188d302f"
    },
    {
-    "triangles": 1400,
-    "digest": "633db733a3800b23"
+    "triangles": 5586,
+    "digest": "a8a1f527ac8f18a6"
    }
   ],
   "parts": [
@@ -1084,7 +1101,9 @@
    "bottom",
    "shoes",
    "head",
+   "lashes",
    "hair",
+   "hair_strands",
    "vest",
    "gear"
   ],
@@ -1094,7 +1113,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "firefighter",
@@ -1104,22 +1123,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.49,
-   1.34,
-   1.87
+   0.55,
+   1.41,
+   1.88
   ],
   "lods": [
    {
-    "triangles": 6898,
-    "digest": "fc72a4be8d3f49d1"
+    "triangles": 64466,
+    "digest": "2b7c8a1136f135d8"
    },
    {
-    "triangles": 3402,
-    "digest": "1b1bb21be528ffc8"
+    "triangles": 23364,
+    "digest": "0becc7506b0f0419"
    },
    {
-    "triangles": 1428,
-    "digest": "3f02cba77c829e91"
+    "triangles": 5264,
+    "digest": "a3514efd0a86fc4a"
    }
   ],
   "parts": [
@@ -1128,7 +1147,9 @@
    "bottom",
    "shoes",
    "head",
+   "lashes",
    "hair",
+   "hair_strands",
    "headwear",
    "gear"
   ],
@@ -1138,7 +1159,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "construction_worker",
@@ -1148,22 +1169,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.34,
-   1.28,
-   1.8
+   0.41,
+   1.37,
+   1.81
   ],
   "lods": [
    {
-    "triangles": 7062,
-    "digest": "ef39b1baf49262d2"
+    "triangles": 73060,
+    "digest": "6bfcabb218f1fcae"
    },
    {
-    "triangles": 3422,
-    "digest": "59d850403d9354fc"
+    "triangles": 24210,
+    "digest": "6559d2f0061a1e2a"
    },
    {
-    "triangles": 1374,
-    "digest": "57132c09c23afb24"
+    "triangles": 5382,
+    "digest": "61fb92c7ac6d1a9f"
    }
   ],
   "parts": [
@@ -1172,7 +1193,10 @@
    "bottom",
    "shoes",
    "head",
+   "lashes",
    "hair",
+   "hair_strands",
+   "beard",
    "headwear",
    "vest",
    "gear"
@@ -1183,7 +1207,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "government_official",
@@ -1193,22 +1217,22 @@
   "source": "characters.json",
   "generator": "character",
   "size_m": [
-   0.34,
-   1.27,
+   0.38,
+   1.36,
    1.78
   ],
   "lods": [
    {
-    "triangles": 6286,
-    "digest": "21ca1681c4a417e8"
+    "triangles": 62324,
+    "digest": "9254045a6786c937"
    },
    {
-    "triangles": 3022,
-    "digest": "8a09b1940fb58868"
+    "triangles": 20118,
+    "digest": "3a67e7056b69898f"
    },
    {
-    "triangles": 1310,
-    "digest": "0e263af5062465dd"
+    "triangles": 3834,
+    "digest": "68f04ecbeb79dad4"
    }
   ],
   "parts": [
@@ -1217,7 +1241,9 @@
    "bottom",
    "shoes",
    "head",
+   "lashes",
    "hair",
+   "hair_strands",
    "gear"
   ],
   "sockets": [
@@ -1226,7 +1252,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 23
+  "bones": 53
  },
  {
   "id": "road_street",
@@ -1532,6 +1558,1298 @@
   ],
   "sockets": [],
   "bones": 0
+ },
+ {
+  "id": "metropolitan_administrative",
+  "name": "Metropolitan Police, administrative uniform",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.35,
+   1.34,
+   1.75
+  ],
+  "lods": [
+   {
+    "triangles": 61476,
+    "digest": "f56dd42cdb52b1c1"
+   },
+   {
+    "triangles": 22282,
+    "digest": "0c192e1c6b961dd3"
+   },
+   {
+    "triangles": 3726,
+    "digest": "1d22609563bc884d"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "metropolitan_formal",
+  "name": "Metropolitan Police, formal uniform",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.36,
+   1.28,
+   1.73
+  ],
+  "lods": [
+   {
+    "triangles": 64486,
+    "digest": "37cc28c3f5b985a7"
+   },
+   {
+    "triangles": 24232,
+    "digest": "36c3aabbc7881585"
+   },
+   {
+    "triangles": 4454,
+    "digest": "29e4aec15f419826"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "metropolitan_response",
+  "name": "Metropolitan Police, emergency response clothing",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.39,
+   1.37,
+   1.82
+  ],
+  "lods": [
+   {
+    "triangles": 79704,
+    "digest": "9afa37ffbb1b06b6"
+   },
+   {
+    "triangles": 30622,
+    "digest": "036e297e4ce3cbbd"
+   },
+   {
+    "triangles": 5274,
+    "digest": "cd9f1ecbc818ee34"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "provincial_administrative",
+  "name": "Provincial Police, administrative uniform",
+  "category": "character",
+  "agency": "provincial_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.35,
+   1.31,
+   1.76
+  ],
+  "lods": [
+   {
+    "triangles": 68706,
+    "digest": "417f58d9d060fe9a"
+   },
+   {
+    "triangles": 23340,
+    "digest": "8ef806dba6faa6ea"
+   },
+   {
+    "triangles": 4064,
+    "digest": "2c3cb0e9eed69bad"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "provincial_formal",
+  "name": "Provincial Police, formal uniform",
+  "category": "character",
+  "agency": "provincial_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.39,
+   1.4,
+   1.84
+  ],
+  "lods": [
+   {
+    "triangles": 64832,
+    "digest": "5514e661617daa9f"
+   },
+   {
+    "triangles": 24238,
+    "digest": "12e5c73c12f90e7e"
+   },
+   {
+    "triangles": 4630,
+    "digest": "5a8b5701643c0f66"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "provincial_response",
+  "name": "Provincial Police, emergency response clothing",
+  "category": "character",
+  "agency": "provincial_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.36,
+   1.23,
+   1.68
+  ],
+  "lods": [
+   {
+    "triangles": 79360,
+    "digest": "fadedc69ae09492d"
+   },
+   {
+    "triangles": 30686,
+    "digest": "1a532d1e2db6cf25"
+   },
+   {
+    "triangles": 5340,
+    "digest": "7aef27d9b01c2539"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "guard_administrative",
+  "name": "Federal Guard, administrative uniform",
+  "category": "character",
+  "agency": "federal_guard",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.37,
+   1.42,
+   1.9
+  ],
+  "lods": [
+   {
+    "triangles": 65816,
+    "digest": "0ca2e7454cf6a1ee"
+   },
+   {
+    "triangles": 23306,
+    "digest": "149b3df5cc4598bd"
+   },
+   {
+    "triangles": 3726,
+    "digest": "dff949f694a0e41b"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "beard",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "guard_formal",
+  "name": "Federal Guard, formal uniform",
+  "category": "character",
+  "agency": "federal_guard",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.35,
+   1.26,
+   1.71
+  ],
+  "lods": [
+   {
+    "triangles": 64396,
+    "digest": "adf320bcf9d883bb"
+   },
+   {
+    "triangles": 24266,
+    "digest": "e2b6443354228b1c"
+   },
+   {
+    "triangles": 4448,
+    "digest": "f4e9b6035859cbf5"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "guard_response",
+  "name": "Federal Guard, emergency response clothing",
+  "category": "character",
+  "agency": "federal_guard",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.38,
+   1.35,
+   1.79
+  ],
+  "lods": [
+   {
+    "triangles": 79028,
+    "digest": "f01df4a0c257f325"
+   },
+   {
+    "triangles": 30526,
+    "digest": "eca31ab3339ad7ae"
+   },
+   {
+    "triangles": 5274,
+    "digest": "adea7cf151a0127d"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "bureau_administrative",
+  "name": "Federal investigator, administrative uniform",
+  "category": "character",
+  "agency": "investigative_bureau",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.37,
+   1.3,
+   1.74
+  ],
+  "lods": [
+   {
+    "triangles": 70040,
+    "digest": "7933b4891f644669"
+   },
+   {
+    "triangles": 21740,
+    "digest": "39f557a45339768e"
+   },
+   {
+    "triangles": 4172,
+    "digest": "a987cfc974ecf471"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "bureau_formal",
+  "name": "Federal investigator, formal uniform",
+  "category": "character",
+  "agency": "investigative_bureau",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.38,
+   1.38,
+   1.82
+  ],
+  "lods": [
+   {
+    "triangles": 64752,
+    "digest": "e7ed59af7a8f09eb"
+   },
+   {
+    "triangles": 24154,
+    "digest": "75a62d9111483928"
+   },
+   {
+    "triangles": 4382,
+    "digest": "bed132cbeec1e394"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "bureau_response",
+  "name": "Federal investigator, emergency response clothing",
+  "category": "character",
+  "agency": "investigative_bureau",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.39,
+   1.22,
+   1.64
+  ],
+  "lods": [
+   {
+    "triangles": 76684,
+    "digest": "8bf72ebc34d450fa"
+   },
+   {
+    "triangles": 29186,
+    "digest": "e41e004e7f2c3afd"
+   },
+   {
+    "triangles": 5496,
+    "digest": "938b50707b448f7d"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "marine_patrol",
+  "name": "Marine Police, patrol uniform",
+  "category": "character",
+  "agency": "marine_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.38,
+   1.4,
+   1.84
+  ],
+  "lods": [
+   {
+    "triangles": 74264,
+    "digest": "4e4ef8fd4bc0b1ef"
+   },
+   {
+    "triangles": 26810,
+    "digest": "fe7da2371126ff3d"
+   },
+   {
+    "triangles": 5366,
+    "digest": "e57223e58dc7c3d2"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "marine_administrative",
+  "name": "Marine Police, administrative uniform",
+  "category": "character",
+  "agency": "marine_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.25,
+   1.67
+  ],
+  "lods": [
+   {
+    "triangles": 62188,
+    "digest": "dd15c788cc6b8840"
+   },
+   {
+    "triangles": 22506,
+    "digest": "c71f684ef31dd70a"
+   },
+   {
+    "triangles": 3798,
+    "digest": "a9f2d8b53f6ad2bb"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "marine_formal",
+  "name": "Marine Police, formal uniform",
+  "category": "character",
+  "agency": "marine_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.39,
+   1.43,
+   1.89
+  ],
+  "lods": [
+   {
+    "triangles": 65512,
+    "digest": "3e7a03999295cba2"
+   },
+   {
+    "triangles": 24358,
+    "digest": "558194db285270cb"
+   },
+   {
+    "triangles": 4382,
+    "digest": "50fe91913e0beccb"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "marine_response",
+  "name": "Marine Police, emergency response clothing",
+  "category": "character",
+  "agency": "marine_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.41,
+   1.27,
+   1.73
+  ],
+  "lods": [
+   {
+    "triangles": 76124,
+    "digest": "c5d11f8f6de4b474"
+   },
+   {
+    "triangles": 27194,
+    "digest": "9d26f29529cf01e8"
+   },
+   {
+    "triangles": 5836,
+    "digest": "cd132ae02b658988"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "coast_guard_patrol",
+  "name": "Coast Guard, patrol uniform",
+  "category": "character",
+  "agency": "coast_guard",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.4,
+   1.36,
+   1.78
+  ],
+  "lods": [
+   {
+    "triangles": 76192,
+    "digest": "504f95164b869a8d"
+   },
+   {
+    "triangles": 27686,
+    "digest": "7b9dbcc543d02395"
+   },
+   {
+    "triangles": 5294,
+    "digest": "fc518790743636c4"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "coast_guard_administrative",
+  "name": "Coast Guard, administrative uniform",
+  "category": "character",
+  "agency": "coast_guard",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.35,
+   1.3,
+   1.74
+  ],
+  "lods": [
+   {
+    "triangles": 64286,
+    "digest": "4279e44224d3505b"
+   },
+   {
+    "triangles": 21886,
+    "digest": "a45e1fdd64218189"
+   },
+   {
+    "triangles": 4176,
+    "digest": "0813aa7d332e7e95"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "coast_guard_formal",
+  "name": "Coast Guard, formal uniform",
+  "category": "character",
+  "agency": "coast_guard",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.38,
+   1.39,
+   1.83
+  ],
+  "lods": [
+   {
+    "triangles": 64740,
+    "digest": "6d76f04364c46b71"
+   },
+   {
+    "triangles": 24190,
+    "digest": "f1658b2bf75512ed"
+   },
+   {
+    "triangles": 4382,
+    "digest": "64c043433a63b02f"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "coast_guard_response",
+  "name": "Coast Guard, emergency response clothing",
+  "category": "character",
+  "agency": "coast_guard",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.4,
+   1.23,
+   1.67
+  ],
+  "lods": [
+   {
+    "triangles": 76068,
+    "digest": "68d5d9df4a76369d"
+   },
+   {
+    "triangles": 27194,
+    "digest": "a13fef85264b6b4d"
+   },
+   {
+    "triangles": 5836,
+    "digest": "4d632bd0f594b6b0"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "transit_patrol",
+  "name": "Transit Police, patrol uniform",
+  "category": "character",
+  "agency": "transit_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.39,
+   1.42,
+   1.86
+  ],
+  "lods": [
+   {
+    "triangles": 76460,
+    "digest": "44297d837a1727f1"
+   },
+   {
+    "triangles": 28526,
+    "digest": "75b31a8946301598"
+   },
+   {
+    "triangles": 5426,
+    "digest": "83ea39813e3dabfa"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "transit_administrative",
+  "name": "Transit Police, administrative uniform",
+  "category": "character",
+  "agency": "transit_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.25,
+   1.69
+  ],
+  "lods": [
+   {
+    "triangles": 71046,
+    "digest": "c2ba02deab424e6e"
+   },
+   {
+    "triangles": 22780,
+    "digest": "1cc621c1e711afc1"
+   },
+   {
+    "triangles": 4464,
+    "digest": "80ac9b6c6deaea85"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "transit_formal",
+  "name": "Transit Police, formal uniform",
+  "category": "character",
+  "agency": "transit_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.37,
+   1.34,
+   1.77
+  ],
+  "lods": [
+   {
+    "triangles": 65546,
+    "digest": "e6306531b4d1f6e7"
+   },
+   {
+    "triangles": 24380,
+    "digest": "e44bd3c7c55e50ac"
+   },
+   {
+    "triangles": 4396,
+    "digest": "ca80b9ebf1558b73"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "transit_response",
+  "name": "Transit Police, emergency response clothing",
+  "category": "character",
+  "agency": "transit_police",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.38,
+   1.28,
+   1.74
+  ],
+  "lods": [
+   {
+    "triangles": 79388,
+    "digest": "b04c3140528a8178"
+   },
+   {
+    "triangles": 30634,
+    "digest": "3fd75b3283d36743"
+   },
+   {
+    "triangles": 5340,
+    "digest": "63a841df38138787"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "protective_patrol",
+  "name": "Protective Services, patrol uniform",
+  "category": "character",
+  "agency": "protective_services",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.38,
+   1.37,
+   1.79
+  ],
+  "lods": [
+   {
+    "triangles": 64460,
+    "digest": "59c4e4bab2348307"
+   },
+   {
+    "triangles": 21266,
+    "digest": "570f0c833d0e6d3d"
+   },
+   {
+    "triangles": 3834,
+    "digest": "d29a9881944df1c9"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "beard",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "protective_administrative",
+  "name": "Protective Services, administrative uniform",
+  "category": "character",
+  "agency": "protective_services",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.37,
+   1.31,
+   1.75
+  ],
+  "lods": [
+   {
+    "triangles": 63708,
+    "digest": "c6ff950f2d81c0bb"
+   },
+   {
+    "triangles": 21058,
+    "digest": "7c034fb84bdd6318"
+   },
+   {
+    "triangles": 4192,
+    "digest": "02335b115d4632bf"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "protective_formal",
+  "name": "Protective Services, formal uniform",
+  "category": "character",
+  "agency": "protective_services",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.38,
+   1.39,
+   1.84
+  ],
+  "lods": [
+   {
+    "triangles": 64804,
+    "digest": "c81d1f59584554ae"
+   },
+   {
+    "triangles": 24218,
+    "digest": "73f530f080f5f5c1"
+   },
+   {
+    "triangles": 4414,
+    "digest": "e956bceeeb537f24"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
+ },
+ {
+  "id": "protective_response",
+  "name": "Protective Services, emergency response clothing",
+  "category": "character",
+  "agency": "protective_services",
+  "source": "uniforms.json",
+  "generator": "character",
+  "size_m": [
+   0.37,
+   1.24,
+   1.68
+  ],
+  "lods": [
+   {
+    "triangles": 79300,
+    "digest": "e90412e0fbeb6a07"
+   },
+   {
+    "triangles": 30670,
+    "digest": "7cdcd0e668c44fc7"
+   },
+   {
+    "triangles": 5340,
+    "digest": "0d6856d609b004fd"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "hand_l",
+   "hand_r",
+   "head"
+  ],
+  "bones": 53
  },
  {
   "id": "sedan",

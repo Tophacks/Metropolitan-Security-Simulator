@@ -67,7 +67,7 @@ def material(finish, asset=None):
         n.inputs["Sheen Tint"].default_value = (*(min(1.0, 0.25 + 2.0 * c) for c in f["color"]), 1)
     if f.get("skin") and SUBSURFACE:
         n.inputs["Subsurface Weight"].default_value = 0.85
-        n.inputs["Subsurface Radius"].default_value = (1.0, 0.34, 0.18)
+        n.inputs["Subsurface Radius"].default_value = (1.0, 0.55, 0.38)
         n.inputs["Subsurface Scale"].default_value = 0.0035
 
     def picture(im, scale=None):
@@ -241,9 +241,10 @@ def export_glb(asset, path):
     global SUBSURFACE
     SUBSURFACE = False
     reset()
-    build(asset, animate=asset.lod == 0)
+    clips = bool(asset.skeleton) and asset.lod != 1  # the lightest level carries clips too, for viewers that never load the full model
+    build(asset, animate=clips)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_animations=bool(asset.skeleton) and asset.lod == 0, export_animation_mode="NLA_TRACKS", export_yup=True, export_apply=False)
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_animations=clips, export_animation_mode="NLA_TRACKS", export_yup=True, export_apply=False)
 
 
 def load(path):
