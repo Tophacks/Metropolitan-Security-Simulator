@@ -7,11 +7,14 @@ import os
 
 import bpy
 import mathutils
+import numpy as np
 
 from .core.materials import FINISHES, finish_for
 from .core.skeleton import ANIMATIONS, grounded, turned
+from .core.texture import TILES, strands, tile
 
 FPS = 30
+SUBSURFACE = True  # review renders scatter light in skin; glTF cannot store it, so exports switch it off
 
 
 def reset():
@@ -19,14 +22,36 @@ def reset():
     bpy.context.scene.render.fps = FPS
 
 
-def material(finish):
-    name = f"M_{finish}"
+def image(name, pixels, colour=True, alpha=False):
+    """Pack an array of 0..1 values (row 0 at the bottom) as an image inside the file."""
+    if name in bpy.data.images:
+        return bpy.data.images[name]
+    h, w = pixels.shape[:2]
+    im = bpy.data.images.new(name, w, h, alpha=alpha)
+    if not colour:
+        im.colorspace_settings.name = "Non-Color"
+    out = np.ones((h, w, 4), np.float32)
+    out[..., :pixels.shape[2]] = pixels
+    im.pixels.foreach_set(out.ravel())
+    im.file_format = "PNG" if alpha or not colour else "JPEG"
+    im.pack()
+    return im
+
+
+def material(finish, asset=None):
+    """Principled material for a finish. Painted finishes take their images from the asset, so they are separate for each one."""
+    f = FINISHES[finish]
+    own = asset is not None and f.get("image") and f["image"] != "strands"
+    name = f"M_{finish}_{asset.id}_{asset.lod}" if own else f"M_{finish}"
+    flat = asset is not None and asset.lod == 2  # distant models skip surface relief
+    if flat and not own:
+        name += "_far"
     if name in bpy.data.materials:
         return bpy.data.materials[name]
-    f = FINISHES[finish]
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    n = m.node_tree.nodes.get("Principled BSDF")
+    tree = m.node_tree
+    n = tree.nodes.get("Principled BSDF")
     n.inputs["Base Color"].default_value = (*f["color"], 1)
     n.inputs["Metallic"].default_value = f.get("metal", 0.0)
     n.inputs["Roughness"].default_value = f["rough"]
@@ -39,11 +64,65 @@ def material(finish):
     if "emit" in f:
         n.inputs["Emission Color"].default_value = (*f["emit"], 1)
         n.inputs["Emission Strength"].default_value = f.get("power", 1.0)
+    if f.get("sheen") and not flat:
+        n.inputs["Sheen Weight"].default_value = f["sheen"]
+        n.inputs["Sheen Roughness"].default_value = 0.45
+        n.inputs["Sheen Tint"].default_value = (*(min(1.0, 0.25 + 2.0 * c) for c in f["color"]), 1)
+    if f.get("skin") and SUBSURFACE:
+        n.inputs["Subsurface Weight"].default_value = 0.85
+        n.inputs["Subsurface Radius"].default_value = (1.0, 0.65, 0.50)
+        n.inputs["Subsurface Scale"].default_value = 0.0020
+
+    def picture(im, scale=None):
+        t = tree.nodes.new("ShaderNodeTexImage")
+        t.image = im
+        if scale:
+            uv, mp = tree.nodes.new("ShaderNodeUVMap"), tree.nodes.new("ShaderNodeMapping")
+            uv.uv_map = "UVMap"
+            mp.inputs["Scale"].default_value = (scale, scale, 1)
+            tree.links.new(uv.outputs[0], mp.inputs[0])
+            tree.links.new(mp.outputs[0], t.inputs[0])
+        return t
+
+    def relief(im, scale=None, strength=1.0):
+        t, nm = picture(im, scale), tree.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = strength
+        tree.links.new(t.outputs[0], nm.inputs["Color"])
+        tree.links.new(nm.outputs[0], n.inputs["Normal"])
+
+    if f.get("image") == "strands":
+        t = picture(image("T_strands", strands(), alpha=True))
+        mix = tree.nodes.new("ShaderNodeMix")
+        mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        mix.inputs["B"].default_value = (*f["color"], 1)
+        tree.links.new(t.outputs[0], mix.inputs["A"])
+        tree.links.new(mix.outputs["Result"], n.inputs["Base Color"])
+        cut = tree.nodes.new("ShaderNodeMath")
+        cut.operation, cut.inputs[1].default_value = "GREATER_THAN", 0.4
+        tree.links.new(t.outputs[1], cut.inputs[0])
+        tree.links.new(cut.outputs[0], n.inputs["Alpha"])
+        # Hair is shaded as the mass it belongs to, so the back of a lock keeps the same normal instead of a flipped, black one.
+        geo, sign, keep = tree.nodes.new("ShaderNodeNewGeometry"), tree.nodes.new("ShaderNodeMath"), tree.nodes.new("ShaderNodeVectorMath")
+        sign.operation, sign.inputs[1].default_value, sign.inputs[2].default_value = "MULTIPLY_ADD", -2.0, 1.0
+        keep.operation = "SCALE"
+        tree.links.new(geo.outputs["Backfacing"], sign.inputs[0])
+        tree.links.new(geo.outputs["Normal"], keep.inputs[0])
+        tree.links.new(sign.outputs[0], keep.inputs["Scale"])
+        tree.links.new(keep.outputs[0], n.inputs["Normal"])
+    elif own:
+        pixels = asset.images[f["image"]]()
+        tree.links.new(picture(image(f"T_{asset.id}_{asset.lod}_{f['image']}", pixels)).outputs[0], n.inputs["Base Color"])
+        if f.get("normal") and not flat:
+            relief(image(f"T_{asset.id}_{asset.lod}_{f['normal']}", asset.images[f["normal"]](), colour=False))
+    if f.get("tile") and asset is not None and not flat:
+        relief(image(f"T_{f['tile']}", tile(f["tile"]), colour=False), 1 / TILES[f["tile"]][0])
+    m.use_backface_culling = not f.get("two_sided", False)
     m.diffuse_color = (*f["color"], 1)
     return m
 
 
-def mesh_object(part, livery, prefix=""):
+def mesh_object(part, livery, prefix="", asset=None):
     me = bpy.data.meshes.new(prefix + part.name)
     me.from_pydata(part.verts, [], part.faces)
     slots = {}
@@ -52,23 +131,38 @@ def mesh_object(part, livery, prefix=""):
         fin = finish_for(r, livery)
         if fin not in slots:
             slots[fin] = len(slots)
-            me.materials.append(material(fin))
+            me.materials.append(material(fin, asset))
         index.append(slots[fin])
     me.polygons.foreach_set("material_index", index)
     me.polygons.foreach_set("use_smooth", part.smooth)
     # Box projection at one UV unit per metre, so tiling engine materials keep their scale.
     uv = me.uv_layers.new(name="UVMap")
-    for p in me.polygons:
+    given = part.uvs or [None] * len(part.faces)
+    for p, own in zip(me.polygons, given):
+        if own:
+            for li, c in zip(p.loop_indices, own):
+                uv.data[li].uv = c
+            continue
         n = [abs(c) for c in p.normal]
         a, b = ((1, 2), (0, 2), (0, 1))[n.index(max(n))]
         for li in p.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
             uv.data[li].uv = (co[a], co[b])
-    if any(part.smooth):
+    if part.shading:
+        me.normals_split_custom_set_from_vertices(part.shading)
+    elif any(part.smooth) and not part.morphs:  # skin that moves has no hard edges
         me.set_sharp_from_angle(angle=math.radians(42))
-    me.validate()
+    if not part.morphs and not part.shading:
+        me.validate()
     ob = bpy.data.objects.new(prefix + part.name, me)
     bpy.context.collection.objects.link(ob)
+    if part.morphs:
+        ob.shape_key_add(name="Basis", from_mix=False)
+        rest = np.array(part.verts)
+        for name, delta in part.morphs.items():
+            key = ob.shape_key_add(name=name, from_mix=False)
+            key.data.foreach_set("co", (rest + delta).astype(np.float32).ravel())
+            key.value = 0.0
     if part.bones:
         groups = {}
         for i, w in enumerate(part.bones):
@@ -138,7 +232,7 @@ def build(asset, animate=False, livery=None):
         root = bpy.data.objects.new(asset.id, None)
         bpy.context.collection.objects.link(root)
     for part in asset.parts:
-        ob = mesh_object(part, livery)
+        ob = mesh_object(part, livery, asset=asset if asset.skeleton else None)
         ob.parent = root
         if part.name in asset.pivots:
             ob.location = asset.pivots[part.name]
@@ -146,6 +240,8 @@ def build(asset, animate=False, livery=None):
             mod = ob.modifiers.new("Armature", "ARMATURE")
             mod.object = root
     for name, at in asset.sockets.items():
+        if name in asset.mounts:  # that point follows a bone
+            continue
         e = bpy.data.objects.new(f"SOCKET_{name}", None)
         bpy.context.collection.objects.link(e)
         e.parent, e.location = root, at
@@ -162,10 +258,26 @@ def build(asset, animate=False, livery=None):
 
 
 def export_glb(asset, path):
+    global SUBSURFACE
+    SUBSURFACE = False
     reset()
-    build(asset, animate=asset.lod == 0)
+    clips = bool(asset.skeleton) and asset.lod != 1  # the lightest level carries clips too, for viewers that never load the full model
+    build(asset, animate=clips)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_animations=bool(asset.skeleton) and asset.lod == 0, export_animation_mode="NLA_TRACKS", export_yup=True, export_apply=False)
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_animations=clips, export_animation_mode="NLA_TRACKS", export_yup=True, export_apply=False)
+
+
+def load(path):
+    """Import a GLB and return its top object."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    new = [o for o in bpy.data.objects if o not in before]
+    for o in new:  # importers add a helper shape for bones
+        if o.type == "MESH" and o.parent is None and o.name.startswith("Icosphere"):
+            o.hide_render = True
+    root = next(o for o in new if o.parent is None and not o.hide_render)
+    root.rotation_mode = "XYZ"
+    return root
 
 
 # --- review renders -------------------------------------------------------------------------------------------------------------------

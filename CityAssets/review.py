@@ -2,12 +2,15 @@
 """Review sheets: groups of assets laid out in one scene, for people to judge."""
 from __future__ import annotations
 
+import json
 import math
+from functools import lru_cache
 
 from . import blender  # bpy first: it is what makes mathutils importable
 import mathutils  # isort: skip
 from .core.skeleton import grounded
-from .registry import generate, specifications
+from .generators import characters
+from .registry import ROOT, generate, merge, specifications
 
 CIVIL = ["sedan", "hatchback", "suv", "delivery_van", "city_bus"]
 POLICE = ["patrol_car", "patrol_suv", "unmarked_car", "federal_guard_suv", "armoured_response"]
@@ -32,9 +35,6 @@ KITTED = [
     ("provincial_officer", "idle", [("armour_orrin_guardian", "chest"), ("rifle_tarnfield_warden", "back"), ("sidearm_corvane_s9", "hip_r"), ("flashlight_brightmoor_beam", "hand_l")]),
     ("hazard_officer", "radio", [("armour_orrin_bastion", "chest"), ("helmet_fenwick_dome", "head"), ("robot_hexley_burrow", "ground")]),
 ]
-POSES = ["idle", "walk", "run", "limp", "crouch", "radio", "work"]
-
-
 def equip(ob, items):
     """Attach items to the sockets of a character and hide the clothes they replace."""
     specs = specifications()
@@ -69,8 +69,22 @@ def display(ids, columns, dx, dz, yaw=0.0):
         ob.rotation_euler = (0, 0, t)
 
 
+AGENCIES = ["metropolitan", "provincial", "guard", "bureau", "marine", "coast_guard", "transit", "protective"]
+PATROL = {"metropolitan": "municipal_officer", "provincial": "provincial_officer", "guard": "federal_guard", "bureau": "investigative_agent"}
+PORTRAITS = ["civilian_a", "civilian_b", "civilian_c", "government_official", "paramedic", "marine_administrative", "coast_guard_administrative", "protective_administrative"]
+FACE = ["", "eyeBlinkLeft eyeBlinkRight", "mouthSmileLeft mouthSmileRight eyeSquintLeft eyeSquintRight", "jawOpen browInnerUp eyeWideLeft eyeWideRight", "browDownLeft browDownRight noseSneerLeft noseSneerRight mouthFrownLeft mouthFrownRight", "mouthPucker", "mouthFunnel jawOpen:0.4", "cheekPuff eyeLookInLeft eyeLookOutRight"]
+#: physique for the anatomy sheet; the models wear a plain fitted base layer
+BODIES = [dict(height=1.58, weight=49, age=24, fat=0.21, frame=0.05), dict(height=1.66, weight=62, age=35, fat=0.27, frame=0.10), dict(height=1.64, weight=88, age=52, fat=0.40, frame=0.10), dict(height=1.76, weight=64, age=22, fat=0.12, frame=0.85), dict(height=1.80, weight=84, age=34, fat=0.15, frame=1.0), dict(height=1.76, weight=108, age=49, fat=0.35, frame=0.9), dict(height=1.70, weight=68, age=78, fat=0.24, frame=0.8)]
+POSES = ["idle", "walk", "run", "limp", "crouch", "radio", "work"]
+
+
+@lru_cache(maxsize=12)
+def _generated(text, lod):
+    return generate(json.loads(text), lod)
+
+
 def place(spec, at, yaw=0.0, lod=0, livery=None):
-    asset = generate(spec, lod)
+    asset = _generated(json.dumps(spec), lod)
     ob = blender.build(asset, livery=livery)
     ob.location = at
     ob.rotation_euler = (0, 0, math.radians(yaw))
@@ -99,6 +113,19 @@ def row(ids, gap, yaw, per_row, depth, lod=0):
 
 
 SHEETS = {
+    "people_uniforms_patrol": lambda: uniforms("patrol"),
+    "people_uniforms_administrative": lambda: uniforms("administrative"),
+    "people_uniforms_formal": lambda: uniforms("formal"),
+    "people_uniforms_response": lambda: uniforms("response"),
+    "people_portraits": lambda: (gallery(named(PORTRAITS), 4, 0.46, 0.56), front(1.93, 7, 1.95)),
+    "people_faces": lambda: (lineup(named(["civilian_b", "guard_administrative", "marine_administrative", "civilian_a"]), 0.44, -14, 1.6), front(1.655, 6, 1.78)),
+    "people_expressions": lambda: (gallery([(named(["investigative_agent"], livery={"skin": "skin_4", "hair": "hair_brown"})[0], 0, s) for s in FACE], 4, 0.40, 0.50), front(1.90, 7, 1.72)),
+    "people_bodies": lambda: (lineup(bodies(), 0.92, -25, None), front(0.95, 9, 6.7)),
+    "people_backs": lambda: (lineup(named(["civilian_a", "municipal_officer", "provincial_officer", "transit_patrol", "coast_guard_formal", "government_official", "firefighter", "paramedic"]), 0.92, 162), front(1.0, 9, 7.2)),
+    "people_lods": lambda: (lineup([(s, n) for s in named(["municipal_officer", "civilian_b"]) for n in (0, 1, 2)], 0.92, -18), front(1.0, 9, 5.8)),
+    "people_materials": lambda: (lineup(named(["municipal_officer", "coast_guard_formal", "firefighter"]), 0.62, -25, 1.6), front(1.36, 4, 1.75)),
+    "people_hands": lambda: (lineup(named(["civilian_a", "government_official", "paramedic"]), 0.95, 60, 1.55), front(0.84, 4, 2.6)),
+    "people_comparison": lambda: (comparison(), front(1.0, 9, 7.2)),
     "vehicles_civilian": lambda: (row(CIVIL, 0.6, -55, 5, 9), dict(camera=(0, -28, 8.0), target=(1, 0.3, 1.2), lens=30)),
     "vehicles_security": lambda: (row(POLICE, 0.5, -55, 5, 9), dict(camera=(0, -24, 6.2), target=(0, 0, 1.2), lens=30)),
     "vehicles_response": lambda: (row(WORKS, 0.9, -55, 3, 9.5), dict(camera=(0, -27, 11.5), target=(0, 3.4, 1.0), lens=42)),
@@ -116,6 +143,68 @@ SHEETS = {
     "destruction": lambda: (broken(), dict(camera=(1.6, -19.5, 7.5), target=(1.6, 1.0, 1.5), lens=31)),
     "infrastructure": lambda: (ways(), dict(camera=(30, -118, 44), target=(4, 4, 16), lens=30)),
 }
+
+
+def lineup(items, gap, yaw=0.0, level=None, pose="idle"):
+    """Specs from left to right as seen from +X. `level` puts every head at that height."""
+    for i, item in enumerate(items):
+        spec, lod, shapes = item + ("",) * (3 - len(item)) if isinstance(item, tuple) else (item, 0, "")
+        ob, a = place(spec, (0, (i - (len(items) - 1) / 2) * gap, 0), yaw, lod)
+        if level is not None:
+            ob.location.z = level - a.skeleton.head["head"][2]
+        if pose:
+            blender.set_pose(ob, grounded(a.skeleton, pose, 0.1))
+        for word in shapes.split():
+            name, _, amount = word.partition(":")
+            for part in ob.children:
+                keys = getattr(part.data, "shape_keys", None)
+                if keys and name in keys.key_blocks:
+                    keys.key_blocks[name].value = float(amount or 1)
+
+
+def gallery(items, per_row, gap, rise, yaw=-12):
+    """Portraits in rows: each further row stands behind and above the one before."""
+    rows = [items[i:i + per_row] for i in range(0, len(items), per_row)]
+    for n, line in enumerate(rows):
+        before = set(blender.bpy.data.objects)
+        lineup(line, gap, yaw, 1.6)
+        for ob in set(blender.bpy.data.objects) - before:
+            if ob.parent is None:
+                ob.location.x -= n * 0.9
+                ob.location.z += n * rise
+
+
+def named(ids, **over):
+    specs = specifications()
+    return [merge(specs[i], over) for i in ids]
+
+
+def bodies():
+    return [dict(id=f"body_{i}", category="character", generator="character", physique=p, face={"seed": f"body {i}"}, outfit={"top": "base", "sleeves": "short", "bottom": "shorts", "shoes": "trainers", "hair": "crop" if p["frame"] > 0.5 else "bun"},
+                 livery={"top": "body_suit", "legs": "body_suit", "shoes": "white", "skin": f"skin_{(i * 2) % 6 + 1}", "hair": "hair_grey" if p["age"] > 60 else "hair_dark"}) for i, p in enumerate(BODIES)]
+
+
+def front(height, distance, width, size=(1600, 900)):
+    """Camera on +X that frames `width` metres."""
+    return dict(camera=(distance, 0, height + 0.05), target=(0, 0, height), lens=36 * distance / width, azimuth=30, elevation=38)
+
+
+def uniforms(kind):
+    ids = [PATROL.get(a, f"{a}_patrol") if kind == "patrol" else f"{a}_{kind}" for a in AGENCIES]
+    return lineup(named(ids), 0.86, -18), front(1.0, 9, 7.0)
+
+
+def comparison(folder=ROOT / "Exports" / "before"):
+    """The previous generator's models (exported earlier into `folder`) beside today's."""
+    ids = ["municipal_officer", "federal_guard", "firefighter", "civilian_b"]
+    if not all((folder / f"{i}_LOD0.glb").exists() for i in ids):
+        raise FileNotFoundError(f"put the earlier *_LOD0.glb files in {folder} first")
+    for i, name in enumerate(ids):
+        y = (i - 1.5) * 1.75
+        root = blender.load(folder / f"{name}_LOD0.glb")
+        root.location, root.rotation_euler = (0, y - 0.42, 0), (0, 0, math.radians(-18))
+        ob, a = place(specifications()[name], (0, y + 0.42, 0), -18)
+        blender.set_pose(ob, grounded(a.skeleton, "idle", 0.1))
 
 
 def poses():
@@ -181,8 +270,14 @@ def collapse(ob, asset, centre, radius, fall=True):
             child.rotation_euler = (0.03, 0.02, 0)
 
 
+#: sheets that show faces closely enough to need the full texture
+CLOSE = ("people_portraits", "people_faces", "people_expressions", "people_materials")
+
+
 def sheet(name, path, size=(1600, 900), samples=40):
     blender.reset()
+    if name not in CLOSE:
+        characters.FACE_PIXELS = (384, 256, 256)
     _, view = SHEETS[name]()
     blender.stage(size, samples=samples, **view)
     blender.render(path)

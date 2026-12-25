@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 from ..core.mesh import Asset, Mesh, interpolate
-from .characters import ring, torso_at, torso_rings
+from .reference import ring, torso_at, torso_rings
 
 REFERENCE = dict(h=1.75, girth=1.0, sh=1.0, hip=1.0, belly=0.0)
 HEAD = 0.132 * REFERENCE["h"]  # chin to crown

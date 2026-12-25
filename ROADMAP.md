@@ -31,6 +31,7 @@ Phases overlap. A box is ticked only when the work has been tested.
 
 **5. Characters**
 - [x] Officials with memory and bounded outside advice
+- [x] Eight agencies with four uniforms each, on bodies and faces made from numbers
 - [ ] Conversations with officials
 - [ ] Residents with social ties
 

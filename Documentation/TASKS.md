@@ -58,6 +58,10 @@ These tasks are independent unless "needs" says otherwise. Open an issue to clai
 | 30 | Damaged roofs and visible floors behind broken walls | L | used at repair stages |
 | 31 | Trees, shop signs and breakable traffic signals | M | placed in the observer, with a broken state |
 | 32 | Interiors for police headquarters | L | passes budget checks |
+| 37 | Hand poses: relaxed, gripping, pointing | S | used by the radio and work clips |
+| 38 | More base heads, so that faces are less alike | L | a reviewer cannot group portraits by generator |
+| 39 | Softer hairlines and partings, and hair that swings | M | renders reviewed; hair clears the shoulders in every clip |
+| 40 | Check that clothing layers do not pass through each other in motion | M | part of `python -m CityAssets people` |
 
 ## Command centre
 | # | Task | Size | Done when |

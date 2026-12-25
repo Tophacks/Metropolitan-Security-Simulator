@@ -22,15 +22,23 @@ class Mesh:
     roles: list = field(default_factory=list)
     smooth: list = field(default_factory=list)
     bones: list = field(default_factory=list)  # per vertex: tuple of (bone, weight); empty for rigid meshes
+    uvs: list = field(default_factory=list)     # per face: tuple of (u, v) per corner, or None for box projection; empty if unused
+    morphs: dict = field(default_factory=dict)  # blend shape name -> (vertex count, 3) array of offsets
+    shading: list = field(default_factory=list) # per vertex, optional: overrides shading, so that hair cards light like the mass they belong to
+    sheet: bool = False                         # open surfaces such as hair cards: winding and volume are not judged
 
     # --- building -----------------------------------------------------------------------------------------------------------------
-    def add(self, verts, faces, role, smooth=False, bone=None):
-        """Append a part. `role` is one name or one per face; `bone` is None, a bone name or a weight list per vertex."""
+    def add(self, verts, faces, role, smooth=False, bone=None, uv=None, uv_per_vertex=True):
+        """Append a part. `role` is one name or one per face; `bone` is None, a bone name or a weight list per vertex.
+        `uv` is one (u, v) per vertex, or with uv_per_vertex=False one tuple of corners per face."""
         base = len(self.verts)
         self.verts.extend((float(x), float(y), float(z)) for x, y, z in verts)
         self.faces.extend(tuple(base + i for i in f) for f in faces)
         self.roles.extend([role] * len(faces) if isinstance(role, str) else role)
         self.smooth.extend([smooth] * len(faces))
+        if self.uvs or uv is not None:
+            self.uvs.extend([None] * (len(self.faces) - len(faces) - len(self.uvs)))
+            self.uvs.extend([None] * len(faces) if uv is None else [tuple(uv[i] for i in f) for f in faces] if uv_per_vertex else uv)
         if bone is not None:
             self.bones.extend([((bone, 1.0),)] * len(verts) if isinstance(bone, str) else [tuple(b) for b in bone])
         return self
@@ -125,9 +133,10 @@ class Mesh:
     def cleaned(self, tolerance=1e-5):
         """Merge coincident points inside each face, drop faces that collapse, then drop unused vertices. Winding is made outward."""
         v = np.array(self.verts)
-        faces, roles, smooth = [], [], []
-        for f, r, s in zip(self.faces, self.roles, self.smooth):
-            kept = [i for k, i in enumerate(f) if any(abs(a - b) > tolerance for a, b in zip(self.verts[i], self.verts[f[k - 1]]))]
+        faces, roles, smooth, uvs = [], [], [], []
+        for f, r, s, uv in zip(self.faces, self.roles, self.smooth, self.uvs or [None] * len(self.faces)):
+            corners = [k for k, i in enumerate(f) if any(abs(a - b) > tolerance for a, b in zip(self.verts[i], self.verts[f[k - 1]]))]
+            kept = [f[k] for k in corners]
             if len(kept) < 3:
                 continue
             if len(kept) != len(f) or len(f) > 4 or not s:
@@ -136,12 +145,14 @@ class Mesh:
                 area = np.array([(e[1:-1, a] * e[2:, b] - e[1:-1, b] * e[2:, a]).sum() for a, b in ((1, 2), (2, 0), (0, 1))])
                 if np.abs(area).max() < 1e-9:
                     continue
-            faces.append(tuple(kept)), roles.append(r), smooth.append(s)
+            faces.append(tuple(kept)), roles.append(r), smooth.append(s), uvs.append(uv and tuple(uv[k] for k in corners))
         used = sorted({i for f in faces for i in f})
         remap = {old: new for new, old in enumerate(used)}
         out = Mesh(self.name, [self.verts[i] for i in used], [tuple(remap[i] for i in f) for f in faces], roles, smooth,
-                   [self.bones[i] for i in used] if self.bones else [])
-        out._orient()
+                   [self.bones[i] for i in used] if self.bones else [],
+                   uvs if self.uvs else [], {n: d[used] for n, d in self.morphs.items()}, [self.shading[i] for i in used] if self.shading else [], self.sheet)
+        if not self.sheet:
+            out._orient()
         return out
 
     def islands(self):
@@ -179,6 +190,8 @@ class Mesh:
             if volumes[group].sum() < 0:
                 for k in group:
                     self.faces[k] = self.faces[k][::-1]
+                    if self.uvs and self.uvs[k]:
+                        self.uvs[k] = self.uvs[k][::-1]
 
     def triangles(self):
         return sum(len(f) - 2 for f in self.faces)
@@ -195,6 +208,12 @@ class Mesh:
             h.update(repr((f, r)).encode())
         for b in self.bones:
             h.update(repr([(n, round(w, 4)) for n, w in b]).encode())
+        if self.uvs:
+            h.update(np.round(np.array([c for uv in self.uvs if uv for c in uv]) * 1e5).astype("<i8").tobytes())
+        if self.shading:
+            h.update(np.round(np.array(self.shading) * 1e3).astype("<i8").tobytes())
+        for name in sorted(self.morphs):
+            h.update(name.encode() + np.round(self.morphs[name] * 1e5).astype("<i8").tobytes())
         return h.hexdigest()[:16]
 
 
@@ -209,6 +228,8 @@ class Asset:
     mounts: dict = field(default_factory=dict)     # attachment points that follow a bone: name -> (bone, position, 3x3 axes, scale)
     livery: dict = field(default_factory=dict)     # role -> finish name
     skeleton: object = None
+    images: dict = field(default_factory=dict)     # image name -> function returning an (h, w, 3 or 4) array of 0..1 sRGB values; painted on demand
+    facts: dict = field(default_factory=dict)      # measurements worth reporting
 
     def triangles(self):
         return sum(p.triangles() for p in self.parts)

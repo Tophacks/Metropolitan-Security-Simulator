@@ -49,6 +49,7 @@ export function equipment({ scene, camera, model, get, state, detail, speed }) {
     figure.kit = key;
     const worn = figure.worn ||= new Map(), hidden = new Set(list.map(e => HIDES[e.category]));
     figure.object.traverse(o => { if (o.name === 'vest' || o.name === 'headwear') o.visible = !hidden.has(o.name); });
+    figure.hidden = hidden; if (figure.near) figure.near.shown = null; // the detailed model hides the same clothes
     for (const [k, o] of worn) if (!list.some(e => e.asset + e.socket === k)) { o.removeFromParent(); worn.delete(k); }
     for (const e of list) {
       const k = e.asset + e.socket;

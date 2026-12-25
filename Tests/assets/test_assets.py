@@ -161,7 +161,7 @@ def test_uniforms_exist_for_every_division():
 @pytest.mark.parametrize("asset_id", ["municipal_officer", "provincial_officer", "hazard_officer"])
 def test_hands_hold_long_items_with_both_hands(asset_id):
     sk = generate(SPECS[asset_id], 2).skeleton
-    k = SPECS[asset_id]["geometry"]["height"] / 1.75
+    k = SPECS[asset_id]["physique"]["height"] / 1.75
     for name in ("ready", "aim"):
         m = sk.matrices(grounded(sk, name, 0.3))
         at = {s: (m[f"hand_{s}"] @ np.append(palm(sk, s)[0], 1))[:3] for s in "rl"}

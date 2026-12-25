@@ -17,7 +17,7 @@ This is an early prototype.
 | Command centre (browser) | Works. Policy, leadership searches, officers, budgets, agency files, map, incidents, repairs, history, saves |
 | 3D observer (browser, WebGL) | Works. Eleven cameras, animated people in their issued equipment, vehicles, broken windows and walls, debris, fire, smoke and worksites |
 | [Physical layer](Documentation/PHYSICAL.md) (browser) | Works. Walk, drive and interact on foot, in the city or a training yard. Frame rate not yet measured on a graphics card |
-| Asset library | 117 original assets at 3 levels of detail, generated and validated by script |
+| Asset library | 145 original assets at 3 levels of detail, generated and validated by script |
 | Unreal Engine 5.8 project | **Written, but never compiled or run in Unreal.** Its engine-free half is built and tested |
 | City Sample, NVIDIA features | Not started. See [Unreal setup](Documentation/UNREAL.md) and [NVIDIA](Integrations/NVIDIA.md) |
 
@@ -66,6 +66,7 @@ To walk around yourself, choose "On foot" in the observer. The training yard nee
 | [Documentation/ONBOARDING.md](Documentation/ONBOARDING.md) | Your first day |
 | [Documentation/TASKS.md](Documentation/TASKS.md) | Work you can pick up now |
 | [Documentation/POLICE_OPERATIONS.md](Documentation/POLICE_OPERATIONS.md) | Agencies, careers and leadership |
+| [Documentation/CHARACTERS.md](Documentation/CHARACTERS.md) | How people are made, and how good they are |
 | [ROADMAP.md](ROADMAP.md) | Where this is going |
 | [Benchmarks/README.md](Benchmarks/README.md) | Measured performance |
 

@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id);
 const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url); return r.json(); };
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const ROAD = { street: 9, arterial: 15, highway: 24, bridge: 16, tunnel: 14, water: 40 };
-const QUALITY = { low: { lod: 2, people: 14, near: 1, shadow: 0, ratio: 1 }, medium: { lod: 1, people: 45, near: 1, shadow: 2048, ratio: 1.5 }, high: { lod: 0, people: 110, near: 0, shadow: 4096, ratio: 2 } };
+const QUALITY = { low: { lod: 2, people: 14, near: 1, close: 0, shadow: 0, ratio: 1 }, medium: { lod: 1, people: 45, near: 1, close: 14, shadow: 2048, ratio: 1.5 }, high: { lod: 0, people: 110, near: 0, close: 25, shadow: 4096, ratio: 2 } };
 const CIVIL = ['sedan', 'hatchback', 'suv', 'sedan', 'hatchback'];
 const PAINT = [0x9a9da1, 0xd9dadb, 0x26292d, 0x5e1a26, 0x1f3b63, 0x2d6a68, 0x8c5a22];
 const FOLK = ['civilian_a', 'civilian_b', 'civilian_c', 'civilian_d', 'government_official', 'suspect'];
@@ -33,8 +33,13 @@ scene.add(city, live);
 const loader = new T.GLTFLoader(), models = new Map();
 const model = (id, lod) => {
   const k = id + lod;
-  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`));
+  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`).then(g => { g.scene.traverse(softHair); return g; }));
   return models.get(k);
+};
+/** Locks of hair carry the shading of the whole head, so their back must not be lit with a reversed normal. */
+const softHair = o => {
+  if (!o.isMesh || !o.material.map || !/^M_hair/.test(o.material.name)) return;
+  o.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n  normal = normalize(vNormal);"); };
 };
 /** Flatten a model into (geometry, material) pairs so that many copies draw in one call each. */
 async function flat(id, lod) {
@@ -189,11 +194,32 @@ async function car(id, p) {
   return { object, wheels, lights, dents: p.unit?.dents?.length ? JSON.stringify(p.unit.dents) : '' };
 }
 async function figure(id) {
-  const [g, clips] = await Promise.all([model(id, Q.near), model(id, 0)]);
+  const g = await model(id, 2);
   const object = T.cloneSkinned(g.scene), mixer = new T.AnimationMixer(object), act = {};
-  for (const c of clips.animations) act[c.name] = mixer.clipAction(c);
+  for (const c of g.animations) act[c.name] = mixer.clipAction(c);
   object.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-  return { object, mixer, act, playing: null };
+  return { id, object, mixer, act, playing: null, near: null };
+}
+/** People close to the camera wear the detailed model, moved by the same bones as the light one. */
+function detail(a, distance) {
+  const near = distance < Q.close * (a.near?.shown ? 1.2 : 1);
+  if (near && !a.near) {
+    a.near = { shown: false, parts: [] };
+    const light = [], bones = new Map(); let rig;
+    a.object.traverse(o => { if (o.isBone) { bones.set(o.name, o); if (!o.parent.isBone) rig = o.parent; } });
+    light.push(...rig.children.filter(o => !o.isBone));
+    model(a.id, Q.near).then(g => {
+      const copy = T.cloneSkinned(g.scene), parts = []; let from;
+      copy.traverse(o => {
+        if (o.isBone && !o.parent.isBone) from = o.parent;
+        if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+        if (o.isSkinnedMesh) o.skeleton = new o.skeleton.constructor(o.skeleton.bones.map(b => bones.get(b.name)), o.skeleton.boneInverses);
+      });
+      for (const o of [...from.children]) if (!o.isBone) { o.visible = false; rig.add(o); parts.push(o); }
+      a.near = { shown: false, parts, light };
+    }).catch(() => {});
+  }
+  if (a.near?.parts.length && a.near.shown !== near) { a.near.shown = near; const worn = o => !a.hidden?.has(o.name); a.near.parts.forEach(o => { o.visible = near && worn(o); }); a.near.light.forEach(o => { o.visible = !near && worn(o); }); }
 }
 function play(a, name) { if (a.playing === name || !a.act[name]) return; const next = a.act[name].reset().play(); if (a.playing) next.crossFadeFrom(a.act[a.playing], 0.25); a.playing = name; }
 
@@ -217,7 +243,7 @@ function motion(dt) {
   wanted.sort((p, q) => p[0] - q[0]);
   let people = 0;
   const seen = new Set();
-  for (const [, k, p, x, z] of wanted) {
+  for (const [far, k, p, x, z] of wanted) {
     if (p.kind === 0 && p.mode === 0 && ++people > Q.people && k !== following) continue;
     seen.add(k);
     const a = actors.get(k);
@@ -237,6 +263,7 @@ function motion(dt) {
     a.object.position.set(x + Math.sin(a.yaw) * side, 0.1, z + Math.cos(a.yaw) * side);
     a.object.rotation.y = a.yaw; a.x = x; a.z = z; a.p = p;
     if (a.mixer) { play(a, a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : 'idle'); a.mixer.update(Math.min(dt, 0.1) * (a.playing === 'walk' ? Math.min(2, Math.max(0.6, a.v / 1.35)) : 1)); }
+    if (a.person) detail(a, Math.hypot(far, camera.position.y));
     if (a.wheels) for (const w of a.wheels) w.rotation.z -= Math.min(move, 1) / 0.36;
     if (a.lights) { const on = p.unit && (p.unit.status === 'responding' || p.unit.status === 'on_scene'); a.lights.forEach((m, n) => { m.emissiveIntensity = on ? ((performance.now() / 180 | 0) % 2 === n % 2 ? 9 : 0.2) : 0.15; }); }
   }
@@ -262,6 +289,7 @@ function standing(dt) {
     const a = actors.get(k);
     if (!a) { if (!pending.has(k)) { pending.add(k); figure(id).then(v => { v.person = true; live.add(v.object); actors.set(k, v); }).catch(() => {}).finally(() => pending.delete(k)); } continue; }
     a.object.position.set(x, 0.1, z); a.object.rotation.y = yaw; if (officer) { a.officer = officer; gear.dress(a, officer, id); } play(a, clip); a.mixer.update(Math.min(dt, 0.1) * (speed ? 1 : 0));
+    detail(a, Math.hypot(x - camera.position.x, z - camera.position.z, camera.position.y));
   }
   for (const [k, a] of actors) if (k.startsWith('s:') && !seen.has(k)) { live.remove(a.object); actors.delete(k); }
 }

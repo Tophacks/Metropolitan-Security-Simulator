@@ -49,6 +49,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
-      - run: pip install -r CityAssets/requirements.txt pytest
+      - run: pip install -r CityAssets/requirements.txt pytest pytest-xdist
       - run: python -m CityAssets registry --check
-      - run: python -m pytest -q Tests/assets
+      - run: OMP_NUM_THREADS=1 python -m pytest -q -n 4 Tests/assets
