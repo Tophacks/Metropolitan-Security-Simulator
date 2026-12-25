@@ -34,6 +34,18 @@ struct Rng {
 };
 
 /// Independent streams, so that a change in one subsystem does not shift the random numbers of another.
-enum class Stream : int { World, Population, Traffic, Events, Dispatch, Institutions, Intelligence, Recovery, Economy, Count };
+enum class Stream : int {
+    World,
+    Population,
+    Traffic,
+    Events,
+    Dispatch,
+    Institutions,
+    Intelligence,
+    Recovery,
+    Economy,
+    Operations,
+    Count
+};
 
 } // namespace metro

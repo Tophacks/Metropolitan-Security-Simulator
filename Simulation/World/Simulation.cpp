@@ -30,6 +30,10 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     buildMap();
     createAgencies();
     createOfficials();
+    for (auto& ag : w.agencies) {
+        assignBranches(ag);
+        for (int b = 0; b < kBranchCount; ++b) at(ag.command, b) = commandTarget(ag, static_cast<Branch>(b));
+    }
     if (minds()) enableOfficers();
     createCivilians();
     createServices();
@@ -76,6 +80,8 @@ std::string Simulation::load(const std::string& text) {
     if (version->integer < kOldestSaveVersion || version->integer > kSaveVersion)
         return "save version " + std::to_string(version->integer) + " is not supported by this build (expects " +
                std::to_string(kOldestSaveVersion) + " to " + std::to_string(kSaveVersion) + ")";
+    const int from = static_cast<int>(version->integer);
+    if (from < kSaveVersion) widenOldSave(root);
     World loaded;
     JsonReader reader(root);
     reader.read(root, loaded);
@@ -126,6 +132,18 @@ void Simulation::migrate(const Json& root) {
         for (auto& b : w.buildings) b.sound = clamp01(b.sound), refreshTarget(TargetKind::Building, b.id);
         for (Id e = 0; e < sizeOf(w.edges); ++e) refreshTarget(TargetKind::Road, e);
     }
+    const bool organised = root.find("oversight") != nullptr;
+    if (from == 2) { // the branches numbered their additions independently; bring them to the joint numbering
+        if (organised)
+            for (auto& e : w.events)
+                if (e.type == EventType::OfficerNext) e.type = EventType::VehicleServiced;
+        const int shift = organised                          ? idx(CommandType::SetStaffing) - idx(CommandType::ReportImpact)
+                          : root.find("officers") != nullptr ? 1
+                                                             : 0;
+        for (auto& c : w.commands)
+            if (c.type >= CommandType::ReportImpact) c.type = static_cast<CommandType>(static_cast<int>(c.type) + shift);
+    }
+    if (!organised) adoptOrganisation();
     w.migratedFrom = from;
     w.saveVersion = kSaveVersion;
 }
@@ -196,6 +214,9 @@ void Simulation::process(const Event& e) {
     case EventType::OfficerNext:
         officerNext(e.a, e.b);
         break;
+    case EventType::VehicleServiced:
+        if (Vehicle& v = at(w.vehicles, e.a); v.status == VehicleStatus::Servicing) v.status = VehicleStatus::Available;
+        break;
     case EventType::WorksReturn:
     case EventType::Count:
         break;
@@ -230,6 +251,7 @@ void Simulation::dayTick() {
 
     for (auto& ag : w.agencies) {
         policyDay(ag);
+        commandDay(ag);
         personnelDay(ag);
     }
     if (minds()) officersDay();
@@ -240,6 +262,8 @@ void Simulation::dayTick() {
     economyDay();
     confidenceDay();
     requestsDay();
+    oversightDay();
+    jointOperationsDay();
 
     DayRecord& d = w.today;
     double confidence = 0, residents = 0;
@@ -256,6 +280,9 @@ void Simulation::dayTick() {
         d.personnel += headcount(ag);
         d.vehiclesReady += vehiclesReady(ag);
     }
+    for (const auto& p : w.people)
+        if (p.status < PersonStatus::Retired) d.morale += p.morale;
+    d.morale /= std::max(1, d.personnel);
     w.days.push_back(d);
     w.today = {};
     w.today.day = static_cast<int>(w.now / kDay);
@@ -266,12 +293,15 @@ void Simulation::dayTick() {
 
 void Simulation::monthTick() {
     economyMonth();
+    oversightMonth();
     for (auto& ag : w.agencies) {
         personnelMonth(ag);
-        if (minds()) officerMonth(ag);
         commanderDecision(ag);
+        reviewCommanders(ag);
         agencyMonth(ag);
     }
+    if (minds()) // after every transfer between agencies
+        for (auto& ag : w.agencies) officerMonth(ag);
     schedule(w.now + kDay * kDaysPerMonth, EventType::MonthTick);
 }
 
@@ -284,13 +314,17 @@ std::string Simulation::apply(Command c) {
     switch (c.type) {
     case CommandType::AppointLeader: {
         if (!agencyOk(c.a) || c.b < 0 || c.b >= sizeOf(at(w.agencies, c.a).positions)) return "unknown position";
+        if (c.b != 0) return "the chief of the " + at(w.agencies, c.a).shortName + " chooses deputies and commanders";
         if (c.c < 0 || c.c >= sizeOf(w.officials)) return "unknown official";
         if (!at(w.officials, c.c).available) return at(w.officials, c.c).name + " is not available";
+        if (at(at(w.agencies, c.a).positions, c.b).holder == c.c && !at(at(w.agencies, c.a).positions, c.b).acting)
+            return at(w.officials, c.c).name + " already holds that post";
         appoint(at(w.agencies, c.a), c.b, c.c, false);
         break;
     }
     case CommandType::DismissLeader: {
         if (!agencyOk(c.a) || c.b < 0 || c.b >= sizeOf(at(w.agencies, c.a).positions)) return "unknown position";
+        if (c.b != 0) return "the chief of the " + at(w.agencies, c.a).shortName + " chooses deputies and commanders";
         if (at(at(w.agencies, c.a).positions, c.b).holder == kNone) return "that position is already vacant";
         vacate(at(w.agencies, c.a), c.b, "dismissed by the Director");
         break;
@@ -436,6 +470,53 @@ std::string Simulation::apply(Command c) {
         o.adviceUntil = w.now + kDay;
         break;
     }
+    case CommandType::SetStaffing: {
+        if (!agencyOk(c.a) || c.b < 0 || c.b >= kBranchCount) return "unknown agency or branch";
+        if (!(c.x >= 0 && c.x <= 0.9)) return "a branch can have between 0 and 90% of the members";
+        // The other branches keep their proportions. Transfers and recruitment close the gaps over the following months.
+        auto& staffing = at(w.agencies, c.a).staffing;
+        const double others = 1 - at(staffing, c.b);
+        for (int b = 0; b < kBranchCount; ++b)
+            if (b != c.b) at(staffing, b) = others > 1e-9 ? at(staffing, b) / others * (1 - c.x) : (1 - c.x) / (kBranchCount - 1);
+        at(staffing, c.b) = c.x;
+        log(LogCategory::Director, 1,
+            at(w.agencies, c.a).shortName + " will keep " + percent(c.x) + " of its members in " + kBranchNames[c.b] + ".", c.a);
+        break;
+    }
+    case CommandType::SetStrength: {
+        if (!agencyOk(c.a)) return "unknown agency";
+        Agency& ag = at(w.agencies, c.a);
+        const int least = std::max(3, 2 * sizeOf(ag.positions) - 3);
+        if (c.b < least || c.b > 5000)
+            return "the strength of the " + ag.shortName + " must be between " + std::to_string(least) + " and 5000";
+        ag.authorisedStrength = c.b; // nobody is dismissed: a smaller agency shrinks as people leave
+        log(LogCategory::Director, 1, "The authorised strength of the " + ag.shortName + " is now " + std::to_string(c.b) + ".",
+            c.a);
+        break;
+    }
+    case CommandType::SetOversightFunding:
+        if (!unit()) return "oversight funding must be between 0 and 1";
+        w.oversight.funding = c.x;
+        log(LogCategory::Director, 1, "Funding of the " + w.scenario.oversightName + " set to " + percent(c.x) + ".");
+        break;
+    case CommandType::AnswerRecommendation: {
+        if (c.a < 0 || c.a >= sizeOf(w.oversight.recommendations)) return "unknown recommendation";
+        Recommendation& r = at(w.oversight.recommendations, c.a);
+        if (r.status == AdviceStatus::Open) return "the agency has not answered yet";
+        if (r.status != AdviceStatus::Rejected) return "that recommendation is already settled";
+        settleRecommendation(r, c.b != 0 ? AdviceStatus::Ordered : AdviceStatus::Dropped);
+        break;
+    }
+    case CommandType::SetProtocol:
+        if (!agencyOk(c.a) || !agencyOk(c.b) || c.a == c.b) return "choose two different agencies";
+        if (c.c < 0 || c.c >= sizeOf(w.scenario.incidentTypes) || at(w.scenario.incidentTypes, c.c).administrative)
+            return "unknown incident type";
+        setProtocol(c.a, c.b, c.c, "set by the Director");
+        if (Official* o = chief(at(w.agencies, c.b))) {
+            o->directorTrust = clamp01(o->directorTrust - 0.03);
+            remember(*o, "mandate_lost", -0.3, 0.5);
+        }
+        break;
     case CommandType::Count:
         return "unknown command";
     default:

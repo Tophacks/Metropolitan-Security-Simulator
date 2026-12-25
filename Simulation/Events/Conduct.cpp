@@ -24,7 +24,8 @@ double Simulation::temptation(Id person, double pressure) const {
     const Person& p = at(w.people, person);
     const Agency& ag = at(w.agencies, p.agency);
     const double push = 0.45 * pressure + 0.25 * (1 - p.morale) + 0.2 * o.stress + 0.3 * (1 - ag.culture);
-    const double hold = p.integrity + 0.25 * o.deterrence + 0.1 * o.trait(Trait::Conscientiousness);
+    // A professional standards department that steps in early helps people to resist.
+    const double hold = p.integrity + 0.25 * o.deterrence + 0.1 * o.trait(Trait::Conscientiousness) + 0.1 * (ag.vigilance - 0.5);
     return std::clamp(0.35 + push - hold, 0.0, 0.6) + 0.002;
 }
 
@@ -124,7 +125,8 @@ void Simulation::openConductCase(Id id) {
     Rng& r = mind(c.person).rng;
     const double trace =
         isMisconduct(c.kind) ? r.normal(0.6 + 0.25 * c.severity + (c.selfReported ? 0.2 : 0), 0.1) : r.range(0.05, 0.25);
-    v.evidence = clamp01(trace) * (v.agency == agency ? 0.7 : 1); // nobody examines themselves as well
+    // Nobody examines themselves as well as others, and the commission does it best.
+    v.evidence = clamp01(clamp01(trace) * (v.agency == agency ? 0.7 : v.oversight ? 1 + 0.2 * w.oversight.funding : 1));
     at(w.conduct, id).investigation = v.id;
     log(LogCategory::Accountability, 1, "A complaint is lodged about conduct in the " + at(w.agencies, agency).shortName + ".",
         agency, incident);

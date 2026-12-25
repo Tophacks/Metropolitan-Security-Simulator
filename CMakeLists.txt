@@ -43,7 +43,9 @@ enable_testing()
 add_test(NAME unreal.bridge COMMAND metrosim_bridge_tests ${CMAKE_SOURCE_DIR}/Simulation/Data)
 add_executable(metrosim_tests Tests/simulation/tests.cpp)
 target_link_libraries(metrosim_tests PRIVATE metrosim_core)
-set(METRO_TEST_GROUPS core map institutions leadership events recovery damage reconstruction persistence population determinism save commands officers conduct important region)
+set(METRO_TEST_GROUPS core map institutions leadership events recovery damage reconstruction persistence population determinism save
+                      commands officers conduct important region organisation operations careers cooperation migration effects_30
+                      effects_90 effects_365)
 foreach(group ${METRO_TEST_GROUPS})
   add_test(NAME simulation.${group} COMMAND metrosim_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()

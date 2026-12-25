@@ -29,6 +29,20 @@ void Simulation::openInvestigation(const Incident& inc) {
     }
     v.agency = best == kNone ? inc.lead : best;
     if (t.administrative && v.agency == inc.subject) v.evidence *= 0.6;
+    // Serious conduct cases and disputes go to the commission, which belongs to no agency, while it has the means.
+    const bool serious = (t.key == "misconduct" && inc.severity > 0.55) || (t.key == "interagency_dispute" && inc.severity > 0.6);
+    if (serious && w.oversight.funding > 0.05) {
+        v.oversight = true;
+        v.agency = kNone;
+        v.evidence = clamp01(v.evidence + 0.2 * w.oversight.funding);
+        ++w.oversight.cases;
+    }
+    // Reports that nobody has written are evidence that nobody can use.
+    if (v.agency != kNone && !t.administrative) {
+        const Agency& holder = at(w.agencies, v.agency);
+        v.evidence *= 1 - 0.2 * std::min(1.0, holder.backlog / std::max(1.0, 1.5 * holder.authorisedStrength));
+    }
+    assignInvestigator(v);
     v.title = t.label + " in " + at(w.districts, inc.district).name;
     if (t.key == "misconduct") v.title = "Alleged misconduct in the " + at(w.agencies, inc.subject).shortName;
     if (t.key == "interagency_dispute")
@@ -37,6 +51,19 @@ void Simulation::openInvestigation(const Incident& inc) {
         v.title =
             "Conflicting assessments: " + at(w.agencies, inc.lead).shortName + " and " + at(w.agencies, inc.subject).shortName;
     w.investigations.push_back(std::move(v));
+}
+
+void Simulation::assignInvestigator(Investigation& v) {
+    v.investigator = kNone;
+    if (v.agency == kNone) return;
+    double score = -1e9;
+    for (const auto& p : w.people) {
+        if (p.agency != v.agency || p.branch != Branch::Investigation || p.status != PersonStatus::Active) continue;
+        int load = 0;
+        for (size_t i = w.investigations.size() > 400 ? w.investigations.size() - 400 : 0; i < w.investigations.size(); ++i)
+            load += w.investigations[i].open && w.investigations[i].investigator == p.id;
+        if (const double s = p.skill - 0.12 * load; s > score) score = s, v.investigator = p.id;
+    }
 }
 
 void Simulation::accountabilityHour() {
@@ -49,8 +76,9 @@ void Simulation::accountabilityHour() {
     for (Id a = 0; a < sizeOf(w.agencies) && !minds(); ++a) {
         const double culture = at(w.agencies, a).culture;
         const double openness = effectOf(at(w.agencies, a), Policy::Transparency);
-        const double rate =
-            headcount(at(w.agencies, a)) * 0.00004 * (1.2 - culture) * (0.6 + 0.6 * openness); // openness surfaces more cases
+        const double rate = headcount(at(w.agencies, a)) * 0.00004 * (1.2 - culture) *
+                            (0.6 + 0.6 * openness) *                   // openness surfaces more cases
+                            (1.3 - 0.6 * at(w.agencies, a).vigilance); // early intervention prevents some
         const bool happens = r.chance(rate);
         if (!happens || misconduct == kNone) continue;
         // The least principled of a few random serving members.
@@ -98,16 +126,36 @@ void Simulation::accountabilityHour() {
 
 void Simulation::investigationsDay() {
     std::vector<int> open(w.agencies.size(), 0);
-    for (const auto& v : w.investigations) at(open, v.agency) += v.open;
+    int held = 0; // by the commission
+    for (const auto& v : w.investigations)
+        if (v.open) ++(v.agency == kNone ? held : at(open, v.agency));
+    // An open case takes about two and a half hours of an investigator's day at full pace. Beyond the detectives' own time an
+    // agency can spare five hours a day; a joint operation makes everybody's time go further.
+    std::vector<double> pace(w.agencies.size(), 0);
+    for (auto& ag : w.agencies) {
+        double help = 1;
+        for (const auto& j : w.jointOperations)
+            if (!j.complete && (j.a == ag.id || j.b == ag.id)) help = 1.25;
+        const double need = 150.0 * std::max(1, at(open, ag.id));
+        at(pace, ag.id) = std::min(1.0, (300 + ag.caseMinutes * help) / need);
+        ag.caseMinutes = std::min(std::max(0.0, ag.caseMinutes - need), 1200.0);
+    }
     Rng& r = rng(Stream::Institutions);
     for (auto& v : w.investigations) {
         if (!v.open) continue;
-        const Agency& ag = at(w.agencies, v.agency);
-        const Official* o = chief(ag);
-        // An agency works a limited number of cases at full pace; a longer list slows all of them.
-        const double focus = 0.4 + 1.2 * effectOf(ag, Policy::InvestigationFocus);
-        const double capacity = 3 + 0.2 * headcount(ag) * focus;
-        v.progress += focus * (0.6 + 0.6 * (o ? o->leadership : 0.3)) * std::min(1.0, capacity / at(open, v.agency));
+        if (v.oversight) {
+            v.progress += (0.3 + 1.4 * w.oversight.funding) * std::min(1.0, (1 + 10 * w.oversight.funding) / held);
+        } else {
+            const Agency& ag = at(w.agencies, v.agency);
+            const auto lost = [&](Id p) {
+                return p == kNone || at(w.people, p).status != PersonStatus::Active || at(w.people, p).agency != v.agency ||
+                       at(w.people, p).branch != Branch::Investigation;
+            };
+            if (lost(v.investigator)) assignInvestigator(v);
+            const double skill = v.investigator == kNone ? 0.3 : at(w.people, v.investigator).skill;
+            const double focus = 0.4 + 1.2 * effectOf(ag, Policy::InvestigationFocus);
+            v.progress += focus * (0.55 + 0.75 * commandOf(ag, Branch::Investigation)) * (0.7 + 0.5 * skill) * at(pace, ag.id);
+        }
         if (v.progress < v.effort) continue;
 
         v.open = false;
@@ -117,6 +165,15 @@ void Simulation::investigationsDay() {
         const bool individual = minds() && key == "misconduct" && conductFinding(v, inc);
         if (!individual) v.substantiated = r.chance(clamp01(0.15 + 0.75 * v.evidence));
         District& d = at(w.districts, inc.district);
+        if (v.oversight && v.substantiated) {
+            ++w.oversight.findings;
+            if (key == "misconduct") {
+                Agency& subject = at(w.agencies, v.subjectAgency);
+                recommend(subject,
+                          effectOf(subject, Policy::Transparency) < 0.6 ? Policy::Transparency : Policy::RecruitmentStandards,
+                          "a serious complaint was substantiated");
+            }
+        }
         if (individual) {
             // settled above, on the facts of the case
         } else if (key == "misconduct") {
@@ -128,6 +185,7 @@ void Simulation::investigationsDay() {
                 if (p.status < PersonStatus::Retired) {
                     if (dismissed) {
                         p.status = PersonStatus::Dismissed;
+                        leaveService(p);
                         ++subject.stats.left;
                     } else if (p.status == PersonStatus::Active && p.unit == kNone) {
                         p.status = PersonStatus::Suspended;
@@ -149,6 +207,11 @@ void Simulation::investigationsDay() {
             double& x = at(at(w.agencies, inc.lead).cooperation, inc.subject);
             x = clamp01(x + gain);
             at(at(w.agencies, inc.subject).cooperation, inc.lead) = x;
+            // A ruling lasts: the next incident of the kind has a leader from the start.
+            if (v.substantiated && inc.parent != kNone)
+                setProtocol(at(w.incidents, inc.parent).lead,
+                            at(w.incidents, inc.parent).lead == inc.lead ? inc.subject : inc.lead,
+                            at(w.incidents, inc.parent).type, "after review");
             v.finding = v.substantiated ? "Mandates clarified; both agencies accept the ruling."
                                         : "No agreement on the mandate; the question stays open.";
         } else if (key == "intelligence_conflict") {

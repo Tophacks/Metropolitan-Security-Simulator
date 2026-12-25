@@ -53,7 +53,8 @@ void Simulation::createOfficer(Id person) {
     o.deterrence = clamp01(r.normal(0.55, 0.12));
     o.performance = clamp01(0.25 + 0.5 * p.skill + r.normal(0, 0.06));
     o.ambition = clamp01(r.normal(0.72 - 0.008 * p.ageYears, 0.17) + 0.3 * (o.trait(Trait::Extraversion) - 0.5));
-    o.retireAge = std::clamp(r.normal(60, 2.6), 54.0, 65.0);
+    const double limit = at(w.agencies, p.agency).retirementAge; // most people mean to go some years before they have to
+    o.retireAge = std::clamp(r.normal(limit - 4, 2.6), limit - 9, limit);
     o.goal = p.ageYears > o.retireAge - 3           ? CareerGoal::Retirement
              : o.ambition > 0.55                    ? CareerGoal::Promotion
              : o.trait(Trait::Openness) > 0.58      ? CareerGoal::Mastery

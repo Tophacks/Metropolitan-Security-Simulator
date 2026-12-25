@@ -42,6 +42,10 @@ python3 Tools/officer_adviser/adviser.py
 
 Without options it uses simple built-in rules. `--command "python my_model.py"` asks your own program instead; its input and output are described at the top of the file. Advice moves a score by at most 0.15, lasts a day, and cannot argue for firmness where the rules ask for restraint. It is recorded as a command, so a replay does not need the adviser. No officer needs a language model.
 
+## Officers and the routine of a shift
+
+An agency still runs its shifts as described in [Agencies, careers and leadership](POLICE_OPERATIONS.md): briefing, equipment, a break, casework for detectives and a handover. In between, the officer in charge of a crew chooses. Retirement is personal too, up to the age limit of the agency.
+
 ## Older cities
 
 A version 1 save has no such officers. It is converted when loaded and carries on without them until `enable_officers` is ordered (there is a button on the Agencies tab). That order is a recorded command like any other. A converted city cannot be replayed from its beginning. `metrosim run --officers off` starts a new city without individual officers.

@@ -139,6 +139,56 @@ template <class A> void io(A& a, JurisdictionDef& v) {
     a("primary", v.primary);
 }
 
+struct DeputyDef {
+    std::string title;
+    std::vector<std::string> branches; ///< branches this deputy answers for
+};
+template <class A> void io(A& a, DeputyDef& v) {
+    a("title", v.title);
+    a("branches", v.branches);
+}
+
+struct DivisionDef {
+    std::string name, commander; ///< the commander's title; "Commander, <name>" when empty
+    std::vector<std::string> branches;
+};
+template <class A> void io(A& a, DivisionDef& v) {
+    a("name", v.name);
+    a("commander", v.commander);
+    a("branches", v.branches);
+}
+
+struct DistrictCommandDef {
+    std::string district, commander; ///< district key, and a title such as "Commander, Harbour District"
+};
+template <class A> void io(A& a, DistrictCommandDef& v) {
+    a("district", v.district);
+    a("commander", v.commander);
+}
+
+/// How an agency is built. Everything is optional: whatever is empty or zero follows from the tier and the size of the agency.
+struct OrganisationDef {
+    std::string tier = "municipal", chiefTitle;
+    std::vector<DeputyDef> deputies;
+    std::vector<DivisionDef> divisions;
+    std::vector<DistrictCommandDef> districts;
+    std::map<std::string, double> staffing; ///< branch -> relative share of the members
+    double supervisorShare = 0;             ///< sergeants per member
+    int academyDays = 120, probationDays = 180, retirementAge = 63;
+};
+template <class A> void io(A& a, OrganisationDef& v) {
+    a("tier", v.tier);
+    a("chief_title", v.chiefTitle);
+    a("deputies", v.deputies);
+    a("divisions", v.divisions);
+    a("districts", v.districts);
+    a("staffing", v.staffing);
+    a("supervisor_share", v.supervisorShare);
+    a("academy_days", v.academyDays);
+    a("probation_days", v.probationDays);
+    a("retirement_age", v.retirementAge);
+}
+
 struct AgencyDef {
     std::string key, name, shortName, colour = "#4a6fa5";
     std::vector<std::string> capabilities;
@@ -149,6 +199,7 @@ struct AgencyDef {
     double patrolShare = 0.6;         ///< share of on-duty units kept on patrol rather than in station
     std::map<std::string, int> fleet; ///< vehicle kind -> count
     std::map<std::string, double> policies;
+    OrganisationDef organisation;
 };
 template <class A> void io(A& a, AgencyDef& v) {
     a("key", v.key);
@@ -164,6 +215,7 @@ template <class A> void io(A& a, AgencyDef& v) {
     a("patrol_share", v.patrolShare);
     a("fleet", v.fleet);
     a("policies", v.policies);
+    a("organisation", v.organisation);
 }
 
 struct ContractorDef {
@@ -269,6 +321,7 @@ struct Scenario {
     std::vector<AgencyDef> agencies;
     std::vector<ContractorDef> contractors;
     std::vector<IncidentTypeDef> incidentTypes;
+    std::string oversightName = "Independent Oversight Commission";
     Tuning tuning;
     DamageModelDef damageModel;
 };
@@ -282,6 +335,7 @@ template <class A> void io(A& a, Scenario& v) {
     a("agencies", v.agencies);
     a("contractors", v.contractors);
     a("incident_types", v.incidentTypes);
+    a("oversight_name", v.oversightName);
     a("tuning", v.tuning);
     a("damage_model", v.damageModel);
 }

@@ -28,8 +28,8 @@
 |---|---|
 | `Simulation/Core` | JSON, archive, random streams, time |
 | `Simulation/World` | state, event loop, map, scenarios, views |
-| `Simulation/Institutions` | agencies, shifts, patrols, personnel, budgets, reforms |
-| `Simulation/Events` | incidents, dispatch, jurisdiction, investigations |
+| `Simulation/Institutions` | agencies and their posts, the working day, careers, budgets, reforms |
+| `Simulation/Events` | incidents, dispatch, jurisdiction, investigations, oversight |
 | `Simulation/{Population,Transportation,Recovery,Economy}` | residents, traffic, repair, money and confidence |
 | `Simulation/Data` | scenarios and the incident catalogue |
 | `Intelligence` | officials' and officers' decisions, and the interface for outside models |
@@ -49,6 +49,9 @@ Infrastructure is not a separate module: roads belong to Transportation and buil
 Officials work in three layers. Fixed rules state what is allowed. A utility score, shaped by personality, memory and the agency's situation, ranks the options. An optional `CognitionProvider` may shift a score by at most ±0.15, so an outside model can tip a close call but not overrule the situation. Slow or remote models must not be called from the core; they send an `AdviseOfficial` command, which is recorded, so a replay never needs the model.
 
 Officers use a state machine, utilities, a short plan and an estimate of what they do not know. See [Documentation/OFFICERS.md](Documentation/OFFICERS.md). Each officer has a random stream of their own, so one character never shifts another's.
+## How an agency runs
+
+`Organisation.cpp` holds posts, branches and command quality, `Operations.cpp` the working day of crews and desks, `Personnel.cpp` careers, and `Events/Oversight.cpp` the oversight commission, protocols and joint operations. Leaders never act on an officer directly. They move `Agency::command`, one number per branch that changes over weeks, and the other systems read it. See [Documentation/POLICE_OPERATIONS.md](Documentation/POLICE_OPERATIONS.md).
 
 ## How damage works
 

@@ -23,6 +23,7 @@ h1, h2, h3, p, dl, dd, ol, ul { margin: 0; padding: 0; }
 h1 { font-size: 19px; line-height: 1.2; }
 h2 { font-size: 15px; }
 h3 { font-size: 14px; margin: 18px 0 6px; }
+h4 { font-size: 13px; margin: 12px 0 2px; }
 button, select, input { font: inherit; color: inherit; }
 button, select { background: var(--raised); border: 1px solid var(--line); border-radius: 5px; padding: 4px 10px; min-height: 30px; }
 button { cursor: pointer; white-space: nowrap; }

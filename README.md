@@ -45,6 +45,8 @@ To walk around yourself, choose "On foot" in the observer. The training yard nee
 ## What is simulated
 
 - **Fourteen agencies** in the region scenario and three in the prototype district, each with staff, vehicles, stations, budgets and legal powers. Jurisdiction can be contested.
+- **A working service.** Municipal, provincial, federal, marine and specialist agencies run their own shifts, from briefing to handover, and their own careers, from the academy to retirement. [How it works, and what leaders change](Documentation/POLICE_OPERATIONS.md).
+- **Independent oversight** that audits every agency and gives advice they may refuse.
 - **Leaders** with experience, integrity, loyalties and memory. They request money, propose reforms and make mistakes. Vacancies weaken an agency.
 - **Officers** with a personality, memories, friends and career plans. They patrol, talk to residents, call for help, write reports, learn, make mistakes and answer for misconduct. See [Officers](Documentation/OFFICERS.md).
 - **Residents** with homes, jobs and opinions. Confidence depends on what they see happen.
@@ -61,6 +63,7 @@ To walk around yourself, choose "On foot" in the observer. The training yard nee
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to make a change |
 | [Documentation/ONBOARDING.md](Documentation/ONBOARDING.md) | Your first day |
 | [Documentation/TASKS.md](Documentation/TASKS.md) | Work you can pick up now |
+| [Documentation/POLICE_OPERATIONS.md](Documentation/POLICE_OPERATIONS.md) | Agencies, careers and leadership |
 | [ROADMAP.md](ROADMAP.md) | Where this is going |
 | [Benchmarks/README.md](Benchmarks/README.md) | Measured performance |
 

@@ -207,7 +207,7 @@
         }
       ],
       "strength": 150,
-      "annual_budget": 17500000.0,
+      "annual_budget": 18550000.0,
       "patrol_share": 0.6,
       "fleet": {
         "patrol_car": 25,
@@ -226,7 +226,87 @@
       "legal_limits": [
         "Needs a warrant to enter private premises",
         "May not restrict a lawful assembly because of its message"
-      ]
+      ],
+      "organisation": {
+        "tier": "municipal",
+        "chief_title": "Chief of Police",
+        "deputies": [
+          {
+            "title": "Deputy Chief, Field Operations",
+            "branches": [
+              "patrol",
+              "investigation",
+              "communications"
+            ]
+          },
+          {
+            "title": "Deputy Chief, Corporate Command",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "staffing": {
+          "patrol": 0.66,
+          "investigation": 0.12,
+          "administration": 0.06,
+          "professional_standards": 0.04,
+          "training": 0.05,
+          "communications": 0.07
+        },
+        "divisions": [
+          {
+            "name": "Patrol Division",
+            "commander": "Patrol Division Commander",
+            "branches": [
+              "patrol"
+            ]
+          },
+          {
+            "name": "Major Investigations Division",
+            "commander": "Major Investigations Commander",
+            "branches": [
+              "investigation"
+            ]
+          },
+          {
+            "name": "Corporate Services Division",
+            "commander": "Corporate Services Commander",
+            "branches": [
+              "administration",
+              "communications"
+            ]
+          },
+          {
+            "name": "Standards and Training Division",
+            "commander": "Standards and Training Commander",
+            "branches": [
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "harrowgate"
+          },
+          {
+            "district": "fernhill"
+          },
+          {
+            "district": "ironworks"
+          },
+          {
+            "district": "saltmarsh"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 120,
+        "probation_days": 180,
+        "retirement_age": 63
+      }
     },
     {
       "key": "provincial_police",
@@ -281,7 +361,7 @@
         }
       ],
       "strength": 80,
-      "annual_budget": 9600000.0,
+      "annual_budget": 10200000.0,
       "patrol_share": 0.6,
       "fleet": {
         "suv": 11,
@@ -299,7 +379,81 @@
       ],
       "legal_limits": [
         "Enters municipal cases on request or by shared mandate"
-      ]
+      ],
+      "organisation": {
+        "tier": "provincial",
+        "chief_title": "Provincial Commissioner",
+        "deputies": [
+          {
+            "title": "Deputy Commissioner, Field Operations",
+            "branches": [
+              "patrol",
+              "investigation",
+              "communications"
+            ]
+          },
+          {
+            "title": "Deputy Commissioner, Services",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "staffing": {
+          "patrol": 0.66,
+          "investigation": 0.12,
+          "administration": 0.06,
+          "professional_standards": 0.04,
+          "training": 0.05,
+          "communications": 0.07
+        },
+        "divisions": [
+          {
+            "name": "Patrol Division",
+            "commander": "Patrol Division Commander",
+            "branches": [
+              "patrol"
+            ]
+          },
+          {
+            "name": "Major Investigations Division",
+            "commander": "Major Investigations Commander",
+            "branches": [
+              "investigation"
+            ]
+          },
+          {
+            "name": "Corporate Services Division",
+            "commander": "Corporate Services Commander",
+            "branches": [
+              "administration",
+              "communications"
+            ]
+          },
+          {
+            "name": "Standards and Training Division",
+            "commander": "Standards and Training Commander",
+            "branches": [
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "fernhill"
+          },
+          {
+            "district": "ironworks"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 120,
+        "probation_days": 180,
+        "retirement_age": 63
+      }
     },
     {
       "key": "fire_ems",
@@ -328,8 +482,8 @@
           "primary": false
         }
       ],
-      "strength": 150,
-      "annual_budget": 19000000.0,
+      "strength": 175,
+      "annual_budget": 23500000.0,
       "patrol_share": 0.0,
       "fleet": {
         "ambulance": 16,
@@ -346,7 +500,90 @@
       "legal_limits": [
         "No powers of arrest",
         "Shares patient information only with consent or court order"
-      ]
+      ],
+      "organisation": {
+        "tier": "emergency",
+        "chief_title": "Fire Chief",
+        "deputies": [
+          {
+            "title": "Deputy Chief, Operations",
+            "branches": [
+              "patrol",
+              "investigation",
+              "communications"
+            ]
+          },
+          {
+            "title": "Deputy Chief, Services",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "staffing": {
+          "patrol": 0.78,
+          "investigation": 0.02,
+          "administration": 0.06,
+          "professional_standards": 0.03,
+          "training": 0.05,
+          "communications": 0.06
+        },
+        "divisions": [
+          {
+            "name": "Patrol Division",
+            "commander": "Patrol Division Commander",
+            "branches": [
+              "patrol"
+            ]
+          },
+          {
+            "name": "Major Investigations Division",
+            "commander": "Major Investigations Commander",
+            "branches": [
+              "investigation"
+            ]
+          },
+          {
+            "name": "Corporate Services Division",
+            "commander": "Corporate Services Commander",
+            "branches": [
+              "administration",
+              "communications"
+            ]
+          },
+          {
+            "name": "Standards and Training Division",
+            "commander": "Standards and Training Commander",
+            "branches": [
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "harrowgate"
+          },
+          {
+            "district": "fernhill"
+          },
+          {
+            "district": "ironworks"
+          },
+          {
+            "district": "saltmarsh"
+          },
+          {
+            "district": "parliament"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 120,
+        "probation_days": 180,
+        "retirement_age": 60
+      }
     },
     {
       "key": "federal_police",
@@ -393,7 +630,7 @@
         }
       ],
       "strength": 60,
-      "annual_budget": 8400000.0,
+      "annual_budget": 8900000.0,
       "patrol_share": 0.6,
       "fleet": {
         "suv": 7,
@@ -409,7 +646,78 @@
       ],
       "legal_limits": [
         "Local offences only at the request of the local service"
-      ]
+      ],
+      "organisation": {
+        "tier": "federal",
+        "chief_title": "Commissioner",
+        "deputies": [
+          {
+            "title": "Deputy Commissioner, Federal Policing",
+            "branches": [
+              "patrol",
+              "investigation",
+              "communications"
+            ]
+          },
+          {
+            "title": "Deputy Commissioner, Management",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "staffing": {
+          "patrol": 0.58,
+          "investigation": 0.2,
+          "administration": 0.07,
+          "professional_standards": 0.04,
+          "training": 0.05,
+          "communications": 0.06
+        },
+        "divisions": [
+          {
+            "name": "Patrol Division",
+            "commander": "Patrol Division Commander",
+            "branches": [
+              "patrol"
+            ]
+          },
+          {
+            "name": "Major Investigations Division",
+            "commander": "Major Investigations Commander",
+            "branches": [
+              "investigation"
+            ]
+          },
+          {
+            "name": "Corporate Services Division",
+            "commander": "Corporate Services Commander",
+            "branches": [
+              "administration",
+              "communications"
+            ]
+          },
+          {
+            "name": "Standards and Training Division",
+            "commander": "Standards and Training Commander",
+            "branches": [
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "parliament"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 150,
+        "probation_days": 270,
+        "retirement_age": 63
+      }
     },
     {
       "key": "federal_guard",
@@ -443,7 +751,7 @@
         }
       ],
       "strength": 60,
-      "annual_budget": 7600000.0,
+      "annual_budget": 8050000.0,
       "patrol_share": 0.1,
       "fleet": {
         "suv": 6,
@@ -460,7 +768,78 @@
       "legal_limits": [
         "No independent powers of arrest",
         "Deploys only under civilian command"
-      ]
+      ],
+      "organisation": {
+        "tier": "specialist",
+        "chief_title": "Commandant",
+        "deputies": [
+          {
+            "title": "Deputy Commandant, Operations",
+            "branches": [
+              "patrol",
+              "investigation",
+              "communications"
+            ]
+          },
+          {
+            "title": "Deputy Commandant, Services",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "staffing": {
+          "patrol": 0.74,
+          "investigation": 0.03,
+          "administration": 0.07,
+          "professional_standards": 0.04,
+          "training": 0.07,
+          "communications": 0.05
+        },
+        "divisions": [
+          {
+            "name": "Patrol Division",
+            "commander": "Patrol Division Commander",
+            "branches": [
+              "patrol"
+            ]
+          },
+          {
+            "name": "Major Investigations Division",
+            "commander": "Major Investigations Commander",
+            "branches": [
+              "investigation"
+            ]
+          },
+          {
+            "name": "Corporate Services Division",
+            "commander": "Corporate Services Commander",
+            "branches": [
+              "administration",
+              "communications"
+            ]
+          },
+          {
+            "name": "Standards and Training Division",
+            "commander": "Standards and Training Commander",
+            "branches": [
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "ironworks"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 150,
+        "probation_days": 180,
+        "retirement_age": 63
+      }
     },
     {
       "key": "investigative_bureau",
@@ -482,7 +861,7 @@
         }
       ],
       "strength": 40,
-      "annual_budget": 6400000.0,
+      "annual_budget": 6800000.0,
       "patrol_share": 0.2,
       "fleet": {
         "unmarked_car": 10
@@ -497,7 +876,66 @@
       ],
       "legal_limits": [
         "Surveillance requires judicial approval"
-      ]
+      ],
+      "organisation": {
+        "tier": "federal",
+        "chief_title": "Bureau Director",
+        "deputies": [
+          {
+            "title": "Deputy Director, Investigations",
+            "branches": [
+              "patrol",
+              "investigation",
+              "communications"
+            ]
+          },
+          {
+            "title": "Deputy Director, Management",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "staffing": {
+          "patrol": 0.06,
+          "investigation": 0.7,
+          "administration": 0.09,
+          "professional_standards": 0.05,
+          "training": 0.05,
+          "communications": 0.05
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "harrowgate"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 150,
+        "probation_days": 270,
+        "retirement_age": 65
+      }
     },
     {
       "key": "intelligence_service",
@@ -518,7 +956,7 @@
         }
       ],
       "strength": 36,
-      "annual_budget": 6000000.0,
+      "annual_budget": 6350000.0,
       "patrol_share": 0.1,
       "fleet": {
         "unmarked_car": 6
@@ -534,7 +972,66 @@
       "legal_limits": [
         "No powers of arrest",
         "May not collect on lawful protest"
-      ]
+      ],
+      "organisation": {
+        "tier": "specialist",
+        "chief_title": "Director of Intelligence",
+        "deputies": [
+          {
+            "title": "Deputy Director, Assessment",
+            "branches": [
+              "patrol",
+              "investigation",
+              "communications"
+            ]
+          },
+          {
+            "title": "Deputy Director, Management",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "staffing": {
+          "patrol": 0.05,
+          "investigation": 0.7,
+          "administration": 0.09,
+          "professional_standards": 0.06,
+          "training": 0.05,
+          "communications": 0.05
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "parliament"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 150,
+        "probation_days": 180,
+        "retirement_age": 65
+      }
     },
     {
       "key": "marine_police",
@@ -566,7 +1063,7 @@
         }
       ],
       "strength": 30,
-      "annual_budget": 4400000.0,
+      "annual_budget": 4650000.0,
       "patrol_share": 0.6,
       "fleet": {
         "patrol_boat": 5,
@@ -579,7 +1076,48 @@
       ],
       "legal_limits": [
         "Hands coastal rescue command to the Coast Guard"
-      ]
+      ],
+      "organisation": {
+        "tier": "marine",
+        "chief_title": "Marine Superintendent",
+        "staffing": {
+          "patrol": 0.72,
+          "investigation": 0.04,
+          "administration": 0.06,
+          "professional_standards": 0.04,
+          "training": 0.06,
+          "communications": 0.08
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "saltmarsh"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 120,
+        "probation_days": 180,
+        "retirement_age": 60
+      }
     },
     {
       "key": "coast_guard",
@@ -600,7 +1138,7 @@
         }
       ],
       "strength": 32,
-      "annual_budget": 5000000.0,
+      "annual_budget": 5300000.0,
       "patrol_share": 0.3,
       "fleet": {
         "cutter_vessel": 2,
@@ -616,7 +1154,48 @@
       ],
       "legal_limits": [
         "No general policing powers"
-      ]
+      ],
+      "organisation": {
+        "tier": "marine",
+        "chief_title": "Coast Guard Commissioner",
+        "staffing": {
+          "patrol": 0.74,
+          "investigation": 0.02,
+          "administration": 0.06,
+          "professional_standards": 0.04,
+          "training": 0.06,
+          "communications": 0.08
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "saltmarsh"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 120,
+        "probation_days": 180,
+        "retirement_age": 60
+      }
     },
     {
       "key": "border_services",
@@ -642,7 +1221,7 @@
         }
       ],
       "strength": 30,
-      "annual_budget": 3900000.0,
+      "annual_budget": 4150000.0,
       "patrol_share": 0.4,
       "fleet": {
         "suv": 5
@@ -654,7 +1233,48 @@
       ],
       "legal_limits": [
         "Authority ends at the port of entry"
-      ]
+      ],
+      "organisation": {
+        "tier": "federal",
+        "chief_title": "Border Commissioner",
+        "staffing": {
+          "patrol": 0.66,
+          "investigation": 0.12,
+          "administration": 0.08,
+          "professional_standards": 0.04,
+          "training": 0.05,
+          "communications": 0.05
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "skyfield"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 150,
+        "probation_days": 270,
+        "retirement_age": 63
+      }
     },
     {
       "key": "airport_police",
@@ -686,7 +1306,7 @@
         }
       ],
       "strength": 27,
-      "annual_budget": 3500000.0,
+      "annual_budget": 3700000.0,
       "patrol_share": 0.6,
       "fleet": {
         "patrol_car": 5
@@ -700,7 +1320,48 @@
       ],
       "legal_limits": [
         "Authority ends at the airport boundary"
-      ]
+      ],
+      "organisation": {
+        "tier": "specialist",
+        "chief_title": "Airport Police Chief",
+        "staffing": {
+          "patrol": 0.7,
+          "investigation": 0.08,
+          "administration": 0.07,
+          "professional_standards": 0.04,
+          "training": 0.05,
+          "communications": 0.06
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "skyfield"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 150,
+        "probation_days": 180,
+        "retirement_age": 63
+      }
     },
     {
       "key": "transit_police",
@@ -732,7 +1393,7 @@
         }
       ],
       "strength": 30,
-      "annual_budget": 3800000.0,
+      "annual_budget": 4050000.0,
       "patrol_share": 0.6,
       "fleet": {
         "patrol_car": 6
@@ -746,7 +1407,48 @@
       ],
       "legal_limits": [
         "Hands serious cases to the police of jurisdiction"
-      ]
+      ],
+      "organisation": {
+        "tier": "specialist",
+        "chief_title": "Transit Police Chief",
+        "staffing": {
+          "patrol": 0.72,
+          "investigation": 0.06,
+          "administration": 0.06,
+          "professional_standards": 0.04,
+          "training": 0.05,
+          "communications": 0.07
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "harrowgate"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 150,
+        "probation_days": 180,
+        "retirement_age": 63
+      }
     },
     {
       "key": "protective_services",
@@ -771,7 +1473,7 @@
         }
       ],
       "strength": 27,
-      "annual_budget": 3700000.0,
+      "annual_budget": 3900000.0,
       "patrol_share": 0.3,
       "fleet": {
         "suv": 4,
@@ -786,7 +1488,48 @@
       ],
       "legal_limits": [
         "No investigative powers"
-      ]
+      ],
+      "organisation": {
+        "tier": "specialist",
+        "chief_title": "Director of Protection",
+        "staffing": {
+          "patrol": 0.7,
+          "investigation": 0.08,
+          "administration": 0.07,
+          "professional_standards": 0.04,
+          "training": 0.06,
+          "communications": 0.05
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "parliament"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 150,
+        "probation_days": 180,
+        "retirement_age": 63
+      }
     },
     {
       "key": "corrections_service",
@@ -807,7 +1550,7 @@
         }
       ],
       "strength": 33,
-      "annual_budget": 4100000.0,
+      "annual_budget": 4350000.0,
       "patrol_share": 0.0,
       "fleet": {
         "suv": 3
@@ -821,7 +1564,48 @@
       ],
       "legal_limits": [
         "Subject to inspection by the independent ombudsman"
-      ]
+      ],
+      "organisation": {
+        "tier": "specialist",
+        "chief_title": "Corrections Commissioner",
+        "staffing": {
+          "patrol": 0.72,
+          "investigation": 0.03,
+          "administration": 0.09,
+          "professional_standards": 0.06,
+          "training": 0.05,
+          "communications": 0.05
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "ironworks"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 150,
+        "probation_days": 180,
+        "retirement_age": 63
+      }
     }
   ],
   "facilities": [
@@ -1011,5 +1795,6 @@
       "district": "ironworks",
       "agency": ""
     }
-  ]
+  ],
+  "oversight_name": "Independent Security Oversight Commission"
 }

@@ -69,12 +69,14 @@ Scene* Simulation::sceneOf(Id incident) {
 }
 
 void Simulation::crewSent(const Unit& u) {
-    for (Id p : u.crew) {
-        Officer& o = mind(p);
-        ++o.chain;
-        if (!o.plan.empty()) ++w.officerStats.interrupted, o.plan.clear();
-        enter(p, DutyMode::Incident, Activity::Travel);
-    }
+    for (Id p : u.crew) joinIncident(p, false);
+}
+
+void Simulation::joinIncident(Id person, bool onScene) {
+    Officer& o = mind(person);
+    ++o.chain;
+    if (!o.plan.empty()) ++w.officerStats.interrupted, o.plan.clear();
+    enter(person, DutyMode::Incident, onScene ? Activity::Scene : Activity::Travel);
 }
 
 void Simulation::crewArrived(Id unit) {
@@ -375,6 +377,12 @@ void Simulation::fileReport(Id person) {
     ruleCheck(Rule::HonestReport, honest);
     if (!honest) lapse(person, ConductKind::FalseReport, clamp01(0.3 + 0.5 * at(w.conduct, d.conduct).severity), d.incident);
 
+    if (p.unit == kNone) { // nobody else has to clear it from the pile; a crew counts its own paperwork
+        Agency& ag = at(w.agencies, p.agency);
+        const double cleared = std::min(1.0, ag.backlog);
+        ag.backlog -= cleared;
+        ag.ops.reportsFiled += cleared;
+    }
     ++o.filed;
     ++w.officerStats.reports;
     w.officerStats.reportAccuracy += accuracy;

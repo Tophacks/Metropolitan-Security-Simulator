@@ -21,11 +21,15 @@ enum class Option : int {
     FleetOverhaul,
     BuildTies,
     ExpandFleet,
+    RecruitmentDrive,
+    WelfareProgramme,
+    JointOperation,
     Count
 };
-constexpr const char* kOptionNames[] = {"hold_course",  "request_funding", "training_programme", "community_outreach",
-                                        "patrol_surge", "internal_review", "propose_reform",     "fleet_overhaul",
-                                        "build_ties",   "expand_fleet"};
+constexpr const char* kOptionNames[] = {"hold_course",    "request_funding", "training_programme", "community_outreach",
+                                        "patrol_surge",   "internal_review", "propose_reform",     "fleet_overhaul",
+                                        "build_ties",     "expand_fleet",    "recruitment_drive",  "welfare_programme",
+                                        "joint_operation"};
 constexpr double kMaxBias = 0.15; ///< outside models can tip a close call but not overrule the situation
 
 class CognitionProvider {

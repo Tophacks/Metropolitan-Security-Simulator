@@ -32,7 +32,10 @@ void Simulation::economyMonth() {
         double payroll = 0;
         for (const auto& p : w.people)
             if (p.agency == ag.id && p.status < PersonStatus::Retired)
-                payroll += w.scenario.tuning.monthlyWage * (1 + 0.2 * p.rank + (p.official != kNone ? 0.5 : 0));
+                payroll += w.scenario.tuning.monthlyWage * (1 + 0.2 * p.rank);
+        constexpr double allowance[] = {0.8, 0.5, 0.25, 0.25}; // for holding a post, by role
+        for (const auto& p : ag.positions)
+            if (p.holder != kNone) payroll += w.scenario.tuning.monthlyWage * allowance[idx(p.role)];
         ag.balance += income - payroll;
         ag.spentPayroll += payroll;
     }
@@ -70,9 +73,12 @@ void Simulation::economyMonth() {
 }
 
 void Simulation::confidenceDay() {
-    double openness = 0, engagement = 0, reputation = 0;
+    // Residents judge the services they meet, so a large agency weighs more than a small one.
+    double openness = 0, engagement = 0, reputation = 0, service = 0, members = 0;
+    for (const auto& ag : w.agencies) members += ag.authorisedStrength;
     for (const auto& ag : w.agencies) {
-        const double share = 1.0 / static_cast<double>(w.agencies.size());
+        const double share = ag.authorisedStrength / members;
+        service += share * commandMean(ag);
         openness += share * effectOf(ag, Policy::Transparency);
         engagement += share * effectOf(ag, Policy::CommunityEngagement);
         reputation += share * ag.reputation;
@@ -83,11 +89,15 @@ void Simulation::confidenceDay() {
         for (Id b : d.buildings) ruined += at(w.buildings, b).condition < 0.4;
         const double broken = std::min(1.0, 6 * closed / std::max<double>(1, static_cast<double>(d.edges.size())) +
                                                 6 * ruined / std::max<double>(1, static_cast<double>(d.buildings.size())));
-        const double target = 0.22 + 0.42 * reputation + 0.14 * openness + 0.16 * engagement - 0.25 * broken;
+        const double target = 0.22 + 0.42 * reputation + 0.14 * openness + 0.16 * engagement - 0.25 * broken +
+                              0.04 * (w.oversight.funding - 0.5) + 0.3 * (service - 0.6);
         d.confidence = clamp01(lerp(d.confidence, target, 0.02));
     }
     for (auto& ag : w.agencies) // standing drifts back toward what the organisation deserves
-        ag.reputation = lerp(ag.reputation, clamp01(0.3 + 0.5 * ag.culture), 0.012);
+        ag.reputation = lerp(ag.reputation,
+                             clamp01(0.3 + 0.5 * ag.culture + 0.5 * (commandMean(ag) - 0.6) -
+                                     0.05 * std::min(1.0, ag.backlog / std::max(1.0, 1.5 * ag.authorisedStrength))),
+                             0.012);
 }
 
 } // namespace metro

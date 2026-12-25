@@ -20,7 +20,8 @@ These tasks are independent unless "needs" says otherwise. Open an issue to clai
 | 9 | Courts: cases follow investigations | L | verdicts reach confidence and careers |
 | 10 | Legislature that votes on budgets and powers | L | the Director can lose a vote |
 | 11 | Union and staff morale negotiations | M | a contract changes retention |
-| 12 | Mutual-aid agreements between agencies | M | borrowed units return, and costs are shared |
+| 12 | Mutual-aid agreements between agencies | M | the cost of borrowed units is shared |
+| 37 | Protocols by district, so that a contested kind of work is divided | M | both marine agencies keep a fair share |
 
 ## People and AI
 | # | Task | Size | Done when |

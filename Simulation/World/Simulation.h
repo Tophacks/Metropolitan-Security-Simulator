@@ -58,7 +58,16 @@ class Simulation {
     Official* chief(const Agency& ag);
     int headcount(const Agency& ag) const;
     int vehiclesReady(const Agency& ag) const;
+    /// The appointed post of a member, or null.
+    const Position* postOf(const Person& p) const;
+    /// Whether a post takes the member off the duty roster. In small agencies, division and district commanders still work
+    /// shifts.
     bool holdsPost(const Person& p) const;
+    int staffTarget(const Agency& ag, Branch branch) const; ///< members the branch should have
+    int branchStrength(const Agency& ag, Branch branch) const;
+    /// How well the present leaders run a branch, 0..1. Agency::command follows this over months.
+    double commandTarget(const Agency& ag, Branch branch) const;
+    double commandMean(const Agency& ag) const;
 
     // --- Events/ ------------------------------------------------------------------------------------------------------------
     Id typeIndex(const std::string& key) const;
@@ -125,6 +134,39 @@ class Simulation {
 
     // Institutions
     void createAgencies();
+    void organise(Agency& ag, const AgencyDef& def);
+    void assignBranches(Agency& ag);
+    Branch mainBranch(const Agency& ag) const;
+    double commandOf(const Agency& ag, Branch b) const { return ag.command[idx(b)]; }
+    double leadershipOf(const Position& p, Branch b) const;
+    void commandDay(Agency& ag);
+    static void widenOldSave(Json& root);
+    void adoptOrganisation();
+    bool willing(const Person& p, bool overtime) const; ///< and fit, to work the shift that is starting
+    void leaveService(Person& p);
+    int rankAt(const Agency& ag, double quantile) const;
+    double supervision(const Agency& ag) const;
+    double trainingIndex(const Agency& ag) const;
+    double review(Agency& ag, Person& p, double supervisorCare);
+    void endProbation(Agency& ag, Person& p, double supervisorCare);
+    void graduate(Person& p);
+    void departures(Agency& ag);
+    void promotions(Agency& ag);
+    void transfers(Agency& ag);
+    void recruit(Agency& ag);
+    void balanceRoster(Agency& ag);
+    void runningCosts(Agency& ag);
+    SimTime endOfShift(SimTime t) const;
+    Id homeNode(const Vehicle& v) const;
+    void serviceFleet(Agency& ag);
+    void callBack(Agency& ag, std::vector<Id>& crew);
+    void deskShift(Agency& ag, const std::vector<Id>& staff, int crews);
+    void setDuty(Unit& u, Duty duty);
+    bool dutyDone(Unit& u);
+    void nextDuty(Unit& u);
+    void planWork(const Unit& u, int least, int most);
+    void meetCommunity(const Unit& u);
+    void leaveCrew(Id person);
     Id createPerson(Agency& ag, double age, double experience, int rank);
     Id createVehicle(Agency& ag, VehicleKind kind);
     void shiftChange();
@@ -134,7 +176,6 @@ class Simulation {
     void unitArrived(Id unit);
     void personRecovered(Id person);
     void releaseUnit(Id unit);
-    Id homeNode(const Unit& u) const;
     void sendUnit(Id unit, Id node, UnitStatus status);
     void personnelDay(Agency& ag);
     void personnelMonth(Agency& ag);
@@ -150,6 +191,9 @@ class Simulation {
     void createOfficials();
     Id createOfficial(Agency& ag, Id person);
     void officialsDay();
+    Id chooseCommander(const Agency& ag, int position, const Official* chooser) const;
+    void fillPosts(Agency& ag);
+    void reviewCommanders(Agency& ag);
     void commanderDecision(Agency& ag);
     void remember(Official& o, const std::string& kind, double valence, double salience);
     void appoint(Agency& ag, int position, Id official, bool acting);
@@ -175,7 +219,9 @@ class Simulation {
     void shiftStart(Id person);
     void shiftEnd(Id person);
     void officerNext(Id person, int chain);
-    void leadNext(Id unit);
+    void leadNext(Unit& u);
+    void leadWork(const Unit& u, Activity a, int minutes);
+    bool staysToWrite(const Person& p) const;
     void think(Id person, SimTime delay);
     Activity decide(Id person, bool home, bool mobile);
     void finishActivity(Id person);
@@ -188,6 +234,7 @@ class Simulation {
     // Officers: scenes and reports (OfficerScenes.cpp)
     Scene* sceneOf(Id incident);
     void crewSent(const Unit& u);
+    void joinIncident(Id person, bool onScene);
     void crewArrived(Id unit);
     void crewReleased(const Unit& u);
     double sceneUpdate(Incident& inc);
@@ -215,7 +262,14 @@ class Simulation {
     void closeIncident(Incident& inc, IncidentStatus status, const std::string& outcome);
     void openInvestigation(const Incident& inc);
     void investigationsDay();
+    void assignInvestigator(Investigation& v);
     void accountabilityHour();
+    void oversightDay();
+    void oversightMonth();
+    void recommend(Agency& ag, Policy policy, const std::string& why);
+    void settleRecommendation(Recommendation& r, AdviceStatus answer);
+    void jointOperationsDay();
+    void setProtocol(Id lead, Id other, Id type, const std::string& by);
     void incidentDamage(Incident& inc);
     const IncidentTypeDef& def(const Incident& inc) const { return at(w.scenario.incidentTypes, inc.type); }
 

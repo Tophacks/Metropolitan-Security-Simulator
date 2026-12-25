@@ -2,6 +2,7 @@
 // metrosim: headless runner. `metrosim help` lists the commands.
 #include "World/View.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -338,6 +339,69 @@ int evaluateOfficers(const Options& o, Simulation& sim, SimTime end) {
     return 0;
 }
 
+/// Appoints the best or the weakest eligible people as chief and deputies through ordinary commands.
+void reshuffle(Simulation& sim, Id agency, bool best) {
+    std::vector<std::pair<double, Id>> pool;
+    for (const auto& o : sim.w.officials)
+        if (o.available && o.agency == agency)
+            pool.push_back({(best ? -1 : 1) * (0.5 * o.leadership + 0.2 * o.communication + 0.3 * o.integrity), o.id});
+    std::sort(pool.begin(), pool.end());
+    if (!pool.empty()) sim.apply({0, CommandType::AppointLeader, agency, 0, pool[0].second, 0}); // refused if already chief
+}
+
+/// Compares leadership decisions in otherwise identical cities, 30, 90 and 365 days after the decision.
+int leadership(const Options& o, const Simulation& first) {
+    const int seeds = std::max(1, std::atoi(o.get("seeds", "4").c_str()));
+    Id agency = kNone;
+    for (const auto& a : first.w.agencies)
+        if (a.key == o.get("agency", first.w.agencies[0].key)) agency = a.id;
+    if (agency == kNone) return fail("unknown agency '" + o.get("agency", "") + "'");
+    constexpr const char* names[] = {"unchanged", "strongest chief", "weakest chief", "chief every 60 days"};
+    constexpr int days[] = {30, 90, 365};
+    std::array<std::array<AgencyMeasures, 3>, 4> sum{};
+    std::array<std::array<double, 3>, 4> response{}, closing{};
+    for (int k = 0; k < seeds; ++k) {
+        Simulation start;
+        if (std::string problem = start.create(first.w.scenario, first.w.seed + static_cast<uint64_t>(k)); !problem.empty())
+            return fail(problem);
+        start.advanceTo(10 * kDay);
+        const AgencyMeasures before = measure(start, agency);
+        for (size_t v = 0; v < sum.size(); ++v) {
+            Simulation sim = start;
+            if (v == 1 || v == 2) reshuffle(sim, agency, v == 1);
+            for (size_t h = 0; h < 3; ++h) {
+                const SimTime until = start.w.now + days[h] * kDay;
+                while (sim.w.now < until) {
+                    if (v == 3 && (sim.w.now - start.w.now) % (60 * kDay) == 0)
+                        sim.apply({0, CommandType::DismissLeader, agency, 0, kNone, 0});
+                    sim.advanceTo(std::min(until, sim.w.now + 30 * kDay));
+                }
+                const AgencyMeasures m = measure(sim, agency);
+                AgencyMeasures& s = sum[v][h];
+                s.command += m.command / seeds, s.morale += m.morale / seeds, s.skill += m.skill / seeds;
+                s.culture += m.culture / seeds, s.reputation += m.reputation / seeds, s.confidence += m.confidence / seeds;
+                s.balance += (m.balance - before.balance) / seeds;
+                s.left += m.left - before.left;
+                response[v][h] +=
+                    (m.responseMinutes - before.responseMinutes) / std::max(1, m.responses - before.responses) / seeds;
+                closing[v][h] += (m.closingMinutes - before.closingMinutes) / std::max(1, m.resolved - before.resolved) / seeds;
+            }
+        }
+    }
+    std::printf("%s, %s, mean of %d paired cities\n", first.w.scenario.name.c_str(), at(first.w.agencies, agency).name.c_str(),
+                seeds);
+    std::printf("%-20s %5s %8s %7s %6s %8s %7s %11s %6s %9s %9s %10s\n", "decision", "days", "command", "morale", "skill",
+                "culture", "stand.", "confidence", "left", "arrive m", "close min", "balance +");
+    for (size_t h = 0; h < 3; ++h)
+        for (size_t v = 0; v < sum.size(); ++v) {
+            const AgencyMeasures& s = sum[v][h];
+            std::printf("%-20s %5d %8.3f %7.3f %6.3f %8.3f %7.3f %11.3f %6.1f %9.2f %9.1f %10.0f\n", names[v], days[h], s.command,
+                        s.morale, s.skill, s.culture, s.reputation, s.confidence, static_cast<double>(s.left) / seeds,
+                        response[v][h], closing[v][h], s.balance);
+        }
+    return 0;
+}
+
 constexpr const char* kHelp = R"(metrosim <command> [--option value]...
 
   run     --days N [--commands file.json] [--save file]   simulate and print a report
@@ -346,6 +410,7 @@ constexpr const char* kHelp = R"(metrosim <command> [--option value]...
   log     --days N [--level 0|1|2]                        simulate and print the last log entries
   officers --days N [--without planning|learning|uncertainty|deliberation]
                                                           measure how officers behave and decide
+  leadership [--agency key] [--seeds N]                   compare leadership decisions after 30, 90 and 365 days
   serve                                                   JSON line protocol on stdin/stdout
 
 Common options: --scenario file.json  --seed N  --civilians N  --load save.json
@@ -375,6 +440,7 @@ int main(int argc, char** argv) {
     const SimTime end = sim.w.now + static_cast<SimTime>(days * kDay);
 
     if (command == "serve") return serve(sim);
+    if (command == "leadership") return leadership(o, sim);
     if (command == "run") {
         std::vector<Command> commands;
         if (const std::string path = o.get("commands", ""); !path.empty())

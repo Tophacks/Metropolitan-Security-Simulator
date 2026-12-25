@@ -149,7 +149,7 @@ void Simulation::shiftStart(Id person) {
     Officer& o = mind(person);
     if (o.mode != DutyMode::OffDuty) return;
     enter(person, DutyMode::Station, Activity::Desk);
-    o.shiftEnds = w.now + 8 * kHour - (w.now + 2 * kHour) % (8 * kHour);
+    o.shiftEnds = endOfShift(w.now);
     o.plan.clear();
 }
 
@@ -157,16 +157,21 @@ void Simulation::shiftEnd(Id person) {
     Officer& o = mind(person);
     Person& p = at(w.people, person);
     ++o.chain;
+    p.onDuty = false;
     if (o.mode == DutyMode::OffDuty || o.mode == DutyMode::Unavailable) return;
-    // A conscientious officer finishes one report before going home.
-    if (!o.reports.empty() && p.status == PersonStatus::Active &&
-        o.trait(Trait::Conscientiousness) + 0.4 * p.morale > 0.62 + 0.4 * p.fatigue) {
+    if (!o.reports.empty() && staysToWrite(p)) {
         fileReport(person);
         p.fatigue = std::min(1.0, p.fatigue + 0.03);
     }
     o.plan.clear();
     if (o.pending != Sanction::None) applySanction(person, std::exchange(o.pending, Sanction::None));
     enter(person, p.status == PersonStatus::Active ? DutyMode::OffDuty : DutyMode::Unavailable, Activity::None);
+}
+
+/// A conscientious officer finishes a report before going home.
+bool Simulation::staysToWrite(const Person& p) const {
+    return p.status == PersonStatus::Active &&
+           officer(p.id).trait(Trait::Conscientiousness) + 0.4 * p.morale > 0.62 + 0.4 * p.fatigue;
 }
 
 Activity Simulation::decide(Id person, bool home, bool mobile) {
@@ -180,6 +185,8 @@ Activity Simulation::decide(Id person, bool home, bool mobile) {
     Outlook now;
     now.fatigue = p.fatigue, now.stress = o.stress;
     now.backlog = static_cast<double>(o.reports.size());
+    if (p.unit != kNone && at(w.units, p.unit).crew[0] == person) // whoever leads a crew sees to all of its paperwork
+        now.backlog = std::max(now.backlog, static_cast<double>(at(w.units, p.unit).reports));
     for (const auto& d : o.reports) now.urgency = std::max(now.urgency, clamp01(1 - static_cast<double>(d.due - w.now) / kDay));
     now.left = std::max(0.0, static_cast<double>(o.shiftEnds - w.now) / kHour);
     now.clock = static_cast<double>(w.now % kDay) / kHour;
@@ -296,11 +303,9 @@ void Simulation::officerNext(Id person, int chain) {
     think(person, length);
 }
 
-/// Next step for a crew. The member in charge decides, the others come along.
-void Simulation::leadNext(Id unit) {
-    const Id lead = at(w.units, unit).crew[0];
-    finishActivity(lead);
-    const Unit& u = at(w.units, unit);
+/// Next step for a crew once the routine of the shift leaves it a choice. The member in charge decides, the others come along.
+void Simulation::leadNext(Unit& u) {
+    const Id unit = u.id, lead = u.crew[0];
     const bool home = u.status == UnitStatus::Station;
     if (home && mind(lead).mode == DutyMode::Aftercare && mind(lead).activity != Activity::Return)
         enter(lead, DutyMode::Station, Activity::Desk);
@@ -308,18 +313,30 @@ void Simulation::leadNext(Id unit) {
     if (a == Activity::Patrol) {
         for (Id p : u.crew) ++mind(p).chain, enter(p, DutyMode::Field, a);
         const Id node = choosePatrol(lead, u);
+        setDuty(u, Duty::Patrol);
         sendUnit(unit, node, UnitStatus::Patrolling);
         return;
     }
     if (a == Activity::Return) {
         for (Id p : u.crew) enter(p, mind(p).mode, a);
-        sendUnit(unit, homeNode(u), UnitStatus::Returning);
+        setDuty(u, Duty::Standby);
+        sendUnit(unit, homeNode(at(w.vehicles, u.vehicle)), UnitStatus::Returning);
         return;
     }
-    enter(lead, mind(lead).mode, a);
-    const SimTime length = static_cast<SimTime>(duty::hours(a) * mind(lead).rng.range(0.7, 1.3) * 60);
-    mind(lead).until = w.now + length * kMinute;
-    planPatrol(unit, static_cast<int>(length), static_cast<int>(length));
+    setDuty(u, a == Activity::Contact  ? Duty::Community
+               : a == Activity::Report ? Duty::Reports
+               : a == Activity::Rest   ? Duty::Break
+                                       : Duty::Administration);
+    leadWork(u, a, static_cast<int>(duty::hours(a) * mind(lead).rng.range(0.7, 1.3) * 60));
+}
+
+/// The member in charge spends some time on one activity, but not so long that the handover suffers.
+void Simulation::leadWork(const Unit& u, Activity a, int minutes) {
+    Officer& o = mind(u.crew[0]);
+    enter(u.crew[0], o.mode, a);
+    minutes = std::min(minutes, std::max(1, static_cast<int>((u.shiftEnds - w.now) / kMinute) - 25));
+    o.until = w.now + minutes * kMinute;
+    planPatrol(u.id, minutes, minutes);
 }
 
 Id Simulation::choosePatrol(Id person, const Unit& u) {
@@ -435,9 +452,8 @@ void Simulation::contactResident(Id person) {
                           0.1 * o.trait(Trait::Extraversion) + 0.1 * o.mood - 0.15 * o.stress - 0.1 * p.fatigue;
     const bool good = manner + 0.35 * c.trust + known + o.rng.normal(0, 0.1) > 0.42;
     const bool striking = !good || c.trust < 0.45; // a friendly word from a friend is pleasant but soon forgotten
-    c.trust = sway(c.trust, good ? 0.03 : -0.03);
-    District& d = at(w.districts, place);
-    d.confidence = sway(d.confidence, good ? 0.00004 : -0.00006);
+    c.trust = sway(c.trust, good ? 0.03 : -0.03);  // the district's view of the visit is up to meetCommunity
+    const District& d = at(w.districts, place);
     ++o.contacts;
     ++w.officerStats.contacts;
     w.officerStats.contactsGood += good;
