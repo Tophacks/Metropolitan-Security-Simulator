@@ -32,6 +32,8 @@ class CognitionProvider {
   public:
     virtual ~CognitionProvider() = default;
     virtual double bias(const Official& official, const Agency& agency, Option option) const = 0;
+    /// Asked only about officers the Director follows as important characters. Same contract and the same cap.
+    virtual double officerBias(const Person&, const Officer&, Activity) const { return 0; }
 };
 
 } // namespace metro

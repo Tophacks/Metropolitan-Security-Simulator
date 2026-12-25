@@ -4,20 +4,12 @@
 #pragma once
 #include "Core/Json.h"
 #include "Core/Rng.h"
+#include "World/Basics.h"
 #include "World/Enums.h"
+#include "World/Officer.h"
 #include "World/Scenario.h"
 
 namespace metro {
-
-using Id = int32_t;
-using SimTime = int64_t; ///< seconds since midnight of day 0
-constexpr Id kNone = -1;
-constexpr SimTime kMinute = 60, kHour = 3600, kDay = 86400;
-constexpr int kDaysPerMonth = 30, kDaysPerYear = 360;
-
-template <class E> constexpr size_t idx(E e) { return static_cast<size_t>(e); }
-constexpr double clamp01(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-constexpr double lerp(double a, double b, double t) { return a + (b - a) * t; }
 
 enum class EventType : int {
     HourTick,
@@ -35,6 +27,7 @@ enum class EventType : int {
     PersonRecovered,
     CivilianRecovered,
     WorksReturn,
+    OfficerNext,
     Count
 };
 struct Event {
@@ -655,12 +648,16 @@ enum class CommandType : int {
     ReportPhysicalDamage,
     AdviseOfficial,
     TriggerIncident,
+    EnableOfficers, ///< moves a city from an older save to the officer model
+    FocusOfficer,   ///< a = person, b = 1 to follow as an important character, 0 to stop
+    AdviseOfficer,  ///< a = person, b = Activity or -1, c = Approach or -1, x = strength
     Count
 };
 constexpr const char* kCommandNames[] = {
     "appoint_leader",    "dismiss_leader",         "set_policy",      "set_priority",         "set_budget_share",
     "authorise_reform",  "set_cooperation",        "decide_request",  "review_investigation", "set_recovery_budget",
-    "prioritise_damage", "report_physical_damage", "advise_official", "trigger_incident"};
+    "prioritise_damage", "report_physical_damage", "advise_official", "trigger_incident",     "enable_officers",
+    "focus_officer",     "advise_officer"};
 
 /// Every outside influence on the simulation is a command. Scenario + seed + command list reproduces a run exactly.
 struct Command {
@@ -678,7 +675,9 @@ inline void io(auto& a, Command& v) {
     a("x", v.x);
 }
 
-constexpr int kSaveVersion = 1;
+/// Version 1 has no officer model. Such a city keeps running under the old rules, exactly, until EnableOfficers is applied.
+constexpr int kOldestSaveVersion = 1, kSaveVersion = 2;
+constexpr int kMostFocused = 12; ///< officers who may be advised from outside at the same time
 
 struct World {
     int saveVersion = kSaveVersion;
@@ -724,6 +723,14 @@ struct World {
     int todayResponses = 0;
     std::array<int64_t, 3> tripsByMode{};
     int64_t reroutes = 0, strandedTrips = 0;
+
+    // Since version 2.
+    std::vector<Officer> officers; ///< same index as `people`
+    std::vector<Scene> scenes;
+    std::vector<Conduct> conduct;
+    std::vector<Message> messages; ///< most recent only
+    OfficerModel officerModel;
+    OfficerStats officerStats;
 };
 inline void io(auto& a, World& v) {
     a("save_version", v.saveVersion);
@@ -774,7 +781,13 @@ inline void io(auto& a, World& v) {
     a("trips_by_mode", v.tripsByMode);
     a("reroutes", v.reroutes);
     a("stranded_trips", v.strandedTrips);
+    if (v.saveVersion < 2) return;
+    a("officers", v.officers);
+    a("scenes", v.scenes);
+    a("conduct", v.conduct);
+    a("messages", v.messages);
+    a("officer_model", v.officerModel);
+    a("officer_stats", v.officerStats);
 }
-inline void io(auto& a, Rng& v) { a("state", v.state); }
 
 } // namespace metro

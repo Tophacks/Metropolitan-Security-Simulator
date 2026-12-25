@@ -86,6 +86,7 @@ Id Simulation::createPerson(Agency& ag, double age, double experience, int rank)
     p.integrity = clamp01(r.normal(0.8, 0.1));
     p.morale = clamp01(r.normal(0.62, 0.1));
     w.people.push_back(p);
+    if (minds()) createOfficer(p.id);
     return p.id;
 }
 
@@ -132,6 +133,9 @@ void Simulation::shiftChange() {
     const int day = static_cast<int>(w.now / kDay);
     for (auto& u : w.units)
         if (u.status != UnitStatus::OffDuty && u.incident == kNone) standDown(u.id);
+    if (minds())
+        for (const auto& p : w.people)
+            if (p.unit == kNone) shiftEnd(p.id);
 
     // People free for this shift, by agency. Office holders command and do not crew vehicles.
     std::vector<std::vector<Id>> ready(w.agencies.size());
@@ -142,6 +146,12 @@ void Simulation::shiftChange() {
         const bool rostered = p.shift == shift && (day + p.id) % 7 < 5;
         const bool overtime = !rostered && p.fatigue < 0.35 && r.chance(0.12 * effectOf(ag, Policy::OvertimeUse));
         if (!rostered && !overtime) continue;
+        if (minds()) {
+            // Extra shifts are offered, not ordered; and nobody who is unwell is sent out.
+            const Officer& o = officer(p.id);
+            if (o.mode != DutyMode::OffDuty || o.health < 0.35) continue;
+            if (overtime && p.morale + 0.4 * o.trait(Trait::Conscientiousness) < 0.55 + 0.5 * o.stress) continue;
+        }
         if (overtime) at(w.agencies, p.agency).balance -= w.scenario.tuning.monthlyWage / 20 * 1.5;
         p.fatigue = std::min(1.0, p.fatigue + (overtime ? 0.22 : 0.12) * (reformed(ag, Reform::ShiftModernisation) ? 0.75 : 1));
         at(ready, p.agency).push_back(p.id);
@@ -150,6 +160,8 @@ void Simulation::shiftChange() {
     for (auto& ag : w.agencies) {
         auto& crew = at(ready, ag.id);
         std::stable_sort(crew.begin(), crew.end(), [&](Id a, Id b) { return at(w.people, a).rank > at(w.people, b).rank; });
+        if (minds())
+            for (Id p : crew) shiftStart(p);
         // Field vehicle kinds evenly: the kind with the smallest fielded share goes next. Damaged stations field fewer vehicles.
         std::array<int, kVehicleKindCount> owned{}, fielded{};
         std::vector<Id> pool;
@@ -205,10 +217,14 @@ void Simulation::shiftChange() {
             v.status = VehicleStatus::InUse;
             v.unit = uid;
             planPatrol(uid, 2, 12);
+            if (minds())
+                for (size_t k = 1; k < u.crew.size(); ++k) think(u.crew[k], 5 * kMinute);
         }
         // Everybody without a vehicle does station work and rests a little.
-        for (; next < crew.size(); ++next)
+        for (; next < crew.size(); ++next) {
             at(w.people, crew[next]).fatigue = std::max(0.0, at(w.people, crew[next]).fatigue - 0.05);
+            if (minds()) think(crew[next], 5 * kMinute);
+        }
     }
 }
 
@@ -217,6 +233,8 @@ void Simulation::standDown(Id unit) {
     stopMover(u.mover);
     u.mover = kNone;
     for (Id p : u.crew) at(w.people, p).unit = kNone;
+    if (minds())
+        for (Id p : u.crew) shiftEnd(p);
     u.crew.clear();
     if (u.vehicle != kNone) {
         Vehicle& v = at(w.vehicles, u.vehicle);
@@ -240,6 +258,7 @@ void Simulation::sendUnit(Id unit, Id node, UnitStatus status) {
         stopMover(u.mover);
     }
     u.status = status;
+    if (minds() && status == UnitStatus::Responding) crewSent(u);
     const Id vehicle = u.vehicle, from = u.node;
     const bool water = isVessel(at(w.vehicles, vehicle).kind), urgent = status == UnitStatus::Responding;
     // Call handling and turnout: crews already on the road leave sooner; preparedness shortens both.
@@ -267,6 +286,7 @@ void Simulation::patrolNext(Id unit, int chain) {
     if (u.chain != chain) return;
     if (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling) return;
     if (u.mover != kNone || u.incident != kNone) return;
+    if (minds()) return leadNext(unit);
     const Agency& ag = at(w.agencies, u.agency);
     Rng& r = rng(Stream::Dispatch);
     const VehicleKind kind = at(w.vehicles, u.vehicle).kind;
@@ -306,9 +326,20 @@ void Simulation::unitArrived(Id unit) {
                 ++s->responses;
             }
         }
+        if (minds()) crewArrived(unit);
         return;
     }
-    if (u.status == UnitStatus::Returning) u.status = UnitStatus::Station;
+    if (u.status == UnitStatus::Returning) {
+        u.status = UnitStatus::Station;
+        if (minds()) {
+            if (mind(u.crew[0]).mode == DutyMode::Field)
+                finishActivity(u.crew[0]), enter(u.crew[0], DutyMode::Station, Activity::Desk);
+            for (size_t k = 1; k < u.crew.size(); ++k) {
+                if (mind(u.crew[k]).mode == DutyMode::Field) enter(u.crew[k], DutyMode::Station, Activity::Desk);
+                think(u.crew[k], 5 * kMinute);
+            }
+        }
+    }
     planPatrol(unit, 3, 15);
 }
 
@@ -319,9 +350,20 @@ void Simulation::releaseUnit(Id unit) {
     // Crews kept past the end of their shift, and crews of a vehicle that is now damaged, go off duty.
     const int shift = static_cast<int>((w.now % kDay / kHour + 2) / 8 % 3);
     if (u.crew.empty() || at(w.people, u.crew[0]).shift != shift || v.status != VehicleStatus::InUse) return standDown(unit);
+    if (minds()) {
+        for (Id p : u.crew)
+            if (at(w.people, p).status != PersonStatus::Active) return standDown(unit); // a crew that lost a member is finished
+        crewReleased(u);
+    }
+    sendUnit(unit, homeNode(u), UnitStatus::Returning);
+}
+
+/// Where a unit waits: its station, or the water in front of it.
+Id Simulation::homeNode(const Unit& u) const {
+    const Vehicle& v = at(w.vehicles, u.vehicle);
     const Building& home = at(w.buildings, v.home);
     const auto& water = at(w.districts, home.district).waterNodes;
-    sendUnit(unit, isVessel(v.kind) && !water.empty() ? water[water.size() / 2] : home.node, UnitStatus::Returning);
+    return isVessel(v.kind) && !water.empty() ? water[water.size() / 2] : home.node;
 }
 
 void Simulation::personRecovered(Id person) {
@@ -329,11 +371,14 @@ void Simulation::personRecovered(Id person) {
     if (p.statusUntil > w.now) return; // extended in the meantime
     if (p.status == PersonStatus::Training) {
         p.skill = clamp01(p.skill + 0.06);
+        if (minds()) remember(person, MemoryKind::Trained, 0.4, 0.5);
         log(LogCategory::Agency, 0, p.name + " completes training and joins the " + at(w.agencies, p.agency).shortName + ".",
             p.agency);
     }
     if (p.status == PersonStatus::Training || p.status == PersonStatus::Injured || p.status == PersonStatus::Suspended)
         p.status = PersonStatus::Active;
+    if (minds() && p.status == PersonStatus::Active && officer(person).mode == DutyMode::Unavailable)
+        enter(person, DutyMode::OffDuty, Activity::None);
 }
 
 // --- Personnel --------------------------------------------------------------------------------------------------------------
@@ -357,7 +402,8 @@ void Simulation::personnelMonth(Agency& ag) {
     int strength = 0;
     for (auto& p : w.people) {
         if (p.agency != ag.id || p.status >= PersonStatus::Retired) continue;
-        const bool old = p.ageYears >= 63 || (p.ageYears >= 56 && p.experience >= 25 && r.chance(0.03));
+        const bool old =
+            minds() ? wantsToRetire(p) : p.ageYears >= 63 || (p.ageYears >= 56 && p.experience >= 25 && r.chance(0.03));
         const bool quits =
             !old && p.official == kNone && p.unit == kNone && r.chance(0.002 + 0.012 * std::max(0.0, 0.5 - p.morale) * 2);
         if ((old || quits) && p.unit == kNone) {
@@ -384,12 +430,13 @@ void Simulation::personnelMonth(Agency& ag) {
         const int posts = std::max(1, static_cast<int>(ag.authorisedStrength * kRankShare[rank] + 0.5));
         while (byRank[static_cast<size_t>(rank)] < posts) {
             Person* best = nullptr;
-            double bestScore = -1;
+            double bestScore = -1e9;
             for (auto& p : w.people) {
                 if (p.agency != ag.id || p.status != PersonStatus::Active || p.rank != rank - 1 || p.experience < rank * 2.5)
                     continue;
-                const double merit = p.skill + 0.4 * p.integrity + 0.02 * std::min(p.experience, 20.0) + 0.05 * p.commendations -
-                                     0.15 * p.complaints;
+                double merit = p.skill + 0.4 * p.integrity + 0.02 * std::min(p.experience, 20.0) + 0.05 * p.commendations -
+                               0.15 * p.complaints;
+                if (minds()) merit += promotionMerit(p, ag);
                 const double score = merit + (1 - ag.culture) * 0.6 * r.uniform();
                 if (score > bestScore) bestScore = score, best = &p;
             }
@@ -399,6 +446,7 @@ void Simulation::personnelMonth(Agency& ag) {
             best->rank = rank;
             best->lastPromotion = w.now;
             best->morale = clamp01(best->morale + 0.1);
+            if (minds()) remember(best->id, MemoryKind::Promoted, 0.6, 0.8);
             ++ag.stats.promoted;
             ++ag.monthStats.promoted;
             log(LogCategory::Agency, 0, best->name + " is promoted to " + kRanks[rank] + " in the " + ag.shortName + ".", ag.id);
@@ -419,6 +467,7 @@ void Simulation::personnelMonth(Agency& ag) {
         Person& p = at(w.people, id);
         p.status = PersonStatus::Training;
         p.statusUntil = w.now + 90 * kDay;
+        if (minds()) enter(id, DutyMode::Unavailable, Activity::None);
         schedule(p.statusUntil, EventType::PersonRecovered, id);
         ag.balance -= 9000;
         ag.spentTraining += 9000;

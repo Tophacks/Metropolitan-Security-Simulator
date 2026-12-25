@@ -42,7 +42,11 @@ void Simulation::openInvestigation(const Incident& inc) {
 void Simulation::accountabilityHour() {
     Rng& r = rng(Stream::Institutions);
     const Id misconduct = typeIndex("misconduct"), conflict = typeIndex("intelligence_conflict");
-    for (Id a = 0; a < sizeOf(w.agencies); ++a) {
+    // Cases follow from what officers did and who noticed. Without individual officers they arise at random.
+    if (minds())
+        for (size_t i = w.conduct.size() > 64 ? w.conduct.size() - 64 : 0; i < w.conduct.size(); ++i)
+            if (const Conduct& c = w.conduct[i]; c.known && !c.closed && c.investigation == kNone) openConductCase(c.id);
+    for (Id a = 0; a < sizeOf(w.agencies) && !minds(); ++a) {
         const double culture = at(w.agencies, a).culture;
         const double openness = effectOf(at(w.agencies, a), Policy::Transparency);
         const double rate =
@@ -108,11 +112,14 @@ void Simulation::investigationsDay() {
 
         v.open = false;
         v.closed = w.now;
-        v.substantiated = r.chance(clamp01(0.15 + 0.75 * v.evidence));
         Incident& inc = at(w.incidents, v.incident);
         const std::string& key = def(inc).key;
+        const bool individual = minds() && key == "misconduct" && conductFinding(v, inc);
+        if (!individual) v.substantiated = r.chance(clamp01(0.15 + 0.75 * v.evidence));
         District& d = at(w.districts, inc.district);
-        if (key == "misconduct") {
+        if (individual) {
+            // settled above, on the facts of the case
+        } else if (key == "misconduct") {
             Agency& subject = at(w.agencies, v.subjectAgency);
             Person& p = at(w.people, v.subjectPerson);
             const double openness = effectOf(subject, Policy::Transparency);

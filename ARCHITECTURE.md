@@ -32,11 +32,12 @@
 | `Simulation/Events` | incidents, dispatch, jurisdiction, investigations |
 | `Simulation/{Population,Transportation,Recovery,Economy}` | residents, traffic, repair, money and confidence |
 | `Simulation/Data` | scenarios and the incident catalogue |
-| `Intelligence` | officials' decisions and the interface for outside models |
+| `Intelligence` | officials' and officers' decisions, and the interface for outside models |
 | `Physics` | the abstract damage model |
 | `CityAssets` | asset specifications, generators, validation, export and renders |
 | `Tools/metrosim` | command line and the `serve` protocol |
 | `Tools/command_centre` | web server, dashboard and 3D observer |
+| `Tools/officer_adviser` | optional outside adviser for followed officers |
 | `Game` | the Unreal Engine project |
 | `Integrations` | notes on optional outside technology |
 | `Tests`, `Benchmarks` | tests and measurements |
@@ -46,6 +47,8 @@ Infrastructure is not a separate module: roads belong to Transportation and buil
 ## How a decision is made
 
 Officials work in three layers. Fixed rules state what is allowed. A utility score, shaped by personality, memory and the agency's situation, ranks the options. An optional `CognitionProvider` may shift a score by at most ±0.15, so an outside model can tip a close call but not overrule the situation. Slow or remote models must not be called from the core; they send an `AdviseOfficial` command, which is recorded, so a replay never needs the model.
+
+Officers use a state machine, utilities, a short plan and an estimate of what they do not know. See [Documentation/OFFICERS.md](Documentation/OFFICERS.md). Each officer has a random stream of their own, so one character never shifts another's.
 
 ## How damage works
 
@@ -61,6 +64,6 @@ All agents are simulated all the time at network level. `visibleAgents` ranks th
 
 ## Saves
 
-Saves are JSON with a version number. `Simulation::load` refuses a version it does not know. If you change the format, raise the version and write a migration.
+Saves are JSON with a version number. `Simulation::load` refuses a version it does not know. Version 1 cities keep the rules they were made with; fields added since are read and written only from version 2 on. If you change the format, raise the version and do the same.
 
 Reasons for the larger choices are in [Documentation/decisions](Documentation/decisions/README.md).

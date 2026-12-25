@@ -10,9 +10,10 @@ bool later(const Event& a, const Event& b) { return a.t != b.t ? a.t > b.t : a.s
 constexpr size_t kLogKept = 600;
 } // namespace
 
-std::string Simulation::create(const Scenario& scenario, uint64_t seed) {
+std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool officers) {
     if (std::string problem = validate(scenario); !problem.empty()) return problem;
     w = World{};
+    w.saveVersion = officers ? kSaveVersion : kOldestSaveVersion;
     w.scenario = scenario;
     w.seed = seed;
     Rng root{seed ^ 0x6d6574726f73696dull};
@@ -28,6 +29,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed) {
     buildMap();
     createAgencies();
     createOfficials();
+    if (minds()) enableOfficers();
     createCivilians();
     createServices();
     w.today.day = 0;
@@ -38,6 +40,20 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed) {
     schedule(0, EventType::ShiftChange, 2);
     schedule(6 * kHour, EventType::ShiftChange, 0);
     log(LogCategory::System, 1, "The Office of the Director of Metropolitan Security opens in " + scenario.name + ".");
+    return {};
+}
+
+std::string Simulation::rebuild(const World& from) {
+    bool converted = false;
+    for (const auto& c : from.commands) converted |= c.type == CommandType::EnableOfficers;
+    if (std::string problem = create(from.scenario, from.seed, from.saveVersion >= 2 && !converted); !problem.empty())
+        return problem;
+    w.officerModel = from.officerModel;
+    for (const auto& c : from.commands) {
+        advanceTo(c.t);
+        if (std::string refused = apply(c); !refused.empty()) return "replay refused a command: " + refused;
+    }
+    advanceTo(from.now);
     return {};
 }
 
@@ -53,14 +69,15 @@ std::string Simulation::load(const std::string& text) {
     if (!parseJson(text, root, error)) return "save file: " + error;
     const Json* version = root.find("save_version");
     if (!version || version->type != Json::Type::Int) return "not a Metropolitan Security save";
-    if (version->integer != kSaveVersion)
+    if (version->integer < kOldestSaveVersion || version->integer > kSaveVersion)
         return "save version " + std::to_string(version->integer) + " is not supported by this build (expects " +
-               std::to_string(kSaveVersion) + ")";
+               std::to_string(kOldestSaveVersion) + " to " + std::to_string(kSaveVersion) + ")";
     World loaded;
     JsonReader reader(root);
     reader.read(root, loaded);
     if (!reader.ok()) return "save file: " + reader.error;
     if (std::string problem = validate(loaded.scenario); !problem.empty()) return "save file: " + problem;
+    if (loaded.officers.size() != (loaded.saveVersion >= 2 ? loaded.people.size() : 0)) return "save file: officers are missing";
     w = std::move(loaded);
     stamp_.clear();
     return {};
@@ -129,6 +146,9 @@ void Simulation::process(const Event& e) {
     case EventType::CivilianRecovered:
         civilianRecovered(e.a);
         break;
+    case EventType::OfficerNext:
+        officerNext(e.a, e.b);
+        break;
     case EventType::WorksReturn:
     case EventType::Count:
         break;
@@ -165,6 +185,7 @@ void Simulation::dayTick() {
         policyDay(ag);
         personnelDay(ag);
     }
+    if (minds()) officersDay();
     officialsDay();
     investigationsDay();
     trafficDay();
@@ -200,6 +221,7 @@ void Simulation::monthTick() {
     economyMonth();
     for (auto& ag : w.agencies) {
         personnelMonth(ag);
+        if (minds()) officerMonth(ag);
         commanderDecision(ag);
         agencyMonth(ag);
     }
@@ -327,6 +349,36 @@ std::string Simulation::apply(Command c) {
         if (at(w.scenario.incidentTypes, c.a).administrative) return "administrative matters arise only from agency conduct";
         if (!unit()) return "severity must be between 0 and 1";
         createIncident(c.a, c.b, c.x);
+        break;
+    }
+    case CommandType::EnableOfficers:
+        if (minds()) return "officers are already individual characters in this city";
+        enableOfficers();
+        log(LogCategory::System, 1, "Every officer in the city now has a character of their own.");
+        break;
+    case CommandType::FocusOfficer: {
+        if (!minds()) return "this city has no individual officers";
+        if (c.a < 0 || c.a >= sizeOf(w.people) || at(w.people, c.a).status >= PersonStatus::Retired) return "unknown officer";
+        if (c.b != 0 && holdsPost(at(w.people, c.a))) return "leaders are advised as officials, not as officers";
+        int followed = 0;
+        for (const auto& o : w.officers) followed += o.focus;
+        if (c.b != 0 && !officer(c.a).focus && followed >= kMostFocused)
+            return "at most " + std::to_string(kMostFocused) + " officers can be followed at once";
+        mind(c.a).focus = c.b != 0;
+        break;
+    }
+    case CommandType::AdviseOfficer: {
+        if (!minds()) return "this city has no individual officers";
+        if (c.a < 0 || c.a >= sizeOf(w.people)) return "unknown officer";
+        if (!officer(c.a).focus) return "only officers who are followed as important characters take advice";
+        if (c.b < kNone || c.b >= static_cast<Id>(Activity::Count) || c.c < kNone || c.c >= static_cast<Id>(Approach::Count))
+            return "unknown activity or approach";
+        if (!(c.x >= -1 && c.x <= 1)) return "advice must be between -1 and 1";
+        Officer& o = mind(c.a);
+        o.adviceActivity = c.b;
+        o.adviceApproach = c.c;
+        o.adviceBias = c.x;
+        o.adviceUntil = w.now + kDay;
         break;
     }
     case CommandType::Count:
