@@ -24,6 +24,7 @@ class Mesh:
     bones: list = field(default_factory=list)  # per vertex: tuple of (bone, weight); empty for rigid meshes
     uvs: list = field(default_factory=list)     # per face: tuple of (u, v) per corner, or None for box projection; empty if unused
     morphs: dict = field(default_factory=dict)  # blend shape name -> (vertex count, 3) array of offsets
+    shading: list = field(default_factory=list) # per vertex, optional: overrides shading, so that hair cards light like the mass they belong to
     sheet: bool = False                         # open surfaces such as hair cards: winding and volume are not judged
 
     # --- building -----------------------------------------------------------------------------------------------------------------
@@ -149,7 +150,7 @@ class Mesh:
         remap = {old: new for new, old in enumerate(used)}
         out = Mesh(self.name, [self.verts[i] for i in used], [tuple(remap[i] for i in f) for f in faces], roles, smooth,
                    [self.bones[i] for i in used] if self.bones else [],
-                   uvs if self.uvs else [], {n: d[used] for n, d in self.morphs.items()}, self.sheet)
+                   uvs if self.uvs else [], {n: d[used] for n, d in self.morphs.items()}, [self.shading[i] for i in used] if self.shading else [], self.sheet)
         if not self.sheet:
             out._orient()
         return out
@@ -209,6 +210,8 @@ class Mesh:
             h.update(repr([(n, round(w, 4)) for n, w in b]).encode())
         if self.uvs:
             h.update(np.round(np.array([c for uv in self.uvs if uv for c in uv]) * 1e5).astype("<i8").tobytes())
+        if self.shading:
+            h.update(np.round(np.array(self.shading) * 1e3).astype("<i8").tobytes())
         for name in sorted(self.morphs):
             h.update(name.encode() + np.round(self.morphs[name] * 1e5).astype("<i8").tobytes())
         return h.hexdigest()[:16]

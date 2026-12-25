@@ -51,8 +51,8 @@ def positions(hd, size):
 def brow(y, z, hd):
     """Coverage of the eyebrow at (|y|, z)."""
     lift = 0.0007 * hd.g["brow"]
-    line = np.interp(y, (0.008, 0.014, 0.036, 0.0500, 0.056), (0.1270, 0.1282, 0.1348, 0.1310, 0.1280)) - lift - 0.0010 * hd.frame
-    thick = np.interp(y, (0.006, 0.013, 0.034, 0.053), (0.0022, 0.0042, 0.0032, 0.0006)) * (0.74 + 0.36 * hd.frame)
+    line = np.interp(y, (0.008, 0.014, 0.036, 0.0500, 0.056), (0.1300, 0.1307, 0.1328 + 0.0008 * hd.g["brow_arch"], 0.1308, 0.1280)) + 0.0012 * (0.5 - hd.frame) - lift - 0.0010 * hd.frame
+    thick = np.interp(y, (0.006, 0.013, 0.034, 0.053), (0.0022, 0.0042, 0.0032, 0.0006)) * (0.60 + 0.46 * hd.frame)
     return smooth(1.25, 0.55, np.abs(z - line) / np.maximum(thick, 1e-4)) * smooth(0.0065, 0.0125, y) * smooth(0.0555, 0.047, y)
 
 
@@ -71,7 +71,7 @@ def _paint(key):
     fine = noise(q * 900, hd.seed + 3)
     old = hd.old
 
-    red = 0.85 * g(0.040, 0.080, 0.017, 0.014) + 0.70 * g(0.0, 0.078, 0.014, 0.010) + 0.35 * g(0, 0.012, 0.018, 0.012) + 0.25 * g(0.0, 0.055, 0.03, 0.02) + 0.35 * g(0.012, 0.112, 0.006, 0.008) + 0.9 * g(0.066, 0.093, 0.012, 0.011)
+    red = 0.42 * g(0.038, 0.082, 0.026, 0.020) + 0.50 * g(0.0, 0.078, 0.014, 0.010) + 0.35 * g(0, 0.012, 0.018, 0.012) + 0.25 * g(0.0, 0.055, 0.03, 0.02) + 0.35 * g(0.012, 0.112, 0.006, 0.008) + 0.9 * g(0.066, 0.093, 0.012, 0.011)
     red = red * (0.75 - 0.45 * np.clip(dark, 0, 1)) + 0.22 * mottling
     sallow = 0.6 * g(0.030, 0.0985, 0.015, 0.0055) * (0.5 + 0.7 * old) + 0.35 * g(0.030, 0.1225, 0.016, 0.006)
     colour = np.broadcast_to(base, (len(q), 3)) * np.stack((1 + 0.10 * red, 1 - 0.23 * red, 1 - 0.23 * red), 1)
@@ -90,20 +90,20 @@ def _paint(key):
     if makeup:
         lipc = np.array((0.30, 0.045, 0.045)) * (0.5 + 0.6 * base.mean() / 0.4)
     lines = 0.5 + 0.5 * np.sin(y * 5200 + 2.5 * noise(q * 300, 5))
-    lipc = lipc[None] * (0.90 + 0.12 * lines[:, None]) * (1 - 0.35 * bump(z, mid, 0.0013))[:, None]
+    lipc = lipc[None] * (0.90 + 0.12 * lines[:, None]) * (1 - 0.26 * bump(z, mid, 0.0013))[:, None]
     colour = colour + (lipc - colour) * (0.86 * inside)[:, None]
 
     # Contact shadows that the mesh is too coarse to hold
     ln = 0.0022 * hd.g["nose_length"]
     wd = 1 + 0.085 * hd.g["nose_width"] + 0.05 * (hd.frame - 0.5)
-    nostril = np.exp(-(((ay - 0.0066 * wd) / 0.0030) ** 2 + ((z - 0.0688 + ln) / 0.0018) ** 2)) * (x > 0.08)
+    nostril = np.exp(-(((ay - 0.0066 * wd) / 0.0030) ** 2 + ((z - 0.0700 + ln) / 0.0018) ** 2)) * (x > 0.08)
     colour = colour * (1 - 0.80 * nostril[:, None])
     # Lash line and the crease above the lid
     e = np.stack((ay - hd.eye[1], z - hd.eye[2]), 1)
     ph = np.arccos(np.clip(e[:, 0] / 0.0148, -1, 1))
     lid_top, lid_low = hd.lid(ph)[:, 2] - hd.eye[2], hd.lid(-ph)[:, 2] - hd.eye[2]
     near = (np.abs(e[:, 0]) < 0.0150) * (x > 0.03)
-    rim = near * np.maximum(bump(e[:, 1], lid_top, 0.0009) * (0.60 + 0.35 * bool(makeup)), 0.35 * bump(e[:, 1], lid_low, 0.0008))
+    rim = near * np.maximum(bump(e[:, 1], lid_top, 0.0009) * (0.42 + 0.40 * bool(makeup)), 0.35 * bump(e[:, 1], lid_low, 0.0008))
     crease = near * bump(e[:, 1], lid_top + 0.0036, 0.0008) * 0.30
     colour = colour * (1 - np.maximum(rim, crease))[:, None]
     if painted_eyes:
@@ -132,14 +132,16 @@ def _paint(key):
 
     # Relief in metres: pores, lip lines and wrinkles
     front = smooth(0.0, 0.05, x)
-    h = 0.000028 * fine * (1 - 0.4 * inside) + 0.000030 * noise(q * 430, hd.seed + 4)
+    h = 0.000055 * fine * (1 - 0.4 * inside) + 0.000060 * noise(q * 430, hd.seed + 4)
     h = h + 0.000045 * lines * inside + 0.00010 * b * strokes
     w = lambda *a: noise(np.stack(a, 1), hd.seed + 51)
     forehead = np.maximum(0, np.sin((z + 0.0022 * w(ay * 40, z * 20, 0 * z)) * 2 * math.pi / 0.0078)) ** 3 * smooth(0.140, 0.150, z) * smooth(0.178, 0.166, z) * smooth(0.050, 0.030, ay)
     ox, oz = ay - 0.0475, z - 0.1105
     crow = np.maximum(0, np.sin(np.arctan2(oz, ox + 0.004) * 11 + 1.5 * w(ay * 90, z * 90, 0 * z))) ** 3 * smooth(0.022, 0.006, np.hypot(ox, oz)) * smooth(-0.001, 0.004, ox)
+    zz = np.clip((0.076 - z) / 0.034, 0, 1)
+    smile = bump(ay, 0.0165 + 0.0145 * zz ** 0.8, 0.0024) * smooth(0.080, 0.070, z) * smooth(0.034, 0.048, z)
     under = np.maximum(0, np.sin((z - 0.10 * (ay - 0.03) ** 2 / 0.02) * 2 * math.pi / 0.0032)) ** 2 * bump(z, 0.0985, 0.005) * bump(ay, 0.031, 0.012)
-    h = h - front * (old ** 1.2 + 0.04) * (0.00040 * forehead + 0.00036 * crow + 0.00014 * under)
+    h = h - front * (old ** 1.2 + 0.04) * (0.00040 * forehead + 0.00036 * crow + 0.00014 * under + 0.00022 * smile)
     neck = np.maximum(0, np.sin((z + 0.05 * ay) * 2 * math.pi / 0.019)) ** 6 * smooth(-0.020, -0.032, z)
     h = h - (0.00015 + 0.0005 * old) * neck
     colour = colour * (1 - front * old * 0.20 * np.maximum(forehead * 0.7, crow))[:, None]
@@ -179,11 +181,12 @@ def eye_image(kind, seed, size=256):
     t = np.clip((r - pupil) / (iris - pupil), 0, 1)
     c = deep + (bright - deep) * (np.clip(0.30 + 0.9 * fibres, 0, 1.2) * (0.55 + 0.6 * np.sin(math.pi * np.clip(t * 0.9 + 0.1, 0, 1))))[..., None]
     c = c * (1 - 0.72 * smooth(0.78, 1.0, t))[..., None]
-    white = np.array((0.66, 0.62, 0.575)) * (1 - 0.10 * smooth(0.35, 0.8, r))[..., None]
+    white = np.array((0.62, 0.575, 0.53)) * (1 - 0.10 * smooth(0.35, 0.8, r))[..., None]
     veins = smooth(0.80, 0.97, 1 - np.abs(noise(np.stack((np.cos(a) * 8, np.sin(a) * 8, r * 5), -1), seed + 7) + 0.3 * noise(ring * 2, seed + 9))) * smooth(0.36, 0.62, r)
     white = white * (1 - veins[..., None] * np.array((0.10, 0.42, 0.42)))
     c = np.where((t < 1)[..., None], c, white)
     edge = smooth(iris * 0.94, iris * 1.05, r)[..., None]
     c = c * (1 - edge) + white * edge
+    c = c * (1 - 0.50 * smooth(0.02, 0.26, y))[..., None]                                 # shade of the upper lid and lashes
     c = c * smooth(pupil * 0.90, pupil * 1.08, r)[..., None] + 0.002
     return srgb(c)

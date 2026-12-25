@@ -30,8 +30,13 @@ scene.add(city, live, works);
 const loader = new T.GLTFLoader(), models = new Map();
 const model = (id, lod) => {
   const k = id + lod;
-  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`));
+  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`).then(g => { g.scene.traverse(softHair); return g; }));
   return models.get(k);
+};
+/** Locks of hair carry the shading of the whole head, so their back must not be lit with a reversed normal. */
+const softHair = o => {
+  if (!o.isMesh || !o.material.map || !/^M_hair/.test(o.material.name)) return;
+  o.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n  normal = normalize(vNormal);"); };
 };
 /** Flatten a model into (geometry, material) pairs so that many copies draw in one call each. */
 async function flat(id, lod) {

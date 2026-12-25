@@ -13,7 +13,9 @@ from CityAssets.core.mesh import Mesh
 from CityAssets.core.texture import TILES, strands, tile
 from CityAssets.people import evaluate, insignia
 from CityAssets.people.anatomy import body
+from CityAssets.people.hair import STYLES, hair_parts
 from CityAssets.people.head import GENES, Head, genes
+from CityAssets.people.skin import hairline
 from CityAssets.people.wardrobe import TOPS
 from CityAssets.registry import generate, specifications
 from CityAssets.validate import check
@@ -170,6 +172,40 @@ def test_hands_have_five_jointed_fingers(officer):
     arms = next(p for p in officer.parts if p.name == "arms")
     used = {b for w in arms.bones for b, _ in w}
     assert {f"{f}_0{i}_{s}" for f in ("thumb", "index", "middle", "ring", "pinky") for i in (1, 2, 3) for s in "lr"} <= used
+
+
+@pytest.mark.parametrize("style", sorted(STYLES))
+def test_locks_of_hair_shade_like_the_head_and_stay_out_of_the_body(style):
+    """Every lock carries outward unit normals, and long hair rests on the shoulders instead of passing through them."""
+    bd = body(PEOPLE["civilian_b"]["physique"])
+    hd = Head(bd, 7)
+    for lod in (0, 1):
+        locks = hair_parts(hd, bd, style, lod, 5, 0.0, None)[1]
+        n, v = np.array(locks.shading), np.array(locks.verts)
+        assert n.shape == v.shape and np.allclose(np.linalg.norm(n, axis=1), 1, atol=1e-3), style
+        f = np.array([x for x in locks.faces if len(x) == 4])
+        face = np.cross(v[f[:, 2]] - v[f[:, 0]], v[f[:, 3]] - v[f[:, 1]])
+        assert ((face * n[f[:, 0]]).sum(1) > 0).mean() > 0.80, style  # wound to face outward
+        assert bd.trunk(v).min() > -0.002, style
+        assert len(locks.cleaned().shading) == len(locks.cleaned().verts)
+
+
+def test_locks_do_not_cross_the_forehead():
+    bd = body(PEOPLE["civilian_b"]["physique"])
+    hd = Head(bd, 7)
+    for style in ("swept", "bun", "ponytail"):
+        q = hd.local(np.array(hair_parts(hd, bd, style, 0, 5, 0.0, None)[1].verts))
+        front = q[:, 0] > 0.045
+        assert hairline(q[front], 0.0).min() > -0.012, style
+
+
+def test_upper_lid_covers_the_top_of_the_iris():
+    """A white rim above the iris reads as a stare."""
+    bd = body(PEOPLE["civilian_a"]["physique"])
+    for seed in range(12):
+        hd = Head(bd, seed)
+        top = hd.lid(np.array([np.pi / 2]))[0, 2] - hd.eye[2]
+        assert 0.0030 < top < 0.0058, seed
 
 
 def test_textures_are_seamless_and_in_range():

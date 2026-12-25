@@ -17,7 +17,8 @@ from ..core.mesh import Mesh
 EYE = np.array((0.0705, 0.0318, 0.1115))
 EYE_R = 0.0120
 MOUTH_Z = 0.0460
-GENES = ("face_width", "jaw", "chin", "nose_length", "nose_width", "nose_bridge", "nose_tip", "lips", "mouth_width", "eye_size", "eye_tilt", "cheekbone", "brow", "forehead", "ears", "asymmetry", "cheek_fill")
+GENES = ("face_width", "jaw", "chin", "nose_length", "nose_width", "nose_bridge", "nose_tip", "lips", "mouth_width", "eye_size", "eye_tilt", "cheekbone", "brow", "forehead", "ears", "asymmetry", "cheek_fill",
+         "jaw_width", "eye_depth", "eye_spacing", "nose_hump", "nostrils", "lower_lip", "brow_arch", "midface")
 
 
 def genes(seed, over=None):
@@ -45,7 +46,7 @@ class Head:
         g = self.g
         self.half = 0.0250 * (1 + 0.045 * g["mouth_width"])
         self.full = (1 + 0.16 * g["lips"]) * (1.10 - 0.16 * self.frame) * (1 - 0.30 * self.old)
-        self.eye = EYE + np.array((0.0, 0.0006 * g["face_width"], 0.0))
+        self.eye = EYE + np.array((-0.0010 * g["eye_depth"], 0.0006 * g["face_width"] + 0.0008 * g["eye_spacing"], 0.0))
         self.open = (1 + 0.07 * g["eye_size"]) * (1.07 - 0.10 * self.frame) * (1 - 0.18 * self.old)
 
     def world(self, p):
@@ -59,21 +60,22 @@ class Head:
         g, fr, old = self.g, self.frame, self.old
         x, y, z = p[:, 0], np.abs(p[:, 1]), p[:, 2]
         low = smooth(0.075, 0.015, z)
-        y = y / (1 + 0.022 * g["face_width"] + low * (0.035 * g["jaw"] + 0.075 * (fr - 0.62)))
+        y = y / (1 + 0.022 * g["face_width"] + low * (0.030 * g["jaw"] + 0.035 * g["jaw_width"] + 0.050 * (fr - 0.62)))
         q = np.stack((x, y, z), 1)
         E = lambda c, r, t=0.0: ellipsoid(q, c, r, t)
         d = E((-0.010, 0, 0.1495), (0.0975, 0.0745, 0.0785))
         d = smin(d, E((0.026, 0, 0.1480 + 0.001 * g["forehead"]), (0.0660, 0.0610, 0.0600)), 0.030)
-        d = smin(d, E((0.022, 0, 0.082), (0.0650, 0.0555, 0.0740)), 0.024)                                    # middle face
-        jaw = 0.0145 + 0.0012 * (fr - 0.5)
-        d = smin(d, cone(q, (0.004, 0.0480, 0.0420), (0.0660, 0.0200, 0.0135), jaw, 0.0135), 0.022)
-        d = smin(d, cone(q, (-0.004, 0.0560, 0.0880), (0.004, 0.0480, 0.0420), 0.0100, jaw), 0.022)            # ramus
-        d = smin(d, E((0.0795 + 0.0016 * g["chin"], 0.0055, 0.0125), (0.0155, 0.0160 + 0.003 * fr, 0.0140 + 0.001 * g["chin"])), 0.016)
-        d = smin(d, E((0.0530, 0.0470, 0.0900), (0.0250 + 0.0012 * g["cheekbone"], 0.0200 + 0.0010 * g["cheekbone"], 0.0130)), 0.030)
+        d = smin(d, E((0.022, 0, 0.082), (0.0650, 0.0535, 0.0740)), 0.024)                                    # middle face
+        jaw = 0.0128 + 0.0022 * (fr - 0.5)
+        jy = 0.0365 + 0.0075 * fr
+        d = smin(d, cone(q, (0.004, jy, 0.0490), (0.0680, 0.0130 + 0.004 * fr, 0.0130), jaw, 0.0125), 0.022)
+        d = smin(d, cone(q, (-0.004, 0.0545, 0.0880), (0.004, jy, 0.0490), 0.0100, jaw), 0.022)            # ramus
+        d = smin(d, E((0.0795 + 0.0016 * g["chin"], 0.0040, 0.0125), (0.0150, 0.0115 + 0.0045 * fr, 0.0135 + 0.001 * g["chin"])), 0.016)
+        d = smin(d, E((0.0530, 0.0448, 0.0890 + 0.0014 * g["midface"]), (0.0250 + 0.0012 * g["cheekbone"], 0.0200 + 0.0010 * g["cheekbone"], 0.0130)), 0.030)
         fill = 0.0010 * g["cheek_fill"] + 0.0040 * self.plump - 0.0040 * old
-        d = smin(d, E((0.0505, 0.0360, 0.0600), (0.0310 + fill, 0.0235 + fill, 0.0300 + fill)), 0.022)
-        if self.plump > 0:
-            d = smin(d, E((0.040, 0.012, -0.004), (0.036, 0.034, 0.012 + 0.010 * self.plump)), 0.020)          # below the chin
+        d = smin(d, E((0.0505, 0.0360, 0.0600), (0.0310 + fill, 0.0215 + fill, 0.0290 + fill)), 0.022)
+        if self.plump > 0.3:
+            d = smin(d, E((0.036, 0.010, -0.002), (0.034, 0.030, 0.008 + 0.009 * self.plump)), 0.020)          # below the chin
         d = smin(d, E((0.0790, 0.0230, 0.1310), (0.0125 + 0.0022 * (fr - 0.4) + 0.0008 * g["brow"], 0.0270, 0.0085)), 0.014)
         # Eye sockets, then lids stretched over the eyeball.
         d = smax(d, -E((0.0960, 0.0315, 0.1130), (0.0170, 0.0195, 0.0120)), 0.014)
@@ -84,24 +86,25 @@ class Head:
         d = smin(d, E((0.0745, 0.0320, 0.0965), (0.0075, 0.0160, 0.0050)), 0.012)                               # below the eye
         # Nose
         ln, wd, br, tip = 0.0022 * g["nose_length"], 1 + 0.085 * g["nose_width"] + 0.05 * (fr - 0.5), 0.0014 * g["nose_bridge"], g["nose_tip"]
-        d = smin(d, cone(q, (0.0835 + br, 0, 0.1210), (0.0905 + br, 0, 0.1040), 0.0062, 0.0074), 0.011)
-        d = smin(d, cone(q, (0.0905 + br, 0, 0.1040), (0.1030, 0, 0.0830 - ln), 0.0074, 0.0088), 0.009)
-        d = smin(d, E((0.1070, 0.0022, 0.0790 - ln + 0.0008 * tip), (0.0098, 0.0082 * wd, 0.0080)), 0.006)
-        d = smin(d, E((0.0960, 0.0122 * wd, 0.0750 - ln), (0.0108, 0.0056, 0.0070)), 0.0050)
+        d = smin(d, cone(q, (0.0835 + br, 0, 0.1210), (0.0905 + br, 0, 0.1040), 0.0052, 0.0062), 0.014)
+        d = smin(d, cone(q, (0.0905 + br, 0, 0.1040), (0.1035, 0, 0.0835 - ln), 0.0062, 0.0078), 0.011)
+        d = smin(d, E((0.0945 + br + 0.0011 * g["nose_hump"], 0, 0.1010), (0.0060, 0.0055, 0.0110)), 0.006)
+        d = smin(d, E((0.1070, 0.0018, 0.0808 - ln + 0.0009 * tip), (0.0092, 0.0078 * wd, 0.0074)), 0.006)
+        d = smin(d, E((0.0955, 0.0120 * wd, 0.0764 - ln), (0.0104, 0.0054 + 0.0005 * g["nostrils"], 0.0064 + 0.0005 * g["nostrils"])), 0.0050)
         d = smax(d, -E((0.0925, 0.0195 * wd, 0.0770 - ln), (0.0060, 0.0030, 0.0070)), 0.004)                    # groove behind the wing
-        d = smax(d, -E((0.1010, 0.0066 * wd, 0.0672 - ln), (0.0066, 0.0034, 0.0052)), 0.0022)                    # nostril
+        d = smax(d, -E((0.1010, 0.0066 * wd, 0.0684 - ln), (0.0066, 0.0034, 0.0052)), 0.0022)                    # nostril
         # Mouth
         d = smin(d, E((0.0780, 0, 0.0480), (0.0190, 0.0300, 0.0190)), 0.014)
         f = self.full
         d = smax(d, -E((0.1055, 0.0, 0.0620), (0.0060, 0.0024, 0.0080)), 0.004)                                 # philtrum
         d = smin(d, E((0.0925, 0.0062, MOUTH_Z + 0.0044 * f), (0.0074, 0.0150, 0.0042 * f)), 0.0050)
-        d = smin(d, E((0.0905, 0.0040, MOUTH_Z - 0.0048 * f), (0.0082, 0.0145, 0.0050 * f)), 0.0050)
-        d = smax(d, -E((0.1040, 0, 0.0290), (0.0110, 0.0200, 0.0055)), 0.010)                                   # above the chin
-        d = smax(d, -E((0.0880, 0.0290, MOUTH_Z), (0.0060, 0.0050, 0.0050)), 0.007)                             # corners
+        d = smin(d, E((0.0905, 0.0040, MOUTH_Z - 0.0048 * f), (0.0084 + 0.0004 * g["lower_lip"], 0.0145, (0.0052 + 0.0004 * g["lower_lip"]) * f)), 0.0050)
+        d = smax(d, -E((0.1050, 0, 0.0290), (0.0110, 0.0170, 0.0050)), 0.012)                                   # above the chin
+        d = smax(d, -E((0.0900, self.half + 0.0045, MOUTH_Z - 0.001), (0.0055, 0.0060, 0.0080)), 0.012)                             # corners
         d = smax(d, -E((-0.002, 0.0860, 0.1300), (0.0260, 0.0120, 0.0260)), 0.026)                              # temple
         # Neck
         bd = self.body
-        s, thick = self.scale, bd.lean ** 0.5 * bd.k / self.scale * (0.88 + 0.14 * fr) + 0.05 * self.plump
+        s, thick = self.scale, bd.lean ** 0.5 * bd.k / self.scale * (0.83 + 0.17 * fr) + 0.05 * self.plump
         a, b = self.local((-0.028 * bd.k, 0, 0.826 * bd.h)), np.array((-0.018, 0, 0.060))
         neck = cone(q * np.array((1, 1.0, 1)), a, b, 0.0600 * thick, 0.0545 * thick)
         neck = smin(neck, cone(q, (0.004, 0.046, 0.055), self.local((0.030 * bd.k, 0.012 * bd.k, 0.826 * bd.h)), 0.010, 0.010 * thick), 0.014)
@@ -119,15 +122,15 @@ class Head:
         zz = np.clip((0.076 - z) / 0.034, 0, 1)
         line = 0.0165 + 0.0145 * zz ** 0.8
         within = smooth(0.079, 0.072, z) * smooth(0.036, 0.046, z)
-        out -= front * within * (0.0005 + 0.0020 * old) * bump(y, line, 0.0022 + 0.001 * old)
-        out += front * within * (0.0003 + 0.0016 * old) * bump(y, line + 0.0055, 0.0045)
+        out -= front * within * (0.0003 + 0.0016 * old) * bump(y, line, 0.0045)
+        out += front * within * (0.0002 + 0.0012 * old) * bump(y, line + 0.0080, 0.0060)
         if old > 0.05:
             wave = np.sin((z + 0.0025 * np.cos(y * 60)) * 2 * math.pi / 0.0085)
             out -= old * 0.0005 * front * smooth(0.045, 0.030, y) * smooth(0.142, 0.150, z) * smooth(0.180, 0.168, z) * np.maximum(0, wave) ** 2
             r = np.hypot(y - 0.0318, z - 0.1115)
-            out -= old * 0.0009 * bump(r, 0.0205, 0.0022) * (z < 0.108) * front                          # below the eye
-            out -= old * 0.0016 * front * bump(y, 0.030 - 0.10 * (z - 0.030), 0.0026) * smooth(0.040, 0.034, z) * smooth(0.010, 0.020, z)
-            out -= old * 0.0045 * bump(y, 0.054, 0.016) * bump(z, 0.066, 0.022) * smooth(0.0, 0.03, x)    # hollow cheek
+            out -= old * 0.0009 * bump(r, 0.0205, 0.0040) * (z < 0.108) * front                          # below the eye
+            out -= old * 0.0016 * front * bump(y, 0.030 - 0.10 * (z - 0.030), 0.0045) * smooth(0.040, 0.034, z) * smooth(0.010, 0.020, z)
+            out -= old * 0.0032 * bump(y, 0.054, 0.016) * bump(z, 0.066, 0.022) * smooth(0.0, 0.03, x)    # hollow cheek
         return out
 
     # --- topology ---------------------------------------------------------------------------------------------------------------------
@@ -158,7 +161,7 @@ class Head:
         """Edge of the eyelids on the left eye. phi = 0 at the outer corner, pi at the inner."""
         c, s = np.cos(phi), np.sin(phi)
         w = 0.0148 * (0.94 + 0.06 * self.open)
-        up, low = 0.0058 * self.open, 0.0043 * self.open
+        up, low = 0.0047 * self.open, 0.0047 * self.open
         rise = np.where(s > 0, up * np.abs(s) ** 0.85 * (1 - 0.14 * c), -low * np.abs(s) ** 0.95 * (1 + 0.16 * c))
         y = w * c
         z = rise + (0.0011 + 0.0009 * self.g["eye_tilt"]) * c - 0.0012 * smooth(0.75, 1, -c) - 0.0006 * self.old * (c > 0) * c
@@ -182,7 +185,7 @@ class Head:
 
     def build(self, lod):
         """Head skin as a Mesh in local units, plus tags used for blend shapes."""
-        cols, rows = ((88, 80), (52, 42), (24, 21))[lod]
+        cols, rows = ((96, 88), (52, 42), (30, 30))[lod]
         s = -1 + 2 * np.arange(cols) / cols
         v = np.interp(np.linspace(0, 1, rows + 1), (0, 0.18, 0.80, 0.90, 1), (0, 0.24, 0.72, 0.84, 1))[1:]
         S, V = np.meshgrid(s, v)
@@ -296,7 +299,7 @@ class Head:
             outer = (0.35, 0.65, 0.87) if lod == 0 else (0.55,)
             rings = [settle(self.field, q + (border - q) * t, 4) for t in outer] + [border]
             roles = ["face"] * len(rings)
-            for t in ((0.30, 0.60, 0.85) if lod == 0 else (0.55,)):
+            for t in ((0.30, 0.60, 0.85) if lod == 0 else (0.86,)):
                 rings.append(on(1 - t, 0.0003 * t))
                 roles.append("face_lips")
             away = np.sign(np.sin(phi))
@@ -513,7 +516,7 @@ class Head:
                     for t in range(2):
                         a = base + k * 3 + t
                         faces.append((a, a + 3, a + 4, a + 1))
-        uv = [((i // 3) / 3.0, (i % 3) / 2.0) for i in range(len(verts))]
+        uv = [((i // 3) * 6 / n, (i % 3) / 2.0) for i in range(len(verts))]
         return verts, faces, uv
 
 
@@ -549,7 +552,17 @@ def head_parts(bd, seed, lod, over=None):
             delta = np.zeros((len(pts), 3))
             for kind, start, count in parts:
                 q = pts[start:start + count]
-                if kind == "skin" and name in shapes:
+                if part.name == "lashes" and name in shapes:
+                    # A lash turns with the lid at its root, or it would lift off when the eye shuts.
+                    base = np.repeat(q[::3], 3, axis=0)
+                    shift = f(base)
+                    c = hd.eye * np.stack((np.ones(count), np.sign(base[:, 1]), np.ones(count)), 1)
+                    a, b = base - c, base + shift - c
+                    turn = np.arctan2(b[:, 2], b[:, 0]) - np.arctan2(a[:, 2], a[:, 0])
+                    r = q - base
+                    cs, sn = np.cos(turn), np.sin(turn)
+                    delta[start:start + count] = shift + np.stack((r[:, 0] * cs - r[:, 2] * sn, r[:, 1], r[:, 0] * sn + r[:, 2] * cs), 1) - r
+                elif kind == "skin" and name in shapes:
                     delta[start:start + count] = f(q)
                 elif kind == "eyes" and name in gaze:
                     delta[start:start + count] = f(q)

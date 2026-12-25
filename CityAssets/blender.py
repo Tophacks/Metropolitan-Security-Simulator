@@ -67,8 +67,8 @@ def material(finish, asset=None):
         n.inputs["Sheen Tint"].default_value = (*(min(1.0, 0.25 + 2.0 * c) for c in f["color"]), 1)
     if f.get("skin") and SUBSURFACE:
         n.inputs["Subsurface Weight"].default_value = 0.85
-        n.inputs["Subsurface Radius"].default_value = (1.0, 0.55, 0.38)
-        n.inputs["Subsurface Scale"].default_value = 0.0035
+        n.inputs["Subsurface Radius"].default_value = (1.0, 0.65, 0.50)
+        n.inputs["Subsurface Scale"].default_value = 0.0020
 
     def picture(im, scale=None):
         t = tree.nodes.new("ShaderNodeTexImage")
@@ -99,7 +99,14 @@ def material(finish, asset=None):
         cut.operation, cut.inputs[1].default_value = "GREATER_THAN", 0.4
         tree.links.new(t.outputs[1], cut.inputs[0])
         tree.links.new(cut.outputs[0], n.inputs["Alpha"])
-        n.inputs["Anisotropic"].default_value = 0.0
+        # Hair is shaded as the mass it belongs to, so the back of a lock keeps the same normal instead of a flipped, black one.
+        geo, sign, keep = tree.nodes.new("ShaderNodeNewGeometry"), tree.nodes.new("ShaderNodeMath"), tree.nodes.new("ShaderNodeVectorMath")
+        sign.operation, sign.inputs[1].default_value, sign.inputs[2].default_value = "MULTIPLY_ADD", -2.0, 1.0
+        keep.operation = "SCALE"
+        tree.links.new(geo.outputs["Backfacing"], sign.inputs[0])
+        tree.links.new(geo.outputs["Normal"], keep.inputs[0])
+        tree.links.new(sign.outputs[0], keep.inputs["Scale"])
+        tree.links.new(keep.outputs[0], n.inputs["Normal"])
     elif own:
         pixels = asset.images[f["image"]]()
         tree.links.new(picture(image(f"T_{asset.id}_{asset.lod}_{f['image']}", pixels)).outputs[0], n.inputs["Base Color"])
@@ -138,9 +145,11 @@ def mesh_object(part, livery, prefix="", asset=None):
         for li in p.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
             uv.data[li].uv = (co[a], co[b])
-    if any(part.smooth):
+    if part.shading:
+        me.normals_split_custom_set_from_vertices(part.shading)
+    elif any(part.smooth) and not part.morphs:  # skin that moves has no hard edges
         me.set_sharp_from_angle(angle=math.radians(42))
-    if not part.morphs:
+    if not part.morphs and not part.shading:
         me.validate()
     ob = bpy.data.objects.new(prefix + part.name, me)
     bpy.context.collection.objects.link(ob)

@@ -95,20 +95,23 @@ def tile(name, size=256):
 
 
 @lru_cache(maxsize=None)
-def strands(size=256):
-    """Hair card: brightness and coverage of fine strands running along v, thinning out at the tip and the sides."""
+def strands(size=512):
+    """Four hair locks side by side: brightness and coverage of fine strands along v, darker at the root, thinning out at the tip and the sides."""
     y, x = np.mgrid[0:size, 0:size] / size
     light, cover = np.zeros((size, size)), np.zeros((size, size))
-    for k in range(64):
+    for k in range(136):
         q = np.array([[k + 0.5, 0.5, 0.5]])
         a, b, c, d = (float(noise(q * 7.13, 40 + s)[0]) * 0.5 + 0.5 for s in range(4))
-        centre = 0.05 + 0.90 * a + 0.035 * np.sin(2.2 * y + 6 * b) + 0.02 * (c - 0.5) * y
-        length = 0.62 + 0.42 * d
-        wide = (0.0065 + 0.006 * c) * (1 - 0.65 * np.clip(y / length, 0, 1) ** 2)
+        lock, place = k % 4, (k // 4 + 0.5) / 34
+        off = (place - 0.5) * 0.93 + 0.05 * (a - 0.5)
+        # Strands of a lock lean together toward the tip.
+        centre = (lock + 0.5 + off * (1 - 0.45 * y ** 1.6)) / 4 + 0.006 * np.sin(2.4 * y + 6 * b) * y
+        length = (1.02 - 0.42 * abs(off) * 2 * d - 0.16 * c)
+        wide = (0.0019 + 0.0016 * c) * (1 - 0.55 * np.clip(y / length, 0, 1) ** 3)
         on = smooth(wide * 1.35, wide * 0.65, np.abs(x - centre)) * (y < length)
-        tone = 0.55 + 0.45 * b + 0.25 * (1 - np.clip(np.abs(x - centre) / wide, 0, 1))
+        tone = 0.30 + 0.62 * b + 0.18 * (1 - np.clip(np.abs(x - centre) / wide, 0, 1))
         light = np.where(on > cover * 0.9, tone, light)
         cover = np.maximum(cover, on)
-    light = np.where(cover > 0.02, light, 0.75)
+    light = np.where(cover > 0.02, light, 0.72) * (0.62 + 0.38 * smooth(0.0, 0.30, y))
     g = srgb(np.clip(light, 0, 1.0))
     return np.dstack((g, g, g, cover))
