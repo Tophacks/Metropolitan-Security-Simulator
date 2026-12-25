@@ -407,7 +407,9 @@ void Simulation::personnelMonth(Agency& ag) {
     }
 
     // Recruitment follows vacancies, money and the agency's standing with applicants.
-    const int vacancies = ag.authorisedStrength - strength;
+    // While the agency has no settled chief one place stays open, because the next one may come from outside.
+    const bool headless = ag.positions[0].holder == kNone || ag.positions[0].acting;
+    const int vacancies = ag.authorisedStrength - strength - (headless ? 1 : 0);
     if (vacancies <= 0) return;
     if (ag.balance < 0) {
         log(LogCategory::Agency, 1, ag.shortName + " freezes hiring: the budget is overdrawn.", ag.id);

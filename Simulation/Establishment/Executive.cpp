@@ -277,15 +277,19 @@ void Establishment::plan(Agency& ag) {
         if (d.kind != DivisionKind::GeneralPatrol) {
             const double saving = strength * f.overhead / month;
             const bool conduct = d.kind == DivisionKind::ProfessionalStandards;
-            add(Plan::DissolveDivision, id, 0, 0.3, 0.9,
-                {{M::BudgetUse, 2.2 * saving + 0.02},
-                 {M::Availability, 0.35 * strength / n},
-                 {M::Outcomes, -0.22 * want},
-                 {M::CivilianSafety, -0.12 * want},
-                 {M::Conduct, conduct ? -0.1 : 0},
-                 {M::Stability, -0.09},
-                 {M::Morale, -0.03}},
-                "dissolves " + d.name + " and returns its members to general duty");
+            // A unit that is seldom needed, or never became ready, is hard to defend once money is short.
+            const double strain = clamp01(1 - ag.balance / month), idle = (1 - want) * (1.2 - d.readiness);
+            const bool settled = w.now - d.founded > 300 * kDay || d.founded == 0;
+            if (settled)
+                add(Plan::DissolveDivision, id, 0, 0.3, 0.9,
+                    {{M::BudgetUse, 2.2 * saving + 0.02 + (0.05 + 0.3 * strain) * idle},
+                     {M::Availability, 0.35 * strength / n},
+                     {M::Outcomes, -0.22 * want},
+                     {M::CivilianSafety, -0.12 * want},
+                     {M::Conduct, conduct ? -0.1 : 0},
+                     {M::Stability, -0.09},
+                     {M::Morale, -0.03}},
+                    "dissolves " + d.name + " and returns its members to general duty");
             const double load = want - 0.045 * strength;
             if (spare >= 2 && load > 0)
                 add(Plan::ExpandDivision, id, 9000 + 2500 * f.difficulty, 0.15, 0.15,

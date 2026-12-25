@@ -16,18 +16,18 @@ Carry carry(Category c) {
         {"chest", nullptr, 1, 0},           // body armour
         {"chest", nullptr, 1, 2},           // specialist armour
         {"head", nullptr, 1, 2},            // helmet
-        {"forearm_l", "forearm_l", 0.4, 5}, // shield
+        {"back_flat", "forearm_l", 0.4, 5}, // shield
         {"head", nullptr, 1, 7},            // eye protection
         {"head", nullptr, 1, 4},            // respirator
         {"shoulder_l", "hand_l", 1, 0},     // radio
         {"sternum", nullptr, 1, 3},         // body camera
         {"belt_back", "hand_r", 1, 4},      // restraints
         {"belt_l2", "hand_l", 1, 6},        // flashlight
-        {"back_low", "hand_l", 0.5, 1},     // medical kit
+        {"back_low", "grip_l", 0.5, 1},     // medical kit
         {"chest_r", "hand_r", 0.3, 9},      // binoculars
-        {"back", "hand_l", 0.4, 4},         // rescue equipment
+        {"pack", "grip_l", 0.4, 4},         // rescue equipment
         {"ground", nullptr, 0.1, 8},        // hazard robot
-        {"back", "hand_l", 0.15, 7},        // communications set
+        {"pack", "grip_l", 0.15, 7},        // communications set
     };
     static_assert(sizeof table / sizeof *table == kCategories);
     return table[static_cast<int>(c)];

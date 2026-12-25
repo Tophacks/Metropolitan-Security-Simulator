@@ -30,6 +30,9 @@ constexpr const char* kDirectiveNames[] = {"open_search",           "interview_c
 CommandType commandByName(std::string_view name);
 const char* commandName(CommandType type);
 
+/// How well the equipment of a unit's present crew matches what their duties require, 0..1; 1 for a world without establishment.
+double crewReadiness(const Simulation& sim, Id unit);
+
 class Establishment {
   public:
     explicit Establishment(Simulation& sim) : s(sim), w(sim.w), e(sim.w.establishment) {}

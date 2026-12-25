@@ -152,6 +152,7 @@ std::string mapJson(const Simulation& sim) {
         };
         names("policies", kPolicyNames);
         names("priorities", kPriorityNames);
+        names("measures", est::kMeasureNames);
         names("reforms", kReformNames);
         names("options", kOptionNames);
         names("stages", kRecoveryStageNames);

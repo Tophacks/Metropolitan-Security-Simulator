@@ -209,7 +209,7 @@ void Establishment::inspect(Division& d) {
             institution(at(w.agencies, d.agency)).losses += m.cost * x.condition;
             openCase("missing_equipment", d.agency, holder, isWeapon(m.category) ? 0.6 : std::min(0.4, 0.1 + m.cost / 30000),
                      0.65,
-                     "A " + m.name + " assigned to " + (holder == kNo ? d.name : at(w.people, holder).name) +
+                     "One " + m.name + " assigned to " + (holder == kNo ? d.name : at(w.people, holder).name) +
                          " cannot be accounted for.",
                      k);
         } else if (usable(x)) {
@@ -338,8 +338,9 @@ void Establishment::procure(Agency& ag) {
         const int affordable = static_cast<int>(fund / o.unitPrice);
         o.quantity = std::min({gap, std::max(1, affordable), std::max(1, room)});
         o.proposed = w.now;
-        o.reason = at(have, c) + at(spare, c) < at(wanted, c) ? "missing for " + std::to_string(gap) + " places"
-                                                              : "replacement of worn items";
+        o.reason = at(have, c) + at(spare, c) < at(wanted, c)
+                       ? "missing for " + std::to_string(gap) + (gap == 1 ? " place" : " places")
+                       : "replacement of worn items";
         const double cost = o.unitPrice * o.quantity;
         const bool big = cost > income(ag) * 0.03;
         o.approver = big ? chief : quartermaster;

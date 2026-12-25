@@ -111,6 +111,7 @@ void writeDivision(const World& w, const Division& d, Obj& o) {
     o.str("status", nameOf(kDivisionStatusNames, d.status));
     o.integer("commander", d.commander);
     o.str("commander_name", d.commander == kNo ? "" : at(w.officials, d.commander).name);
+    o.integer("commander_person", d.commander == kNo ? kNo : at(w.officials, d.commander).person);
     o.str("supervisor", d.supervisor == kNo ? "" : at(w.people, d.supervisor).name);
     o.integer("members", sizeOf(d.members));
     o.integer("posts", d.establishment);
@@ -429,6 +430,7 @@ bool detail(const Simulation& sim, const std::string& kind, Id id, Obj& j, std::
         const Unit& u = at(w.units, id);
         j.integer("unit", id);
         j.integer("agency", u.agency);
+        j.num("readiness", crewReadiness(sim, id), 2);
         list(j.key("officers"), u.crew, [&](Id p) {
             Obj o(out);
             writeOfficer(sim, p, o, out);

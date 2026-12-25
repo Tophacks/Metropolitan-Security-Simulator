@@ -448,6 +448,109 @@ void character() {
     CHECK(strong > 1.15 * weak);
 }
 
+/// An institution run badly for a year and a half, then given a capable chief or left as it is. Everything until then is
+/// identical.
+void recovery() {
+    struct End {
+        double dip = 0, conduct = 0, morale = 0, stability = 0;
+    };
+    std::vector<End> ends(8);
+    parallel(8, [&](int run) {
+        Scenario sc = scenario();
+        describe(sc, "operator", 0.18, 0.4);
+        Simulation s;
+        CHECK(s.create(sc, static_cast<uint64_t>(1 + run / 2)).empty());
+        s.advanceTo(540 * kDay);
+        const auto score = [&](Measure m) { return s.w.establishment.agencies[0].scores[static_cast<size_t>(m)]; };
+        End& x = ends[static_cast<size_t>(run)];
+        if (run % 2) {
+            CHECK(s.apply(order(Directive::OpenSearch, 0)).empty());
+            s.advance(5 * kDay);
+            Establishment tool(s);
+            Id best = kNo;
+            for (const auto& q : s.w.establishment.searches)
+                if (q.open && q.agency == 0)
+                    for (const auto& c : q.candidates)
+                        if (best == kNo || tool.competence(c.official) > tool.competence(best)) best = c.official;
+            CHECK(best != kNo);
+            const double before = s.w.establishment.agencies[0].stability;
+            CHECK(s.apply(core(CommandType::AppointLeader, 0, 0, best)).empty());
+            x.dip = before - s.w.establishment.agencies[0].stability;
+            for (Attribute a : {Attribute::Operational, Attribute::Strategy, Attribute::Finance, Attribute::Leadership,
+                                Attribute::Crisis, Attribute::Integrity})
+                tool.attribute(a, best) = 0.9;
+        } else {
+            s.advance(5 * kDay);
+        }
+        s.advanceTo(1080 * kDay);
+        x.conduct = score(Measure::Conduct), x.morale = score(Measure::Morale), x.stability = score(Measure::Stability);
+        consistent(s);
+    });
+    double gain = 0;
+    for (size_t run = 0; run < ends.size(); ++run) {
+        const End& x = ends[run];
+        std::printf("  run %zu %s: conduct %.2f morale %.2f stability %.2f\n", run, run % 2 ? "replaced" : "kept", x.conduct,
+                    x.morale, x.stability);
+        gain += (run % 2 ? 1 : -1) * (x.conduct + x.morale + x.stability);
+        if (run % 2) CHECK(x.dip > 0.05); // turnover hurts first
+    }
+    CHECK(gain / 4 > 0.15); // and pays later
+}
+
+/// Chiefs open and close divisions themselves; which of the two depends on who they are and on their money.
+void restructuring() {
+    std::vector<std::array<int, 2>> n(6);
+    parallel(6, [&](int run) {
+        const bool steward = run % 2;
+        Scenario sc = scenario();
+        describe(sc, steward ? "steward" : "expansionist", 0.6, 0.8);
+        Simulation s;
+        CHECK(s.create(sc, static_cast<uint64_t>(1 + run / 2)).empty());
+        if (steward) CHECK(s.apply(core(CommandType::SetBudgetShare, 0, kNone, kNone, 0.26)).empty());
+        s.advanceTo(900 * kDay);
+        for (const auto& d : s.w.establishment.divisions)
+            if (d.agency == 0) {
+                auto& x = n[static_cast<size_t>(run)];
+                x[0] += d.founded > 0, x[1] += d.status == DivisionStatus::Dissolved;
+                if (d.status == DivisionStatus::Dissolved) CHECK(d.members.empty() && !d.history.empty());
+            }
+        consistent(s);
+    });
+    int opened[2] = {0, 0}, closed[2] = {0, 0};
+    for (size_t run = 0; run < n.size(); ++run) opened[run % 2] += n[run][0], closed[run % 2] += n[run][1];
+    std::printf("  expansionist opened %d closed %d; steward on a reduced budget opened %d closed %d\n", opened[0], closed[0],
+                opened[1], closed[1]);
+    CHECK(opened[0] > opened[1] && closed[1] > closed[0]);
+}
+
+/// Unreliable suppliers: orders fail, deposits are lost, the officials who approved them remember, and equipment suffers.
+void procurement() {
+    Scenario sc = scenario();
+    Simulation probe;
+    CHECK(probe.create(sc, 4).empty());
+    int failed = 0, remembered = 0;
+    std::vector<std::array<double, 3>> ends(4);
+    std::vector<std::array<int, 2>> counts(4);
+    parallel(4, [&](int run) {
+        Simulation s;
+        CHECK(s.create(sc, static_cast<uint64_t>(1 + run / 2)).empty());
+        if (run % 2)
+            for (auto& u : s.w.establishment.suppliers) u.reliability = 0;
+        s.advanceTo(360 * kDay);
+        const auto i = static_cast<size_t>(run);
+        for (const auto& o : s.w.establishment.orders) counts[i][0] += o.status == OrderStatus::Failed;
+        for (const auto& o : s.w.officials)
+            for (const auto& m : o.memories) counts[i][1] += m.kind == "procurement_failed";
+        ends[i][0] = s.w.establishment.agencies[0].scores[static_cast<size_t>(Measure::Equipment)];
+        consistent(s);
+    });
+    for (size_t i : {1U, 3U}) failed += counts[i][0], remembered += counts[i][1];
+    std::printf("  failed orders %d, remembered %d, equipment %.2f %.2f against %.2f %.2f\n", failed, remembered, ends[1][0],
+                ends[3][0], ends[0][0], ends[2][0]);
+    CHECK(failed > counts[0][0] + counts[2][0] && remembered > 0);
+    CHECK(ends[1][0] + ends[3][0] < ends[0][0] + ends[2][0]);
+}
+
 void autonomy() {
     // Two years with no player at all: replay, save and load agree, and views never change anything.
     Simulation a, b;
@@ -510,9 +613,9 @@ void migration() {
 }
 
 const std::pair<const char*, std::function<void()>> kGroups[] = {
-    {"officials", officials}, {"recruitment", recruitment}, {"divisions", divisions},
-    {"equipment", equipment}, {"contacts", contacts},       {"dissent", dissent},
-    {"character", character}, {"autonomy", autonomy},       {"migration", migration}};
+    {"officials", officials}, {"recruitment", recruitment}, {"divisions", divisions},     {"equipment", equipment},
+    {"contacts", contacts},   {"dissent", dissent},         {"character", character},     {"autonomy", autonomy},
+    {"migration", migration}, {"recovery", recovery},       {"procurement", procurement}, {"restructuring", restructuring}};
 } // namespace
 
 int main(int argc, char** argv) {

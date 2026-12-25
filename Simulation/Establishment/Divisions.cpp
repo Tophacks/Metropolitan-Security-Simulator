@@ -546,6 +546,16 @@ void Establishment::seat(Id vehicle, std::vector<Id>& crew, size_t next) {
         }
 }
 
+double crewReadiness(const Simulation& sim, Id unit) {
+    const State& e = sim.w.establishment;
+    const auto& crew = at(sim.w.units, unit).crew;
+    if (e.schema == 0) return 1;
+    if (crew.empty()) return 0;
+    double kit = 0;
+    for (Id p : crew) kit += at(e.members, p).kit;
+    return clamp01(kit / static_cast<double>(crew.size()));
+}
+
 double Establishment::crewFactor(const Incident& inc, const Unit& u) {
     if (e.schema == 0 || u.crew.empty()) return 1;
     const std::string& type = at(w.scenario.incidentTypes, inc.type).key;
