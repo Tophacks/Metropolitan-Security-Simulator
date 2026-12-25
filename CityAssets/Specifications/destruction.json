@@ -1,0 +1,19 @@
+{
+  "about": "Pre-fractured panels, one per breakable material, and street furniture with its broken state. 'pieces' is [columns, rows] at each level of detail.",
+  "bases": {
+    "wall_panel": {"category": "fracture", "generator": "panel", "geometry": {"width": 4.0, "height": 3.6, "thickness": 0.28, "pieces": [[6, 5], [4, 4], [3, 3]]}}
+  },
+  "assets": [
+    {"id": "fracture_masonry", "name": "Pre-fractured masonry wall", "base": "wall_panel", "geometry": {"pattern": "blocks", "pieces": [[6, 6], [5, 4], [3, 3]]}, "livery": {"face": "brick", "core": "brick_pale"}},
+    {"id": "fracture_concrete", "name": "Pre-fractured concrete wall", "base": "wall_panel", "geometry": {"pattern": "chunks"}, "livery": {"face": "concrete", "core": "concrete_dark"}},
+    {"id": "fracture_timber", "name": "Pre-fractured timber wall", "base": "wall_panel", "geometry": {"pattern": "splinters", "thickness": 0.16, "pieces": [[11, 3], [8, 2], [5, 2]]}, "livery": {"face": "render_white", "core": "timber"}},
+    {"id": "fracture_cladding", "name": "Pre-fractured cladding", "base": "wall_panel", "geometry": {"pattern": "sheets", "thickness": 0.08, "pieces": [[4, 4], [3, 3], [2, 2]]}, "livery": {"face": "panel_grey", "core": "steel"}},
+    {"id": "fracture_glass", "name": "Pre-fractured window pane", "base": "wall_panel", "geometry": {"pattern": "radial", "width": 1.4, "height": 1.6, "thickness": 0.012, "pieces": [[9, 4], [7, 3], [6, 2]]}, "livery": {"face": "glass_facade", "core": "glass_facade"}},
+    {"id": "fracture_asphalt", "name": "Pre-fractured road slab", "base": "wall_panel", "geometry": {"pattern": "chunks", "lies": true, "width": 4.0, "height": 4.0, "thickness": 0.18, "pieces": [[6, 6], [4, 4], [3, 3]]}, "livery": {"face": "asphalt", "core": "concrete_dark"}},
+    {"id": "bench", "name": "Street bench", "category": "infrastructure", "generator": "bench", "geometry": {"length": 1.8}},
+    {"id": "bench_broken", "name": "Street bench, broken", "category": "infrastructure", "generator": "bench_broken", "geometry": {"length": 1.8}},
+    {"id": "litter_bin", "name": "Litter bin", "category": "infrastructure", "generator": "litter_bin", "geometry": {"height": 1.15}, "livery": {"body": "copper_green"}},
+    {"id": "litter_bin_broken", "name": "Litter bin, broken", "category": "infrastructure", "generator": "litter_bin_broken", "geometry": {"height": 1.15}, "livery": {"body": "copper_green", "litter": "paving"}},
+    {"id": "street_light_broken", "name": "Street light, broken", "category": "infrastructure", "generator": "street_light_broken", "geometry": {"height": 8.5}}
+  ]
+}

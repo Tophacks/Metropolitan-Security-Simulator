@@ -43,7 +43,25 @@ enable_testing()
 add_test(NAME unreal.bridge COMMAND metrosim_bridge_tests ${CMAKE_SOURCE_DIR}/Simulation/Data)
 add_executable(metrosim_tests Tests/simulation/tests.cpp)
 target_link_libraries(metrosim_tests PRIVATE metrosim_core)
-set(METRO_TEST_GROUPS core map institutions leadership events recovery population determinism save commands region)
+set(METRO_TEST_GROUPS core map institutions leadership events recovery damage reconstruction persistence population determinism save
+                      commands officers conduct important region organisation operations careers cooperation migration effects_30
+                      effects_90 effects_365)
 foreach(group ${METRO_TEST_GROUPS})
   add_test(NAME simulation.${group} COMMAND metrosim_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
+
+# The persistent physical world and the acceptance tests that go with it.
+add_executable(metrosim_world_tests Tests/simulation/world_tests.cpp)
+target_link_libraries(metrosim_world_tests PRIVATE metrosim_core)
+foreach(group commute continuity shift persistence breakdown observers migration endurance)
+  add_test(NAME world.${group} COMMAND metrosim_world_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
+endforeach()
+
+add_executable(metrosim_establishment_tests Tests/simulation/establishment_tests.cpp)
+find_package(Threads REQUIRED)
+target_link_libraries(metrosim_establishment_tests PRIVATE metrosim_core Threads::Threads)
+foreach(group officials recruitment divisions equipment contacts dissent character autonomy migration recovery procurement restructuring)
+  add_test(NAME establishment.${group}
+           COMMAND metrosim_establishment_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${CMAKE_SOURCE_DIR}/Tests/simulation/saves ${group})
+endforeach()
+set_tests_properties(establishment.dissent establishment.character establishment.recovery establishment.procurement establishment.restructuring PROPERTIES PROCESSORS 4) # they run several cities at once

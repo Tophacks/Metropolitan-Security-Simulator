@@ -19,12 +19,34 @@ constexpr int crewSize(VehicleKind k) {
         return 2;
     }
 }
-constexpr bool isVessel(VehicleKind k) { return k == VehicleKind::PatrolBoat || k == VehicleKind::CutterVessel; }
+constexpr bool isVessel(VehicleKind k) {
+    return k == VehicleKind::PatrolBoat || k == VehicleKind::CutterVessel || k == VehicleKind::CargoVessel;
+}
+constexpr bool isPrivate(VehicleKind k) { return k >= VehicleKind::Sedan && k <= VehicleKind::PrivateSuv; }
+/// Length in metres, which is what a vehicle takes up in a queue or at the kerb.
+constexpr double vehicleLength(VehicleKind k) {
+    switch (k) {
+    case VehicleKind::FireEngine:
+        return 9.2;
+    case VehicleKind::CityBus:
+        return 12;
+    case VehicleKind::RecoveryTruck:
+        return 8;
+    case VehicleKind::ArmouredResponse:
+    case VehicleKind::Ambulance:
+    case VehicleKind::DeliveryVan:
+        return 6.5;
+    default:
+        return 4.7;
+    }
+}
 constexpr bool patrols(VehicleKind k) {
-    return k == VehicleKind::PatrolCar || k == VehicleKind::Suv || k == VehicleKind::UnmarkedCar || isVessel(k);
+    return k == VehicleKind::PatrolCar || k == VehicleKind::Suv || k == VehicleKind::UnmarkedCar ||
+           k == VehicleKind::PatrolBoat || k == VehicleKind::CutterVessel;
 }
 constexpr double vehiclePrice(VehicleKind k) {
-    constexpr double price[] = {68000, 82000, 52000, 420000, 240000, 780000, 310000, 2600000};
+    constexpr double price[] = {68000, 82000, 52000, 420000, 240000, 780000, 310000, 2600000,
+                                26000, 21000, 38000, 45000,  390000, 160000, 9000000};
     return price[static_cast<int>(k)];
 }
 /// Whether a vehicle of this class can deliver a capability. The agency must hold the capability as well.

@@ -4,20 +4,14 @@
 #pragma once
 #include "Core/Json.h"
 #include "Core/Rng.h"
+#include "World/Basics.h"
+#include "Establishment/State.h"
 #include "World/Enums.h"
+#include "World/Officer.h"
+#include "World/Physical.h"
 #include "World/Scenario.h"
 
 namespace metro {
-
-using Id = int32_t;
-using SimTime = int64_t; ///< seconds since midnight of day 0
-constexpr Id kNone = -1;
-constexpr SimTime kMinute = 60, kHour = 3600, kDay = 86400;
-constexpr int kDaysPerMonth = 30, kDaysPerYear = 360;
-
-template <class E> constexpr size_t idx(E e) { return static_cast<size_t>(e); }
-constexpr double clamp01(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-constexpr double lerp(double a, double b, double t) { return a + (b - a) * t; }
 
 enum class EventType : int {
     HourTick,
@@ -35,6 +29,10 @@ enum class EventType : int {
     PersonRecovered,
     CivilianRecovered,
     WorksReturn,
+    OfficerNext,
+    VehicleServiced,
+    OfficerMoves, ///< an officer looks whether to be somewhere else
+    TowNext,
     Count
 };
 struct Event {
@@ -100,7 +98,8 @@ struct Edge {
     double condition = 1; ///< 1 is new
     double load = 0;      ///< vehicles on the edge now
     double dayVolume = 0, volumeTrend = 0;
-    int closures = 0; ///< count of independent reasons for closure; open when 0
+    int closures = 0;   ///< count of independent reasons for closure; open when 0
+    double blocked = 0; ///< share of the capacity lost to damage that leaves the road open
     std::string name;
 };
 inline void io(auto& a, Edge& v) {
@@ -116,6 +115,7 @@ inline void io(auto& a, Edge& v) {
     a("vol", v.dayVolume);
     a("trend", v.volumeTrend);
     a("closed", v.closures);
+    a("blocked", v.blocked);
     a("name", v.name);
 }
 
@@ -125,9 +125,11 @@ struct Building {
     std::string name;
     double x = 0, y = 0, width = 20, depth = 20;
     int floors = 2;
-    double condition = 1;
+    double condition = 1; ///< `sound` less every open damage; Recovery keeps it up to date
+    double sound = 1;     ///< condition that the building would have without its open damage
     double value = 1e6;
     int occupants = 0; ///< people inside now (homes and workplaces)
+    int garage = 0;    ///< underground parking spaces
     std::vector<std::string> history;
 };
 inline void io(auto& a, Building& v) {
@@ -143,18 +145,29 @@ inline void io(auto& a, Building& v) {
     a("dp", v.depth);
     a("fl", v.floors);
     a("cond", v.condition);
+    a("sound", v.sound);
     a("val", v.value);
     a("occ", v.occupants);
+    a("gar", v.garage);
     a("hist", v.history);
 }
 
+/// Every vehicle in the region, whoever owns it. An entry is never reused: a scrapped vehicle keeps its record and has no place.
 struct Vehicle {
     Id id = kNone, agency = kNone, home = kNone, unit = kNone;
     VehicleKind kind = VehicleKind::PatrolCar;
     VehicleStatus status = VehicleStatus::Available;
     std::string callsign;
     double condition = 1, metres = 0;
+    double servicedAt = 0; ///< metres on the clock at the last service
+    SimTime lastService = 0;
     std::vector<std::string> history;
+    Id owner = kNone, ownerOfficer = kNone; ///< the civilian or the officer who owns it privately
+    Id bay = kNone;                         ///< its own parking space at `home`
+    Place place;                            ///< while a mover carries it: where the trip began
+    Id mover = kNone, driver = kNone;       ///< `driver` is a civilian, or an officer when a unit or `ownerOfficer` has it
+    SimTime stood = 0;                      ///< since when it stands where it is
+    int trips = 0;
 };
 inline void io(auto& a, Vehicle& v) {
     a("id", v.id);
@@ -166,7 +179,17 @@ inline void io(auto& a, Vehicle& v) {
     a("cs", v.callsign);
     a("cond", v.condition);
     a("m", v.metres);
+    a("svc_m", v.servicedAt);
+    a("svc_t", v.lastService);
     a("hist", v.history);
+    a("own", v.owner);
+    a("own_o", v.ownerOfficer);
+    a("bay", v.bay);
+    a("at", v.place);
+    a("mv", v.mover);
+    a("drv", v.driver);
+    a("since", v.stood);
+    a("trips", v.trips);
 }
 
 struct Person {
@@ -178,6 +201,16 @@ struct Person {
     SimTime hired = 0, statusUntil = 0, lastPromotion = 0;
     double ageYears = 30, experience = 1, skill = 0.5, integrity = 0.8, fatigue = 0, morale = 0.6;
     int commendations = 0, complaints = 0;
+    Branch branch = Branch::Patrol;
+    Id district = kNone; ///< the district command a member reports to
+    bool onDuty = false;
+    SimTime leaveUntil = 0, probationUntil = 0, nextReview = 0; ///< probationUntil is 0 once a member is confirmed
+    bool probationExtended = false;
+    int handled = 0;     ///< incidents attended since the last review
+    double rating = 0.5; ///< result of the last performance review
+    Body body;
+    Id home = kNone, station = kNone; ///< buildings
+    bool equipped = false;            ///< carries the equipment issued for this shift
 };
 inline void io(auto& a, Person& v) {
     a("id", v.id);
@@ -199,6 +232,19 @@ inline void io(auto& a, Person& v) {
     a("mor", v.morale);
     a("com", v.commendations);
     a("cpl", v.complaints);
+    a("br", v.branch);
+    a("d", v.district);
+    a("on", v.onDuty);
+    a("leave", v.leaveUntil);
+    a("prob", v.probationUntil);
+    a("review", v.nextReview);
+    a("ext", v.probationExtended);
+    a("handled", v.handled);
+    a("rating", v.rating);
+    a("body", v.body);
+    a("home", v.home);
+    a("station", v.station);
+    a("eq", v.equipped);
 }
 
 /// A crewed vehicle for one shift.
@@ -207,6 +253,12 @@ struct Unit {
     UnitStatus status = UnitStatus::Station;
     int chain = 0; ///< invalidates patrol events scheduled for earlier crews
     std::vector<Id> crew;
+    Duty duty = Duty::Standby;
+    SimTime dutySince = 0, shiftStart = 0, shiftEnds = 0;
+    int reports = 0; ///< incident reports this crew still has to write
+    bool hadBreak = false, handedOver = false;
+    double briefing = 0.5, kit = 0.6; ///< quality of this shift's briefing and equipment, 0..1
+    bool ending = false;              ///< on the way back to be stood down
 };
 inline void io(auto& a, Unit& v) {
     a("id", v.id);
@@ -218,6 +270,16 @@ inline void io(auto& a, Unit& v) {
     a("st", v.status);
     a("ch", v.chain);
     a("crew", v.crew);
+    a("duty", v.duty);
+    a("duty_t", v.dutySince);
+    a("start", v.shiftStart);
+    a("ends", v.shiftEnds);
+    a("reports", v.reports);
+    a("break", v.hadBreak);
+    a("handed", v.handedOver);
+    a("brief", v.briefing);
+    a("kit", v.kit);
+    a("ending", v.ending);
 }
 
 struct Memory {
@@ -291,12 +353,18 @@ struct Position {
     Id holder = kNone; ///< official
     bool acting = false;
     SimTime since = 0;
+    PostRole role = PostRole::Chief;
+    int branches = 0;    ///< bit set of the branches this post answers for
+    Id district = kNone; ///< for district commanders
 };
 inline void io(auto& a, Position& v) {
     a("title", v.title);
     a("holder", v.holder);
     a("acting", v.acting);
     a("since", v.since);
+    a("role", v.role);
+    a("branches", v.branches);
+    a("district", v.district);
 }
 
 struct ReformProgress {
@@ -329,6 +397,58 @@ inline void io(auto& a, AgencyStats& v) {
     a("resp_n", v.responses);
 }
 
+/// Running totals of the daily cycle, and the career events that keep an agency staffed.
+struct OperationsStats {
+    std::array<double, kDutyCount> minutes{}; ///< person-minutes per kind of duty
+    int briefings = 0, breaks = 0, missedBreaks = 0, handovers = 0, missedHandovers = 0, community = 0;
+    int reportsDue = 0, services = 0, callBacks = 0;
+    double reportsFiled = 0;
+    int applicants = 0, graduates = 0, academyFailures = 0, confirmed = 0, released = 0;
+    int reviews = 0, coached = 0, transfers = 0, retired = 0, resigned = 0;
+};
+inline void io(auto& a, OperationsStats& v) {
+    a("minutes", v.minutes);
+    a("briefings", v.briefings);
+    a("breaks", v.breaks);
+    a("missed_breaks", v.missedBreaks);
+    a("handovers", v.handovers);
+    a("missed_handovers", v.missedHandovers);
+    a("community", v.community);
+    a("reports_due", v.reportsDue);
+    a("reports_filed", v.reportsFiled);
+    a("services", v.services);
+    a("call_backs", v.callBacks);
+    a("applicants", v.applicants);
+    a("graduates", v.graduates);
+    a("academy_failures", v.academyFailures);
+    a("confirmed", v.confirmed);
+    a("released", v.released);
+    a("reviews", v.reviews);
+    a("coached", v.coached);
+    a("transfers", v.transfers);
+    a("retired", v.retired);
+    a("resigned", v.resigned);
+}
+
+/// One line of an agency's monthly record, from which the effect of its leaders can be read.
+struct MonthRecord {
+    int month = 0, strength = 0, resolved = 0, expired = 0;
+    double morale = 0, skill = 0, reputation = 0, command = 0, responseMinutes = 0, backlog = 0, balance = 0;
+};
+inline void io(auto& a, MonthRecord& v) {
+    a("month", v.month);
+    a("strength", v.strength);
+    a("resolved", v.resolved);
+    a("expired", v.expired);
+    a("morale", v.morale);
+    a("skill", v.skill);
+    a("reputation", v.reputation);
+    a("command", v.command);
+    a("response_min", v.responseMinutes);
+    a("backlog", v.backlog);
+    a("balance", v.balance);
+}
+
 struct Agency {
     Id id = kNone;
     std::string key, name, shortName, colour;
@@ -336,7 +456,22 @@ struct Agency {
     std::vector<JurisdictionDef> jurisdiction;
     std::vector<std::string> legalAuthority, legalLimits;
     std::vector<Id> facilities, vehicles;
-    std::vector<Position> positions; ///< 0 chief, 1 operations deputy, 2 administration deputy
+    std::vector<Position> positions; ///< chief first, then deputies, division commanders and district commanders
+    AgencyTier tier = AgencyTier::Municipal;
+    std::array<double, kBranchCount> staffing{}; ///< share of the members in each branch; adds up to 1
+    std::array<double, kBranchCount> command{};  ///< how well each branch is led in practice, 0..1; follows the leaders slowly
+    double supervisorShare = 0.2;
+    int academyDays = 120, probationDays = 180, retirementAge = 63;
+    double equipment = 0.8;       ///< state of the equipment store, 0..1
+    double dispatchQuality = 0.6; ///< of the communications desk on the present shift
+    double vigilance = 0.5;       ///< reach of the professional standards department
+    double handoverQuality = 0.7; ///< how much one shift tells the next
+    double backlog = 0;           ///< reports nobody has completed
+    double caseMinutes = 0;       ///< investigators' time not yet spent on a case
+    double recruitDrive = 0;      ///< extra interest in the next recruitment round
+    double spentWelfare = 0, spentEquipment = 0, spentOverhead = 0, spentOversight = 0;
+    OperationsStats ops;
+    std::vector<MonthRecord> record;
     int authorisedStrength = 0;
     double patrolShare = 0.6;
     double budgetShare = 0; ///< share of the security envelope
@@ -378,6 +513,26 @@ inline void io(auto& a, Agency& v) {
     a("coop", v.cooperation);
     a("stats", v.stats);
     a("month", v.monthStats);
+    a("tier", v.tier);
+    a("staffing", v.staffing);
+    a("command", v.command);
+    a("supervisors", v.supervisorShare);
+    a("academy_days", v.academyDays);
+    a("probation_days", v.probationDays);
+    a("retirement_age", v.retirementAge);
+    a("equipment", v.equipment);
+    a("dispatch", v.dispatchQuality);
+    a("vigilance", v.vigilance);
+    a("handover", v.handoverQuality);
+    a("backlog", v.backlog);
+    a("case_minutes", v.caseMinutes);
+    a("drive", v.recruitDrive);
+    a("welfare", v.spentWelfare);
+    a("equipment_cost", v.spentEquipment);
+    a("overhead", v.spentOverhead);
+    a("oversight_cost", v.spentOversight);
+    a("ops", v.ops);
+    a("record", v.record);
     a("history", v.history);
 }
 
@@ -392,6 +547,7 @@ struct Civilian {
     SimTime reactionUntil = 0;
     int trips = 0, injuries = 0;
     int chain = 0; ///< invalidates routine events scheduled before a hospital stay
+    Body body;     ///< `node`, `mover` and `inside` above are the same facts in the terms of the daily routine
 };
 inline void io(auto& a, Civilian& v) {
     a("id", v.id);
@@ -413,9 +569,14 @@ inline void io(auto& a, Civilian& v) {
     a("trips", v.trips);
     a("inj", v.injuries);
     a("ch", v.chain);
+    a("body", v.body);
 }
 
-/// Anything travelling on the network. Slots are reused; `generation` invalidates events of a previous occupant.
+/// Parts of a trip: out of the place to the street, along the network, in to the destination. Direct joins two places that share
+/// a street or a plot.
+enum class Stage : int { Depart, Network, Arrive, Direct, Count };
+
+/// A trip in progress. Slots are reused, because a trip is not an entity; `generation` invalidates events of an earlier one.
 struct Mover {
     MoverKind kind = MoverKind::Civilian;
     Id owner = kNone;
@@ -427,6 +588,10 @@ struct Mover {
     int step = 0;                    ///< index of the edge being travelled
     Id node = kNone, target = kNone; ///< node the current edge started at, and the destination
     SimTime entered = 0, leaves = 0;
+    Place from, to;
+    Id vehicle = kNone;           ///< being driven, if any
+    Stage stage = Stage::Network; ///< older saves know no other
+    Id on = kNone;                ///< edge whose traffic load includes this mover
 };
 inline void io(auto& a, Mover& v) {
     a("k", v.kind);
@@ -441,13 +606,19 @@ inline void io(auto& a, Mover& v) {
     a("t", v.target);
     a("t0", v.entered);
     a("t1", v.leaves);
+    a("from", v.from);
+    a("to", v.to);
+    a("veh", v.vehicle);
+    a("stage", v.stage);
+    a("ld", v.on);
 }
 
-struct ServiceVehicle { ///< buses and delivery vans
+struct ServiceVehicle { ///< the working day of a bus, delivery van, vessel or recovery truck
     Id mover = kNone, district = kNone, node = kNone;
     std::vector<Id> stops;
     int next = 0;
     int served = 0;
+    Id vehicle = kNone, job = kNone; ///< itself, and for a recovery truck the vehicle it is fetching
 };
 inline void io(auto& a, ServiceVehicle& v) {
     a("mv", v.mover);
@@ -456,6 +627,8 @@ inline void io(auto& a, ServiceVehicle& v) {
     a("stops", v.stops);
     a("next", v.next);
     a("served", v.served);
+    a("veh", v.vehicle);
+    a("job", v.job);
 }
 
 struct Incident {
@@ -506,6 +679,8 @@ struct Investigation {
     double effort = 10, progress = 0, evidence = 0.5;
     SimTime opened = 0, closed = 0;
     bool accountability = false, reviewed = false, open = true, substantiated = false;
+    Id investigator = kNone; ///< person who leads the case
+    bool oversight = false;  ///< held by the oversight commission; `agency` is then kNone
 };
 inline void io(auto& a, Investigation& v) {
     a("id", v.id);
@@ -524,8 +699,23 @@ inline void io(auto& a, Investigation& v) {
     a("rev", v.reviewed);
     a("open", v.open);
     a("subst", v.substantiated);
+    a("lead", v.investigator);
+    a("oversight", v.oversight);
 }
 
+/// Loss of one component of the target. Physics/Fracture.h says which part of the target a cell is.
+struct Hit {
+    int cell = 0;
+    double skin = 0, body = 0; ///< windows, and the wall, surface or panel behind them; 0..1
+};
+inline void io(auto& a, Hit& v) {
+    a("c", v.cell);
+    a("s", v.skin);
+    a("b", v.body);
+}
+
+/// One repair job. An open record is what is broken: nothing else stores it, so closing the record is the only way to mend
+/// anything.
 struct Damage {
     Id id = kNone, incident = kNone, target = kNone, contractor = kNone;
     TargetKind kind = TargetKind::Road;
@@ -536,6 +726,14 @@ struct Damage {
     bool closesRoad = false, replacement = false;
     std::string label;
     std::array<SimTime, kRecoveryStageCount> reached{};
+    DamageCause cause = DamageCause::Impact;
+    int cell = 0;          ///< component where it began
+    std::vector<Hit> hits; ///< ascending by cell; emptied when the repair passes inspection
+    Id cordon = kNone;     ///< street closed in front of a building until the debris is cleared
+    StallReason stall = StallReason::None;
+    int idleDays = 0;   ///< in a row, on site
+    int setbacks = 0;   ///< times that new damage undid finished work
+    int standDowns = 0; ///< times that the contractor left before the work was done
 };
 inline void io(auto& a, Damage& v) {
     a("id", v.id);
@@ -559,6 +757,14 @@ inline void io(auto& a, Damage& v) {
     a("repl", v.replacement);
     a("label", v.label);
     a("at", v.reached);
+    a("cause", v.cause);
+    a("cell", v.cell);
+    a("hits", v.hits);
+    a("cordon", v.cordon);
+    a("stall", v.stall);
+    a("idle", v.idleDays);
+    a("setbacks", v.setbacks);
+    a("left", v.standDowns);
 }
 
 struct Contractor {
@@ -602,6 +808,71 @@ inline void io(auto& a, Request& v) {
     a("open", v.open);
 }
 
+/// A standing agreement on which of two agencies leads a kind of incident that both claim.
+struct Protocol {
+    Id lead = kNone, other = kNone, type = kNone;
+    SimTime since = 0, until = 0;
+    int used = 0;
+};
+inline void io(auto& a, Protocol& v) {
+    a("lead", v.lead);
+    a("other", v.other);
+    a("type", v.type);
+    a("t0", v.since);
+    a("t1", v.until);
+    a("used", v.used);
+}
+
+/// Two agencies pooling investigators for a limited time.
+struct JointOperation {
+    Id a = kNone, b = kNone;
+    SimTime started = 0, ends = 0;
+    bool complete = false;
+};
+inline void io(auto& a, JointOperation& v) {
+    a("a", v.a);
+    a("b", v.b);
+    a("t0", v.started);
+    a("t1", v.ends);
+    a("done", v.complete);
+}
+
+/// Advice from the oversight commission. The agency answers first; the Director may overrule a refusal.
+struct Recommendation {
+    Id id = kNone, agency = kNone;
+    Policy policy = Policy::Transparency;
+    double level = 0.7;
+    SimTime issued = 0;
+    AdviceStatus status = AdviceStatus::Open;
+    std::string text;
+};
+inline void io(auto& a, Recommendation& v) {
+    a("id", v.id);
+    a("ag", v.agency);
+    a("policy", v.policy);
+    a("level", v.level);
+    a("t", v.issued);
+    a("st", v.status);
+    a("text", v.text);
+}
+
+/// The commission belongs to no agency. The Director decides its funding but neither its cases nor its findings.
+struct Oversight {
+    double funding = 0.5, spent = 0;
+    Id nextAudit = 0;
+    int audits = 0, cases = 0, findings = 0;
+    std::vector<Recommendation> recommendations;
+};
+inline void io(auto& a, Oversight& v) {
+    a("funding", v.funding);
+    a("spent", v.spent);
+    a("next", v.nextAudit);
+    a("audits", v.audits);
+    a("cases", v.cases);
+    a("findings", v.findings);
+    a("recommendations", v.recommendations);
+}
+
 struct LogEntry {
     int64_t seq = 0;
     SimTime t = 0;
@@ -624,6 +895,7 @@ struct DayRecord {
     int day = 0;
     double confidence = 0, responseMinutes = 0, recoveryFunds = 0, congestion = 0;
     int incidents = 0, resolved = 0, casualties = 0, openDamage = 0, roadsClosed = 0, personnel = 0, vehiclesReady = 0;
+    double morale = 0; ///< mean over everybody employed
 };
 inline void io(auto& a, DayRecord& v) {
     a("day", v.day);
@@ -638,6 +910,7 @@ inline void io(auto& a, DayRecord& v) {
     a("roads_closed", v.roadsClosed);
     a("personnel", v.personnel);
     a("vehicles_ready", v.vehiclesReady);
+    a("morale", v.morale);
 }
 
 enum class CommandType : int {
@@ -655,12 +928,23 @@ enum class CommandType : int {
     ReportPhysicalDamage,
     AdviseOfficial,
     TriggerIncident,
+    ReportImpact,
+    EnableOfficers, ///< moves a city from an older save to the officer model
+    FocusOfficer,   ///< a = person, b = 1 to follow as an important character, 0 to stop
+    AdviseOfficer,  ///< a = person, b = Activity or -1, c = Approach or -1, x = strength
+    SetStaffing,
+    SetStrength,
+    SetOversightFunding,
+    AnswerRecommendation,
+    SetProtocol,
     Count
 };
 constexpr const char* kCommandNames[] = {
-    "appoint_leader",    "dismiss_leader",         "set_policy",      "set_priority",         "set_budget_share",
-    "authorise_reform",  "set_cooperation",        "decide_request",  "review_investigation", "set_recovery_budget",
-    "prioritise_damage", "report_physical_damage", "advise_official", "trigger_incident"};
+    "appoint_leader",        "dismiss_leader",         "set_policy",      "set_priority",         "set_budget_share",
+    "authorise_reform",      "set_cooperation",        "decide_request",  "review_investigation", "set_recovery_budget",
+    "prioritise_damage",     "report_physical_damage", "advise_official", "trigger_incident",     "report_impact",
+    "enable_officers",       "focus_officer",          "advise_officer",  "set_staffing",         "set_strength",
+    "set_oversight_funding", "answer_recommendation",  "set_protocol"};
 
 /// Every outside influence on the simulation is a command. Scenario + seed + command list reproduces a run exactly.
 struct Command {
@@ -678,10 +962,16 @@ inline void io(auto& a, Command& v) {
     a("x", v.x);
 }
 
-constexpr int kSaveVersion = 1;
+/// Version 4 gave every person and vehicle a physical place. Version 3 joined the damage, officer, agency and establishment
+/// formats. Older saves are converted when they are loaded.
+constexpr int kOldestSaveVersion = 1, kSaveVersion = 4;
+constexpr int kMostFocused = 12; ///< officers who may be advised from outside at the same time
 
 struct World {
     int saveVersion = kSaveVersion;
+    int migratedFrom = 0; ///< version of the older save this city was converted from; such a city cannot be replayed
+    /// Every member has a character of their own. A city from a version 1 save runs without until EnableOfficers is applied.
+    bool individualOfficers = true;
     Scenario scenario;
     uint64_t seed = 0;
     std::array<Rng, static_cast<size_t>(Stream::Count)> rng{};
@@ -701,13 +991,17 @@ struct World {
     std::vector<Civilian> civilians;
     std::vector<Mover> movers;
     std::vector<Id> freeMovers;
-    std::vector<ServiceVehicle> buses, vans, vessels;
+    std::vector<ServiceVehicle> buses, vans, vessels, tows;
+    std::vector<Id> towQueue;        ///< vehicles waiting to be recovered
     std::vector<Incident> incidents; ///< all incidents; index is the id
     std::vector<Id> activeIncidents;
     std::vector<Investigation> investigations;
     std::vector<Damage> damages;
     std::vector<Contractor> contractors;
     std::vector<Request> requests;
+    std::vector<Protocol> protocols;
+    std::vector<JointOperation> jointOperations;
+    Oversight oversight;
     std::vector<LogEntry> log; ///< most recent entries only
     std::vector<DayRecord> days;
     std::vector<Command> commands;
@@ -724,9 +1018,20 @@ struct World {
     int todayResponses = 0;
     std::array<int64_t, 3> tripsByMode{};
     int64_t reroutes = 0, strandedTrips = 0;
+    int64_t spacesTaken = 0, unparked = 0; ///< drivers who had to look again, and who found nothing legal
+
+    std::vector<Officer> officers; ///< same index as `people`
+    std::vector<Scene> scenes;
+    std::vector<Conduct> conduct;
+    std::vector<Message> messages; ///< most recent only
+    OfficerModel officerModel;
+    OfficerStats officerStats;
+    est::State establishment; ///< officials' profiles, divisions, equipment and accountability; see Establishment/
 };
 inline void io(auto& a, World& v) {
     a("save_version", v.saveVersion);
+    a("migrated_from", v.migratedFrom);
+    a("individual_officers", v.individualOfficers);
     a("scenario", v.scenario);
     a("seed", v.seed);
     a("rng", v.rng);
@@ -749,12 +1054,17 @@ inline void io(auto& a, World& v) {
     a("buses", v.buses);
     a("vans", v.vans);
     a("vessels", v.vessels);
+    a("tows", v.tows);
+    a("tow_queue", v.towQueue);
     a("incidents", v.incidents);
     a("active_incidents", v.activeIncidents);
     a("investigations", v.investigations);
     a("damages", v.damages);
     a("contractors", v.contractors);
     a("requests", v.requests);
+    a("protocols", v.protocols);
+    a("joint_operations", v.jointOperations);
+    a("oversight", v.oversight);
     a("log", v.log);
     a("days", v.days);
     a("commands", v.commands);
@@ -774,7 +1084,15 @@ inline void io(auto& a, World& v) {
     a("trips_by_mode", v.tripsByMode);
     a("reroutes", v.reroutes);
     a("stranded_trips", v.strandedTrips);
+    a("spaces_taken", v.spacesTaken);
+    a("unparked", v.unparked);
+    a("officers", v.officers);
+    a("scenes", v.scenes);
+    a("conduct", v.conduct);
+    a("messages", v.messages);
+    a("officer_model", v.officerModel);
+    a("officer_stats", v.officerStats);
+    a("establishment", v.establishment);
 }
-inline void io(auto& a, Rng& v) { a("state", v.state); }
 
 } // namespace metro

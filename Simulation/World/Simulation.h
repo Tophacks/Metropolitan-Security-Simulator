@@ -2,11 +2,17 @@
 // The simulation: advances World by processing events in (time, sequence) order. Each group of methods is implemented in the
 // folder of its subsystem. Nothing here depends on rendering, wall-clock time or Unreal Engine.
 #pragma once
+#include "Physics/Fracture.h"
 #include "World/World.h"
+
+#include <memory>
 
 namespace metro {
 
 class CognitionProvider;
+namespace est {
+class Establishment;
+}
 
 /// Element access by entity id.
 template <class V> auto& at(V& v, Id i) { return v[static_cast<size_t>(i)]; }
@@ -21,8 +27,11 @@ class Simulation {
     World w;
 
     // --- World/ -------------------------------------------------------------------------------------------------------------
-    /// Builds a new world. Returns an empty string, or a description of what is wrong with the scenario.
-    std::string create(const Scenario& scenario, uint64_t seed);
+    /// Builds a new world. Returns an empty string, or a description of what is wrong with the scenario. Without `officers` the
+    /// city follows the rules of version 1 saves.
+    std::string create(const Scenario& scenario, uint64_t seed, bool officers = true);
+    /// Builds a world again from the scenario, seed and command log of another one.
+    std::string rebuild(const World& from);
     std::string save() const;
     std::string load(const std::string& text);
     /// Hash of the complete state. Two runs are identical exactly when their hashes are.
@@ -39,8 +48,16 @@ class Simulation {
     double edgeSeconds(const Edge& e) const;
     void closeEdge(Id edge);
     void openEdge(Id edge);
-    /// Position of a mover at the current time, interpolated along its edge.
+    /// Physical position now, in the lane or on the pavement that the trip follows.
     void moverPosition(const Mover& m, double& x, double& y, double& heading) const;
+    void vehiclePosition(const Vehicle& v, double& x, double& y, double& heading) const;
+    void bodyPosition(const Body& b, double& x, double& y, double& heading) const;
+    void placePosition(const Place& p, double& x, double& y, double& heading) const;
+    Id nodeOf(const Place& p) const;
+    Point2 doorOf(const Building& b) const;
+    const Parking& parking() const { return *parking_; }
+    Id parkedIn(Id space) const { return at(taken_, space); } ///< vehicle standing in a space or turning into it, or kNone
+    bool atBase(const Vehicle& v) const;                      ///< stands on the premises of its home building
 
     // --- Institutions/ ------------------------------------------------------------------------------------------------------
     /// Ranks the agencies competent for an incident, best first. Scores within 0.5 of each other mean contested jurisdiction.
@@ -54,7 +71,17 @@ class Simulation {
     Official* chief(const Agency& ag);
     int headcount(const Agency& ag) const;
     int vehiclesReady(const Agency& ag) const;
+    /// The appointed post of a member, or null.
+    const Position* postOf(const Person& p) const;
+    bool rostered(const Person& p, SimTime shiftStart) const; ///< due to work the shift that starts then
+    /// Whether a post takes the member off the duty roster. In small agencies, division and district commanders still work
+    /// shifts.
     bool holdsPost(const Person& p) const;
+    int staffTarget(const Agency& ag, Branch branch) const; ///< members the branch should have
+    int branchStrength(const Agency& ag, Branch branch) const;
+    /// How well the present leaders run a branch, 0..1. Agency::command follows this over months.
+    double commandTarget(const Agency& ag, Branch branch) const;
+    double commandMean(const Agency& ag) const;
 
     // --- Events/ ------------------------------------------------------------------------------------------------------------
     Id typeIndex(const std::string& key) const;
@@ -62,12 +89,30 @@ class Simulation {
     Id createIncident(Id type, Id district, double severity, Id parent = kNone, Id edge = kNone, Id building = kNone);
 
     // --- Recovery/ ----------------------------------------------------------------------------------------------------------
-    Id addDamage(TargetKind kind, Id target, double severity, Id incident);
+    /// Records damage of a given severity. `cell` is the component where it began; without one the simulation picks a likely
+    /// place. Returns the record that now holds it, which may be an earlier one that nobody has surveyed yet, or kNone.
+    Id addDamage(TargetKind kind, Id target, double severity, Id incident, DamageCause cause = DamageCause::Impact,
+                 int cell = kNone);
+    /// The same for a blow measured by a physics engine: the target's material decides what the impulse breaks.
+    Id addImpact(TargetKind kind, Id target, double impulse, int cell);
+    int cellsOf(TargetKind kind, Id target) const; ///< number of components, or 0 when the target cannot be damaged
+    physics::Facade facade(const Building& b) const { return physics::facadeOf(b.width, b.depth, b.floors); }
+    physics::Material materialOf(TargetKind kind, Id target) const;
+    Id streetInFront(const Building& b) const;
 
-    /// Optional richer model for senior officials. Its influence is bounded; see Intelligence/Cognition.h.
+    // --- Intelligence/ ------------------------------------------------------------------------------------------------------
+    /// Whether officers are individual characters in this city.
+    bool minds() const { return w.individualOfficers; }
+    const Officer& officer(Id person) const { return w.officers[static_cast<size_t>(person)]; }
+    double trustIn(const Officer& o, Id other) const;
+    Situation situationOf(const Incident& inc) const;
+
+    /// Optional richer model for senior officials and focused officers. Its influence is bounded; see Intelligence/Cognition.h.
     const CognitionProvider* cognition = nullptr;
 
   private:
+    friend class est::Establishment; ///< Establishment/: officials, divisions, equipment and accountability
+
     // World
     Rng& rng(Stream s) { return w.rng[static_cast<size_t>(s)]; }
     void schedule(SimTime t, EventType type, Id a = kNone, Id b = kNone);
@@ -79,16 +124,40 @@ class Simulation {
     void monthTick();
 
     // Transportation
-    Id startMover(MoverKind kind, Id owner, Id from, Id to, TravelMode mode, double speedFactor, bool water, bool emergency,
-                  SimTime delay = 0);
-    void enterEdge(Id mover, SimTime delay = 0);
-    void leaveEdge(Mover& m);
+    struct Access;
+    struct Track {
+        Point2 p[12];
+        int count = 0;
+        double length() const;
+    };
+    Access accessOf(const Place& p) const;
+    Track trackOf(const Mover& m) const;
+    Id startMover(MoverKind kind, Id owner, const Place& from, const Place& to, TravelMode mode, double speedFactor,
+                  bool emergency, SimTime delay = 0, Id vehicle = kNone);
+    SimTime strollSeconds(const Mover& m) const;
+    void carry(Mover& m, Id edge);
+    void proceed(Id mover);
+    void enterEdge(Id mover);
+    void approach(Id mover);
     void moverStep(Id mover, int generation);
     void stopMover(Id mover);
     void moverArrived(Id mover);
     void createServices();
     void serviceNext(MoverKind kind, Id index);
     void trafficDay();
+    void haltVehicle(Id vehicle);
+    void scrap(Id vehicle);
+    void layoutParking();
+    void indexVehicles();
+    void putVehicle(Vehicle& v, const Place& place);
+    void assignBay(Vehicle& v);
+    Id findSpace(const Vehicle& v, Id building, Id node, bool works) const;
+    Place kerbAt(Id node, Id edge, double length) const;
+    Id addServiceVehicle(VehicleKind kind, Id home, const std::string& callsign);
+    void strand(Id vehicle);
+    void sendTows();
+    void towArrived(Id truck);
+    void towNext(Id truck);
 
     // Population
     void createCivilians();
@@ -99,22 +168,79 @@ class Simulation {
     void civilianEnter(Civilian& c, Id building);
     void civilianLeave(Civilian& c);
     void civilianRecovered(Id civilian);
+    Id nearestHospital(Id node) const;
     void injureCivilians(Incident& inc, int count);
     void reactToIncident(Incident& inc);
-    std::string makeName(Rng& r);
+
+    // Journeys of residents and officers
+    Body& bodyOf(MoverKind kind, Id id);
+    void settle(); ///< gives everybody a home, vehicles a space, and all of them a place
+    void settleOfficer(Person& p, Rng& r);
+    void giveCar(Body& b, Id home, Id civilian, Id officer, Rng& r);
+    void journey(MoverKind kind, Id id, const Place& goal, TravelMode mode, SimTime delay = 0);
+    void nextLeg(MoverKind kind, Id id, SimTime delay = 0);
+    void legDone(const Mover& m);
+    bool worksAt(MoverKind kind, Id id, Id building) const;
+    TravelMode chooseMode(const Body& b, const Place& from, const Place& goal, Rng& r) const;
+    void abandonJourney(Body& b); ///< stops where the person is now, and the car with them
+    void officerMoves(Id person);
+    bool crewTogether(const Unit& u) const; ///< everybody is where the vehicle is
+    void board(const Unit& u);
+    void alight(const Unit& u);
 
     // Institutions
     void createAgencies();
+    void organise(Agency& ag, const AgencyDef& def);
+    void assignBranches(Agency& ag);
+    Branch mainBranch(const Agency& ag) const;
+    double commandOf(const Agency& ag, Branch b) const { return ag.command[idx(b)]; }
+    double leadershipOf(const Position& p, Branch b) const;
+    void commandDay(Agency& ag);
+    static void widenOldSave(Json& root);
+    void adoptOrganisation();
+    bool willing(const Person& p, bool overtime) const; ///< and fit, to work the shift that is starting
+    void leaveService(Person& p);
+    int rankAt(const Agency& ag, double quantile) const;
+    double supervision(const Agency& ag) const;
+    double trainingIndex(const Agency& ag) const;
+    double review(Agency& ag, Person& p, double supervisorCare);
+    void endProbation(Agency& ag, Person& p, double supervisorCare);
+    void graduate(Person& p);
+    void departures(Agency& ag);
+    void promotions(Agency& ag);
+    void transfers(Agency& ag);
+    void recruit(Agency& ag);
+    void balanceRoster(Agency& ag);
+    struct PolicyCosts {
+        double training = 0, welfare = 0, equipment = 0;
+    };
+    PolicyCosts policyCosts(const Agency& ag) const; ///< what the policies in force cost in a month
+    double policySpending(const Agency& ag) const;   ///< the part of it that is paid
+    void runningCosts(Agency& ag);
+    SimTime endOfShift(SimTime t) const;
+    Id homeNode(const Vehicle& v) const;
+    void serviceFleet(Agency& ag);
+    void callBack(Agency& ag, std::vector<Id>& crew);
+    void deskShift(Agency& ag, const std::vector<Id>& staff, int crews);
+    void setDuty(Unit& u, Duty duty);
+    bool dutyDone(Unit& u);
+    void nextDuty(Unit& u);
+    void planWork(const Unit& u, int least, int most);
+    void meetCommunity(const Unit& u);
+    void leaveCrew(Id person);
     Id createPerson(Agency& ag, double age, double experience, int rank);
     Id createVehicle(Agency& ag, VehicleKind kind);
     void shiftChange();
-    void standDown(Id unit);
+    void standDown(Id unit); ///< at once when the vehicle is at its station, otherwise as soon as it is back
+    void disband(Unit& u);
+    void fieldUnit(Vehicle& v, const std::vector<Id>& crew, double briefing);
+    void relieve(Id vehicle);
     void patrolNext(Id unit, int chain);
     void planPatrol(Id unit, int minMinutes, int maxMinutes);
     void unitArrived(Id unit);
     void personRecovered(Id person);
     void releaseUnit(Id unit);
-    void sendUnit(Id unit, Id node, UnitStatus status);
+    void sendUnit(Id unit, Id node, UnitStatus status); ///< Returning goes to the vehicle's own space whatever `node` says
     void personnelDay(Agency& ag);
     void personnelMonth(Agency& ag);
     void agencyMonth(Agency& ag);
@@ -129,10 +255,66 @@ class Simulation {
     void createOfficials();
     Id createOfficial(Agency& ag, Id person);
     void officialsDay();
+    Id standIn(const Agency& ag, int position) const;
+    void fillPosts(Agency& ag);
     void commanderDecision(Agency& ag);
     void remember(Official& o, const std::string& kind, double valence, double salience);
     void appoint(Agency& ag, int position, Id official, bool acting);
     void vacate(Agency& ag, int position, const std::string& why);
+
+    // Officers: character (OfficerCharacter.cpp)
+    Officer& mind(Id person) { return w.officers[static_cast<size_t>(person)]; }
+    void enableOfficers();
+    void createOfficer(Id person);
+    void assignSupervisors(const Agency& ag);
+    void remember(Id person, MemoryKind kind, double valence, double salience, Id other = kNone, Id district = kNone,
+                  int about = kNone);
+    double recall(const Officer& o, Situation s) const;
+    void bond(Id person, Id other, double change);
+    void officersDay();
+    void officerMonth(Agency& ag);
+    bool wantsToRetire(const Person& p) const;
+    bool wantsPromotion(const Person& p) const;
+    double promotionMerit(const Person& p, const Agency& ag) const;
+
+    // Officers: routine duty (OfficerDuty.cpp)
+    bool enter(Id person, DutyMode mode, Activity activity);
+    void shiftStart(Id person);
+    void shiftEnd(Id person);
+    void officerNext(Id person, int chain);
+    void leadNext(Unit& u);
+    void leadWork(const Unit& u, Activity a, int minutes);
+    bool staysToWrite(const Person& p) const;
+    void think(Id person, SimTime delay);
+    Activity decide(Id person, bool home, bool mobile);
+    void finishActivity(Id person);
+    Id choosePatrol(Id person, const Unit& u);
+    void contactResident(Id person);
+    void talkToColleague(Id person);
+    void checkIn(Id person);
+    bool send(MessageKind kind, Id from, Id to, Id incident = kNone);
+
+    // Officers: scenes and reports (OfficerScenes.cpp)
+    Scene* sceneOf(Id incident);
+    void crewSent(const Unit& u);
+    void joinIncident(Id person, bool onScene);
+    void crewArrived(Id unit);
+    void crewReleased(const Unit& u);
+    double sceneUpdate(Incident& inc);
+    void chooseApproach(Scene& s, const Incident& inc, double capacity);
+    void sceneClosed(const Incident& inc, bool good);
+    void fileReport(Id person);
+
+    // Officers: accountability (Events/Conduct.cpp)
+    double temptation(Id person, double pressure) const;
+    Id lapse(Id person, ConductKind kind, double severity, Id incident);
+    void witness(Id conduct, const std::vector<Id>& present);
+    void expose(Id conduct, Id source);
+    void openConductCase(Id conduct);
+    bool conductFinding(Investigation& v, const Incident& inc);
+    void discipline(Conduct& c, int more); ///< `more` is the number of further allegations in the same case
+    void applySanction(Id person, Sanction s);
+    void ruleCheck(Rule r, bool kept);
 
     // Events
     void incidentsHour();
@@ -143,22 +325,43 @@ class Simulation {
     void closeIncident(Incident& inc, IncidentStatus status, const std::string& outcome);
     void openInvestigation(const Incident& inc);
     void investigationsDay();
+    void assignInvestigator(Investigation& v);
     void accountabilityHour();
+    void oversightDay();
+    void oversightMonth();
+    void recommend(Agency& ag, Policy policy, const std::string& why);
+    void settleRecommendation(Recommendation& r, AdviceStatus answer);
+    void jointOperationsDay();
+    void setProtocol(Id lead, Id other, Id type, const std::string& by);
     void incidentDamage(Incident& inc);
     const IncidentTypeDef& def(const Incident& inc) const { return at(w.scenario.incidentTypes, inc.type); }
 
     // Recovery and economy
-    void recoveryStep(Id damage);
+    Id strike(TargetKind kind, Id target, double severity, double impulse, Id incident, DamageCause cause, int cell);
+    int likelyCell(TargetKind kind, Id target, DamageCause cause, Rng r) const;
+    void shatter(Damage& d, double impulse) const;
+    void estimate(Damage& d);
+    void undoWork(const Damage& fresh);
+    double openShare(TargetKind kind, Id target, Id except = kNone) const;
+    void refreshTarget(TargetKind kind, Id target);
+    void recoveryStep(Id damage, int visit);
     void recoveryDay();
-    void applyDamageEffect(Damage& d);
+    void leaveSite(Damage& d);
+    void applyDamageEffect(Damage& d, double severity);
+    void liftCordon(Damage& d);
     void restore(Damage& d);
+    void migrate(const Json& root);
     void confidenceDay();
     void economyDay();
     void economyMonth();
     void vehicleDelivery(Id agency, int kind);
 
+    // Worked out from the world, never saved.
+    std::shared_ptr<const Parking> parking_ = std::make_shared<Parking>();
+    std::vector<Id> taken_, reserved_; ///< by space: the vehicle in it, and the vehicle it belongs to
+    std::vector<Id> standing_;         ///< vehicles that stand in the street
     mutable std::vector<Id> prevEdge_;
-    mutable std::vector<double> cost_;
+    mutable std::vector<double> cost_, ahead_;
     mutable std::vector<uint32_t> stamp_;
     mutable uint32_t round_ = 0;
 };

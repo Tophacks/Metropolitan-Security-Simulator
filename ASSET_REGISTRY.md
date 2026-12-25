@@ -6,16 +6,16 @@ Every asset here is original work made by this repository's generators. Nothing 
 
 Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0 (see `Licenses/ASSETS.md`).
 
-61 assets, 3 levels of detail each.
+145 assets, 3 levels of detail each.
 
 ## Vehicle
 
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
-| `sedan` | Family sedan |  | 4.91 × 2.21 × 1.46 | 8456 / 4176 / 1912 | mover:civilian | `43e16eb9c86e62ed` |
-| `hatchback` | Compact hatchback |  | 4.14 × 2.12 × 1.5 | 8552 / 4224 / 1912 |  | `ec9420f2055c963f` |
-| `suv` | Civilian SUV |  | 4.98 × 2.33 × 1.85 | 8672 / 4392 / 2008 |  | `9547c9a0297257c1` |
-| `delivery_van` | Delivery van |  | 5.91 × 2.38 × 2.52 | 8648 / 4128 / 1768 | mover:delivery | `f11adb9c1302cda0` |
+| `sedan` | Family sedan |  | 4.91 × 2.21 × 1.46 | 8456 / 4176 / 1912 | vehicle:sedan, mover:civilian, mover:officer | `43e16eb9c86e62ed` |
+| `hatchback` | Compact hatchback |  | 4.14 × 2.12 × 1.5 | 8552 / 4224 / 1912 | vehicle:hatchback | `ec9420f2055c963f` |
+| `suv` | Civilian SUV |  | 4.98 × 2.33 × 1.85 | 8672 / 4392 / 2008 | vehicle:private_suv | `9547c9a0297257c1` |
+| `delivery_van` | Delivery van |  | 5.91 × 2.38 × 2.52 | 8648 / 4128 / 1768 | vehicle:delivery_van, mover:delivery | `f11adb9c1302cda0` |
 | `patrol_car` | Metropolitan Police patrol car | metropolitan_police | 5 × 2.21 × 2.01 | 9264 / 4580 / 1980 | vehicle:patrol_car | `5c9c4f04e866858e` |
 | `patrol_suv` | Provincial Police patrol SUV | provincial_police | 5.07 × 2.33 × 2.33 | 9360 / 4724 / 2076 | vehicle:suv | `e5aee5a4fd7d0580` |
 | `unmarked_car` | Federal Investigative Bureau sedan | investigative_bureau | 4.91 × 2.21 × 2.01 | 8476 / 4176 / 1912 | vehicle:unmarked_car | `2833cf1f44f17d43` |
@@ -23,10 +23,10 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 | `armoured_response` | Armoured emergency response vehicle | metropolitan_police | 6.46 × 2.54 × 2.85 | 4936 / 2168 / 800 | vehicle:armoured_response | `1540703f8e87c533` |
 | `ambulance` | Ambulance | fire_ems | 6.71 × 2.44 × 2.72 | 5164 / 2240 / 744 | vehicle:ambulance | `a1e35e904bfb1eee` |
 | `fire_engine` | Fire engine | fire_ems | 9.07 × 3.06 × 3.3 | 5952 / 2356 / 824 | vehicle:fire_engine | `6e5ece59ea2e67e3` |
-| `city_bus` | City bus |  | 12.57 × 2.85 × 3.3 | 4640 / 2112 / 688 | mover:bus | `cee6fa5ddfc0bf9b` |
+| `city_bus` | City bus |  | 12.57 × 2.85 × 3.3 | 4640 / 2112 / 688 | vehicle:city_bus, mover:bus | `cee6fa5ddfc0bf9b` |
 | `dump_truck` | Dump truck | public_works | 8.34 × 2.96 × 3.1 | 7136 / 3232 / 964 | prop:dump_truck | `82eb0d918e9beac9` |
-| `tow_truck` | Recovery truck | public_works | 8.12 × 2.82 × 2.58 | 5000 / 2264 / 840 | prop:tow_truck | `bea6a5a220ec88ea` |
-| `repair_van` | Utility repair truck | public_works | 6.54 × 2.72 × 2.84 | 4844 / 2140 / 716 | mover:works, prop:repair_van | `2f34410ceaee44dd` |
+| `tow_truck` | Recovery truck | public_works | 8.12 × 2.82 × 2.58 | 5000 / 2264 / 840 | vehicle:recovery_truck, mover:works, prop:tow_truck | `bea6a5a220ec88ea` |
+| `repair_van` | Utility repair truck | public_works | 6.54 × 2.72 × 2.84 | 4844 / 2140 / 716 | prop:repair_van | `2f34410ceaee44dd` |
 | `excavator` | Tracked excavator | public_works | 7 × 2.66 × 4.24 | 1120 / 800 / 296 | prop:excavator | `28642b3e7551da65` |
 
 ## Vessel
@@ -34,7 +34,7 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
 | `patrol_boat` | Marine Police patrol boat | marine_police | 10.13 × 3.1 × 5.39 | 2288 / 1088 / 424 | vehicle:patrol_boat | `aa0584227248968d` |
-| `cutter_vessel` | Coast Guard cutter | coast_guard | 38.38 × 7.6 × 10.61 | 2424 / 1256 / 592 | vehicle:cutter_vessel, mover:vessel | `d7c95121bef96d88` |
+| `cutter_vessel` | Coast Guard cutter | coast_guard | 38.38 × 7.6 × 10.61 | 2424 / 1256 / 592 | vehicle:cutter_vessel, vehicle:cargo_vessel, mover:vessel | `d7c95121bef96d88` |
 
 ## Aircraft
 
@@ -47,19 +47,97 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
-| `civilian_a` | Civilian, casual |  | 0.33 × 1.27 × 1.79 | 5842 / 2810 / 1254 |  | `b6d3df1172104ab0` |
-| `civilian_b` | Civilian, coat |  | 0.34 × 1.15 × 1.67 | 6166 / 2862 / 1230 |  | `d6f73058ad45e23d` |
-| `civilian_c` | Civilian, older adult |  | 0.34 × 1.23 × 1.71 | 6226 / 2962 / 1310 |  | `565808a6f8a47fa1` |
-| `civilian_d` | Civilian, headscarf |  | 0.33 × 1.13 × 1.65 | 6006 / 2790 / 1202 |  | `782d9dddc94c899c` |
-| `suspect` | Fictional offender |  | 0.34 × 1.26 × 1.78 | 6610 / 3114 / 1384 |  | `e24c66513d32374d` |
-| `municipal_officer` | Metropolitan Police officer | metropolitan_police | 0.35 × 1.3 × 1.82 | 7282 / 3762 / 1456 |  | `0e09220f5b96c738` |
-| `provincial_officer` | Provincial Police officer | provincial_police | 0.34 × 1.21 × 1.74 | 7306 / 3730 / 1436 |  | `00dc99d51924b90d` |
-| `federal_guard` | Federal Guard officer | federal_guard | 0.36 × 1.36 × 1.86 | 6914 / 3538 / 1400 |  | `90aa32606b7761a4` |
-| `investigative_agent` | Federal investigative agent | investigative_bureau | 0.34 × 1.18 × 1.71 | 6454 / 3150 / 1366 |  | `402b0bd074b8d89b` |
-| `paramedic` | Paramedic | fire_ems | 0.46 × 1.18 × 1.7 | 6958 / 3526 / 1400 |  | `c24f7709a1a4c383` |
-| `firefighter` | Firefighter | fire_ems | 0.49 × 1.34 × 1.87 | 6898 / 3402 / 1428 |  | `fc72a4be8d3f49d1` |
-| `construction_worker` | Construction worker | public_works | 0.34 × 1.28 × 1.8 | 7062 / 3422 / 1374 | prop:construction_worker | `ef39b1baf49262d2` |
-| `government_official` | Government official |  | 0.34 × 1.27 × 1.78 | 6286 / 3022 / 1310 |  | `21ca1681c4a417e8` |
+| `civilian_a` | Civilian, casual |  | 0.36 × 1.37 × 1.8 | 64518 / 18366 / 4540 |  | `44c1195a2271b622` |
+| `civilian_b` | Civilian, coat |  | 0.37 × 1.25 × 1.67 | 80202 / 22368 / 5152 |  | `906da55a3b9d57b5` |
+| `civilian_c` | Civilian, older adult |  | 0.38 × 1.3 × 1.71 | 67818 / 20266 / 4764 |  | `3fb945d337942304` |
+| `civilian_d` | Civilian, headscarf |  | 0.36 × 1.22 × 1.64 | 64974 / 19934 / 4972 |  | `f0671f5b91060a54` |
+| `suspect` | Fictional offender |  | 0.38 × 1.35 × 1.78 | 65546 / 19670 / 4648 |  | `2d43faf6fa8ee628` |
+| `municipal_officer` | Metropolitan Police officer | metropolitan_police | 0.37 × 1.39 × 1.83 | 81974 / 30318 / 6392 | uniform:patrol | `e3e19e1f49452d02` |
+| `provincial_officer` | Provincial Police officer | provincial_police | 0.37 × 1.3 × 1.75 | 86886 / 31250 / 6598 |  | `66ddfa98ef1fe3c3` |
+| `federal_guard` | Federal Guard officer | federal_guard | 0.39 × 1.43 × 1.87 | 70446 / 24652 / 5032 |  | `6364f7ae5e24adaa` |
+| `investigative_agent` | Federal investigative agent | investigative_bureau | 0.35 × 1.28 × 1.71 | 71134 / 21470 / 4830 | uniform:plain | `348a6471c22038a5` |
+| `paramedic` | Paramedic | fire_ems | 0.49 × 1.27 × 1.7 | 81378 / 28020 / 6476 |  | `c75c0e4b1462589a` |
+| `firefighter` | Firefighter | fire_ems | 0.55 × 1.41 × 1.88 | 68810 / 23560 / 6084 |  | `a7a74a69732f647f` |
+| `construction_worker` | Construction worker | public_works | 0.41 × 1.37 × 1.81 | 84968 / 25726 / 6236 | prop:construction_worker | `1a74c2d953c36f26` |
+| `government_official` | Government official |  | 0.38 × 1.36 × 1.78 | 68338 / 20668 / 4764 |  | `1b13736b9f83c62f` |
+| `traffic_officer` | Traffic officer | metropolitan_police | 0.36 × 1.31 × 1.77 | 82954 / 27686 / 6410 | uniform:traffic | `bc4ac6c34c345527` |
+| `response_officer` | Emergency response officer | metropolitan_police | 0.38 × 1.41 × 1.84 | 69418 / 23648 / 4856 | uniform:response | `3b5716b650af473a` |
+| `public_order_officer` | Public order officer | metropolitan_police | 0.41 × 1.38 × 1.8 | 70462 / 23752 / 5528 | uniform:public_order | `fa1efb8b5094224d` |
+| `canine_officer` | Canine handler | metropolitan_police | 0.36 × 1.35 × 1.78 | 71210 / 23810 / 5080 | uniform:canine | `8245313cfb4d5586` |
+| `flight_officer` | Air support crew | metropolitan_police | 0.34 × 1.29 × 1.72 | 69334 / 22614 / 4746 | uniform:flight | `62b122295231f83d` |
+| `marine_officer` | Marine officer | metropolitan_police | 0.4 × 1.36 × 1.79 | 78574 / 24402 / 5948 | uniform:marine | `a6ce8a143d6b90cb` |
+| `hazard_officer` | Hazard disposal technician | metropolitan_police | 0.41 × 1.39 × 1.81 | 67066 / 21496 / 5352 | uniform:hazard | `97e09c4124ceb2d2` |
+| `rescue_officer` | Search and rescue specialist | fire_ems | 0.4 × 1.35 × 1.79 | 72098 / 24142 / 5828 | uniform:rescue | `c8697890565ccb71` |
+| `forensic_officer` | Forensic examiner | metropolitan_police | 0.37 × 1.26 × 1.69 | 70546 / 21538 / 4990 | uniform:forensic | `7d0fa69f23b444d6` |
+| `metropolitan_administrative` | Metropolitan Police, administrative uniform | metropolitan_police | 0.35 × 1.34 × 1.75 | 67506 / 22806 / 4656 |  | `666b5391a8a67967` |
+| `metropolitan_formal` | Metropolitan Police, formal uniform | metropolitan_police | 0.36 × 1.28 × 1.73 | 71510 / 25130 / 5378 |  | `cec2b1c099808db7` |
+| `metropolitan_response` | Metropolitan Police, emergency response clothing | metropolitan_police | 0.39 × 1.37 × 1.82 | 86254 / 31170 / 6128 |  | `c2077a12e3e2b7b3` |
+| `provincial_administrative` | Provincial Police, administrative uniform | provincial_police | 0.35 × 1.31 × 1.75 | 79702 / 24904 / 5044 |  | `4e0fc96973a3c812` |
+| `provincial_formal` | Provincial Police, formal uniform | provincial_police | 0.39 × 1.4 × 1.84 | 70978 / 24822 / 5560 |  | `a21d0318577362fc` |
+| `provincial_response` | Provincial Police, emergency response clothing | provincial_police | 0.36 × 1.23 × 1.68 | 86322 / 31418 / 6194 |  | `12c8ec7015b10515` |
+| `guard_administrative` | Federal Guard, administrative uniform | federal_guard | 0.37 × 1.42 × 1.88 | 87846 / 26094 / 4656 |  | `034b1d860bb91d8b` |
+| `guard_formal` | Federal Guard, formal uniform | federal_guard | 0.35 × 1.26 × 1.71 | 71574 / 25126 / 5378 |  | `282c1d1ba097da47` |
+| `guard_response` | Federal Guard, emergency response clothing | federal_guard | 0.38 × 1.35 × 1.79 | 83394 / 30764 / 6128 |  | `a5061cc5c8ec12ae` |
+| `bureau_administrative` | Federal investigator, administrative uniform | investigative_bureau | 0.37 × 1.3 × 1.73 | 81158 / 23348 / 5152 |  | `13f411b0c5f02b77` |
+| `bureau_formal` | Federal investigator, formal uniform | investigative_bureau | 0.38 × 1.38 × 1.82 | 71602 / 24878 / 5312 |  | `5740849b42c631b7` |
+| `bureau_response` | Federal investigator, emergency response clothing | investigative_bureau | 0.39 × 1.22 × 1.64 | 83562 / 29934 / 6350 |  | `c89f86981dab6eaf` |
+| `marine_patrol` | Marine Police, patrol uniform | marine_police | 0.38 × 1.4 × 1.84 | 80398 / 27290 / 6256 |  | `ffd19b998eb28a66` |
+| `marine_administrative` | Marine Police, administrative uniform | marine_police | 0.34 × 1.25 × 1.67 | 70054 / 23414 / 4722 |  | `a7097c43bdfbd512` |
+| `marine_formal` | Marine Police, formal uniform | marine_police | 0.39 × 1.43 × 1.89 | 71778 / 24914 / 5312 |  | `da2b2e206c6d2b6f` |
+| `marine_response` | Marine Police, emergency response clothing | marine_police | 0.41 × 1.27 × 1.73 | 83058 / 27962 / 6690 |  | `21d9bf0650eb977b` |
+| `coast_guard_patrol` | Coast Guard, patrol uniform | coast_guard | 0.4 × 1.36 × 1.78 | 80718 / 27946 / 6148 |  | `4bbb9c58e4ab3189` |
+| `coast_guard_administrative` | Coast Guard, administrative uniform | coast_guard | 0.35 × 1.3 × 1.74 | 72190 / 22804 / 5092 |  | `8ec05c71f366f14f` |
+| `coast_guard_formal` | Coast Guard, formal uniform | coast_guard | 0.38 × 1.39 × 1.83 | 71594 / 24882 / 5312 |  | `c1e8d1afaeaf00a6` |
+| `coast_guard_response` | Coast Guard, emergency response clothing | coast_guard | 0.4 × 1.23 × 1.67 | 83034 / 27934 / 6690 |  | `1feeaf0cda311bda` |
+| `transit_patrol` | Transit Police, patrol uniform | transit_police | 0.39 × 1.42 × 1.86 | 82490 / 29086 / 6316 |  | `c7ed9e0593251410` |
+| `transit_administrative` | Transit Police, administrative uniform | transit_police | 0.34 × 1.25 × 1.68 | 82102 / 24324 / 5444 |  | `00566b2d1367dc18` |
+| `transit_formal` | Transit Police, formal uniform | transit_police | 0.37 × 1.34 × 1.77 | 71802 / 24934 / 5312 |  | `26bbba8b58cefeaa` |
+| `transit_response` | Transit Police, emergency response clothing | transit_police | 0.38 × 1.28 × 1.74 | 86282 / 31394 / 6194 |  | `642c69dd11266ca4` |
+| `protective_patrol` | Protective Services, patrol uniform | protective_services | 0.38 × 1.37 × 1.79 | 75716 / 22726 / 4764 |  | `573124c987e0ac74` |
+| `protective_administrative` | Protective Services, administrative uniform | protective_services | 0.37 × 1.31 × 1.75 | 71630 / 21982 / 5122 |  | `ee7f01425d1a9113` |
+| `protective_formal` | Protective Services, formal uniform | protective_services | 0.38 × 1.39 × 1.84 | 71522 / 24890 / 5312 |  | `9c20d6f3737066ed` |
+| `protective_response` | Protective Services, emergency response clothing | protective_services | 0.37 × 1.24 × 1.68 | 86186 / 31418 / 6194 |  | `171aff25c99ba499` |
+
+## Equipment
+
+| Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
+|---|---|---|---|---|---|---|
+| `sidearm_aldane_p4` | Aldane P4 |  | 0.22 × 0.03 × 0.14 | 260 / 132 / 44 |  | `a31a5be027126bef` |
+| `sidearm_corvane_s9` | Corvane S9 |  | 0.19 × 0.03 × 0.14 | 260 / 132 / 44 |  | `2ec3bf866929804f` |
+| `rifle_tarnfield_warden` | Tarnfield Warden |  | 0.94 × 0.05 × 0.21 | 424 / 236 / 100 |  | `ae956965be485b19` |
+| `rifle_corvane_r2` | Corvane R2 |  | 0.85 × 0.04 × 0.25 | 480 / 276 / 104 |  | `6fc6ffbbb9c449a7` |
+| `carbine_aldane_k7` | Aldane K7 |  | 0.62 × 0.05 × 0.23 | 396 / 240 / 104 |  | `f0765afb3528160a` |
+| `carbine_hexley_strand` | Hexley Strand |  | 0.57 × 0.06 × 0.26 | 432 / 276 / 104 |  | `5ed8e14c36773e9a` |
+| `precision_tarnfield_longview` | Tarnfield Longview |  | 1.18 × 0.07 × 0.24 | 644 / 372 / 132 |  | `b5d4a900f1a5f4e0` |
+| `shotgun_tarnfield_bulwark` | Tarnfield Bulwark |  | 0.99 × 0.04 × 0.19 | 416 / 264 / 116 |  | `b408aba37c170892` |
+| `device_lumenar_arc` | Lumenar Arc |  | 0.19 × 0.04 × 0.15 | 156 / 96 / 48 |  | `ed2a510a6c8b4013` |
+| `device_lumenar_arc2` | Lumenar Arc II |  | 0.17 × 0.04 × 0.15 | 156 / 96 / 48 |  | `8d165d557ebc6b56` |
+| `baton_greywell` | Greywell Extending Baton |  | 0.53 × 0.03 × 0.03 | 312 / 168 / 48 |  | `ae55dc789608d9c0` |
+| `spray_fenwick_mist` | Fenwick Mist |  | 0.04 × 0.04 × 0.13 | 224 / 120 / 64 |  | `17bdb18e21c90694` |
+| `armour_greywell_shift` | Greywell Shift Vest |  | 0.32 × 0.43 × 0.36 | 724 / 280 / 76 |  | `b5f72597ece75013` |
+| `armour_orrin_guardian` | Orrin Guardian |  | 0.31 × 0.42 × 0.34 | 680 / 268 / 76 |  | `980e45cc80d452be` |
+| `armour_orrin_bastion` | Orrin Bastion |  | 0.38 × 0.5 × 0.47 | 1108 / 472 / 216 |  | `f9a26c73f1b382be` |
+| `armour_hexley_carapace` | Hexley Carapace |  | 0.37 × 0.5 × 0.39 | 980 / 408 / 188 |  | `47932eb8ba15e81b` |
+| `helmet_fenwick_dome` | Fenwick Dome |  | 0.28 × 0.27 × 0.27 | 708 / 336 / 136 |  | `1a5ff07a7df83c0b` |
+| `helmet_orrin_crest` | Orrin Crest |  | 0.27 × 0.24 × 0.26 | 808 / 340 / 116 |  | `06f3b5ee4c68e2d2` |
+| `shield_orrin_rampart` | Orrin Rampart |  | 0.14 × 0.54 × 1.03 | 600 / 344 / 152 |  | `af03b7e7fb36e9c0` |
+| `shield_fenwick_round` | Fenwick Round |  | 0.1 × 0.62 × 0.62 | 424 / 216 / 106 |  | `b663b20de16ae07c` |
+| `goggles_fenwick_clearline` | Fenwick Clearline |  | 0.23 × 0.2 × 0.06 | 216 / 216 / 60 |  | `fb5a095c75742968` |
+| `respirator_fenwick` | Fenwick Breather |  | 0.19 × 0.19 × 0.11 | 236 / 140 / 88 |  | `206cc8a0f7d22de1` |
+| `respirator_hexley_aerie` | Hexley Aerie |  | 0.16 × 0.2 × 0.11 | 340 / 196 / 116 |  | `28f3ff591a1647dd` |
+| `radio_brightmoor_link` | Brightmoor Link |  | 0.04 × 0.06 × 0.21 | 188 / 124 / 28 |  | `67091eb6b19050a0` |
+| `radio_lumenar_chorus` | Lumenar Chorus |  | 0.03 × 0.06 × 0.17 | 188 / 124 / 28 |  | `8e2261665ee8db36` |
+| `camera_brightmoor_witness` | Brightmoor Witness |  | 0.03 × 0.05 × 0.08 | 160 / 80 / 40 |  | `22618a0cc0aba14c` |
+| `camera_lumenar_iris` | Lumenar Iris |  | 0.03 × 0.05 × 0.05 | 160 / 80 / 40 |  | `33ea48bd92bb5ce5` |
+| `restraints_greywell` | Greywell Pair |  | 0.01 × 0.16 × 0.08 | 356 / 196 / 132 |  | `86c07a350f022d48` |
+| `flashlight_brightmoor_beam` | Brightmoor Beam |  | 0.2 × 0.04 × 0.04 | 428 / 124 / 60 |  | `f4f3b27b6572a7d2` |
+| `medkit_caldera_field` | Caldera Field Kit |  | 0.15 × 0.26 × 0.24 | 160 / 160 / 36 |  | `cb62827b1007ffe8` |
+| `medkit_caldera_responder` | Caldera Responder |  | 0.18 × 0.31 × 0.3 | 160 / 160 / 36 |  | `be1a0e82f9de5991` |
+| `binoculars_brightmoor_scout` | Brightmoor Scout |  | 0.16 × 0.12 × 0.06 | 512 / 264 / 92 |  | `709d22f79aa46ec6` |
+| `rescue_caldera_ropeworks` | Caldera Ropeworks Set |  | 0.29 × 0.33 × 0.46 | 520 / 328 / 92 |  | `eec8c88f4d7a75f9` |
+| `robot_hexley_burrow` | Hexley Burrow |  | 0.98 × 0.61 × 0.78 | 912 / 576 / 152 |  | `1e0f5e3bcc2cbbbb` |
+| `comms_brightmoor_relay` | Brightmoor Relay |  | 0.16 × 0.32 × 0.79 | 252 / 252 / 32 |  | `d1e0e4309f0b8e5f` |
+| `comms_lumenar_mast` | Lumenar Mast |  | 0.14 × 0.3 × 0.97 | 280 / 280 / 32 |  | `949bd43d538f85a0` |
 
 ## Building
 
@@ -89,6 +167,11 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
+| `bench` | Street bench |  | 0.62 × 1.8 × 0.87 | 196 / 108 / 96 | furniture:bench | `49f56cef2d045771` |
+| `bench_broken` | Street bench, broken |  | 0.99 × 1.78 × 1.03 | 200 / 120 / 96 | broken:bench | `4baa50553ea70f34` |
+| `litter_bin` | Litter bin |  | 0.6 × 0.6 × 1.15 | 276 / 180 / 104 | furniture:litter_bin | `04f48134ea607839` |
+| `litter_bin_broken` | Litter bin, broken |  | 1.5 × 1.43 × 0.58 | 348 / 204 / 116 | broken:litter_bin | `46a88ab6e203d48a` |
+| `street_light_broken` | Street light, broken |  | 2.39 × 8.21 × 0.97 | 348 / 232 / 92 | broken:street_light | `22f4c117e263a31d` |
 | `road_street` | Two-lane street |  | 24 × 11.7 × 0.35 | 108 / 108 / 108 | road:street | `2acb63a6bebe20ce` |
 | `road_arterial` | Four-lane arterial |  | 24 × 19.9 × 0.35 | 180 / 180 / 180 | road:arterial | `430b2f729f45540e` |
 | `road_highway` | Six-lane highway |  | 48 × 24.6 × 0.98 | 684 / 684 / 396 | road:highway | `c6555d0cf878b888` |
@@ -96,5 +179,16 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 | `tunnel` | Road tunnel portal and bore |  | 30 × 20 × 8.9 | 468 / 348 / 156 | road:tunnel | `e9207bd5c418e29b` |
 | `scaffold` | Scaffold bay |  | 10.18 × 1.48 × 9.04 | 1392 / 848 / 576 | prop:scaffold | `f9237c9a9cc5aebe` |
 | `barrier` | Worksite barrier |  | 2.4 × 0.6 × 1.11 | 160 / 160 / 28 | prop:barrier | `e75ad2d55dc3eef7` |
-| `street_light` | Street light |  | 2.29 × 0.32 × 8.55 | 188 / 140 / 104 |  | `4f37e98b58075b0e` |
+| `street_light` | Street light |  | 2.29 × 0.32 × 8.55 | 188 / 140 / 104 | furniture:street_light | `4f37e98b58075b0e` |
 | `traffic_signal` | Traffic signal |  | 4.37 × 0.45 × 5.86 | 512 / 320 / 272 |  | `2a8adde13d176797` |
+
+## Fracture
+
+| Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
+|---|---|---|---|---|---|---|
+| `fracture_masonry` | Pre-fractured masonry wall |  | 0.28 × 4 × 3.6 | 632 / 336 / 140 | material:masonry | `1f151d6f6650ffc6` |
+| `fracture_concrete` | Pre-fractured concrete wall |  | 0.28 × 4 × 3.6 | 520 / 264 / 140 | material:concrete | `5c15bd2d0b0c5328` |
+| `fracture_timber` | Pre-fractured timber wall |  | 0.16 × 4 × 3.6 | 580 / 256 / 156 | material:timber, material:furniture | `668a1fd3618a9c7b` |
+| `fracture_cladding` | Pre-fractured cladding |  | 0.08 × 4 × 3.6 | 264 / 140 / 56 | material:cladding, material:bodywork | `dae567f74e5c1315` |
+| `fracture_glass` | Pre-fractured window pane |  | 0.01 × 1.4 × 1.6 | 464 / 260 / 136 | material:glass | `f5c5b78538b4861f` |
+| `fracture_asphalt` | Pre-fractured road slab |  | 4 × 4 × 0.18 | 632 / 264 / 140 | material:asphalt | `e46f8dbef2e43bbd` |

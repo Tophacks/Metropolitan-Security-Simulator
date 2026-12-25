@@ -81,13 +81,21 @@ enum class VehicleKind : int {
     FireEngine,
     PatrolBoat,
     CutterVessel,
+    Sedan, ///< from here on: private and service vehicles
+    Hatchback,
+    PrivateSuv,
+    DeliveryVan,
+    CityBus,
+    RecoveryTruck,
+    CargoVessel,
     Count
 };
-constexpr const char* kVehicleKindNames[] = {"patrol_car", "suv",         "unmarked_car", "armoured_response",
-                                             "ambulance",  "fire_engine", "patrol_boat",  "cutter_vessel"};
+constexpr const char* kVehicleKindNames[] = {
+    "patrol_car", "suv",       "unmarked_car", "armoured_response", "ambulance", "fire_engine",    "patrol_boat", "cutter_vessel",
+    "sedan",      "hatchback", "private_suv",  "delivery_van",      "city_bus",  "recovery_truck", "cargo_vessel"};
 
-enum class VehicleStatus : int { Available, InUse, AwaitingRepair, InRepair, WrittenOff, Count };
-constexpr const char* kVehicleStatusNames[] = {"available", "in_use", "awaiting_repair", "in_repair", "written_off"};
+enum class VehicleStatus : int { Available, InUse, AwaitingRepair, InRepair, WrittenOff, Servicing, Count };
+constexpr const char* kVehicleStatusNames[] = {"available", "in_use", "awaiting_repair", "in_repair", "written_off", "servicing"};
 
 enum class PersonStatus : int { Active, Training, Injured, Suspended, Retired, Resigned, Dismissed, Count };
 constexpr const char* kPersonStatusNames[] = {"active", "training", "injured", "suspended", "retired", "resigned", "dismissed"};
@@ -103,11 +111,15 @@ enum class Policy : int {
     Transparency,
     MutualAid,
     Preparedness,
+    TrainingInvestment,
+    StaffWelfare,
+    RecruitmentStandards,
     Count
 };
-constexpr const char* kPolicyNames[] = {"visible_patrol", "community_engagement", "investigation_focus", "force_restraint",
-                                        "prevention",     "overtime_use",         "fleet_maintenance",   "transparency",
-                                        "mutual_aid",     "preparedness"};
+constexpr const char* kPolicyNames[] = {"visible_patrol",       "community_engagement", "investigation_focus", "force_restraint",
+                                        "prevention",           "overtime_use",         "fleet_maintenance",   "transparency",
+                                        "mutual_aid",           "preparedness",         "training_investment", "staff_welfare",
+                                        "recruitment_standards"};
 
 enum class Priority : int { PublicSafety, CrimeReduction, CivilLiberties, EmergencyReadiness, InfrastructureResilience, Count };
 constexpr const char* kPriorityNames[] = {"public_safety", "crime_reduction", "civil_liberties", "emergency_readiness",
@@ -116,6 +128,44 @@ constexpr const char* kPriorityNames[] = {"public_safety", "crime_reduction", "c
 enum class Reform : int { IndependentOversight, TrainingOverhaul, CommunityProgramme, ShiftModernisation, Count };
 constexpr const char* kReformNames[] = {"independent_oversight", "training_overhaul", "community_programme",
                                         "shift_modernisation"};
+
+/// What kind of service an agency is. The tier supplies titles and staffing that a scenario leaves out.
+enum class AgencyTier : int { Municipal, Provincial, Federal, Marine, Specialist, Emergency, Count };
+constexpr const char* kAgencyTierNames[] = {"municipal", "provincial", "federal", "marine", "specialist", "emergency"};
+
+/// The line of work a member belongs to. Patrol stands for every uniformed response role, fire and ambulance crews included.
+enum class Branch : int { Patrol, Investigation, Administration, ProfessionalStandards, Training, Communications, Count };
+constexpr const char* kBranchNames[] = {"patrol",   "investigation", "administration", "professional_standards",
+                                        "training", "communications"};
+
+/// Appointed posts, most senior first.
+enum class PostRole : int { Chief, Deputy, DivisionCommander, DistrictCommander, Count };
+constexpr const char* kPostRoleNames[] = {"chief", "deputy", "division_commander", "district_commander"};
+
+/// What a crew or a member is doing during a shift.
+enum class Duty : int {
+    Standby,
+    Briefing,
+    Equipment,
+    Patrol,
+    Response,
+    Community,
+    Casework,
+    Administration,
+    Reports,
+    Break,
+    Handover,
+    Dispatching,
+    Instruction,
+    Standards,
+    Count
+};
+constexpr const char* kDutyNames[] = {"standby",   "briefing",    "equipment",      "patrol",   "response",
+                                      "community", "casework",    "administration", "reports",  "break",
+                                      "handover",  "dispatching", "instruction",    "standards"};
+
+enum class AdviceStatus : int { Open, Accepted, Rejected, Ordered, Dropped, Count };
+constexpr const char* kAdviceStatusNames[] = {"open", "accepted", "rejected", "ordered", "dropped"};
 
 enum class IncidentStatus : int { Undetected, Reported, OnScene, Resolved, Expired, Administrative, Count };
 constexpr const char* kIncidentStatusNames[] = {"undetected", "reported", "on_scene", "resolved", "expired", "administrative"};
@@ -132,11 +182,19 @@ constexpr const char* kReactionNames[] = {"none", "observe", "report", "help", "
 enum class UnitStatus : int { Station, Patrolling, Responding, OnScene, Returning, OffDuty, Count };
 constexpr const char* kUnitStatusNames[] = {"station", "patrolling", "responding", "on_scene", "returning", "off_duty"};
 
-enum class MoverKind : int { Civilian, Unit, Bus, Delivery, Works, Vessel, Count };
-constexpr const char* kMoverKindNames[] = {"civilian", "unit", "bus", "delivery", "works", "vessel"};
+enum class MoverKind : int { Civilian, Unit, Bus, Delivery, Works, Vessel, Officer, Count };
+constexpr const char* kMoverKindNames[] = {"civilian", "unit", "bus", "delivery", "works", "vessel", "officer"};
 
 enum class TargetKind : int { Road, Building, Vehicle, Prop, Count };
 constexpr const char* kTargetKindNames[] = {"road", "building", "vehicle", "prop"};
+
+/// Why something was damaged. It decides where the damage begins and what the viewer shows, never what a repair may skip.
+enum class DamageCause : int { Impact, Fire, Weather, Failure, Count };
+constexpr const char* kDamageCauseNames[] = {"impact", "fire", "weather", "failure"};
+
+/// Why a repair is standing still.
+enum class StallReason : int { None, Funds, Materials, Crews, Count };
+constexpr const char* kStallReasonNames[] = {"", "funds", "materials", "crews"};
 
 /// The eight stages of infrastructure recovery, in order.
 enum class RecoveryStage : int {
@@ -181,6 +239,10 @@ METRO_ENUM_COUNT(VehicleKind);
 METRO_ENUM_COUNT(Policy);
 METRO_ENUM_COUNT(Priority);
 METRO_ENUM_COUNT(Reform);
+METRO_ENUM_COUNT(AgencyTier);
+METRO_ENUM_COUNT(Branch);
+METRO_ENUM_COUNT(PostRole);
+METRO_ENUM_COUNT(Duty);
 METRO_ENUM_COUNT(RecoveryStage);
 #undef METRO_ENUM_COUNT
 

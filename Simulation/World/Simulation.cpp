@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-#include "World/Simulation.h"
+#include "Establishment/Establishment.h"
+#include "World/Street.h"
 
 #include <algorithm>
 
@@ -10,9 +11,10 @@ bool later(const Event& a, const Event& b) { return a.t != b.t ? a.t > b.t : a.s
 constexpr size_t kLogKept = 600;
 } // namespace
 
-std::string Simulation::create(const Scenario& scenario, uint64_t seed) {
+std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool officers) {
     if (std::string problem = validate(scenario); !problem.empty()) return problem;
     w = World{};
+    w.individualOfficers = officers;
     w.scenario = scenario;
     w.seed = seed;
     Rng root{seed ^ 0x6d6574726f73696dull};
@@ -25,11 +27,19 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed) {
     for (const auto& c : scenario.contractors)
         w.contractors.push_back({c.name, c.crews, 0, 0, c.crews, c.productivity, c.roads, c.buildings, c.vehicles});
 
+    est::Establishment(*this).seed();
     buildMap();
     createAgencies();
     createOfficials();
+    for (auto& ag : w.agencies) {
+        assignBranches(ag);
+        for (int b = 0; b < kBranchCount; ++b) at(ag.command, b) = commandTarget(ag, static_cast<Branch>(b));
+    }
+    if (minds()) enableOfficers();
     createCivilians();
     createServices();
+    est::Establishment(*this).found();
+    settle();
     w.today.day = 0;
 
     schedule(0, EventType::HourTick);
@@ -38,6 +48,23 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed) {
     schedule(0, EventType::ShiftChange, 2);
     schedule(6 * kHour, EventType::ShiftChange, 0);
     log(LogCategory::System, 1, "The Office of the Director of Metropolitan Security opens in " + scenario.name + ".");
+    return {};
+}
+
+std::string Simulation::rebuild(const World& from) {
+    if (from.migratedFrom)
+        return "this city was converted from a version " + std::to_string(from.migratedFrom) +
+               " save, whose past ran under other rules and cannot be replayed";
+    bool converted = false;
+    for (const auto& c : from.commands) converted |= c.type == CommandType::EnableOfficers;
+    if (std::string problem = create(from.scenario, from.seed, from.individualOfficers && !converted); !problem.empty())
+        return problem;
+    w.officerModel = from.officerModel;
+    for (const auto& c : from.commands) {
+        advanceTo(c.t);
+        if (std::string refused = apply(c); !refused.empty()) return "replay refused a command: " + refused;
+    }
+    advanceTo(from.now);
     return {};
 }
 
@@ -53,17 +80,86 @@ std::string Simulation::load(const std::string& text) {
     if (!parseJson(text, root, error)) return "save file: " + error;
     const Json* version = root.find("save_version");
     if (!version || version->type != Json::Type::Int) return "not a Metropolitan Security save";
-    if (version->integer != kSaveVersion)
+    if (version->integer < kOldestSaveVersion || version->integer > kSaveVersion)
         return "save version " + std::to_string(version->integer) + " is not supported by this build (expects " +
-               std::to_string(kSaveVersion) + ")";
+               std::to_string(kOldestSaveVersion) + " to " + std::to_string(kSaveVersion) + ")";
+    const int from = static_cast<int>(version->integer);
+    if (from < kSaveVersion) widenOldSave(root);
     World loaded;
     JsonReader reader(root);
     reader.read(root, loaded);
     if (!reader.ok()) return "save file: " + reader.error;
     if (std::string problem = validate(loaded.scenario); !problem.empty()) return "save file: " + problem;
+    const Json* individual = root.find("individual_officers");
+    if (!individual) loaded.individualOfficers = !loaded.officers.empty(); // versions 1 and 2 did not say
+    if (loaded.officers.size() != (loaded.individualOfficers ? loaded.people.size() : 0))
+        return "save file: officers are missing";
     w = std::move(loaded);
     stamp_.clear();
+    if (w.saveVersion >= 4) layoutParking();
+    migrate(root);
     return {};
+}
+
+/// Brings a world saved by an older build up to date. Development builds used version 2 for several formats, so each step looks
+/// for its own data instead of trusting the number.
+void Simulation::migrate(const Json& root) {
+    const int from = w.saveVersion;
+    if (from >= kSaveVersion) return;
+    const Json* types = root.find("scenario")->find("incident_types");
+    if (types && !types->items.empty() && !types->items[0].find("damage_cause")) {
+        for (auto& t : w.scenario.incidentTypes)
+            t.damageCause = t.key == "fire"                     ? "fire"
+                            : t.key == "storm_damage"           ? "weather"
+                            : t.key == "infrastructure_failure" ? "failure"
+                                                                : "impact";
+        // Version 1 knew how bad damage was but not where. Every open record gets a place; money, time and progress stay as they
+        // were.
+        for (auto& d : w.damages) {
+            if (d.stage == RecoveryStage::Reopened) continue;
+            if (d.incident != kNone)
+                d.cause = static_cast<DamageCause>(indexOfName(kDamageCauseNames, def(at(w.incidents, d.incident)).damageCause));
+            d.cell = kNone;
+            if (d.kind == TargetKind::Prop) {
+                const Edge& e = at(w.edges, d.target);
+                double nearest = 1e18;
+                for (int s = 0; s < kPropSlotCount; ++s) {
+                    if (!hasProp(e.kind, s)) continue;
+                    const StreetPoint p = propPlace(at(w.nodes, e.from), at(w.nodes, e.to), e.kind, s);
+                    if (const double away = std::hypot(p.x - d.x, p.y - d.y); away < nearest) nearest = away, d.cell = s;
+                }
+            }
+            const auto& body = w.scenario.damageModel.materials.of[idx(materialOf(d.kind, d.target))].toughness;
+            shatter(d, physics::impulseFor(body, d.severity));
+        }
+        for (auto& b : w.buildings) b.sound = b.condition / std::max(0.02, openShare(TargetKind::Building, b.id));
+        for (auto& b : w.buildings) b.sound = clamp01(b.sound), refreshTarget(TargetKind::Building, b.id);
+        for (Id e = 0; e < sizeOf(w.edges); ++e) refreshTarget(TargetKind::Road, e);
+    }
+    const bool organised = root.find("oversight") != nullptr;
+    if (from == 2) { // the branches numbered their additions independently; bring them to the joint numbering
+        if (organised)
+            for (auto& e : w.events)
+                if (e.type == EventType::OfficerNext) e.type = EventType::VehicleServiced;
+        const int shift = organised ? static_cast<int>(CommandType::SetStaffing) - static_cast<int>(CommandType::ReportImpact)
+                          : root.find("officers") != nullptr ? 1
+                                                             : 0;
+        for (auto& c : w.commands)
+            if (c.type >= CommandType::ReportImpact && c.type < CommandType::Count)
+                c.type = static_cast<CommandType>(static_cast<int>(c.type) + shift);
+    }
+    if (!organised) adoptOrganisation();
+    if (w.establishment.schema == 0) {
+        // Conversion is not something that happened in the city, so it leaves no entries in its log.
+        const auto entries = w.log;
+        const auto seq = w.logSeq;
+        est::Establishment(*this).upgrade();
+        w.log = entries;
+        w.logSeq = seq;
+    }
+    if (from < 4) settle();
+    w.migratedFrom = from;
+    w.saveVersion = kSaveVersion;
 }
 
 void Simulation::schedule(SimTime t, EventType type, Id a, Id b) {
@@ -112,7 +208,7 @@ void Simulation::process(const Event& e) {
         incidentUpdate(e.a);
         break;
     case EventType::RecoveryStep:
-        recoveryStep(e.a);
+        recoveryStep(e.a, e.b);
         break;
     case EventType::VehicleDelivery:
         vehicleDelivery(e.a, e.b);
@@ -128,6 +224,18 @@ void Simulation::process(const Event& e) {
         break;
     case EventType::CivilianRecovered:
         civilianRecovered(e.a);
+        break;
+    case EventType::OfficerNext:
+        officerNext(e.a, e.b);
+        break;
+    case EventType::VehicleServiced:
+        if (Vehicle& v = at(w.vehicles, e.a); v.status == VehicleStatus::Servicing) v.status = VehicleStatus::Available;
+        break;
+    case EventType::OfficerMoves:
+        officerMoves(e.a);
+        break;
+    case EventType::TowNext:
+        towNext(e.a);
         break;
     case EventType::WorksReturn:
     case EventType::Count:
@@ -161,17 +269,26 @@ void Simulation::dayTick() {
         if (w.weather == Weather::Storm) log(LogCategory::System, 1, "Severe storm warning issued for the region.");
     }
 
+    for (const auto& p : w.people) // office hours of those who hold a post
+        if (p.status == PersonStatus::Active && holdsPost(p))
+            for (const SimTime t : {7 * kHour + p.id * 13 % 50 * kMinute, 17 * kHour + p.id * 17 % 80 * kMinute})
+                schedule(w.now + t, EventType::OfficerMoves, p.id);
     for (auto& ag : w.agencies) {
         policyDay(ag);
+        commandDay(ag);
         personnelDay(ag);
     }
+    if (minds()) officersDay();
     officialsDay();
+    est::Establishment(*this).day();
     investigationsDay();
     trafficDay();
     recoveryDay();
     economyDay();
     confidenceDay();
     requestsDay();
+    oversightDay();
+    jointOperationsDay();
 
     DayRecord& d = w.today;
     double confidence = 0, residents = 0;
@@ -188,6 +305,9 @@ void Simulation::dayTick() {
         d.personnel += headcount(ag);
         d.vehiclesReady += vehiclesReady(ag);
     }
+    for (const auto& p : w.people)
+        if (p.status < PersonStatus::Retired) d.morale += p.morale;
+    d.morale /= std::max(1, d.personnel);
     w.days.push_back(d);
     w.today = {};
     w.today.day = static_cast<int>(w.now / kDay);
@@ -198,11 +318,15 @@ void Simulation::dayTick() {
 
 void Simulation::monthTick() {
     economyMonth();
+    oversightMonth();
     for (auto& ag : w.agencies) {
         personnelMonth(ag);
         commanderDecision(ag);
+        est::Establishment(*this).month(ag);
         agencyMonth(ag);
     }
+    if (minds()) // after every transfer between agencies
+        for (auto& ag : w.agencies) officerMonth(ag);
     schedule(w.now + kDay * kDaysPerMonth, EventType::MonthTick);
 }
 
@@ -210,18 +334,29 @@ std::string Simulation::apply(Command c) {
     c.t = w.now;
     const auto agencyOk = [&](Id i) { return i >= 0 && i < sizeOf(w.agencies); };
     const auto unit = [&] { return c.x >= 0 && c.x <= 1; }; // false for NaN as well
+    if (est::Establishment establishment(*this); establishment.owns(c.type)) {
+        if (std::string problem = establishment.apply(c); !problem.empty()) return problem;
+        w.commands.push_back(c);
+        return {};
+    }
     const auto percent = [](double v) { return std::to_string(static_cast<int>(v * 100 + 0.5)) + "%"; };
 
     switch (c.type) {
     case CommandType::AppointLeader: {
         if (!agencyOk(c.a) || c.b < 0 || c.b >= sizeOf(at(w.agencies, c.a).positions)) return "unknown position";
+        if (c.b != 0) return "the chief of the " + at(w.agencies, c.a).shortName + " chooses deputies and commanders";
         if (c.c < 0 || c.c >= sizeOf(w.officials)) return "unknown official";
         if (!at(w.officials, c.c).available) return at(w.officials, c.c).name + " is not available";
+        if (at(at(w.agencies, c.a).positions, c.b).holder == c.c && !at(at(w.agencies, c.a).positions, c.b).acting)
+            return at(w.officials, c.c).name + " already holds that post";
+        if (std::string problem = est::Establishment(*this).prepareAppointment(at(w.agencies, c.a), c.b, c.c); !problem.empty())
+            return problem;
         appoint(at(w.agencies, c.a), c.b, c.c, false);
         break;
     }
     case CommandType::DismissLeader: {
         if (!agencyOk(c.a) || c.b < 0 || c.b >= sizeOf(at(w.agencies, c.a).positions)) return "unknown position";
+        if (c.b != 0) return "the chief of the " + at(w.agencies, c.a).shortName + " chooses deputies and commanders";
         if (at(at(w.agencies, c.a).positions, c.b).holder == kNone) return "that position is already vacant";
         vacate(at(w.agencies, c.a), c.b, "dismissed by the Director");
         break;
@@ -302,6 +437,7 @@ std::string Simulation::apply(Command c) {
             at(w.damages, c.a).label +
                 (c.b != 0 ? " moved to the front of the repair queue." : " returned to the normal repair queue."));
         break;
+    case CommandType::ReportImpact:
     case CommandType::ReportPhysicalDamage: {
         if (c.a < 0 || c.a >= static_cast<Id>(TargetKind::Count)) return "unknown target kind";
         const auto kind = static_cast<TargetKind>(c.a);
@@ -309,8 +445,15 @@ std::string Simulation::apply(Command c) {
                          : kind == TargetKind::Vehicle ? sizeOf(w.vehicles)
                                                        : sizeOf(w.edges);
         if (c.b < 0 || c.b >= count) return "unknown target";
-        if (!unit()) return "severity must be between 0 and 1";
-        if (addDamage(kind, c.b, c.x, kNone) == kNone) return "too slight to record, or already out of service";
+        const int cells = cellsOf(kind, c.b);
+        if (c.c < kNone || (c.c != kNone && c.c >= cells)) return "unknown part of the target";
+        if (kind == TargetKind::Prop && (cells == 0 || (c.c != kNone && !hasProp(at(w.edges, c.b).kind, c.c))))
+            return "there is no street furniture there";
+        const bool blow = c.type == CommandType::ReportImpact;
+        if (blow && !(c.x >= 0 && c.x <= 1e6)) return "an impulse must be between 0 and a million";
+        if (!blow && !unit()) return "severity must be between 0 and 1";
+        const Id record = blow ? addImpact(kind, c.b, c.x, c.c) : addDamage(kind, c.b, c.x, kNone, DamageCause::Impact, c.c);
+        if (record == kNone) return "too slight to record, or already out of service";
         if (kind == TargetKind::Vehicle) // an idle crew stands down with its vehicle; a crew at an incident finishes first
             if (const Id u = at(w.vehicles, c.b).unit; u != kNone && at(w.units, u).incident == kNone) standDown(u);
         break;
@@ -329,6 +472,83 @@ std::string Simulation::apply(Command c) {
         createIncident(c.a, c.b, c.x);
         break;
     }
+    case CommandType::EnableOfficers:
+        if (minds()) return "officers are already individual characters in this city";
+        enableOfficers();
+        log(LogCategory::System, 1, "Every officer in the city now has a character of their own.");
+        break;
+    case CommandType::FocusOfficer: {
+        if (!minds()) return "this city has no individual officers";
+        if (c.a < 0 || c.a >= sizeOf(w.people) || at(w.people, c.a).status >= PersonStatus::Retired) return "unknown officer";
+        if (c.b != 0 && holdsPost(at(w.people, c.a))) return "leaders are advised as officials, not as officers";
+        int followed = 0;
+        for (const auto& o : w.officers) followed += o.focus;
+        if (c.b != 0 && !officer(c.a).focus && followed >= kMostFocused)
+            return "at most " + std::to_string(kMostFocused) + " officers can be followed at once";
+        mind(c.a).focus = c.b != 0;
+        break;
+    }
+    case CommandType::AdviseOfficer: {
+        if (!minds()) return "this city has no individual officers";
+        if (c.a < 0 || c.a >= sizeOf(w.people)) return "unknown officer";
+        if (!officer(c.a).focus) return "only officers who are followed as important characters take advice";
+        if (c.b < kNone || c.b >= static_cast<Id>(Activity::Count) || c.c < kNone || c.c >= static_cast<Id>(Approach::Count))
+            return "unknown activity or approach";
+        if (!(c.x >= -1 && c.x <= 1)) return "advice must be between -1 and 1";
+        Officer& o = mind(c.a);
+        o.adviceActivity = c.b;
+        o.adviceApproach = c.c;
+        o.adviceBias = c.x;
+        o.adviceUntil = w.now + kDay;
+        break;
+    }
+    case CommandType::SetStaffing: {
+        if (!agencyOk(c.a) || c.b < 0 || c.b >= kBranchCount) return "unknown agency or branch";
+        if (!(c.x >= 0 && c.x <= 0.9)) return "a branch can have between 0 and 90% of the members";
+        // The other branches keep their proportions. Transfers and recruitment close the gaps over the following months.
+        auto& staffing = at(w.agencies, c.a).staffing;
+        const double others = 1 - at(staffing, c.b);
+        for (int b = 0; b < kBranchCount; ++b)
+            if (b != c.b) at(staffing, b) = others > 1e-9 ? at(staffing, b) / others * (1 - c.x) : (1 - c.x) / (kBranchCount - 1);
+        at(staffing, c.b) = c.x;
+        log(LogCategory::Director, 1,
+            at(w.agencies, c.a).shortName + " will keep " + percent(c.x) + " of its members in " + kBranchNames[c.b] + ".", c.a);
+        break;
+    }
+    case CommandType::SetStrength: {
+        if (!agencyOk(c.a)) return "unknown agency";
+        Agency& ag = at(w.agencies, c.a);
+        const int least = std::max(3, 2 * sizeOf(ag.positions) - 3);
+        if (c.b < least || c.b > 5000)
+            return "the strength of the " + ag.shortName + " must be between " + std::to_string(least) + " and 5000";
+        ag.authorisedStrength = c.b; // nobody is dismissed: a smaller agency shrinks as people leave
+        log(LogCategory::Director, 1, "The authorised strength of the " + ag.shortName + " is now " + std::to_string(c.b) + ".",
+            c.a);
+        break;
+    }
+    case CommandType::SetOversightFunding:
+        if (!unit()) return "oversight funding must be between 0 and 1";
+        w.oversight.funding = c.x;
+        log(LogCategory::Director, 1, "Funding of the " + w.scenario.oversightName + " set to " + percent(c.x) + ".");
+        break;
+    case CommandType::AnswerRecommendation: {
+        if (c.a < 0 || c.a >= sizeOf(w.oversight.recommendations)) return "unknown recommendation";
+        Recommendation& r = at(w.oversight.recommendations, c.a);
+        if (r.status == AdviceStatus::Open) return "the agency has not answered yet";
+        if (r.status != AdviceStatus::Rejected) return "that recommendation is already settled";
+        settleRecommendation(r, c.b != 0 ? AdviceStatus::Ordered : AdviceStatus::Dropped);
+        break;
+    }
+    case CommandType::SetProtocol:
+        if (!agencyOk(c.a) || !agencyOk(c.b) || c.a == c.b) return "choose two different agencies";
+        if (c.c < 0 || c.c >= sizeOf(w.scenario.incidentTypes) || at(w.scenario.incidentTypes, c.c).administrative)
+            return "unknown incident type";
+        setProtocol(c.a, c.b, c.c, "set by the Director");
+        if (Official* o = chief(at(w.agencies, c.b))) {
+            o->directorTrust = clamp01(o->directorTrust - 0.03);
+            remember(*o, "mandate_lost", -0.3, 0.5);
+        }
+        break;
     case CommandType::Count:
         return "unknown command";
     default:

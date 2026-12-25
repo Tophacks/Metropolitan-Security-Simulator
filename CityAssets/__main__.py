@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Command line for the asset pipeline: python -m CityAssets <list|validate|build|render|registry>"""
+"""Command line for the asset pipeline: python -m CityAssets <list|validate|build|render|registry|clips|people>"""
 from __future__ import annotations
 
 import argparse
@@ -12,6 +12,7 @@ from .registry import LODS, ROOT, bindings, generate, specifications
 from .validate import check
 
 EXPORTS = ROOT / "Exports"
+CLIPS = ROOT.parent / "Tools/command_centre/static/physical/clips.json"
 
 
 def examine(asset_id):
@@ -25,7 +26,7 @@ def examine(asset_id):
         if lod == 0:
             lo, hi = a.bounds()
             size = [round(float(x), 2) for x in hi - lo]
-            extra = {"parts": [p.name for p in a.parts], "sockets": sorted(a.sockets), "bones": len(a.skeleton.parent) if a.skeleton else 0}
+            extra = {"parts": [p.name for p in a.parts], "sockets": sorted([*a.sockets, *a.mounts]), "bones": len(a.skeleton.parent) if a.skeleton else 0}
     if not lods[0]["triangles"] >= lods[1]["triangles"] >= lods[2]["triangles"]:
         problems.append(f"{asset_id}: levels of detail do not get simpler")
     entry = {"id": asset_id, "name": spec["name"], "category": spec["category"], "agency": spec.get("agency"), "source": spec["source"], "generator": spec["generator"], "size_m": size, "lods": lods, **extra}
@@ -47,6 +48,28 @@ def render(job):
     return path
 
 
+def measure(asset_id):
+    from .people import evaluate
+    from .people.anatomy import body
+    spec = specifications()[asset_id]
+    a = generate(spec, 0)
+    return asset_id, evaluate.proportions(body(spec["physique"])), evaluate.implausible(body(spec["physique"])), evaluate.deformation(a), evaluate.defects(a), [evaluate.eye_exposure(a, s) for s in (None, "eyeBlinkLeft")]
+
+
+def people_report(rows):
+    """Table of measurements, and True when something is out of range."""
+    print("| Character | Chest / waist / hip (cm) | Worst volume kept: top / trousers | 99th percentile stretch: top / trousers | Folded-over area | Slivers | Eye open / blink (mm²) |\n|---|---|---|---|---|---|---|")
+    from .people import evaluate
+    bad = False
+    for i, m, wrong, d, f, eye in rows:
+        t, b = d["top"], d["bottom"]
+        print(f"| `{i}` | {m['chest_girth'] * 100:.0f} / {m['waist_girth'] * 100:.0f} / {m['hip_girth'] * 100:.0f} | {t['volume']:.2f} / {b['volume']:.2f} | {t['stretch99']:.2f} / {b['stretch99']:.2f} | {max(t['collapsed'], b['collapsed']) * 100:.1f}% | {f['slivers']} of {f['triangles']} | {eye[0]:.0f} / {eye[1]:.0f} |")
+        for w in wrong + evaluate.torn(d):
+            bad = True
+            print(f"{i}: {w}", file=sys.stderr)
+    return bad
+
+
 def registry_markdown(entries):
     bound = {}
     for group, table in bindings().items():
@@ -58,7 +81,7 @@ def registry_markdown(entries):
            "Geometry digests identify the exact shape; CI regenerates every asset and compares them.", "",
            "Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0 (see `Licenses/ASSETS.md`).", "",
            f"{len(entries)} assets, {LODS} levels of detail each.", ""]
-    for cat in ("vehicle", "vessel", "aircraft", "character", "building", "infrastructure"):
+    for cat in ("vehicle", "vessel", "aircraft", "character", "equipment", "building", "infrastructure", "fracture"):
         out += [f"## {cat.capitalize()}", "", "| Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |", "|---|---|---|---|---|---|---|"]
         for e in entries:
             if e["category"] == cat:
@@ -69,7 +92,7 @@ def registry_markdown(entries):
 
 def main():
     ap = argparse.ArgumentParser(prog="python -m CityAssets", description=__doc__)
-    ap.add_argument("command", choices=["list", "validate", "build", "render", "registry"])
+    ap.add_argument("command", choices=["list", "validate", "build", "render", "registry", "clips", "people"])
     ap.add_argument("ids", nargs="*", help="asset ids, or sheet names for render (default: all)")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--size", default="1600x900")
@@ -84,7 +107,15 @@ def main():
         for i in ids:
             print(f"{i:28}{specs[i]['category']:16}{specs[i]['name']}")
         return 0
+    if args.command == "clips":
+        from .core.skeleton import clip_library
+        CLIPS.write_text(json.dumps(clip_library(), separators=(",", ":")).replace('"clips":', '"clips":\n').replace('},"', '},\n"') + "\n")
+        print("wrote", CLIPS.relative_to(ROOT.parent))
+        return 0
     with ProcessPoolExecutor(args.jobs) as pool:
+        if args.command == "people":
+            chosen = [i for i in ids if specs[i]["category"] == "character"]
+            return int(people_report(pool.map(measure, chosen)))
         if args.command == "build":
             for i in pool.map(build, ids):
                 print("built", i)

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """End-to-end tests of the command centre server and the metrosim command line. They need a built metrosim."""
+import gzip
 import json
 import subprocess
 import sys
@@ -52,6 +53,36 @@ def test_clock_runs_without_a_client_and_stops_on_pause(url):
     assert call(url + "/api/speed", {"speed": 7})[0] == 400
 
 
+def test_damage_is_drawn_from_the_simulation_and_survives_a_camera_change(url):
+    """Leaving a district and returning shows the same damage, because the browser keeps none of its own."""
+    building = json.loads(call(url + "/api/map")[1])["buildings"][7]
+    x, y = building["x"], building["y"]
+    assert call(url + "/api/command", {"type": "report_impact", "a": 1, "b": 7, "c": 1, "x": 45})[0] == 200
+    here = json.loads(call(f"{url}/api/sites?x={x}&y={y}")[1])
+    site = next(s for s in here if s["kind"] == "building" and s["target"] == 7)
+    assert site["cells"] and site["pieces"] and site["debris"] == 1
+    assert json.loads(call(url + "/api/sites?x=500000&y=500000")[1]) == []
+    assert json.loads(call(f"{url}/api/sites?x={x}&y={y}")[1]) == here
+    code, reply = call(url + "/api/command", {"type": "report_impact", "a": 1, "b": 7, "c": 1, "x": 0.2})
+    assert code == 400 and b"slight" in reply
+    assert call(url + "/api/sites?x=here&y=0")[0] == 400
+
+
+def test_a_save_from_version_1_still_loads(tmp_path):
+    """save_v1.json.gz was written by the last version 1 build. Its damaged places stay damaged, and are then repaired as usual."""
+    old = json.loads(gzip.decompress((ROOT / "Tests/simulation/save_v1.json.gz").read_bytes()))
+    assert old["save_version"] == 1
+    (tmp_path / "old.json").write_text(json.dumps(old))
+    subprocess.run([BINARY, "run", "--load", tmp_path / "old.json", "--days", "0", "--save", tmp_path / "new.json"], check=True, capture_output=True)
+    new = json.loads((tmp_path / "new.json").read_text())
+    before, after = old["damages"], new["damages"]
+    assert new["save_version"] == 4 and new["migrated_from"] == 1 and len(before) == len(after) > 30
+    for a, b in zip(before, after):
+        assert (a["st"], a["tgt"], a["sev"], a["done"]) == (b["st"], b["tgt"], b["sev"], b["done"])
+        assert bool(b["hits"]) == (b["st"] != 7)  # 7 is reopened, the last stage
+    subprocess.run([BINARY, "run", "--load", tmp_path / "new.json", "--days", "30"], check=True, capture_output=True)
+
+
 def test_commands_change_the_city_and_bad_ones_are_explained(url):
     assert call(url + "/api/command", {"type": "set_policy", "a": 0, "b": 0, "x": 0.9})[0] == 200
     assert state(url)["state"]["agencies"][0]["directive"][0] == 0.9
@@ -81,7 +112,7 @@ def test_only_the_local_page_may_talk_to_the_server(url):
     for path in ("/../server.py", "/%2e%2e/server.py", "/assets/../registry.json", "/api/nothing"):
         assert call(url + path)[0] == 404
     assert call(url + "/api/save", {"name": "../outside"})[0] == 400
-    for path in ("/", "/app.js", "/style.css", "/observer.html", "/observer.js", "/vendor/three.min.js"):
+    for path in ("/", "/app.js", "/style.css", "/observer.html", "/observer.js", "/destruction.js", "/vendor/three.min.js"):
         assert call(url + path)[0] == 200
 
 
@@ -95,7 +126,7 @@ def test_replay_reproduces_a_saved_city(tmp_path):
     r = run("replay", "--load", str(save))
     assert r.returncode == 0, r.stdout + r.stderr
     city = json.loads(save.read_text())
-    key = next(k for k in walk(city) if k[-1] == "materials")
+    key = next(k for k in walk(city) if k == ("materials",))
     node = city
     for k in key[:-1]:
         node = node[k]
@@ -109,3 +140,67 @@ def walk(node, path=()):
         for k, v in node.items():
             yield (*path, k)
             yield from walk(v, (*path, k))
+
+
+def test_yard_runs_without_a_simulation_core(tmp_path):
+    """The physical demonstration must open on a fresh checkout: nothing built, only this server."""
+    p = subprocess.Popen([sys.executable, ROOT / "Tools/command_centre/server.py", "--port", "0", "--yard", "--binary", tmp_path / "missing"], stdout=subprocess.PIPE, text=True)
+    try:
+        page = next(w for w in p.stdout.readline().split() if w.endswith("physical.html"))
+        base = page.rsplit("/", 1)[0]
+        with urllib.request.urlopen(page) as r:
+            assert "'wasm-unsafe-eval'" in r.headers["Content-Security-Policy"] and "'unsafe-eval'" not in r.headers["Content-Security-Policy"]
+        for f, kind in (("physical/yard.js", "javascript"), ("physical/clips.json", "json"), ("vendor/jolt-physics.js", "javascript")):
+            with urllib.request.urlopen(f"{base}/{f}") as r:
+                assert kind in r.headers["Content-Type"]
+        assert call(base + "/api/state")[0] == 503 and call(base + "/api/command", {"type": "pause"})[0] == 503
+        assert call(base + "/api/registry")[0] == 200
+        assert call(base + "/physical/../../server.py")[0] == 404
+    finally:
+        p.terminate()
+
+
+def detail(url, kind, i):
+    return json.loads(call(f"{url}/api/detail?kind={kind}&id={i}")[1])
+
+
+def test_the_director_searches_for_a_chief_and_appoints_one(url):
+    assert call(url + "/api/command", {"type": "open_search", "a": 1})[0] == 200
+    q = next(s for s in state(url)["state"]["establishment"]["searches"] if s["agency"] == 1)
+    c = detail(url, "search", q["id"])["candidates"][-1]
+    assert call(url + "/api/command", {"type": "interview_candidate", "a": q["id"], "b": c["official"], "c": 2})[0] == 200
+    after = next(x for x in detail(url, "search", q["id"])["candidates"] if x["official"] == c["official"])
+    assert len(after["evidence"]) == len(c["evidence"]) + 1
+    assert not any(isinstance(v, float) for e in after["evidence"] for v in e.values())  # words, never the hidden numbers
+    code, reply = call(url + "/api/command", {"type": "appoint_leader", "a": 1, "b": 1, "c": c["official"]})
+    assert code == 400 and b"chooses deputies" in reply
+    assert call(url + "/api/command", {"type": "appoint_leader", "a": 1, "b": 0, "c": c["official"]})[0] == 200
+    assert detail(url, "organisation", 1)["positions"][0]["official"] == c["official"]
+
+
+def test_every_screen_of_an_agency_has_data(url):
+    for kind, key in {"organisation": "divisions", "results": "measures", "procurement": "suppliers", "inventory": "categories", "finance": "accounts"}.items():
+        assert detail(url, kind, 0)[key], kind
+    assert "cases" in detail(url, "complaints", 0)
+    d = detail(url, "division", detail(url, "organisation", 0)["divisions"][0]["id"])
+    officer = detail(url, "officer", d["staff"][0]["id"])
+    assert officer["equipment"] and all(e["asset"] and e["socket"] for e in officer["equipment"])
+    member = detail(url, "member", d["staff"][0]["id"])  # the same record, also served for cities without individual officers
+    assert member["name"] == officer["officer"]["name"] and member["equipment"] == officer["equipment"]
+    assert "error" in detail(url, "officer", 999999)
+
+
+def test_entities_are_individuals_that_can_be_looked_up(url):
+    """Every person and vehicle that a viewer draws is one the simulation knows by the same number, in the same place."""
+    call(url + "/api/speed", {"speed": 0})
+    seen = json.loads(call(url + "/api/entities?x=450&y=350")[1])
+    assert len(seen["vehicles"]) > 50 and len({v["id"] for v in seen["vehicles"]}) == len(seen["vehicles"])
+    for v in seen["vehicles"][:20]:
+        d = json.loads(call(f"{url}/api/detail?kind=vehicle&id={v['id']}")[1])
+        assert d["kind"] == v["kind"] and abs(d["x"] - v["x"]) < 0.1 and abs(d["y"] - v["y"]) < 0.1
+        assert (d["place"] == "moving") == bool(v.get("moving"))
+    for p in seen["people"][:20]:
+        d = json.loads(call(f"{url}/api/detail?kind={'member' if 'agency' in p else 'civilian'}&id={p['id']}")[1])
+        assert d["name"] and abs(d["x"] - p["x"]) < 0.1
+    assert json.loads(call(url + "/api/entities?x=450&y=350")[1]) == seen
+    assert call(url + "/api/entities?x=nan&y=1")[0] == 400

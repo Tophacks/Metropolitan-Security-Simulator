@@ -184,7 +184,7 @@ void Simulation::buildMap() {
             b.width = block * (small ? r.range(0.12, 0.18) : r.range(0.26, 0.36));
             b.depth = block * (small ? r.range(0.12, 0.18) : r.range(0.26, 0.36));
             b.floors = floorsFor(kind, d.kind, r);
-            b.condition = r.range(0.75, 1.0);
+            b.condition = b.sound = r.range(0.75, 1.0);
             b.value = b.width * b.depth * b.floors * (small ? 1500 : 2400);
             b.name = name.empty() ? std::to_string(b.id + 100) + " " + at(w.edges, at(w.nodes, b.node).edges.front()).name
                                   : std::move(name);

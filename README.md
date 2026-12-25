@@ -1,6 +1,6 @@
 # Metropolitan Security Simulator
 
-You are the Director of Metropolitan Security. You choose leaders, set policy, share out money and answer for the results. You do not drive the patrol car. The agencies, their staff, the traffic and several hundred residents run themselves, and they keep going while you look away.
+You are the Director of Metropolitan Security. You choose the heads of agencies, set policy, share out money and answer for the results. You do not drive the patrol car, deploy a team or buy a radio. The agencies, their staff, the traffic and several hundred residents run themselves, and they keep going while you look away.
 
 ![The district observer, showing a repair site](Documentation/images/observer.jpg)
 
@@ -12,10 +12,12 @@ This is an early prototype.
 
 | Part | State |
 |---|---|
-| Simulation core (C++20, no dependencies) | Works. Tested with GCC and Clang, and with address and undefined-behaviour sanitizers |
-| Command centre (browser) | Works. Policy, appointments, budgets, map, incidents, repairs, history, saves |
-| 3D observer (browser, WebGL) | Works. Seven cameras, animated people, vehicles, damage and worksites |
-| Asset library | 61 original assets at 3 levels of detail, generated and validated by script |
+| Simulation core (C++20, no dependencies) | Works. Tested with GCC and Clang on Linux and Visual Studio on Windows, and with address and undefined-behaviour sanitizers |
+| Establishment: recruitment, divisions, equipment, procurement, oversight | Works. See [how it behaves and what was measured](Documentation/ESTABLISHMENT.md) |
+| Command centre (browser) | Works. Policy, leadership searches, officers, budgets, agency files, map, incidents, repairs, history, saves |
+| 3D observer (browser, WebGL) | Works. Eleven cameras, animated people in their issued equipment, vehicles, broken windows and walls, debris, fire, smoke and worksites |
+| [Physical layer](Documentation/PHYSICAL.md) (browser) | Works. Walk, drive and interact on foot, in the city or a training yard. Frame rate not yet measured on a graphics card |
+| Asset library | 145 original assets at 3 levels of detail, generated and validated by script |
 | Unreal Engine 5.8 project | **Written, but never compiled or run in Unreal.** Its engine-free half is built and tested |
 | City Sample, NVIDIA features | Not started. See [Unreal setup](Documentation/UNREAL.md) and [NVIDIA](Integrations/NVIDIA.md) |
 
@@ -39,23 +41,32 @@ pip install -r CityAssets/requirements.txt -r CityAssets/requirements-blender.tx
 
 `bpy` needs one exact Python version. If pip cannot find it, see [CityAssets in the onboarding guide](Documentation/ONBOARDING.md#assets).
 
+To walk around yourself, choose "On foot" in the observer. The training yard needs no build at all: `python3 Tools/command_centre/server.py --yard`, then http://127.0.0.1:8710/physical.html.
+
 ## What is simulated
 
 - **Fourteen agencies** in the region scenario and three in the prototype district, each with staff, vehicles, stations, budgets and legal powers. Jurisdiction can be contested.
+- **A working service.** Municipal, provincial, federal, marine and specialist agencies run their own shifts, from briefing to handover, and their own careers, from the academy to retirement. [How it works, and what leaders change](Documentation/POLICE_OPERATIONS.md).
+- **Independent oversight** that audits every agency and gives advice they may refuse.
 - **Leaders** with experience, integrity, loyalties and memory. They request money, propose reforms and make mistakes. Vacancies weaken an agency.
+- **Officers** with a personality, memories, friends and career plans. They patrol, talk to residents, call for help, write reports, learn, make mistakes and answer for misconduct. See [Officers](Documentation/OFFICERS.md).
+- **Chiefs who run their own agency.** They appoint deputies and commanders, open and close specialist divisions, buy and maintain equipment, and object to orders they think are wrong. You learn about candidates through interviews and references, never through numbers.
 - **Residents** with homes, jobs and opinions. Confidence depends on what they see happen.
 - **Events** that lead to other events. Lawful demonstrations are a right in this simulation and are never treated as violence.
-- **Damage that stays** until someone inspects it, pays for it and rebuilds it, in eight stages, with contractors, materials and closed roads.
-- **Exact replay.** The same scenario, seed and orders give the same city, down to the last bit. Tested between GCC and Clang on Linux; other systems have different maths libraries and are not tested yet.
+- **Damage that stays** until someone inspects it, pays for it and rebuilds it, in eight stages, with contractors, materials and closed roads. Windows, walls, road sections, vehicle sides and street furniture break and are repaired one by one. See [Destruction](Documentation/DESTRUCTION.md).
+- **Exact replay.** The same scenario, seed and orders give the same city, down to the last bit. Every change is tested for this with GCC and Clang on Linux and with Visual Studio on Windows. macOS has another maths library and is not tested yet.
 
 ## Find your way
 
 | | |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the parts fit together |
+| [Documentation/PHYSICAL.md](Documentation/PHYSICAL.md) | Bodies, vehicles and the player |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to make a change |
 | [Documentation/ONBOARDING.md](Documentation/ONBOARDING.md) | Your first day |
 | [Documentation/TASKS.md](Documentation/TASKS.md) | Work you can pick up now |
+| [Documentation/POLICE_OPERATIONS.md](Documentation/POLICE_OPERATIONS.md) | Agencies, careers and leadership |
+| [Documentation/CHARACTERS.md](Documentation/CHARACTERS.md) | How people are made, and how good they are |
 | [ROADMAP.md](ROADMAP.md) | Where this is going |
 | [Benchmarks/README.md](Benchmarks/README.md) | Measured performance |
 

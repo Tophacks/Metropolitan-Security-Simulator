@@ -3,6 +3,7 @@
 __pycache__/
 *.pyc
 .venv/
+node_modules/
 .pytest_cache/
 compile_commands.json
 

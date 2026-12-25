@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+#include "World/Identity.h"
 #include "World/View.h"
+#include "Establishment/View.h"
+#include "Institutions/Duties.h"
 #include "Intelligence/Cognition.h"
+#include "World/JsonView.h"
+#include "World/Street.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,71 +15,131 @@ namespace metro {
 
 namespace {
 
-/// Builds JSON objects field by field.
-class Obj {
-  public:
-    explicit Obj(std::string& o) : out(o) { out += '{'; }
-    ~Obj() { out += '}'; }
-    Obj(const Obj&) = delete;
-    Obj& operator=(const Obj&) = delete;
-    std::string& key(const char* k) {
-        if (!first) out += ',';
-        first = false;
-        appendQuoted(out, k);
-        out += ':';
-        return out;
-    }
-    void str(const char* k, std::string_view v) { appendQuoted(key(k), v); }
-    void num(const char* k, double v, int decimals = 3) {
-        const double p = decimals == 0 ? 1 : decimals == 1 ? 10 : decimals == 2 ? 100 : 1000;
-        appendNumber(key(k), std::round(v * p) / p + 0.0);
-    }
-    void integer(const char* k, int64_t v) { key(k) += std::to_string(v); }
-    void flag(const char* k, bool v) { key(k) += v ? "true" : "false"; }
-    void strings(const char* k, const std::vector<std::string>& v, size_t last = 1000) {
-        key(k) += '[';
-        for (size_t i = v.size() > last ? v.size() - last : 0, n = 0; i < v.size(); ++i, ++n) {
-            if (n) out += ',';
-            appendQuoted(out, v[i]);
-        }
-        out += ']';
-    }
-
-  private:
-    std::string& out;
-    bool first = true;
-};
-
-template <class V, class F> void list(std::string& out, const V& items, F&& each) {
-    out += '[';
-    bool first = true;
-    for (const auto& i : items) {
-        const size_t before = out.size();
-        if (!first) out += ',';
-        const size_t start = out.size();
-        each(i);
-        if (out.size() == start)
-            out.resize(before); // the callback skipped this item
-        else
-            first = false;
-    }
-    out += ']';
-}
-
-void officialSummary(const Official& o, std::string& out) {
+/// What the Director's office can know about an official: no hidden ability is ever sent to a client.
+void officialSummary(const Simulation& sim, const Official& o, std::string& out) {
     Obj j(out);
     j.integer("id", o.id);
     j.str("name", o.name);
     j.num("experience", o.experience, 0);
-    j.num("leadership", o.leadership, 2);
-    j.num("integrity", o.integrity, 2);
-    j.num("crisis", o.crisis, 2);
-    j.num("communication", o.communication, 2);
-    j.num("loyalty", o.loyalty, 2);
-    j.num("stress", o.stress, 2);
-    j.num("mood", o.mood, 2);
-    j.num("trust", o.directorTrust, 2);
+    j.str("relationship", o.directorTrust < 0.25   ? "strained"
+                          : o.directorTrust < 0.45 ? "distant"
+                          : o.directorTrust < 0.7  ? "professional"
+                                                   : "close");
+    j.str("demeanour", o.stress > 0.6   ? "under strain"
+                       : o.mood < -0.25 ? "discouraged"
+                       : o.mood > 0.25  ? "confident"
+                                        : "composed");
+    est::officialFields(sim, o.id, j);
     j.str("reason", o.lastReason);
+}
+
+/// One damaged side of a vehicle: side, windows lost, bodywork lost.
+void dent(std::string& out, const Hit& h) {
+    out += '[' + std::to_string(h.cell) + ',';
+    appendNumber(out, std::round(h.skin * 100) / 100);
+    out += ',';
+    appendNumber(out, std::round(h.body * 100) / 100);
+    out += ']';
+}
+
+void officerSummary(const Simulation& sim, const Person& p, std::string& out) {
+    const Officer& o = sim.officer(p.id);
+    Obj j(out);
+    j.integer("id", p.id);
+    j.str("name", p.name);
+    j.integer("agency", p.agency);
+    j.integer("rank", p.rank);
+    j.str("status", nameOf(kPersonStatusNames, p.status));
+    j.str("mode", nameOf(kDutyModeNames, o.mode));
+    j.str("activity", nameOf(kActivityNames, o.activity));
+    j.num("experience", p.experience, 0);
+    j.num("stress", o.stress, 2);
+    j.num("fatigue", p.fatigue, 2);
+    j.num("morale", p.morale, 2);
+    j.num("health", o.health, 2);
+    j.flag("focus", o.focus);
+    j.flag("leads", sim.holdsPost(p));
+}
+
+/// What the files and colleagues know about an officer. A lapse nobody has noticed is not in here, on purpose.
+void officerDetail(const Simulation& sim, const Person& p, Obj& j, std::string& out) {
+    const World& w = sim.w;
+    const Officer& o = sim.officer(p.id);
+    const auto name = [&](Id x) { return x == kNone ? std::string() : at(w.people, x).name; };
+    const auto values = [&](const char* key, const auto& names, const auto& from) {
+        Obj q(j.key(key));
+        for (size_t i = 0; i < from.size(); ++i) q.num(names[i], from[i], 2);
+    };
+    const auto place = [&](Id d) { return d == kNone ? std::string() : at(w.districts, d).name; };
+    officerSummary(sim, p, j.key("officer"));
+    j.num("age", p.ageYears, 0);
+    j.num("integrity", p.integrity, 2);
+    j.num("performance", o.performance, 2);
+    j.num("ambition", o.ambition, 2);
+    j.num("retire_age", o.retireAge, 0);
+    j.num("mood", o.mood, 2);
+    j.str("goal", nameOf(kCareerGoalNames, o.goal));
+    j.str("supervisor", name(o.supervisor));
+    j.integer("commendations", p.commendations);
+    j.integer("scenes", o.scenes);
+    j.integer("contacts", o.contacts);
+    j.integer("reports_filed", o.filed);
+    j.integer("reports_due", sizeOf(o.reports));
+    values("traits", kTraitNames, o.traits);
+    values("craft", kCraftNames, o.craft);
+    values("practice", kSituationNames, o.practice);
+    list(j.key("plan"), o.plan, [&](Activity a) { appendQuoted(out, nameOf(kActivityNames, a)); });
+    if (o.choice != kNone) {
+        const auto label = [&](int k) {
+            return k == kNone        ? ""
+                   : o.choiceAtScene ? nameOf(kApproachNames, static_cast<Approach>(k))
+                                     : nameOf(kActivityNames, static_cast<Activity>(k));
+        };
+        Obj q(j.key("last_choice"));
+        q.flag("at_scene", o.choiceAtScene);
+        q.str("chosen", label(o.choice));
+        q.num("worth", o.choiceWorth);
+        q.str("runner_up", label(o.runnerUp));
+        q.num("runner_up_worth", o.runnerUpWorth);
+    }
+    for (const auto& s : w.scenes) {
+        if (s.lead != p.id) continue; // the officer's own estimate, not the facts
+        const Incident& inc = at(w.incidents, s.incident);
+        Obj q(j.key("scene"));
+        q.str("situation", nameOf(kSituationNames, sim.situationOf(inc)));
+        q.str("approach", nameOf(kApproachNames, s.approach));
+        q.num("believed_severity", s.belief, 2);
+        q.num("doubt", s.doubt, 2);
+        q.num("tension", s.tension, 2);
+        q.integer("assistance_requests", s.requests);
+        break;
+    }
+    list(j.key("relationships"), o.bonds, [&](const Bond& b) {
+        Obj q(out);
+        q.integer("id", b.other);
+        q.str("name", name(b.other));
+        q.num("trust", b.trust, 2);
+        q.flag("supervisor", b.other == o.supervisor);
+    });
+    list(j.key("memories"), o.memories, [&](const Episode& e) {
+        if (e.kind == MemoryKind::Mistake) return; // private until it comes to light
+        const bool resident = e.kind == MemoryKind::Thanked || e.kind == MemoryKind::Rebuffed;
+        Obj q(out);
+        q.str("clock", clockText(e.t));
+        q.str("kind", nameOf(kMemoryKindNames, e.kind));
+        q.num("valence", e.valence, 2);
+        q.str("who", resident ? "a resident" : name(e.other));
+        q.str("where", place(e.district));
+    });
+    list(j.key("conduct"), w.conduct, [&](const Conduct& c) {
+        if (c.person != p.id || !c.known) return;
+        const bool pending = c.closed == 0;
+        Obj q(out);
+        q.str("clock", clockText(c.t));
+        q.str("kind", c.kind == ConductKind::UnfoundedComplaint || pending ? "complaint" : nameOf(kConductKindNames, c.kind));
+        q.str("result", pending ? "under investigation" : !c.upheld ? "not upheld" : nameOf(kSanctionNames, c.sanction));
+        q.flag("self_reported", c.selfReported);
+    });
 }
 
 } // namespace
@@ -117,6 +182,226 @@ std::vector<AgentView> visibleAgents(const Simulation& sim, double ox, double oy
     return ranked;
 }
 
+double hitRepaired(const Simulation& sim, const Damage& d, size_t hit) {
+    if (d.labour <= 0) return 0;
+    const double clearance = sim.w.scenario.damageModel.clearanceShare;
+    const double built = (d.done / d.labour - clearance) / (1 - clearance);
+    return clamp01(built * static_cast<double>(d.hits.size()) - static_cast<double>(hit));
+}
+
+double debrisLeft(const Simulation& sim, const Damage& d) {
+    if (d.stage == RecoveryStage::Reopened) return 0;
+    const double clearance = sim.w.scenario.damageModel.clearanceShare;
+    if (d.labour <= 0 || clearance <= 0) return d.done > 0 ? 0 : 1;
+    return clamp01(1 - d.done / d.labour / clearance);
+}
+
+FireView fireAt(const Simulation& sim, const Damage& d) {
+    if (d.stage == RecoveryStage::Reopened) return {};
+    const DamageModelDef& m = sim.w.scenario.damageModel;
+    const double hour = static_cast<double>(kHour);
+    const bool wreck = d.kind == TargetKind::Vehicle && d.severity > 0.6; // a badly damaged engine smokes for a while
+    if (d.cause != DamageCause::Fire && !wreck) return {};
+    const SimTime start = d.reached[0];
+    SimTime out = start + static_cast<SimTime>((wreck ? 0.5 : m.burnHours * d.severity) * hour);
+    if (d.cause == DamageCause::Fire && d.incident != kNone) {
+        const Incident& inc = at(sim.w.incidents, d.incident);
+        out = inc.closed ? inc.closed : sim.w.now + 1; // it burns until the crews have dealt with it
+    }
+    if (sim.w.now < out) return {d.cause == DamageCause::Fire ? 0.3 + 0.7 * d.severity : 0, 0.4 + 0.6 * d.severity};
+    const double span = std::max(0.1, (wreck ? 3 : m.smoulderHours) * d.severity) * hour;
+    return {0, 0.7 * d.severity * clamp01(1 - static_cast<double>(sim.w.now - out) / span)};
+}
+
+SiteView siteView(const Simulation& sim, Id id) {
+    const World& w = sim.w;
+    const Damage& d = at(w.damages, id);
+    const DamageModelDef& m = w.scenario.damageModel;
+    SiteView v;
+    v.damage = id;
+    v.x = d.x;
+    v.y = d.y;
+    v.debris = debrisLeft(sim, d);
+    v.effects = fireAt(sim, d);
+    v.props = worksiteProps(d);
+    if (d.hits.empty()) return v;
+
+    const physics::Material body = sim.materialOf(d.kind, d.target);
+    std::vector<physics::DebrisSource> sources;
+    // Pieces depend on the record and the cell alone, so later damage adds pieces without moving those already there.
+    const auto source = [&](const Hit& h, double x, double y, double z, double nx, double ny, double width, double size) {
+        for (const bool pane : {true, false}) {
+            const physics::Material material = pane ? physics::Material::Glass : body;
+            if (pane && (d.kind == TargetKind::Road || d.kind == TargetKind::Prop)) continue;
+            const double lost = pane ? h.skin : h.body, shed = m.materials.of[idx(material)].shed;
+            const int pieces = static_cast<int>(std::ceil(shed * lost - 0.15));
+            if (pieces <= 0) continue;
+            const uint64_t seed =
+                (static_cast<uint64_t>(id) * 1024 + static_cast<uint64_t>(h.cell) * 2 + pane) * 0x9E3779B97F4A7C15ull;
+            sources.push_back({material, x, y, z, nx, ny, width, pane ? 0.3 : size, pieces, seed});
+        }
+    };
+    if (d.kind == TargetKind::Building) {
+        const Building& b = at(w.buildings, d.target);
+        const physics::Facade f = sim.facade(b);
+        const double height = b.floors * kStorey;
+        constexpr double kNormal[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        for (size_t i = 0; i < d.hits.size(); ++i) {
+            const Hit& h = d.hits[i];
+            const physics::Panel p = physics::panelOf(f, h.cell);
+            const double nx = kNormal[p.side][0], ny = kNormal[p.side][1], length = p.side % 2 ? b.depth : b.width;
+            // Along the ring the wall runs to the left of its outward normal.
+            const double along = ((p.u0 + p.u1) / 2 - 0.5) * length, out = (p.side % 2 ? b.width : b.depth) / 2;
+            CellView c;
+            c.cell = h.cell;
+            c.panel = p;
+            c.x = b.x + nx * out - ny * along;
+            c.y = b.y + ny * out + nx * along;
+            c.z = (p.v0 + p.v1) / 2 * height;
+            c.width = (p.u1 - p.u0) * length;
+            c.height = (p.v1 - p.v0) * height;
+            c.heading = std::atan2(ny, nx);
+            c.skin = h.skin;
+            c.body = h.body;
+            c.repaired = hitRepaired(sim, d, i);
+            v.cells.push_back(c);
+            source(h, c.x, c.y, c.z, nx, ny, c.width, 0.9);
+        }
+    } else if (d.kind == TargetKind::Vehicle) {
+        double heading; // wherever the vehicle itself is
+        sim.vehiclePosition(at(w.vehicles, d.target), v.x, v.y, heading);
+        for (size_t i = 0; i < d.hits.size(); ++i) {
+            CellView c;
+            c.cell = d.hits[i].cell;
+            c.skin = d.hits[i].skin;
+            c.body = d.hits[i].body;
+            c.repaired = hitRepaired(sim, d, i);
+            v.cells.push_back(c);
+        }
+    } else {
+        const Edge& e = at(w.edges, d.target);
+        const Node &a = at(w.nodes, e.from), &b = at(w.nodes, e.to);
+        for (size_t i = 0; i < d.hits.size(); ++i) {
+            const Hit& h = d.hits[i];
+            const bool prop = d.kind == TargetKind::Prop;
+            const StreetPoint p = prop ? propPlace(a, b, e.kind, h.cell) : roadCell(a, b, e.kind, h.cell);
+            CellView c;
+            c.cell = h.cell;
+            c.x = p.x;
+            c.y = p.y;
+            c.heading = p.heading;
+            c.width = prop ? 1 : e.length / physics::kRoadGrid.around;
+            c.height = prop ? 1 : roadWidth(e.kind) / 2;
+            c.skin = h.skin;
+            c.body = h.body;
+            c.repaired = hitRepaired(sim, d, i);
+            v.cells.push_back(c);
+            source(h, c.x, c.y, 0, 0, 0, prop ? 1.5 : std::min(4.0, c.height), prop ? 0.3 : 0.5);
+        }
+    }
+    v.pieces = physics::settleDebris(sources, m.debrisPerSite);
+    v.pieces.resize(static_cast<size_t>(std::ceil(v.debris * static_cast<double>(v.pieces.size()) - 1e-9)));
+    return v;
+}
+
+int cellNear(const Simulation& sim, TargetKind kind, Id target, double x, double y, double z) {
+    const World& w = sim.w;
+    if (target < 0) return kNone;
+    if (kind == TargetKind::Building && target < sizeOf(w.buildings)) {
+        const Building& b = at(w.buildings, target);
+        const physics::Facade f = sim.facade(b);
+        const double dx = (x - b.x) / b.width, dy = (y - b.y) / b.depth; // -0.5..0.5 inside the building
+        const int side = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0;
+        const double u = side == 0 ? dx : side == 1 ? dy : side == 2 ? -dx : -dy;
+        int first = 0, count = 1;
+        physics::columnsOf(f, side, first, count);
+        const auto slot = [](double share, int n) { return std::clamp(static_cast<int>(std::floor(share * n)), 0, n - 1); };
+        return slot(z / (b.floors * kStorey), f.levels) * f.grid().around + first + slot(u + 0.5, count);
+    }
+    if ((kind != TargetKind::Road && kind != TargetKind::Prop) || target >= sizeOf(w.edges)) return kNone;
+    const Edge& e = at(w.edges, target);
+    const Node &a = at(w.nodes, e.from), &b = at(w.nodes, e.to);
+    const int cells = kind == TargetKind::Prop ? kPropSlotCount : physics::kRoadGrid.cells();
+    int best = kNone;
+    double nearest = 0;
+    for (int c = 0; c < cells; ++c) {
+        if (kind == TargetKind::Prop && !hasProp(e.kind, c)) continue;
+        const StreetPoint p = kind == TargetKind::Prop ? propPlace(a, b, e.kind, c) : roadCell(a, b, e.kind, c);
+        const double away = std::hypot(p.x - x, p.y - y);
+        if (best == kNone || away < nearest) best = c, nearest = away;
+    }
+    return best;
+}
+
+std::vector<SiteView> visibleSites(const Simulation& sim, double x, double y, const SiteBudget& budget) {
+    std::vector<std::pair<double, Id>> order;
+    for (const auto& d : sim.w.damages) {
+        if (d.stage == RecoveryStage::Reopened) continue;
+        if (const double away = std::hypot(d.x - x, d.y - y); away <= budget.radius) order.push_back({away, d.id});
+    }
+    std::sort(order.begin(), order.end());
+    std::vector<SiteView> out;
+    int pieces = 0;
+    for (const auto& [away, id] : order) {
+        if (static_cast<int>(out.size()) >= budget.maxSites) break;
+        SiteView v = siteView(sim, id);
+        v.pieces.resize(std::min(v.pieces.size(), static_cast<size_t>(std::max(0, budget.maxPieces - pieces))));
+        pieces += static_cast<int>(v.pieces.size());
+        out.push_back(std::move(v));
+    }
+    return out;
+}
+
+std::string sitesJson(const Simulation& sim, double x, double y, const SiteBudget& budget) {
+    const World& w = sim.w;
+    std::string out;
+    const auto row = [&](std::initializer_list<double> values, double scale) {
+        out += '[';
+        bool first = true;
+        for (double v : values) {
+            if (!first) out += ',';
+            first = false;
+            appendNumber(out, std::round(v * scale) / scale + 0.0);
+        }
+        out += ']';
+    };
+    list(out, visibleSites(sim, x, y, budget), [&](const SiteView& v) {
+        const Damage& d = at(w.damages, v.damage);
+        Obj o(out);
+        o.integer("id", d.id);
+        o.str("kind", nameOf(kTargetKindNames, d.kind));
+        o.integer("target", d.target);
+        o.str("label", d.label);
+        o.integer("stage", static_cast<int>(d.stage));
+        o.num("severity", d.severity);
+        o.str("cause", nameOf(kDamageCauseNames, d.cause));
+        o.str("material", physics::kMaterialNames[idx(sim.materialOf(d.kind, d.target))]);
+        if (d.kind == TargetKind::Vehicle) o.str("vehicle", nameOf(kVehicleKindNames, at(w.vehicles, d.target).kind));
+        o.num("x", v.x, 2);
+        o.num("y", v.y, 2);
+        o.num("debris", v.debris);
+        o.num("fire", v.effects.fire);
+        o.num("smoke", v.effects.smoke);
+        // cell, side, u0, u1, v0, v1, x, y, z, width, height, heading, windows lost, wall lost, repaired
+        list(o.key("cells"), v.cells, [&](const CellView& c) {
+            const physics::Panel& p = c.panel;
+            row({static_cast<double>(c.cell), static_cast<double>(p.side), p.u0, p.u1, p.v0, p.v1, c.x, c.y, c.z, c.width,
+                 c.height, c.heading, c.skin, c.body, c.repaired},
+                1000);
+        });
+        // material, size, start x y z, rest x y z, yaw, tilt, seconds
+        list(o.key("pieces"), v.pieces, [&](const physics::Piece& p) {
+            row({static_cast<double>(p.material), p.size, p.x0, p.y0, p.z0, p.x, p.y, p.z, p.yaw, p.tilt, p.seconds}, 100);
+        });
+        list(o.key("props"), v.props, [&](const auto& p) {
+            out += '[';
+            appendQuoted(out, p.first);
+            out += ',' + std::to_string(p.second) + ']';
+        });
+    });
+    return out;
+}
+
 std::vector<std::pair<std::string, int>> worksiteProps(const Damage& d) {
     std::vector<std::pair<std::string, int>> p;
     if (d.stage == RecoveryStage::Reopened || d.stage == RecoveryStage::Occurred) return p;
@@ -124,13 +409,42 @@ std::vector<std::pair<std::string, int>> worksiteProps(const Damage& d) {
         if (d.stage == RecoveryStage::Recorded) p.push_back({"tow_truck", 1});
         return p;
     }
-    if (d.closesRoad || d.severity > 0.3) p.push_back({"barrier", 2 + static_cast<int>(d.severity * 6)});
-    if (d.stage < RecoveryStage::Reconstructing) return p;
+    bool structural = d.hits.empty();
+    for (const Hit& h : d.hits) structural |= h.body >= 0.04;
+    if (d.closesRoad || d.cordon != kNone || d.severity > 0.3) p.push_back({"barrier", 2 + static_cast<int>(d.severity * 6)});
+    if (d.stage < RecoveryStage::Reconstructing && d.done <= 0) return p;
+    // Scaffolding stays on an unfinished site; people and machines are there only on days with work.
+    if (d.kind == TargetKind::Building && structural) p.push_back({"scaffold", 2 + static_cast<int>(d.severity * 8)});
+    if (d.stage != RecoveryStage::Reconstructing || d.stall != StallReason::None) return p;
     p.push_back({"construction_worker", std::max(2, d.crews * 3)});
-    p.push_back({d.kind == TargetKind::Prop ? "repair_van" : "dump_truck", std::max(1, d.crews / 2)});
-    if (d.kind == TargetKind::Building) p.push_back({"scaffold", 2 + static_cast<int>(d.severity * 8)});
+    p.push_back({d.kind == TargetKind::Prop || !structural ? "repair_van" : "dump_truck", std::max(1, d.crews / 2)});
     if (d.kind == TargetKind::Road && d.severity > 0.3) p.push_back({"excavator", 1});
     return p;
+}
+
+AgencyMeasures measure(const Simulation& sim, Id agency) {
+    const World& w = sim.w;
+    const Agency& ag = at(w.agencies, agency);
+    AgencyMeasures m;
+    for (const auto& p : w.people)
+        if (p.agency == agency && p.status < PersonStatus::Retired) ++m.strength, m.morale += p.morale, m.skill += p.skill;
+    m.morale /= std::max(1, m.strength);
+    m.skill /= std::max(1, m.strength);
+    m.command = sim.commandMean(ag);
+    m.culture = ag.culture;
+    m.reputation = ag.reputation;
+    m.balance = ag.balance;
+    m.backlog = ag.backlog;
+    m.left = ag.stats.left;
+    m.responses = ag.stats.responses;
+    m.responseMinutes = ag.stats.responseSeconds / 60;
+    double residents = 0;
+    for (const auto& d : w.districts) m.confidence += d.confidence * d.representedResidents, residents += d.representedResidents;
+    m.confidence /= std::max(1.0, residents);
+    for (const auto& i : w.incidents)
+        if (i.lead == agency && i.status == IncidentStatus::Resolved && !i.work.empty())
+            ++m.resolved, m.closingMinutes += static_cast<double>(i.closed - i.reported) / 60;
+    return m;
 }
 
 std::string mapJson(const Simulation& sim) {
@@ -171,7 +485,32 @@ std::string mapJson(const Simulation& sim) {
             o.num("w", b.width, 1);
             o.num("d", b.depth, 1);
             o.integer("floors", b.floors);
+            const Point2 door = sim.doorOf(b);
+            o.num("door_x", door.x, 1);
+            o.num("door_y", door.y, 1);
         });
+        // Marked parking spaces in the open: x, y, heading, kind.
+        list(j.key("spaces"), sim.parking().spaces, [&](const Space& s) {
+            if (s.level < 0 || s.kind == SpaceKind::EngineBay || s.kind == SpaceKind::Roadside) return;
+            out += '[';
+            for (double v : {s.x, s.y, s.heading}) appendNumber(out, std::round(v * 100) / 100 + 0.0), out += ',';
+            out += std::to_string(static_cast<int>(s.kind)) + ']';
+        });
+        // Street furniture: road, slot, x, y, heading. The slot names the model.
+        list(j.key("prop_slots"), kPropSlots, [&](const PropSlot& s) { appendQuoted(out, s.asset); });
+        j.key("props") += '[';
+        bool first = true;
+        for (Id e = 0; e < sizeOf(w.edges); ++e)
+            for (int s = 0; s < kPropSlotCount; ++s) {
+                const Edge& road = at(w.edges, e);
+                if (!hasProp(road.kind, s)) continue;
+                const StreetPoint p = propPlace(at(w.nodes, road.from), at(w.nodes, road.to), road.kind, s);
+                out += (first ? "[" : ",[") + std::to_string(e) + ',' + std::to_string(s);
+                first = false;
+                for (double v : {p.x, p.y, p.heading}) out += ',', appendNumber(out, std::round(v * 100) / 100 + 0.0);
+                out += ']';
+            }
+        out += ']';
         // Per agency and district: 0 no mandate, 1 supporting or on some roads only, 2 primary. Road and incident limits are
         // listed as text.
         list(j.key("jurisdiction"), w.agencies, [&](const Agency& ag) {
@@ -199,9 +538,14 @@ std::string mapJson(const Simulation& sim) {
         };
         names("policies", kPolicyNames);
         names("priorities", kPriorityNames);
+        names("measures", est::kMeasureNames);
         names("reforms", kReformNames);
+        names("branches", kBranchNames);
+        names("duties", kDutyNames);
         names("options", kOptionNames);
         names("stages", kRecoveryStageNames);
+        names("activities", kActivityNames);
+        names("approaches", kApproachNames);
         list(j.key("incident_types"), w.scenario.incidentTypes, [&](const IncidentTypeDef& t) {
             Obj o(out);
             o.str("key", t.key);
@@ -232,6 +576,10 @@ std::string stateJson(const Simulation& sim) {
         j.num("recovery_spent", w.recoverySpent, 0);
         j.num("materials", w.materials, 0);
         j.integer("reroutes", w.reroutes);
+        j.flag("individual_officers", sim.minds());
+        list(j.key("followed"), w.people, [&](const Person& p) {
+            if (sim.minds() && sim.officer(p.id).focus) officerSummary(sim, p, out);
+        });
         list(j.key("priorities"), w.priorities, [&](double v) { appendNumber(out, v); });
         list(j.key("trips"), w.tripsByMode, [&](int64_t v) { out += std::to_string(v); });
 
@@ -255,17 +603,42 @@ std::string stateJson(const Simulation& sim) {
             o.str("colour", ag.colour);
             o.integer("strength", sim.headcount(ag));
             o.integer("authorised", ag.authorisedStrength);
-            int duty = 0, training = 0, hurt = 0, out_ = 0;
+            int duty = 0, training = 0, injured = 0, out_ = 0;
             for (const auto& p : w.people)
                 if (p.agency == ag.id)
-                    duty += p.unit != kNone, training += p.status == PersonStatus::Training,
-                        hurt += p.status == PersonStatus::Injured;
+                    duty += p.onDuty && p.status == PersonStatus::Active, training += p.status == PersonStatus::Training,
+                        injured += p.status == PersonStatus::Injured;
             for (Id v : ag.vehicles)
                 out_ += at(w.vehicles, v).status == VehicleStatus::AwaitingRepair ||
                         at(w.vehicles, v).status == VehicleStatus::InRepair;
+            o.str("tier", nameOf(kAgencyTierNames, ag.tier));
+            double morale = 0;
+            int leave = 0, probation = 0, servicing = 0;
+            std::array<int, kBranchCount> members{};
+            std::array<int, kDutyCount> now{};
+            for (const auto& p : w.people) {
+                if (p.agency != ag.id || p.status >= PersonStatus::Retired) continue;
+                morale += p.morale;
+                leave += p.leaveUntil > w.now;
+                probation += p.probationUntil > 0;
+                if (!sim.holdsPost(p)) ++members[idx(p.branch)];
+                if (p.onDuty && p.status == PersonStatus::Active)
+                    ++now[idx(p.unit != kNone ? at(w.units, p.unit).duty : deskDuty(p.branch))];
+            }
+            for (Id v : ag.vehicles) servicing += at(w.vehicles, v).status == VehicleStatus::Servicing;
+            o.num("morale", morale / std::max(1, sim.headcount(ag)));
+            o.num("command", sim.commandMean(ag));
+            o.integer("on_leave", leave);
+            o.integer("on_probation", probation);
+            o.integer("servicing", servicing);
+            o.num("backlog", ag.backlog, 0);
+            o.num("dispatch", ag.dispatchQuality, 2);
+            list(o.key("staffing"), ag.staffing, [&](double v) { appendNumber(out, std::round(v * 1000) / 1000); });
+            list(o.key("members"), members, [&](int v) { out += std::to_string(v); });
+            list(o.key("duties"), now, [&](int v) { out += std::to_string(v); });
             o.integer("on_duty", duty);
             o.integer("training", training);
-            o.integer("injured", hurt);
+            o.integer("injured", injured);
             o.integer("vehicles_ready", sim.vehiclesReady(ag));
             o.integer("vehicles_out", out_);
             o.num("share", ag.budgetShare);
@@ -287,12 +660,13 @@ std::string stateJson(const Simulation& sim) {
             list(o.key("positions"), ag.positions, [&](const Position& p) {
                 Obj f(out);
                 f.str("title", p.title);
+                f.str("role", nameOf(kPostRoleNames, p.role));
                 f.flag("acting", p.acting);
                 f.key("holder");
                 if (p.holder == kNone)
                     out += "null";
                 else
-                    officialSummary(at(w.officials, p.holder), out);
+                    officialSummary(sim, at(w.officials, p.holder), out);
             });
         });
         list(j.key("incidents"), w.activeIncidents, [&](Id id) {
@@ -324,16 +698,21 @@ std::string stateJson(const Simulation& sim) {
                    std::to_string(std::lround(y)) + ',' + std::to_string(m.owner) + ',' + std::to_string(agency) + ',' +
                    std::to_string(static_cast<int>(m.mode)) + ']';
         });
+        std::map<Id, const Damage*> hurt; // a crew at an incident finishes its work in a damaged vehicle
+        for (const auto& d : w.damages)
+            if (d.kind == TargetKind::Vehicle && d.stage != RecoveryStage::Reopened) hurt[d.target] = &d;
         list(j.key("units"), w.units, [&](const Unit& u) {
             if (u.status == UnitStatus::OffDuty) return;
-            double x = at(w.nodes, u.node).x, y = at(w.nodes, u.node).y, h;
-            if (u.mover != kNone) sim.moverPosition(at(w.movers, u.mover), x, y, h);
+            double x, y, h;
+            sim.vehiclePosition(at(w.vehicles, u.vehicle), x, y, h);
             Obj o(out);
             o.integer("id", u.id);
             o.integer("agency", u.agency);
             o.str("callsign", at(w.vehicles, u.vehicle).callsign);
             o.str("vehicle", nameOf(kVehicleKindNames, at(w.vehicles, u.vehicle).kind));
             o.str("status", nameOf(kUnitStatusNames, u.status));
+            if (const auto hit = hurt.find(u.vehicle); hit != hurt.end())
+                list(o.key("dents"), hit->second->hits, [&](const Hit& c) { dent(out, c); });
             o.num("x", x, 0);
             o.num("y", y, 0);
         });
@@ -352,6 +731,13 @@ std::string stateJson(const Simulation& sim) {
             o.str("label", d.label);
             o.str("kind", nameOf(kTargetKindNames, d.kind));
             o.integer("stage", static_cast<int>(d.stage));
+            o.integer("target", d.target);
+            o.integer("cell", d.cell);
+            o.str("cause", nameOf(kDamageCauseNames, d.cause));
+            o.str("stall", nameOf(kStallReasonNames, d.stall));
+            o.integer("parts", sizeOf(d.hits));
+            o.integer("setbacks", d.setbacks);
+            o.str("cordon", d.cordon == kNone ? "" : at(w.edges, d.cordon).name);
             o.num("severity", d.severity, 2);
             o.num("progress", d.labour > 0 ? d.done / d.labour : 0, 2);
             o.num("cost", d.cost, 0);
@@ -390,8 +776,45 @@ std::string stateJson(const Simulation& sim) {
             o.str("finding", v.finding);
             o.flag("open", v.open);
             o.flag("accountability", v.accountability);
+            o.flag("oversight", v.oversight);
+            o.str("lead", v.investigator == kNone ? "" : at(w.people, v.investigator).name);
             o.flag("reviewed", v.reviewed);
             o.num("progress", clamp01(v.progress / v.effort), 2);
+        });
+        {
+            Obj o(j.key("oversight"));
+            o.str("name", w.scenario.oversightName);
+            o.num("funding", w.oversight.funding, 2);
+            o.integer("audits", w.oversight.audits);
+            o.integer("cases", w.oversight.cases);
+            o.integer("findings", w.oversight.findings);
+            list(o.key("recommendations"), w.oversight.recommendations, [&](const Recommendation& r) {
+                if (r.status != AdviceStatus::Rejected && w.now - r.issued > 90 * kDay) return;
+                Obj q(out);
+                q.integer("id", r.id);
+                q.integer("agency", r.agency);
+                q.str("policy", nameOf(kPolicyNames, r.policy));
+                q.num("level", r.level, 2);
+                q.str("status", nameOf(kAdviceStatusNames, r.status));
+                q.str("why", r.text);
+            });
+        }
+        list(j.key("protocols"), w.protocols, [&](const Protocol& p) {
+            if (p.until <= w.now) return;
+            Obj o(out);
+            o.integer("lead", p.lead);
+            o.integer("other", p.other);
+            o.str("type", at(w.scenario.incidentTypes, p.type).label);
+            o.integer("type_id", p.type);
+            o.integer("used", p.used);
+            o.integer("days_left", (p.until - w.now) / kDay);
+        });
+        list(j.key("joint_operations"), w.jointOperations, [&](const JointOperation& p) {
+            if (p.complete) return;
+            Obj o(out);
+            o.integer("a", p.a);
+            o.integer("b", p.b);
+            o.integer("days_left", (p.ends - w.now) / kDay);
         });
         list(j.key("log"),
              std::vector<LogEntry>(w.log.end() - static_cast<std::ptrdiff_t>(std::min<size_t>(w.log.size(), 120)), w.log.end()),
@@ -411,12 +834,13 @@ std::string stateJson(const Simulation& sim) {
                 return;
             out += '[' + std::to_string(d.day);
             for (double v : {d.confidence, d.responseMinutes, static_cast<double>(d.incidents), static_cast<double>(d.openDamage),
-                             d.recoveryFunds, static_cast<double>(d.roadsClosed)}) {
+                             d.recoveryFunds, static_cast<double>(d.roadsClosed), d.morale}) {
                 out += ',';
                 appendNumber(out, std::round(v * 1000) / 1000);
             }
             out += ']';
         });
+        est::stateSection(sim, j, out);
     }
     return out;
 }
@@ -429,9 +853,8 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
         const auto valid = [&](const auto& v) { return id >= 0 && id < sizeOf(v); };
         if (kind == "official" && valid(w.officials)) {
             const Official& o = at(w.officials, id);
-            officialSummary(o, j.key("official"));
-            list(j.key("traits"), o.traits, [&](double v) { appendNumber(out, std::round(v * 100) / 100); });
-            list(j.key("preferences"), o.preferences, [&](double v) { appendNumber(out, std::round(v * 100) / 100); });
+            officialSummary(sim, o, j.key("official"));
+            est::dossier(sim, id, j, out);
             j.strings("career", o.career);
             list(j.key("memories"), o.memories, [&](const Memory& m) {
                 Obj q(out);
@@ -449,7 +872,7 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
                         if (p.holder == o.id) post = p.title + ", " + ag.shortName;
                 if (o.agency != id && !post.empty()) return;
                 Obj q(out);
-                officialSummary(o, q.key("official"));
+                officialSummary(sim, o, q.key("official"));
                 q.integer("agency", o.agency);
                 q.str("post", post);
             });
@@ -463,6 +886,52 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
             j.num("fleet", ag.spentFleet, 0);
             j.num("training", ag.spentTraining, 0);
             j.num("reform", ag.spentReform, 0);
+            j.num("welfare", ag.spentWelfare, 0);
+            j.num("equipment", ag.spentEquipment, 0);
+            j.num("overhead", ag.spentOverhead, 0);
+            j.num("oversight", ag.spentOversight, 0);
+            j.integer("academy_days", ag.academyDays);
+            j.integer("probation_days", ag.probationDays);
+            j.integer("retirement_age", ag.retirementAge);
+            list(j.key("command"), ag.command, [&](double v) { appendNumber(out, std::round(v * 1000) / 1000); });
+            list(j.key("minutes"), ag.ops.minutes, [&](double v) { appendNumber(out, std::round(v)); });
+            {
+                const OperationsStats& s = ag.ops;
+                Obj q(j.key("operations"));
+                q.integer("briefings", s.briefings);
+                q.integer("breaks", s.breaks);
+                q.integer("missed_breaks", s.missedBreaks);
+                q.integer("handovers", s.handovers);
+                q.integer("missed_handovers", s.missedHandovers);
+                q.integer("community_visits", s.community);
+                q.integer("reports_due", s.reportsDue);
+                q.num("reports_filed", s.reportsFiled, 0);
+                q.integer("vehicle_services", s.services);
+                q.integer("call_backs", s.callBacks);
+                q.integer("applicants", s.applicants);
+                q.integer("graduates", s.graduates);
+                q.integer("academy_failures", s.academyFailures);
+                q.integer("probation_completed", s.confirmed);
+                q.integer("released_on_probation", s.released);
+                q.integer("performance_reviews", s.reviews);
+                q.integer("coached", s.coached);
+                q.integer("transfers", s.transfers);
+                q.integer("promotions", ag.stats.promoted);
+                q.integer("retirements", s.retired);
+                q.integer("resignations", s.resigned);
+            }
+            list(j.key("record"), ag.record, [&](const MonthRecord& r) { // the last two years
+                if (r.month + 24 <= static_cast<int>(ag.record.size())) return;
+                Obj q(out);
+                q.integer("month", r.month);
+                q.integer("strength", r.strength);
+                q.num("morale", r.morale);
+                q.num("skill", r.skill);
+                q.num("command", r.command);
+                q.num("response_min", r.responseMinutes, 1);
+                q.num("backlog", r.backlog, 0);
+                q.num("balance", r.balance, 0);
+            });
             list(j.key("vehicles"), ag.vehicles, [&](Id v) {
                 const Vehicle& c = at(w.vehicles, v);
                 Obj q(out);
@@ -473,6 +942,13 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
                 q.num("km", c.metres / 1000, 0);
                 q.strings("history", c.history, 6);
             });
+        } else if (kind == "roster" && sim.minds() && valid(w.agencies)) {
+            list(j.key("officers"), w.people, [&](const Person& p) {
+                if (p.agency == id && p.status < PersonStatus::Retired) officerSummary(sim, p, out);
+            });
+        } else if (kind == "officer" && sim.minds() && valid(w.people)) {
+            officerDetail(sim, at(w.people, id), j, out);
+            est::serviceRecord(sim, id, j, out); // division, equipment and duty of care
         } else if (kind == "building" && valid(w.buildings)) {
             const Building& b = at(w.buildings, id);
             j.str("name", b.name);
@@ -480,6 +956,26 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
             j.num("condition", b.condition, 2);
             j.integer("occupants", b.occupants);
             j.strings("history", b.history, 12);
+        } else if (kind == "vehicle" && valid(w.vehicles)) {
+            const Vehicle& v = at(w.vehicles, id);
+            j.str("kind", nameOf(kVehicleKindNames, v.kind));
+            j.str("callsign", v.callsign);
+            j.str("status", nameOf(kVehicleStatusNames, v.status));
+            j.str("place", v.mover != kNone ? "moving" : nameOf(kPlaceKindNames, v.place.kind));
+            j.str("home", at(w.buildings, v.home).name);
+            j.integer("agency", v.agency);
+            j.integer("owner", v.owner);
+            j.integer("owner_officer", v.ownerOfficer);
+            j.integer("driver", v.driver);
+            j.integer("unit", v.unit);
+            j.num("condition", v.condition, 2);
+            j.num("km", v.metres / 1000, 0);
+            j.integer("trips", v.trips);
+            double x, y, h;
+            sim.vehiclePosition(v, x, y, h);
+            j.num("x", x, 1);
+            j.num("y", y, 1);
+            j.strings("history", v.history, 12);
         } else if (kind == "civilian" && valid(w.civilians)) {
             const Civilian& c = at(w.civilians, id);
             j.str("state", nameOf(kCivilianStateNames, c.state));
@@ -488,11 +984,17 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
             j.str("work", c.work == kNone ? "" : at(w.buildings, c.work).name);
             j.str("destination", c.destination == kNone ? "" : at(w.buildings, c.destination).name);
             j.str("reaction", c.reactionUntil > w.now ? nameOf(kReactionNames, c.reaction) : "none");
-            double x = at(w.nodes, c.node).x, y = at(w.nodes, c.node).y, h = 0;
-            if (c.mover != kNone) sim.moverPosition(at(w.movers, c.mover), x, y, h);
+            const Identity who = identityOf(c.body.look);
+            j.str("name", who.name);
+            j.integer("age", who.age + w.now / kDay / kDaysPerYear);
+            j.str("leg", nameOf(kLegNames, c.body.leg));
+            j.integer("car", c.body.car);
+            j.num("health", c.body.health, 2);
+            double x, y, h;
+            sim.bodyPosition(c.body, x, y, h);
             j.num("x", x, 1);
             j.num("y", y, 1);
-        } else {
+        } else if (!est::detail(sim, kind, id, j, out)) {
             j.str("error", "unknown item");
         }
     }

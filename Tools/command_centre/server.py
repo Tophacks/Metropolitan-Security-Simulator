@@ -14,6 +14,7 @@ import subprocess
 import sys
 import threading
 import time
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -23,7 +24,7 @@ ROOT = HERE.parents[1]
 STATIC, EXPORTS, SAVES = HERE / "static", ROOT / "CityAssets" / "Exports", ROOT / "saves"
 #: simulated seconds per real second. The dashboard calls 60 "1x": one simulated hour per real minute.
 SPEEDS = (0, 1, 60, 300, 1200, 6000)
-TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml"}
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml", ".json": "application/json"}
 
 
 class City:
@@ -63,7 +64,8 @@ class City:
 
 
 class Handler(BaseHTTPRequestHandler):
-    city: City
+    city: City | None = None  # None when only the training yard is served
+    saves = SAVES
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *_):
@@ -75,9 +77,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store" if kind == "application/json" else "no-cache")
-        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:")
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != "HEAD":
+            self.wfile.write(data)
 
     def trusted(self):
         """Refuse other sites and rebound names: this server is for the local user only."""
@@ -91,6 +94,10 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         city = self.city
+        if url.path == "/api/registry":
+            return self.send((ROOT / "CityAssets" / "registry.json").read_bytes())
+        if city is None and url.path.startswith("/api/"):
+            return self.send({"error": "no city is running: this server was started with --yard"}, status=503)
         if url.path == "/api/map":
             return self.send(city.map)
         if url.path == "/api/state":
@@ -98,10 +105,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send('{"speed":%d,"load":%.2f,"assets":%s,"state":%s}' % (city.speed, city.load_factor, "true" if EXPORTS.is_dir() else "false", state or "null"), status=200 if state else 503)
         if url.path == "/api/detail":
             return self.send(city.ask({"op": "detail", "kind": q.get("kind", ""), "id": int(q["id"]) if re.fullmatch(r"\d{1,9}", q.get("id", "")) else -1}))
-        if url.path == "/api/registry":
-            return self.send((ROOT / "CityAssets" / "registry.json").read_bytes())
+        if url.path in ("/api/sites", "/api/entities"):
+            at = {k: float(q[k]) for k in ("x", "y") if re.fullmatch(r"-?\d{1,6}(\.\d{1,3})?", q.get(k, ""))}
+            if len(at) != 2:
+                return self.send({"error": "x and y must be coordinates in metres"}, status=400)
+            return self.send(city.ask({"op": url.path[5:], **at}, raw=True).strip())
         if url.path == "/api/saves":
-            return self.send(sorted(p.name.removesuffix(".save.json") for p in SAVES.glob("*.save.json")))
+            return self.send(sorted(p.name.removesuffix(".save.json") for p in self.saves.glob("*.save.json")))
         path = unquote(url.path)
         base, rel = (EXPORTS, path[len("/assets/"):]) if path.startswith("/assets/") else (STATIC, "index.html" if path == "/" else path.lstrip("/"))
         target = (base / rel).resolve()
@@ -109,11 +119,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(target.read_bytes(), TYPES[target.suffix])
         self.send({"error": "not found"}, status=404)
 
+    def do_HEAD(self):
+        self.do_GET()
+
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if 0 <= length <= 65536 else b""
         if not self.trusted() or self.headers.get("Content-Type") != "application/json":
             return self.send({"error": "forbidden"}, status=403)
+        if self.city is None:
+            return self.send({"error": "no city is running: this server was started with --yard"}, status=503)
         try:
             q = json.loads(body)
             assert isinstance(q, dict)
@@ -140,9 +155,9 @@ class Handler(BaseHTTPRequestHandler):
             name = q.get("name")
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,39}", name):
                 return {"error": "use up to 40 letters, digits, spaces, hyphens or underscores"}
-            file = SAVES / f"{name}.save.json"
+            file = Handler.saves / f"{name}.save.json"
             if path == "/api/save":
-                SAVES.mkdir(exist_ok=True)
+                Handler.saves.mkdir(parents=True, exist_ok=True)
                 partial = file.with_suffix(".partial")
                 partial.write_text(city.ask({"op": "save"}, raw=True), encoding="utf-8")
                 partial.replace(file)
@@ -168,20 +183,30 @@ def main():
     ap.add_argument("--scenario", default=str(ROOT / "Simulation/Data/prototype_district.json"))
     ap.add_argument("--seed", default="7")
     ap.add_argument("--civilians")
+    ap.add_argument("--yard", action="store_true", help="serve only the training yard, which needs no simulation core")
+    ap.add_argument("--saves", type=Path, default=SAVES, help="folder for saved cities")
+    ap.add_argument("--open", action="store_true", help="show the page in the default browser once the city runs")
     a = ap.parse_args()
-    if not a.binary:
+    if not a.binary and not a.yard:
         sys.exit("metrosim is not built yet: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build")
     arguments = ["--scenario", a.scenario, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else [])
-    Handler.city = City(a.binary, arguments)
+    if not a.yard:
+        Handler.city = City(a.binary, arguments)
+    Handler.saves = a.saves
     server = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     server.daemon_threads = True
-    print(f"Command centre: http://localhost:{server.server_port}/   3D observer: http://localhost:{server.server_port}/observer.html", flush=True)
+    here = f"http://127.0.0.1:{server.server_port}/"  # by number: Windows tries IPv6 for "localhost" first, which costs seconds per request
+    print(f"Training yard: {here}physical.html" if a.yard else f"Command centre: {here}   3D observer: {here}observer.html   Training yard: {here}physical.html", flush=True)
+    if a.open:
+        print("Close this window to stop the city.", flush=True)
+        webbrowser.open(here + ("physical.html" if a.yard else ""))
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
-        Handler.city.process.kill()
+        if Handler.city:
+            Handler.city.process.kill()
 
 
 if __name__ == "__main__":

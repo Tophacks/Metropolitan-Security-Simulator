@@ -125,7 +125,11 @@ void AMetroCityActor::SetInstances(TMap<FString, TArray<FTransform>>& Wanted, co
 		{
 			Component = Instances(Pair.Key, TEXT("vehicle"), true);
 			UStaticMesh* Mesh = FindMesh(Asset, TEXT("vehicle"));
-			Component->SetStaticMesh(IsBox(Mesh) ? FindMesh(Asset, TEXT("infrastructure")) : Mesh);
+			for (const TCHAR* Category : {TEXT("infrastructure"), TEXT("fracture")})
+			{
+				Mesh = IsBox(Mesh) ? FindMesh(Asset, Category) : Mesh;
+			}
+			Component->SetStaticMesh(Mesh);
 		}
 		TArray<FTransform>& Transforms = Pair.Value;
 		if (IsBox(Component->GetStaticMesh()))
@@ -177,18 +181,30 @@ void AMetroCityActor::Refresh(const metrobridge::City& City, float DeltaTime, fl
 	{
 		WorksiteTimer = 2.0f;
 		TMap<FString, TArray<FTransform>> Props;
-		const auto Lots = City.lots();
-		for (const metrobridge::Site& Site : City.sites())
+		const auto Put = [&Props](const std::string& Asset, double X, double Y, double Z, const FRotator& Turn, const FVector& Scale = FVector::OneVector)
 		{
-			double Front = PI / 2, Reach = 0;
-			if (Site.building >= 0)
+			Props.FindOrAdd(TEXT("p:") + Name(Asset)).Add(FTransform(Turn, FVector(X, Y, Z) * Metre + FVector(0, 0, GroundHeight), Scale));
+		};
+		for (const metrobridge::Fixture& Fixture : City.fixtures())
+		{
+			Put(Fixture.asset, Fixture.x, Fixture.y, 0, FRotator(0, FMath::RadiansToDegrees(Fixture.heading), 0));
+		}
+		for (const metrobridge::Site& Site : City.sites(Eye.X / Metre, Eye.Y / Metre))
+		{
+			// Panels are 4 m wide, so one panel mesh scaled down serves as a piece of debris.
+			for (const metrobridge::Fragment& Piece : Site.debris)
 			{
-				const metrobridge::Lot& Lot = Lots[static_cast<size_t>(Site.building)];
-				Front = Lot.front;
-				Reach = (FMath::Abs(FMath::Cos(Front)) > 0.5 ? Lot.width : Lot.depth) / 2;
+				Put(Piece.asset, Piece.x, Piece.y, Piece.z, FRotator(90 + FMath::RadiansToDegrees(Piece.tilt), FMath::RadiansToDegrees(Piece.yaw), 0), FVector(1, Piece.size / 4, Piece.size / 4));
 			}
+			const metrobridge::Part* Worst = nullptr;
+			for (const metrobridge::Part& Part : Site.parts)
+			{
+				Worst = !Worst || Part.body > Worst->body ? &Part : Worst;
+			}
+			const bool bBuilding = Site.kind == 1 && Worst;
+			const double Front = bBuilding ? Worst->heading : PI / 2;
 			const FVector Out(FMath::Cos(Front), FMath::Sin(Front), 0), Along(-Out.Y, Out.X, 0);
-			const FVector Base = FVector(Site.x, Site.y, 0) + Out * Reach;
+			const FVector Base = bBuilding ? FVector(Worst->x, Worst->y, 0) : FVector(Site.x, Site.y, 0);
 			for (const auto& [Asset, Count] : Site.props)
 			{
 				if (Asset == "construction_worker")
@@ -199,8 +215,8 @@ void AMetroCityActor::Refresh(const metrobridge::City& City, float DeltaTime, fl
 				{
 					const bool bBarrier = Asset == "barrier", bScaffold = Asset == "scaffold";
 					const double Side = bBarrier ? (i - Count / 2.0) * 2.6 : bScaffold ? (i - Count / 2.0) * 10.4 : 9.0 + 8.0 * i;
-					const FVector Place = (Base + Along * Side + Out * (bBarrier ? 5.0 : bScaffold ? 0.6 : 7.0)) * Metre + FVector(0, 0, GroundHeight);
-					Props.FindOrAdd(TEXT("p:") + Name(Asset)).Add(FTransform(FRotator(0, FMath::RadiansToDegrees(Front) - 90, 0), Place));
+					const FVector Place = Base + Along * Side + Out * (bBarrier ? 6.5 : bScaffold ? 0.7 : 8.5);
+					Put(Asset, Place.X, Place.Y, 0, FRotator(0, FMath::RadiansToDegrees(Front) - 90, 0));
 				}
 			}
 		}

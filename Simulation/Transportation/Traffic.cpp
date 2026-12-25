@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Network routing and movement. Every traveller moves edge by edge, so a closure is met when the traveller reaches it.
+#include "Institutions/Fleet.h"
 #include "World/Simulation.h"
+#include "World/Street.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +17,7 @@ constexpr SimTime kDetour = 2 * kHour; ///< regional detour when no route exists
 
 double Simulation::edgeSeconds(const Edge& e) const {
     // Volume-delay curve in the form used by the US Bureau of Public Roads: 1 + 0.15 (v/c)^4.
-    const double ratio = std::min(e.load / e.capacity, 3.0);
+    const double ratio = std::min(e.load / (e.capacity * (1 - e.blocked)), 3.0);
     const double square = ratio * ratio;
     double t = e.length / e.speed * (1 + 0.15 * square * square);
     if (e.condition < 0.5) t *= 1.35;
@@ -30,13 +32,17 @@ std::vector<Id> Simulation::findPath(Id from, Id to, bool water, bool emergency)
         stamp_.assign(w.nodes.size(), 0);
         cost_.assign(w.nodes.size(), 0);
         prevEdge_.assign(w.nodes.size(), kNone);
+        ahead_.assign(w.nodes.size(), 0);
         round_ = 0;
     }
     ++round_;
     const Node goal = at(w.nodes, to);
     // Admissible heuristic: no edge is faster than 27.8 m/s, and emergency vehicles at most halve the time.
     const double perMetre = (emergency ? 0.5 : 1.0) / 27.8;
-    const auto estimate = [&](Id n) { return std::hypot(at(w.nodes, n).x - goal.x, at(w.nodes, n).y - goal.y) * perMetre; };
+    const auto estimate = [&](Id n) { // once per junction and search
+        const double dx = at(w.nodes, n).x - goal.x, dy = at(w.nodes, n).y - goal.y;
+        return at(ahead_, n) = std::sqrt(dx * dx + dy * dy) * perMetre;
+    };
 
     using Entry = std::pair<double, Id>;
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
@@ -49,17 +55,18 @@ std::vector<Id> Simulation::findPath(Id from, Id to, bool water, bool emergency)
         open.pop();
         if (n == to) break;
         const double base = at(cost_, n);
-        if (f > base + estimate(n) + 1e-9) continue; // superseded entry
+        if (f > base + at(ahead_, n) + 1e-9) continue; // superseded entry
         for (Id id : at(w.nodes, n).edges) {
             const Edge& e = at(w.edges, id);
             if (e.closures > 0 || (e.kind == RoadKind::Water) != water) continue;
             const Id next = e.from == n ? e.to : e.from;
             const double c = base + (emergency ? e.length / e.speed * 0.55 : edgeSeconds(e));
-            if (at(stamp_, next) == round_ && c >= at(cost_, next)) continue;
+            const bool known = at(stamp_, next) == round_;
+            if (known && c >= at(cost_, next)) continue;
             at(stamp_, next) = round_;
             at(cost_, next) = c;
             at(prevEdge_, next) = id;
-            open.push({c + estimate(next), next});
+            open.push({c + (known ? at(ahead_, next) : estimate(next)), next});
         }
     }
     if (at(stamp_, to) != round_) return path;
@@ -85,8 +92,150 @@ void Simulation::openEdge(Id edge) {
     if (e.closures > 0) --e.closures;
 }
 
-Id Simulation::startMover(MoverKind kind, Id owner, Id from, Id to, TravelMode mode, double speedFactor, bool water,
-                          bool emergency, SimTime delay) {
+// --- Trips ------------------------------------------------------------------------------------------------------------------
+
+/// How a place joins the street: `out` runs from the place toward the mouth, which is `along` metres down `edge`.
+struct Simulation::Access {
+    Id edge = kNone;
+    double along = 0;
+    int side = 0;
+    Point2 out[3];
+    int count = 1;
+};
+
+Simulation::Access Simulation::accessOf(const Place& p) const {
+    Access a;
+    if (p.kind == PlaceKind::Space) {
+        const Space& s = at(parking_->spaces, p.id);
+        a.edge = s.edge;
+        a.along = s.along;
+        a.side = s.side;
+        a.out[0] = {s.x, s.y};
+        for (int k = 0; k < s.ways; ++k) a.out[a.count++] = s.way[k];
+        return a;
+    }
+    double heading;
+    placePosition(p, a.out[0].x, a.out[0].y, heading);
+    if (p.kind == PlaceKind::Vehicle) return a;
+    double nearest = 1e18;
+    const auto project = [&](Id id) {
+        const Edge& e = at(w.edges, id);
+        const Node &m = at(w.nodes, e.from), &n = at(w.nodes, e.to);
+        const double ux = (n.x - m.x) / e.length, uy = (n.y - m.y) / e.length;
+        const double t = std::clamp((a.out[0].x - m.x) * ux + (a.out[0].y - m.y) * uy, 0.0, e.length);
+        const double away = std::hypot(m.x + ux * t - a.out[0].x, m.y + uy * t - a.out[0].y);
+        if (away < nearest - 1e-6) nearest = away, a.edge = id, a.along = t;
+    };
+    if (p.kind == PlaceKind::Building) {
+        if (const Id e = streetInFront(at(w.buildings, p.id)); e != kNone) project(e);
+    } else if (p.kind == PlaceKind::Point) {
+        for (Id e : at(w.nodes, p.id).edges) project(e);
+    }
+    return a;
+}
+
+namespace {
+constexpr double kCorner = 9; ///< a lane ends this far before the middle of a junction
+struct Lane {
+    double x, y, ux, uy, length, off;
+    Point2 at(double t) const { return {x + ux * t - uy * off, y + uy * t + ux * off}; }
+    double cut() const { return std::min(kCorner, length * 0.3); }
+    Point2 start() const { return at(cut()); }
+    Point2 end() const { return at(length - cut()); }
+};
+} // namespace
+
+/// The lane or pavement on the right-hand side of `edge` for somebody who leaves node `from`.
+static Lane laneOf(const World& w, Id edge, Id from, const Mover& m) {
+    const Edge& e = at(w.edges, edge);
+    const Node &a = at(w.nodes, from), &b = at(w.nodes, e.from == from ? e.to : e.from);
+    const bool foot = m.mode == TravelMode::Walk;
+    return {a.x,
+            a.y,
+            (b.x - a.x) / e.length,
+            (b.y - a.y) / e.length,
+            e.length,
+            foot ? roadWidth(e.kind) / 2 + 1.5 + 0.45 * (m.owner % 5) : laneOffset(e.kind)};
+}
+
+/// The line that the present stage of a trip follows.
+Simulation::Track Simulation::trackOf(const Mover& m) const {
+    Track t;
+    const auto add = [&](Point2 p) {
+        if (t.count < static_cast<int>(std::size(t.p))) t.p[t.count++] = p;
+    };
+    const auto other = [&](Id edge, Id node) {
+        return at(w.edges, edge).from == node ? at(w.edges, edge).to : at(w.edges, edge).from;
+    };
+    const bool wheels = m.mode == TravelMode::Drive;
+    /// Joins the traffic a little ahead of a kerbside space, and leaves it a little before one.
+    const auto merge = [&](const Access& a, double sign) { return a.side != 0 && wheels ? 6.0 * sign : 0.0; };
+    const auto street = [&](const Access& a, Id leaving, double shift) {
+        const Lane l = laneOf(w, a.edge, leaving, m);
+        const double along = at(w.edges, a.edge).from == leaving ? a.along : l.length - a.along;
+        return l.at(std::clamp(along + shift, 0.0, l.length));
+    };
+    if (m.stage == Stage::Direct) {
+        const Access a = accessOf(m.from), b = accessOf(m.to);
+        for (int k = 0; k < (m.step < 0 ? 1 : a.count); ++k) add(a.out[k]);
+        if (m.step >= 0) { // along the street that both face
+            const Id leaving = b.along >= a.along ? at(w.edges, a.edge).from : at(w.edges, a.edge).to;
+            add(street(a, leaving, merge(a, 1)));
+            add(street(b, leaving, merge(b, -1)));
+            for (int k = b.count; k-- > 1;) add(b.out[k]);
+        }
+        add(b.out[0]);
+        return t;
+    }
+    /// Where the previous stretch ended: the end of the last edge travelled, or of the way out of the place where it all began.
+    const auto last = [&](Id node, int step) {
+        if (step > 0) {
+            const Id e = at(m.path, step - 1);
+            add(laneOf(w, e, other(e, node), m).end());
+            return;
+        }
+        const Access a = accessOf(m.from);
+        if (a.edge == kNone)
+            add(a.out[0]);
+        else
+            add(laneOf(w, a.edge, other(a.edge, node), m).end());
+    };
+    if (m.stage == Stage::Depart) {
+        const Access a = accessOf(m.from);
+        for (int k = 0; k < a.count; ++k) add(a.out[k]);
+        if (a.edge != kNone) {
+            const Id leaving = other(a.edge, m.node);
+            add(street(a, leaving, merge(a, 1)));
+            add(laneOf(w, a.edge, leaving, m).end());
+        }
+    } else if (m.stage == Stage::Arrive) {
+        const Access b = accessOf(m.to);
+        last(m.node, sizeOf(m.path));
+        if (b.edge != kNone) {
+            add(laneOf(w, b.edge, m.node, m).start());
+            add(street(b, m.node, merge(b, -1)));
+        }
+        for (int k = b.count; k-- > 0;) add(b.out[k]);
+    } else if (m.step < sizeOf(m.path)) {
+        const Lane l = laneOf(w, at(m.path, m.step), m.node, m);
+        last(m.node, m.step);
+        add(l.start());
+        add(l.end());
+    } else {
+        add({at(w.nodes, m.node).x, at(w.nodes, m.node).y});
+    }
+    return t;
+}
+
+double Simulation::Track::length() const {
+    double d = 0;
+    for (int k = 1; k < count; ++k) d += std::hypot(p[k].x - p[k - 1].x, p[k].y - p[k - 1].y);
+    return d;
+}
+
+/// Begins a trip between two places. With a `vehicle` that vehicle makes the trip; otherwise the person walks or takes a bus.
+Id Simulation::startMover(MoverKind kind, Id owner, const Place& from, const Place& to, TravelMode mode, double speedFactor,
+                          bool emergency, SimTime delay, Id vehicle) {
     Id id;
     if (w.freeMovers.empty()) {
         id = sizeOf(w.movers);
@@ -95,30 +244,103 @@ Id Simulation::startMover(MoverKind kind, Id owner, Id from, Id to, TravelMode m
         id = w.freeMovers.back();
         w.freeMovers.pop_back();
     }
-    std::vector<Id> path = findPath(from, to, water, emergency);
+    const int generation = at(w.movers, id).generation;
     Mover& m = at(w.movers, id);
+    m = Mover{};
+    m.generation = generation;
     m.kind = kind;
     m.owner = owner;
     m.active = true;
     m.mode = mode;
     m.speedFactor = speedFactor;
-    m.path = std::move(path);
-    m.step = 0;
-    m.node = from;
-    m.target = to;
-    if (m.path.empty()) {
-        // Already there, or cut off: the traveller takes a detour outside the modelled network.
-        if (from != to) ++w.strandedTrips;
-        m.entered = w.now;
-        m.leaves = w.now + delay + (from == to ? 20 : emergency ? kDetour / 4 : kDetour);
-        schedule(m.leaves, EventType::MoverStep, id, m.generation);
+    m.from = from;
+    m.to = to;
+    m.vehicle = vehicle;
+
+    const Access a = accessOf(from), b = accessOf(to);
+    const bool wheels = mode == TravelMode::Drive;
+    const auto end = [&](const Access& x, const Place& p, const Point2& toward, bool leaving) {
+        if (x.edge == kNone) return nodeOf(p);
+        const Edge& e = at(w.edges, x.edge);
+        if (wheels && x.side != 0) return (x.side > 0) == leaving ? e.to : e.from;
+        const Node &f = at(w.nodes, e.from), &t = at(w.nodes, e.to);
+        const double u = std::abs(f.x - toward.x) + std::abs(f.y - toward.y) + (leaving ? x.along : 0);
+        const double v = std::abs(t.x - toward.x) + std::abs(t.y - toward.y) + (leaving ? e.length - x.along : 0);
+        return u <= v ? e.from : e.to;
+    };
+    m.node = end(a, from, b.out[0], true);
+    m.target = end(b, to, a.out[0], false);
+    const auto plot = [&](const Place& p) {
+        return p.kind == PlaceKind::Building ? p.id : p.kind == PlaceKind::Space ? at(parking_->spaces, p.id).building : kNone;
+    };
+    const bool samePlot = !wheels && plot(from) != kNone && plot(from) == plot(to);
+    if (samePlot || (a.edge != kNone && a.edge == b.edge)) {
+        m.stage = Stage::Direct;
+        if (samePlot) m.step = -1; // straight across the plot
+        if (vehicle != kNone && to.kind == PlaceKind::Space) at(taken_, to.id) = vehicle;
     } else {
-        enterEdge(id, delay);
+        std::vector<Id> path = findPath(m.node, m.target, vehicle != kNone && isVessel(at(w.vehicles, vehicle).kind), emergency);
+        at(w.movers, id).path = std::move(path);
+        m.stage = Stage::Depart;
+        if (!m.path.empty()) carry(m, m.path[0]);
     }
+    if (vehicle != kNone) {
+        Vehicle& v = at(w.vehicles, vehicle);
+        if (v.place.kind == PlaceKind::Point)
+            standing_.erase(std::remove(standing_.begin(), standing_.end(), vehicle), standing_.end());
+        v.mover = id;
+        ++v.trips;
+        double metres = 0;
+        for (Id e : m.path) metres += at(w.edges, e).length;
+        v.metres += metres;
+        v.condition = std::max(0.05, v.condition - metres * 2e-8);
+    }
+    m.entered = w.now + delay;
+    m.leaves = m.entered + strollSeconds(m);
+    schedule(m.leaves, EventType::MoverStep, id, m.generation);
     return id;
 }
 
-void Simulation::enterEdge(Id mover, SimTime delay) {
+/// Time for a stretch off the network: between a place and the next junction.
+SimTime Simulation::strollSeconds(const Mover& m) const {
+    const double pace = m.mode == TravelMode::Drive ? 5.5 * m.speedFactor : m.mode == TravelMode::Walk ? kWalkSpeed : 3;
+    return std::max<SimTime>(1, static_cast<SimTime>(trackOf(m).length() / pace + 0.5));
+}
+
+/// Moves the traffic load of a driver to another edge, or to none.
+void Simulation::carry(Mover& m, Id edge) {
+    if (m.mode != TravelMode::Drive || m.on == edge) return;
+    if (m.on != kNone) at(w.edges, m.on).load = std::max(0.0, at(w.edges, m.on).load - 1);
+    m.on = edge;
+    if (edge != kNone) at(w.edges, edge).load += 1;
+}
+
+/// Enters the next edge of the path, or finds a way around if it is closed.
+void Simulation::proceed(Id mover) {
+    Mover& m = at(w.movers, mover);
+    m.stage = Stage::Network;
+    const bool emergency = m.kind == MoverKind::Unit && m.speedFactor > 1;
+    if (!m.path.empty() && at(w.edges, at(m.path, m.step)).closures > 0) {
+        const std::vector<Id> path =
+            findPath(m.node, m.target, at(w.edges, at(m.path, m.step)).kind == RoadKind::Water, emergency);
+        if (path.empty())
+            m.path.clear(), m.step = 0;
+        else
+            m.path.resize(static_cast<size_t>(m.step)), m.path.insert(m.path.end(), path.begin(), path.end());
+        ++w.reroutes;
+    }
+    if (m.path.empty()) { // cut off: a detour outside the modelled network
+        ++w.strandedTrips;
+        carry(m, kNone);
+        m.entered = w.now;
+        m.leaves = w.now + (emergency ? kDetour / 4 : kDetour);
+        schedule(m.leaves, EventType::MoverStep, mover, m.generation);
+        return;
+    }
+    enterEdge(mover);
+}
+
+void Simulation::enterEdge(Id mover) {
     Mover& m = at(w.movers, mover);
     Edge& e = at(w.edges, at(m.path, m.step));
     double seconds;
@@ -126,114 +348,179 @@ void Simulation::enterEdge(Id mover, SimTime delay) {
         seconds = e.length / kWalkSpeed;
     else
         seconds = (m.kind == MoverKind::Unit && m.speedFactor > 1 ? e.length / e.speed : edgeSeconds(e)) / m.speedFactor;
-    if (m.mode == TravelMode::Drive) {
-        e.load += 1;
-        e.dayVolume += 1;
-    }
+    carry(m, at(m.path, m.step));
+    if (m.mode == TravelMode::Drive) e.dayVolume += 1;
     m.entered = w.now;
-    m.leaves = w.now + delay + std::max<SimTime>(1, static_cast<SimTime>(seconds + 0.5));
+    m.leaves = w.now + std::max<SimTime>(1, static_cast<SimTime>(seconds + 0.5));
     schedule(m.leaves, EventType::MoverStep, mover, m.generation);
 }
 
-void Simulation::leaveEdge(Mover& m) {
-    if (m.step >= static_cast<int>(m.path.size())) return;
-    Edge& e = at(w.edges, at(m.path, m.step));
-    if (m.mode == TravelMode::Drive) e.load = std::max(0.0, e.load - 1);
+/// The last stretch, from the junction to the destination.
+void Simulation::approach(Id mover) {
+    Mover& m = at(w.movers, mover);
+    m.stage = Stage::Arrive;
+    if (m.vehicle != kNone) {
+        const Vehicle& v = at(w.vehicles, m.vehicle);
+        if (m.to.kind == PlaceKind::Space && at(taken_, m.to.id) != kNone) { // somebody was quicker
+            ++w.spacesTaken;
+            const Id building = at(parking_->spaces, m.to.id).building;
+            const Id other =
+                m.kind == MoverKind::Unit ? kNone : findSpace(v, building, m.node, worksAt(m.kind, m.owner, building));
+            m.to = other == kNone ? kerbAt(m.node, kNone, vehicleLength(v.kind)) : Place{PlaceKind::Space, other};
+            if (other == kNone) {
+                ++w.unparked;
+            } else {
+                const Space& s = at(parking_->spaces, other);
+                const Edge& e = at(w.edges, s.edge);
+                const Id target = s.side > 0 ? e.from : s.side < 0 ? e.to : s.node;
+                if (target != m.node) {
+                    const std::vector<Id> path = findPath(m.node, target, false, false);
+                    if (!path.empty()) {
+                        m.target = target;
+                        m.path.insert(m.path.end(), path.begin(), path.end());
+                        m.step = sizeOf(m.path) - sizeOf(path);
+                        return proceed(mover);
+                    }
+                }
+            }
+        } else if (m.to.kind == PlaceKind::Node) {
+            m.to = kerbAt(m.node, m.path.empty() ? kNone : m.path.back(), vehicleLength(v.kind));
+        }
+        if (m.to.kind == PlaceKind::Space) at(taken_, m.to.id) = m.vehicle;
+    }
+    m.step = std::max(0, sizeOf(m.path) - 1); // still counted on the last edge
+    m.entered = w.now;
+    m.leaves = w.now + strollSeconds(m);
+    schedule(m.leaves, EventType::MoverStep, mover, m.generation);
 }
 
 void Simulation::moverStep(Id mover, int generation) {
     Mover& m = at(w.movers, mover);
     if (!m.active || m.generation != generation) return;
-    if (m.path.empty()) { // end of a detour or of a trip that needed no driving
-        m.node = m.target;
-        moverArrived(mover);
-        return;
+    if (m.stage == Stage::Direct || m.stage == Stage::Arrive) return moverArrived(mover);
+    if (m.stage == Stage::Depart) {
+        if (m.vehicle != kNone && m.from.kind == PlaceKind::Space && at(taken_, m.from.id) == m.vehicle)
+            at(taken_, m.from.id) = kNone;
+        if (m.node == m.target) return approach(mover);
+        return proceed(mover);
     }
-    leaveEdge(m);
+    if (m.path.empty()) { // end of a detour
+        m.node = m.target;
+        m.from = {PlaceKind::Node, m.target};
+        return approach(mover);
+    }
     const Edge& e = at(w.edges, at(m.path, m.step));
     m.node = e.from == m.node ? e.to : e.from;
     ++m.step;
-    if (m.node == m.target) {
-        moverArrived(mover);
-        return;
-    }
-    if (at(w.edges, at(m.path, m.step)).closures > 0) {
-        const bool emergency = m.kind == MoverKind::Unit && m.speedFactor > 1;
-        std::vector<Id> path = findPath(m.node, m.target, at(w.edges, at(m.path, m.step)).kind == RoadKind::Water, emergency);
-        m.path = std::move(path);
-        m.step = 0;
-        ++w.reroutes;
-        if (m.path.empty()) {
-            ++w.strandedTrips;
-            m.entered = w.now;
-            m.leaves = w.now + (emergency ? kDetour / 4 : kDetour);
-            schedule(m.leaves, EventType::MoverStep, mover, m.generation);
-            return;
-        }
-    }
-    enterEdge(mover);
+    if (m.node == m.target) return approach(mover);
+    proceed(mover);
 }
 
 void Simulation::stopMover(Id mover) {
     if (mover == kNone) return;
     Mover& m = at(w.movers, mover);
     if (!m.active) return;
-    leaveEdge(m);
+    carry(m, kNone);
+    if (m.vehicle != kNone && m.to.kind == PlaceKind::Space && at(taken_, m.to.id) == m.vehicle) at(taken_, m.to.id) = kNone;
     m.active = false;
     ++m.generation;
     m.path.clear();
     w.freeMovers.push_back(mover);
 }
 
-void Simulation::moverArrived(Id mover) {
-    const MoverKind kind = at(w.movers, mover).kind;
-    const Id owner = at(w.movers, mover).owner, node = at(w.movers, mover).target;
-    stopMover(mover);
-    switch (kind) {
-    case MoverKind::Civilian: {
-        Civilian& c = at(w.civilians, owner);
-        c.mover = kNone;
-        c.node = node;
-        civilianArrived(owner);
-        break;
+/// Stops a vehicle where it is now. It stays there until somebody drives it away or a recovery truck fetches it.
+void Simulation::haltVehicle(Id vehicle) {
+    Vehicle& v = at(w.vehicles, vehicle);
+    if (v.mover == kNone) return;
+    Mover& m = at(w.movers, v.mover);
+    if (w.now <= m.entered && (m.stage == Stage::Depart || m.stage == Stage::Direct)) { // has not left yet
+        const Place back = v.place;
+        stopMover(v.mover);
+        v.mover = kNone;
+        return putVehicle(v, back);
     }
+    Place here{PlaceKind::Point, m.node, 0, 0, 0};
+    moverPosition(m, here.x, here.y, here.heading);
+    if (m.stage == Stage::Network && m.step < sizeOf(m.path)) {
+        const Edge& e = at(w.edges, at(m.path, m.step));
+        const Id far = e.from == m.node ? e.to : e.from;
+        const auto away = [&](Id n) { return std::hypot(at(w.nodes, n).x - here.x, at(w.nodes, n).y - here.y); };
+        if (away(far) < away(m.node)) here.id = far;
+    }
+    stopMover(v.mover);
+    v.mover = kNone;
+    putVehicle(v, here);
+}
+
+void Simulation::moverArrived(Id mover) {
+    const Mover m = at(w.movers, mover);
+    if (m.vehicle != kNone) {
+        Vehicle& v = at(w.vehicles, m.vehicle);
+        v.mover = kNone;
+        stopMover(mover);
+        putVehicle(v, m.to);
+    } else {
+        stopMover(mover);
+    }
+    switch (m.kind) {
+    case MoverKind::Civilian:
+    case MoverKind::Officer:
+        legDone(m);
+        break;
     case MoverKind::Unit:
-        at(w.units, owner).mover = kNone;
-        at(w.units, owner).node = node;
-        unitArrived(owner);
+        at(w.units, m.owner).mover = kNone;
+        at(w.units, m.owner).node = m.target;
+        unitArrived(m.owner);
         break;
     case MoverKind::Bus:
     case MoverKind::Delivery:
     case MoverKind::Vessel: {
-        auto& list = kind == MoverKind::Bus ? w.buses : kind == MoverKind::Delivery ? w.vans : w.vessels;
-        ServiceVehicle& s = at(list, owner);
+        auto& list = m.kind == MoverKind::Bus ? w.buses : m.kind == MoverKind::Delivery ? w.vans : w.vessels;
+        ServiceVehicle& s = at(list, m.owner);
         s.mover = kNone;
-        s.node = node;
+        s.node = m.target;
         ++s.served;
-        const SimTime dwell = kind == MoverKind::Bus ? 45 : rng(Stream::Traffic).between(10, 30) * kMinute;
-        if (kind == MoverKind::Delivery) at(w.districts, at(w.nodes, node).district).commerce += 1;
-        schedule(w.now + dwell, EventType::ServiceNext, owner, static_cast<Id>(kind));
+        const SimTime dwell = m.kind == MoverKind::Bus ? 45 : rng(Stream::Traffic).between(10, 30) * kMinute;
+        if (m.kind == MoverKind::Delivery) at(w.districts, at(w.nodes, m.target).district).commerce += 1;
+        schedule(w.now + dwell, EventType::ServiceNext, m.owner, static_cast<Id>(m.kind));
         break;
     }
     case MoverKind::Works:
+        towArrived(m.owner);
+        break;
     case MoverKind::Count:
         break;
     }
 }
 
 void Simulation::moverPosition(const Mover& m, double& x, double& y, double& heading) const {
-    const Node& a = at(w.nodes, m.node);
-    x = a.x;
-    y = a.y;
+    const Track t = trackOf(m);
+    x = t.p[0].x;
+    y = t.p[0].y;
     heading = 0;
-    if (!m.active || m.path.empty() || m.step >= static_cast<int>(m.path.size())) return;
-    const Edge& e = at(w.edges, at(m.path, m.step));
-    const Node& b = at(w.nodes, e.from == m.node ? e.to : e.from);
-    const double f =
-        m.leaves > m.entered ? clamp01(static_cast<double>(w.now - m.entered) / static_cast<double>(m.leaves - m.entered)) : 1;
-    x = lerp(a.x, b.x, f);
-    y = lerp(a.y, b.y, f);
-    heading = std::atan2(b.y - a.y, b.x - a.x);
+    double left = m.leaves > m.entered
+                      ? clamp01(static_cast<double>(w.now - m.entered) / static_cast<double>(m.leaves - m.entered)) * t.length()
+                      : t.length();
+    for (int k = 1; k < t.count; ++k) {
+        const double dx = t.p[k].x - t.p[k - 1].x, dy = t.p[k].y - t.p[k - 1].y, d = std::hypot(dx, dy);
+        if (d < 1e-6) continue;
+        const double f = std::min(1.0, left / d);
+        x = lerp(t.p[k - 1].x, t.p[k].x, f);
+        y = lerp(t.p[k - 1].y, t.p[k].y, f);
+        heading = std::atan2(dy, dx);
+        // Drivers reverse into and out of a space when its marking says so.
+        const bool first = k == 1 && m.stage != Stage::Arrive && m.stage != Stage::Network,
+                   final = k == t.count - 1 && m.stage != Stage::Depart && m.stage != Stage::Network;
+        if (m.vehicle != kNone && (first || final)) {
+            const Place& p = first ? m.from : m.to;
+            if (p.kind == PlaceKind::Space) {
+                const double h = at(parking_->spaces, p.id).heading;
+                if (std::cos(h) * dx + std::sin(h) * dy < -0.2 * d) heading = h;
+            }
+        }
+        if (left <= d) return;
+        left -= d;
+    }
 }
 
 void Simulation::createServices() {
@@ -275,19 +562,127 @@ void Simulation::serviceNext(MoverKind kind, Id index) {
         return;
     }
     ServiceVehicle& s = at(list, index);
-    Id target;
+    Vehicle& v = at(w.vehicles, s.vehicle);
+    if (v.status != VehicleStatus::Available) { // damaged: the round goes on once it is mended
+        strand(v.id);
+        schedule(w.now + 6 * kHour, EventType::ServiceNext, index, static_cast<Id>(kind));
+        return;
+    }
+    Place to{PlaceKind::Node, kNone};
     if (kind == MoverKind::Bus) {
         s.next = (s.next + 1) % static_cast<int>(s.stops.size());
-        target = at(s.stops, s.next);
+        to.id = at(s.stops, s.next);
     } else if (kind == MoverKind::Vessel) {
-        target = at(s.stops, r.index(sizeOf(s.stops)));
+        to.id = at(s.stops, r.index(sizeOf(s.stops)));
     } else {
         const District& d = at(w.districts, r.index(sizeOf(w.districts)));
-        target = d.buildings.empty() ? d.roadNodes[0] : at(w.buildings, at(d.buildings, r.index(sizeOf(d.buildings)))).node;
+        const Id b = d.buildings.empty() ? kNone : at(d.buildings, r.index(sizeOf(d.buildings)));
+        to.id = b == kNone ? d.roadNodes[0] : at(w.buildings, b).node;
+        if (const Id space = findSpace(v, b, to.id, false); space != kNone) to = {PlaceKind::Space, space};
     }
-    const Id mover = startMover(kind, index, s.node, target, TravelMode::Drive, kind == MoverKind::Bus ? 0.8 : 1.0,
-                                kind == MoverKind::Vessel, false);
+    const Id mover =
+        startMover(kind, index, v.place, to, TravelMode::Drive, kind == MoverKind::Bus ? 0.8 : 1.0, false, 0, s.vehicle);
     at(list, index).mover = mover;
+}
+
+Id Simulation::addServiceVehicle(VehicleKind kind, Id home, const std::string& callsign) {
+    Vehicle v;
+    v.id = sizeOf(w.vehicles);
+    v.home = home;
+    v.kind = kind;
+    v.callsign = callsign;
+    v.condition = 0.7 + 0.3 * static_cast<double>(v.id * 37 % 100) / 100;
+    v.lastService = w.now;
+    w.vehicles.push_back(v);
+    return v.id;
+}
+
+// --- Recovery trucks --------------------------------------------------------------------------------------------------------
+
+namespace {
+enum Tow { Idle, Fetching, Loading, Hauling, Unloading, GoingHome }; ///< ServiceVehicle::next of a recovery truck
+} // namespace
+
+bool Simulation::atBase(const Vehicle& v) const {
+    if (v.place.kind == PlaceKind::Space) {
+        const bool leaving = v.mover != kNone && w.now >= at(w.movers, v.mover).entered;
+        return !leaving && (v.place.id == v.bay || at(parking_->spaces, v.place.id).building == v.home ||
+                            (v.bay == kNone && at(parking_->spaces, v.place.id).node == at(w.buildings, v.home).node));
+    }
+    return v.mover == kNone && v.place.kind == PlaceKind::Point && (isVessel(v.kind) || v.bay == kNone) &&
+           v.place.id == homeNode(v);
+}
+
+/// Calls a recovery truck for a vehicle that cannot leave by itself.
+void Simulation::strand(Id vehicle) {
+    const Vehicle& v = at(w.vehicles, vehicle);
+    if (isVessel(v.kind) || atBase(v) || v.place.kind == PlaceKind::None || v.place.kind == PlaceKind::Vehicle) return;
+    if (std::count(w.towQueue.begin(), w.towQueue.end(), vehicle)) return;
+    for (const auto& t : w.tows)
+        if (t.job == vehicle) return;
+    w.towQueue.push_back(vehicle);
+    sendTows();
+}
+
+void Simulation::sendTows() {
+    for (Id k = 0; k < sizeOf(w.tows) && !w.towQueue.empty(); ++k) {
+        ServiceVehicle& t = at(w.tows, k);
+        if (t.next != Idle && t.next != GoingHome) continue;
+        if (at(w.vehicles, t.vehicle).status != VehicleStatus::Available) continue;
+        t.job = w.towQueue.front();
+        w.towQueue.erase(w.towQueue.begin());
+        haltVehicle(t.vehicle);
+        t.next = Fetching;
+        t.mover = startMover(MoverKind::Works, k, at(w.vehicles, t.vehicle).place,
+                             {PlaceKind::Node, nodeOf(at(w.vehicles, t.job).place)}, TravelMode::Drive, 1, false, 5 * kMinute,
+                             t.vehicle);
+    }
+}
+
+void Simulation::towArrived(Id truck) {
+    ServiceVehicle& t = at(w.tows, truck);
+    t.mover = kNone;
+    t.node = nodeOf(at(w.vehicles, t.vehicle).place);
+    if (t.next == GoingHome) {
+        t.next = Idle;
+        return;
+    }
+    t.next = t.next == Fetching ? Loading : Unloading;
+    schedule(w.now + (t.next == Loading ? 9 : 6) * kMinute, EventType::TowNext, truck);
+}
+
+void Simulation::towNext(Id truck) {
+    ServiceVehicle& t = at(w.tows, truck);
+    Vehicle& lorry = at(w.vehicles, t.vehicle);
+    if (t.next == Loading) {
+        Vehicle& v = at(w.vehicles, t.job);
+        if (v.mover != kNone || v.place.kind != PlaceKind::Point) { // gone without help
+            t.next = Unloading;
+            t.job = kNone;
+        } else {
+            putVehicle(v, {PlaceKind::Vehicle, t.vehicle});
+            v.history.push_back("Day " + std::to_string(w.now / kDay) + ": recovered by " + lorry.callsign);
+            t.next = Hauling;
+            t.mover = startMover(MoverKind::Works, truck, lorry.place, {PlaceKind::Node, at(w.buildings, v.home).node},
+                                 TravelMode::Drive, 0.8, false, 0, t.vehicle);
+            return;
+        }
+    }
+    if (t.next != Unloading) return;
+    if (t.job != kNone) {
+        Vehicle& v = at(w.vehicles, t.job);
+        const Id space = findSpace(v, v.home, at(w.buildings, v.home).node, true);
+        putVehicle(v, space == kNone ? kerbAt(t.node, kNone, vehicleLength(v.kind)) : Place{PlaceKind::Space, space});
+        ++t.served;
+    }
+    t.job = kNone;
+    t.next = GoingHome;
+    if (!w.towQueue.empty()) return sendTows();
+    const Id space = findSpace(lorry, lorry.home, at(w.buildings, lorry.home).node, true);
+    t.mover =
+        startMover(MoverKind::Works, truck, lorry.place,
+                   space == kNone ? Place{PlaceKind::Node, at(w.buildings, lorry.home).node} : Place{PlaceKind::Space, space},
+                   TravelMode::Drive, 1, false, 0, t.vehicle);
 }
 
 void Simulation::trafficDay() {

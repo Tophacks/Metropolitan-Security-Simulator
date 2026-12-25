@@ -19,7 +19,7 @@ jobs:
           - {name: sanitizers, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo"}
     name: simulation (${{ matrix.name }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 60 # the sanitizer build simulates several cities for years and takes about 25 minutes
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.options }}
@@ -27,19 +27,95 @@ jobs:
       - run: ctest --test-dir build -j4 --output-on-failure
       - if: matrix.name != 'sanitizers'
         run: pip install --break-system-packages pytest && python3 -m pytest -q Tests/tools Tests/simulation
+  windows:
+    name: simulation (msvc)
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: cmake -S . -B build -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded # the program then needs no separate runtime
+      - run: cmake --build build --config Release -j 4
+      - run: ctest --test-dir build -C Release -j4 --output-on-failure
+      - run: pip install pytest && python -m pytest -q Tests/tools Tests/simulation
+        env: {METROSIM: "${{ github.workspace }}/build/Release/metrosim.exe"}
+      - uses: actions/upload-artifact@v4
+        with: {name: metrosim-windows, path: build/Release/metrosim.exe, if-no-files-found: error}
   format:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - run: pip install --break-system-packages clang-format==18.1.8 && find Simulation Intelligence Physics Tests Tools -name "*.h" -o -name "*.cpp" | xargs clang-format --dry-run --Werror
-  assets:
+  physical:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: node --test "Tests/physical/*.test.mjs"
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && node Tests/physical/browser.mjs
+  assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
-      - run: pip install -r CityAssets/requirements.txt pytest
+      - run: pip install -r CityAssets/requirements.txt pytest pytest-xdist
       - run: python -m CityAssets registry --check
-      - run: python -m pytest -q Tests/assets
+      - run: OMP_NUM_THREADS=1 python -m pytest -q -n 4 Tests/assets
+  models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r CityAssets/requirements.txt bpy==5.1.0
+      - run: OMP_NUM_THREADS=1 python -m CityAssets build --jobs 4
+      - uses: actions/upload-artifact@v4
+        with: {name: models, path: CityAssets/Exports, if-no-files-found: error}
+  # The desktop preview is packed only when everything above has passed.
+  installer:
+    needs: [simulation, windows, format, physical, assets, models]
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env: {PYTHON_VERSION: 3.13.9}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: metrosim-windows, path: windows-build}
+      - uses: actions/download-artifact@v4
+        with: {name: models, path: CityAssets/Exports}
+      - name: Fetch the Python runtime and check its signature
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://www.python.org/ftp/python/$env:PYTHON_VERSION/python-$env:PYTHON_VERSION-embed-amd64.zip" -OutFile python.zip
+          Expand-Archive python.zip python-embed
+          foreach ($f in 'python.exe', 'python313.dll') {
+            $s = Get-AuthenticodeSignature "python-embed/$f"
+            if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'Python Software Foundation') { throw "$f is not signed by the Python Software Foundation" }
+          }
+      - run: python Packaging/windows/stage.py --binary windows-build/metrosim.exe --python python-embed --out dist/preview
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress }
+          & $nsis /V2 "/DSTAGE=$PWD\dist\preview" "/DOUT=$PWD\dist\MetropolitanSecurityPreview-Setup.exe" /DVERSION=0.1.0 Packaging\windows\installer.nsi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-FileHash dist\*.exe | Format-List
+      - name: Install, use and uninstall it
+        shell: pwsh
+        run: |
+          Start-Process dist\MetropolitanSecurityPreview-Setup.exe /S -Wait
+          $home_ = "$env:LOCALAPPDATA\Programs\MetropolitanSecurityPreview"
+          python Packaging/windows/try_installed.py $home_
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Start-Process "$home_\uninstall.exe" "/S _?=$home_" -Wait
+          if (Test-Path "$home_\build") { throw 'the uninstaller left files behind' }
+      - uses: actions/upload-artifact@v4
+        with: {name: MetropolitanSecurityPreview-Setup, path: dist/MetropolitanSecurityPreview-Setup.exe, if-no-files-found: error}

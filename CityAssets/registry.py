@@ -6,12 +6,12 @@ import copy
 import json
 from pathlib import Path
 
-from .generators import buildings, characters, craft, infrastructure, vehicles
+from .generators import buildings, characters, craft, destruction, equipment, infrastructure, vehicles
 
 ROOT = Path(__file__).parent
 SPECIFICATIONS = ROOT / "Specifications"
 LODS = 3
-GENERATORS = {**vehicles.GENERATORS, **craft.GENERATORS, **buildings.GENERATORS, **infrastructure.GENERATORS, **characters.GENERATORS}
+GENERATORS = {**vehicles.GENERATORS, **craft.GENERATORS, **buildings.GENERATORS, **infrastructure.GENERATORS, **destruction.GENERATORS, **characters.GENERATORS, **equipment.GENERATORS}
 
 
 def merge(base, over):
@@ -27,7 +27,10 @@ def specifications():
     for path in sorted(SPECIFICATIONS.glob("*.json")):
         doc = json.loads(path.read_text())
         for raw in doc.get("assets", []):
-            spec = merge(doc["bases"][raw["base"]], raw) if "base" in raw else copy.deepcopy(raw)
+            spec = {}
+            for base in [raw["base"]] if isinstance(raw.get("base"), str) else raw.get("base", []):  # later bases win
+                spec = merge(spec, doc["bases"][base])
+            spec = merge(spec, raw)
             if spec["id"] in out:
                 raise ValueError(f"duplicate asset id '{spec['id']}'")
             spec["source"] = path.name

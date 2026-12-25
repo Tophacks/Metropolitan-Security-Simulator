@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // metrosim: headless runner. `metrosim help` lists the commands.
+#include "Establishment/Establishment.h"
+#include "Establishment/View.h"
 #include "World/View.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -54,7 +58,7 @@ std::string open(const Options& o, Simulation& sim) {
     Scenario scenario;
     if (std::string problem = loadScenario(scenarioText, types, scenario); !problem.empty()) return problem;
     scenario.civilians = std::atoi(o.get("civilians", std::to_string(scenario.civilians)).c_str());
-    return sim.create(scenario, std::strtoull(o.get("seed", "1").c_str(), nullptr, 10));
+    return sim.create(scenario, std::strtoull(o.get("seed", "1").c_str(), nullptr, 10), o.get("officers", "on") != "off");
 }
 
 double seconds(std::chrono::steady_clock::time_point since) {
@@ -101,11 +105,104 @@ void report(const Simulation& sim) {
     for (int i = 0; i < kRecoveryStageCount; ++i) std::printf(" %s %d", kRecoveryStageNames[i], stages[static_cast<size_t>(i)]);
     std::printf("\nlongest completed recovery %.0f days | recovery funds %.0f | spent %.0f\n", longest, w.recoveryFunds,
                 w.recoverySpent);
+    int setbacks = 0, standDowns = 0, stalled = 0;
+    for (const auto& d : w.damages) setbacks += d.setbacks, standDowns += d.standDowns, stalled += d.stall != StallReason::None;
+    std::printf("repairs standing still %d | set back by new damage %d | left unfinished %d\n", stalled, setbacks, standDowns);
     std::printf("trips: walk %lld, drive %lld, transit %lld | reroutes %lld | detours %lld\n",
                 static_cast<long long>(w.tripsByMode[0]), static_cast<long long>(w.tripsByMode[1]),
                 static_cast<long long>(w.tripsByMode[2]), static_cast<long long>(w.reroutes),
                 static_cast<long long>(w.strandedTrips));
     if (!w.days.empty()) std::printf("public confidence %.3f -> %.3f\n", w.days.front().confidence, w.days.back().confidence);
+}
+
+/// Results for experiments: one JSON object. Unlike the views for players, it includes officials' hidden abilities.
+std::string metrics(Simulation& sim) {
+    using namespace est;
+    const World& w = sim.w;
+    const State& e = w.establishment;
+    Establishment tool(sim);
+    std::string out;
+    {
+        Obj j(out);
+        j.str("scenario", w.scenario.key);
+        j.integer("seed", static_cast<int64_t>(w.seed));
+        j.integer("days", w.now / kDay);
+        char hash[20];
+        std::snprintf(hash, sizeof hash, "%016llx", static_cast<unsigned long long>(sim.stateHash()));
+        j.str("hash", hash);
+        j.num("confidence", w.days.empty() ? 0 : w.days.back().confidence);
+        list(j.key("agencies"), w.agencies, [&](const Agency& ag) {
+            const Institution& i = at(e.agencies, ag.id);
+            Obj o(out);
+            o.str("key", ag.key);
+            o.integer("staff", sim.headcount(ag));
+            o.num("balance", ag.balance, 0);
+            o.integer("resolved", ag.stats.resolved);
+            o.integer("expired", ag.stats.expired);
+            o.integer("left", ag.stats.left);
+            o.num("response_min", ag.stats.responses ? ag.stats.responseSeconds / ag.stats.responses / 60 : 0, 2);
+            {
+                Obj s(o.key("scores"));
+                for (int k = 0; k < kMeasures; ++k) s.num(kMeasureNames[k], at(i.scores, k));
+            }
+            std::map<std::string, int> plans, orders;
+            for (const auto& d : e.decisions)
+                if (d.agency == ag.id) ++plans[nameOf(kPlanNames, d.plan)];
+            double quality = 0, bought = 0, cost = 0;
+            for (const auto& x : e.orders) {
+                if (x.agency != ag.id) continue;
+                ++orders[nameOf(kOrderStatusNames, x.status)];
+                if (x.status != OrderStatus::Delivered) continue;
+                quality += at(e.models, x.model).quality * x.quantity;
+                bought += x.quantity;
+                cost += x.paid;
+            }
+            {
+                Obj s(o.key("decisions"));
+                for (const auto& [k, n] : plans) s.integer(k.c_str(), n);
+            }
+            {
+                Obj s(o.key("orders"));
+                for (const auto& [k, n] : orders) s.integer(k.c_str(), n);
+            }
+            o.num("bought_quality", bought > 0 ? quality / bought : 0);
+            o.num("bought_items", bought, 0);
+            o.num("bought_cost", cost, 0);
+            o.num("shortage", i.shortage);
+            o.num("training_standard", i.trainingStandard);
+            o.num("losses", i.losses, 0);
+            o.num("turnover_cost", i.turnover, 0);
+            o.num("division_cost", i.overheads, 0);
+            {
+                Obj s(o.key("spent"));
+                for (int k = 0; k < kAccounts; ++k) s.num(kAccountNames[k], at(i.spent, k), 0);
+            }
+            std::vector<std::string> own;
+            int dissolved = 0;
+            for (const auto& d : e.divisions)
+                if (d.agency == ag.id)
+                    d.status == DivisionStatus::Dissolved ? void(++dissolved) : own.push_back(nameOf(kDivisionNames, d.kind));
+            o.strings("divisions", own);
+            o.integer("dissolved", dissolved);
+            int cases = 0, upheld = 0, concerns = 0;
+            for (const auto& c : e.cases) cases += c.agency == ag.id, upheld += c.agency == ag.id && c.upheld;
+            for (const auto& c : e.concerns) concerns += c.agency == ag.id;
+            o.integer("cases", cases);
+            o.integer("cases_upheld", upheld);
+            o.integer("concerns", concerns);
+            list(o.key("chiefs"), i.chiefs, [&](const Tenure& t) {
+                Obj s(out);
+                s.str("name", at(w.officials, t.official).name);
+                s.str("philosophy", nameOf(kPhilosophyNames, tool.profile(t.official).philosophy));
+                s.num("competence", tool.competence(t.official));
+                s.integer("from", t.from / kDay);
+                s.integer("to", t.to < 0 ? -1 : t.to / kDay);
+                s.flag("acting", t.acting);
+                s.str("why", t.why);
+            });
+        });
+    }
+    return out;
 }
 
 /// Reads commands from a JSON array of {day, type, a, b, c, x}, sorted by day.
@@ -117,10 +214,10 @@ std::string readCommands(const std::string& path, std::vector<Command>& out) {
     for (const auto& i : root.items) {
         Command c;
         const Json *day = i.find("day"), *type = i.find("type"), *x = i.find("x");
-        const int kind = type ? indexOfName(kCommandNames, type->asString()) : -1;
-        if (!day || kind < 0) return "each command needs a day and a known type";
+        const CommandType kind = type ? est::commandByName(type->asString()) : CommandType::Count;
+        if (!day || kind == CommandType::Count) return "each command needs a day and a known type";
         c.t = static_cast<SimTime>(day->asDouble() * kDay);
-        c.type = static_cast<CommandType>(kind);
+        c.type = kind;
         for (auto [key, slot] : {std::pair{"a", &c.a}, std::pair{"b", &c.b}, std::pair{"c", &c.c}})
             if (const Json* v = i.find(key)) *slot = static_cast<Id>(v->asInt());
         if (x) c.x = x->asDouble();
@@ -154,6 +251,10 @@ int serve(Simulation& sim) {
             reply = stateJson(sim);
         else if (op == "detail")
             reply = detailJson(sim, text("kind"), id("id"));
+        else if (op == "sites")
+            reply = sitesJson(sim, number("x", 0), number("y", 0), SiteBudget{});
+        else if (op == "entities")
+            reply = entitiesJson(sim, number("x", 0), number("y", 0), EntityBudget{});
         else if (op == "advance") {
             const double dt = number("seconds", 0);
             if (!(dt >= 0 && dt <= 366.0 * kDay))
@@ -162,8 +263,7 @@ int serve(Simulation& sim) {
                 sim.advance(static_cast<SimTime>(dt)), reply = "{\"now\":" + std::to_string(sim.w.now) + "}";
         } else if (op == "command") {
             Command c;
-            const int kind = indexOfName(kCommandNames, text("type"));
-            c.type = kind < 0 ? CommandType::Count : static_cast<CommandType>(kind);
+            c.type = est::commandByName(text("type"));
             c.a = id("a"), c.b = id("b"), c.c = id("c"), c.x = number("x", 0);
             const std::string refused = sim.apply(c);
             if (refused.empty())
@@ -185,15 +285,232 @@ int serve(Simulation& sim) {
     return 0;
 }
 
+/// Runs a city while watching its officers, and prints one JSON object with what they did and how well.
+int evaluateOfficers(const Options& o, Simulation& sim, SimTime end) {
+    if (!sim.minds()) return fail("this city has no individual officers");
+    const std::string without = o.get("without", "");
+    OfficerModel& model = sim.w.officerModel;
+    if (without == "planning")
+        model.planning = false;
+    else if (without == "learning")
+        model.learning = false;
+    else if (without == "uncertainty")
+        model.uncertainty = false;
+    else if (without == "deliberation")
+        model.deliberate = false;
+    else if (!without.empty())
+        return fail("--without takes planning, learning, uncertainty or deliberation");
+
+    // Time spent on each activity, counted separately in even and odd weeks so that people can be compared with themselves.
+    using Profile = std::array<double, kActivityCount>;
+    std::vector<std::array<Profile, 2>> seen;
+    int64_t samples = 0, broken = 0;
+    std::array<int64_t, kDutyModeCount> modes{};
+    double seconds_ = 0;
+    while (sim.w.now < end) {
+        const auto start = std::chrono::steady_clock::now();
+        sim.advanceTo(std::min(end, sim.w.now + 10 * kMinute));
+        seconds_ += seconds(start);
+        seen.resize(sim.w.people.size());
+        for (const auto& p : sim.w.people) {
+            const Officer& m = sim.officer(p.id);
+            if (m.mode == DutyMode::OffDuty || m.mode == DutyMode::Unavailable) {
+                broken += m.activity != Activity::None || p.unit != kNone;
+                continue;
+            }
+            ++samples;
+            ++modes[idx(m.mode)];
+            const UnitStatus s = p.unit == kNone ? UnitStatus::Station : at(sim.w.units, p.unit).status;
+            const bool out = s == UnitStatus::Responding || s == UnitStatus::OnScene;
+            broken += !allowed(m.mode, m.activity) || out != (m.mode == DutyMode::Incident) || m.plan.size() >= kPlanSteps;
+            at(seen, p.id)[static_cast<size_t>(sim.w.now / (7 * kDay) % 2)][idx(m.activity)] += 1;
+        }
+    }
+
+    // Routine activities people choose for themselves. Similarity is 1 minus half the summed difference in shares.
+    constexpr Activity routine[] = {Activity::Contact, Activity::Rest,    Activity::Study,
+                                    Activity::Peer,    Activity::CheckIn, Activity::Desk};
+    std::vector<std::pair<Id, std::array<Profile, 2>>> shares;
+    for (Id i = 0; i < sizeOf(seen); ++i) {
+        std::array<Profile, 2> q = at(seen, i);
+        bool enough = true;
+        for (auto& half : q) {
+            double sum = 0;
+            for (Activity a : routine) sum += half[idx(a)];
+            enough &= sum >= 60;
+            for (double& v : half) v /= std::max(1.0, sum);
+        }
+        if (enough) shares.push_back({i, q});
+    }
+    const auto alike = [&](const Profile& a, const Profile& b) {
+        double d = 0;
+        for (Activity k : routine) d += std::abs(a[idx(k)] - b[idx(k)]);
+        return 1 - d / 2;
+    };
+    double self = 0, others = 0;
+    int64_t pairs = 0;
+    for (size_t i = 0; i < shares.size(); ++i) {
+        self += alike(shares[i].second[0], shares[i].second[1]);
+        for (size_t j = 0; j < shares.size(); ++j)
+            if (i != j) others += alike(shares[i].second[0], shares[j].second[1]), ++pairs;
+    }
+    const auto correlation = [&](Trait t, Activity a) {
+        double n = 0, x = 0, y = 0, xx = 0, yy = 0, xy = 0;
+        for (const auto& [id, q] : shares) {
+            const double u = sim.officer(id).trait(t), v = (q[0][idx(a)] + q[1][idx(a)]) / 2;
+            ++n, x += u, y += v, xx += u * u, yy += v * v, xy += u * v;
+        }
+        const double d = (n * xx - x * x) * (n * yy - y * y);
+        return d > 0 ? (n * xy - x * y) / std::sqrt(d) : 0.0;
+    };
+
+    const World& w = sim.w;
+    const OfficerStats& s = w.officerStats;
+    std::string out = "{";
+    const auto num = [&](const char* k, auto value) {
+        const auto v = static_cast<double>(value);
+        if (out.size() > 1) out += ',';
+        appendQuoted(out, k);
+        out += ':';
+        appendNumber(out, std::isfinite(v) ? std::round(v * 1e5) / 1e5 : 0);
+    };
+    const auto ratio = [](auto a, auto b) { return b > 0 ? static_cast<double>(a) / static_cast<double>(b) : 0; };
+    const double days = static_cast<double>(w.now) / kDay;
+    num("days", days);
+    num("personnel", sizeOf(w.people));
+    num("seconds", seconds_);
+    num("consistency_self", ratio(self, static_cast<double>(shares.size())));
+    num("consistency_others", ratio(others, static_cast<double>(pairs)));
+    num("officers_compared", static_cast<double>(shares.size()));
+    num("extraversion_contact", correlation(Trait::Extraversion, Activity::Contact));
+    num("extraversion_peer", correlation(Trait::Extraversion, Activity::Peer));
+    num("openness_study", correlation(Trait::Openness, Activity::Study));
+    num("conscientiousness_check_in", correlation(Trait::Conscientiousness, Activity::CheckIn));
+    num("state_samples", static_cast<double>(samples));
+    num("state_violations", static_cast<double>(broken));
+    num("refused_transitions", static_cast<double>(s.refusedTransitions));
+    num("decisions_per_day", static_cast<double>(s.decisions) / days);
+    num("planned_share", ratio(s.planned, s.decisions));
+    num("scenes", static_cast<double>(s.scenes));
+    num("best_choice_share", ratio(s.bestChoices, s.sceneChoices));
+    num("regret", ratio(s.regret, s.sceneChoices));
+    num("first_error", ratio(s.firstError, s.scenes));
+    num("belief_error", ratio(s.beliefError, s.sceneChoices));
+    num("tension_relief", ratio(s.relief, s.scenes));
+    num("help_recall", ratio(s.helpAskedNeeded, s.helpNeeded));
+    num("help_precision", ratio(s.helpAskedNeeded, s.helpAsked));
+    num("contacts_per_day", static_cast<double>(s.contacts) / days);
+    num("contacts_good", ratio(s.contactsGood, s.contacts));
+    num("report_accuracy", ratio(s.reportAccuracy, s.reports));
+    num("reports_filed", static_cast<double>(s.reports));
+    num("messages_understood", 1 - ratio(s.garbled, s.messages));
+    for (size_t i = 0; i < kRuleCount; ++i)
+        num((std::string("rule_") + kRuleNames[i]).c_str(), 1 - ratio(s.breaches[i], s.occasions[i]));
+    num("mistakes", s.mistakes), num("misconduct", s.misconduct), num("misconduct_known", s.misconductKnown);
+    num("upheld", s.upheld), num("upheld_wrongly", s.upheldWrongly), num("unfounded", s.unfounded);
+    for (size_t i = 1; i < kSanctionCount; ++i) num((std::string("sanction_") + kSanctionNames[i]).c_str(), s.sanctions[i]);
+    for (size_t i = 0; i < kApproachCount; ++i)
+        num((std::string("approach_") + kApproachNames[i]).c_str(), ratio(s.approaches[i], s.sceneChoices));
+    for (size_t i = 0; i < kDutyModeCount; ++i) num((std::string("mode_") + kDutyModeNames[i]).c_str(), ratio(modes[i], samples));
+    for (size_t i = 1; i < kActivityCount; ++i)
+        num((std::string("done_") + kActivityNames[i]).c_str(), static_cast<double>(s.done[i]) / days);
+    double stress = 0, health = 0, morale = 0, fatigue = 0, serving = 0, deescalation = 0;
+    for (const auto& p : w.people)
+        if (p.status < PersonStatus::Retired)
+            ++serving, stress += sim.officer(p.id).stress, health += sim.officer(p.id).health, morale += p.morale,
+                fatigue += p.fatigue, deescalation += sim.officer(p.id).skill(Craft::DeEscalation);
+    num("stress", stress / serving), num("health", health / serving), num("morale", morale / serving);
+    num("fatigue", fatigue / serving), num("de_escalation", deescalation / serving);
+    int resolved = 0, casualties = 0;
+    double response = 0, answered = 0, confidence = 0;
+    for (const auto& a : w.agencies)
+        resolved += a.stats.resolved, response += a.stats.responseSeconds, answered += a.stats.responses;
+    for (const auto& i : w.incidents) casualties += i.casualties;
+    for (const auto& d : w.districts) confidence += d.confidence / static_cast<double>(w.districts.size());
+    num("resolved", resolved), num("casualties", casualties), num("response_minutes", ratio(response, answered) / 60);
+    num("confidence", confidence);
+    std::cout << out << "}\n";
+    return 0;
+}
+
+/// Appoints the best or the weakest eligible people as chief and deputies through ordinary commands.
+void reshuffle(Simulation& sim, Id agency, bool best) {
+    std::vector<std::pair<double, Id>> pool;
+    for (const auto& o : sim.w.officials)
+        if (o.available && o.agency == agency)
+            pool.push_back({(best ? -1 : 1) * (0.5 * o.leadership + 0.2 * o.communication + 0.3 * o.integrity), o.id});
+    std::sort(pool.begin(), pool.end());
+    if (!pool.empty()) sim.apply({0, CommandType::AppointLeader, agency, 0, pool[0].second, 0}); // refused if already chief
+}
+
+/// Compares leadership decisions in otherwise identical cities, 30, 90 and 365 days after the decision.
+int leadership(const Options& o, const Simulation& first) {
+    const int seeds = std::max(1, std::atoi(o.get("seeds", "4").c_str()));
+    Id agency = kNone;
+    for (const auto& a : first.w.agencies)
+        if (a.key == o.get("agency", first.w.agencies[0].key)) agency = a.id;
+    if (agency == kNone) return fail("unknown agency '" + o.get("agency", "") + "'");
+    constexpr const char* names[] = {"unchanged", "strongest chief", "weakest chief", "chief every 60 days"};
+    constexpr int days[] = {30, 90, 365};
+    std::array<std::array<AgencyMeasures, 3>, 4> sum{};
+    std::array<std::array<double, 3>, 4> response{}, closing{};
+    for (int k = 0; k < seeds; ++k) {
+        Simulation start;
+        if (std::string problem = start.create(first.w.scenario, first.w.seed + static_cast<uint64_t>(k)); !problem.empty())
+            return fail(problem);
+        start.advanceTo(10 * kDay);
+        const AgencyMeasures before = measure(start, agency);
+        for (size_t v = 0; v < sum.size(); ++v) {
+            Simulation sim = start;
+            if (v == 1 || v == 2) reshuffle(sim, agency, v == 1);
+            for (size_t h = 0; h < 3; ++h) {
+                const SimTime until = start.w.now + days[h] * kDay;
+                while (sim.w.now < until) {
+                    if (v == 3 && (sim.w.now - start.w.now) % (60 * kDay) == 0)
+                        sim.apply({0, CommandType::DismissLeader, agency, 0, kNone, 0});
+                    sim.advanceTo(std::min(until, sim.w.now + 30 * kDay));
+                }
+                const AgencyMeasures m = measure(sim, agency);
+                AgencyMeasures& s = sum[v][h];
+                s.command += m.command / seeds, s.morale += m.morale / seeds, s.skill += m.skill / seeds;
+                s.culture += m.culture / seeds, s.reputation += m.reputation / seeds, s.confidence += m.confidence / seeds;
+                s.balance += (m.balance - before.balance) / seeds;
+                s.left += m.left - before.left;
+                response[v][h] +=
+                    (m.responseMinutes - before.responseMinutes) / std::max(1, m.responses - before.responses) / seeds;
+                closing[v][h] += (m.closingMinutes - before.closingMinutes) / std::max(1, m.resolved - before.resolved) / seeds;
+            }
+        }
+    }
+    std::printf("%s, %s, mean of %d paired cities\n", first.w.scenario.name.c_str(), at(first.w.agencies, agency).name.c_str(),
+                seeds);
+    std::printf("%-20s %5s %8s %7s %6s %8s %7s %11s %6s %9s %9s %10s\n", "decision", "days", "command", "morale", "skill",
+                "culture", "stand.", "confidence", "left", "arrive m", "close min", "balance +");
+    for (size_t h = 0; h < 3; ++h)
+        for (size_t v = 0; v < sum.size(); ++v) {
+            const AgencyMeasures& s = sum[v][h];
+            std::printf("%-20s %5d %8.3f %7.3f %6.3f %8.3f %7.3f %11.3f %6.1f %9.2f %9.1f %10.0f\n", names[v], days[h], s.command,
+                        s.morale, s.skill, s.culture, s.reputation, s.confidence, static_cast<double>(s.left) / seeds,
+                        response[v][h], closing[v][h], s.balance);
+        }
+    return 0;
+}
+
 constexpr const char* kHelp = R"(metrosim <command> [--option value]...
 
   run     --days N [--commands file.json] [--save file]   simulate and print a report
   replay  --load file                                     rebuild a save from its seed and command log, compare hashes
   bench   --days N                                        measure throughput and memory
+  metrics --days N [--commands file.json]                 results of every agency as JSON, for experiments
+  catalogue                                               equipment models as JSON
   log     --days N [--level 0|1|2]                        simulate and print the last log entries
+  officers --days N [--without planning|learning|uncertainty|deliberation]
+                                                          measure how officers behave and decide
+  leadership [--agency key] [--seeds N]                   compare leadership decisions after 30, 90 and 365 days
   serve                                                   JSON line protocol on stdin/stdout
 
 Common options: --scenario file.json  --seed N  --civilians N  --load save.json
+                --officers off   a city without individual officers, as in version 1 saves
 )";
 
 } // namespace
@@ -219,7 +536,12 @@ int main(int argc, char** argv) {
     const SimTime end = sim.w.now + static_cast<SimTime>(days * kDay);
 
     if (command == "serve") return serve(sim);
-    if (command == "run") {
+    if (command == "leadership") return leadership(o, sim);
+    if (command == "catalogue") {
+        std::cout << est::catalogueJson(sim.w.establishment.models) << "\n";
+        return 0;
+    }
+    if (command == "run" || command == "metrics") {
         std::vector<Command> commands;
         if (const std::string path = o.get("commands", ""); !path.empty())
             if (std::string problem = readCommands(path, commands); !problem.empty()) return fail(path + ": " + problem);
@@ -227,22 +549,20 @@ int main(int argc, char** argv) {
             if (c.t > end) break;
             sim.advanceTo(c.t);
             if (std::string refused = sim.apply(c); !refused.empty())
-                return fail(std::string(kCommandNames[idx(c.type)]) + " refused: " + refused);
+                return fail(std::string(est::commandName(c.type)) + " refused: " + refused);
         }
         sim.advanceTo(end);
-        report(sim);
+        if (command == "run")
+            report(sim);
+        else
+            std::cout << metrics(sim) << "\n";
         if (const std::string path = o.get("save", ""); !path.empty() && !writeFile(path, sim.save()))
             return fail("cannot write " + path);
         return 0;
     }
     if (command == "replay") {
         Simulation again;
-        if (std::string problem = again.create(sim.w.scenario, sim.w.seed); !problem.empty()) return fail(problem);
-        for (const auto& c : sim.w.commands) {
-            again.advanceTo(c.t);
-            if (std::string refused = again.apply(c); !refused.empty()) return fail("replay refused a command: " + refused);
-        }
-        again.advanceTo(sim.w.now);
+        if (std::string problem = again.rebuild(sim.w); !problem.empty()) return fail(problem);
         const bool same = again.stateHash() == sim.stateHash();
         std::printf("%s: %zu commands, %s\n", same ? "identical" : "DIFFERENT", sim.w.commands.size(),
                     clockText(sim.w.now).c_str());
@@ -266,6 +586,7 @@ int main(int argc, char** argv) {
                     days * 86400 / run, static_cast<double>(text.size()) / 1048576, save, seconds(loadStart), peakMemory());
         return 0;
     }
+    if (command == "officers") return evaluateOfficers(o, sim, end);
     if (command == "log") {
         sim.advanceTo(end);
         const int level = std::atoi(o.get("level", "0").c_str());

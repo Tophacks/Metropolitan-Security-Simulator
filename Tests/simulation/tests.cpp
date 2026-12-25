@@ -3,8 +3,10 @@
 #include "Institutions/Fleet.h"
 #include "Intelligence/Cognition.h"
 #include "Physics/DamageModel.h"
+#include "World/Street.h"
 #include "World/View.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -52,7 +54,9 @@ double openDamage(const Simulation& s) {
 void core() {
     Json j;
     std::string e;
-    CHECK(parseJson(R"({"a":[1,2.5,-3e2,true,null,"x\n\u00e9\ud83d\ude00"]})", j, e));
+    // Kept outside the macro: Visual Studio reads the escapes as its own when it turns the argument into text.
+    const char* escapes = R"({"a":[1,2.5,-3e2,true,null,"x\n\u00e9\ud83d\ude00"]})";
+    CHECK(parseJson(escapes, j, e));
     CHECK(j.find("a")->items.size() == 6 && j.find("a")->items[5].text == "x\n\u00e9\U0001F600");
     for (const char* bad : {"", "{", "[1,]", "{\"a\" 1}", "[1] x", "\"\\ud800\"", "nul", "[1e]", "\"abc", "-"})
         CHECK(!parseJson(bad, j, e) && !e.empty());
@@ -331,13 +335,21 @@ void recovery() {
     wreck.advanceTo(kDay);
     const Id car = wreck.w.agencies[0].vehicles[0];
     const size_t fleet = wreck.w.agencies[0].vehicles.size();
-    const int ready = wreck.vehiclesReady(wreck.w.agencies[0]);
+    const auto working = [&] { // ready for duty, or only away for routine servicing
+        int n = 0;
+        for (Id v : wreck.w.agencies[0].vehicles) {
+            const VehicleStatus status = at(wreck.w.vehicles, v).status;
+            n += status == VehicleStatus::Available || status == VehicleStatus::InUse || status == VehicleStatus::Servicing;
+        }
+        return n;
+    };
+    const int ready = working();
     CHECK(wreck.apply(cmd(CommandType::ReportPhysicalDamage, static_cast<Id>(TargetKind::Vehicle), car, kNone, 0.95)).empty());
-    CHECK(wreck.vehiclesReady(wreck.w.agencies[0]) == ready - 1);
+    CHECK(working() == ready - 1);
     wreck.advance(30 * kDay);
-    CHECK(wreck.vehiclesReady(wreck.w.agencies[0]) == ready - 1);
+    CHECK(working() == ready - 1);
     wreck.advance(60 * kDay);
-    CHECK(wreck.w.agencies[0].vehicles.size() == fleet + 1 && wreck.vehiclesReady(wreck.w.agencies[0]) == ready);
+    CHECK(wreck.w.agencies[0].vehicles.size() == fleet + 1 && working() == ready);
     CHECK(at(wreck.w.vehicles, car).status == VehicleStatus::WrittenOff && at(wreck.w.vehicles, car).history.size() >= 2);
 
     // More money, less backlog.
@@ -347,6 +359,377 @@ void recovery() {
     CHECK(funded.apply(cmd(CommandType::SetRecoveryBudget, kNone, kNone, kNone, 3e7)).empty());
     lean.advanceTo(360 * kDay), funded.advanceTo(360 * kDay);
     CHECK(openDamage(funded) < 0.6 * openDamage(lean));
+}
+
+Command hit(TargetKind k, Id target, double severity, Id cell = kNone) {
+    return cmd(CommandType::ReportPhysicalDamage, static_cast<Id>(k), target, cell, severity);
+}
+Command blow(TargetKind k, Id target, double impulse, Id cell = kNone) {
+    return cmd(CommandType::ReportImpact, static_cast<Id>(k), target, cell, impulse);
+}
+/// Advances day by day until the condition holds. Returns the days it took, or -1.
+int until(Simulation& s, int limit, const std::function<bool()>& reached) {
+    for (int day = 0; day <= limit; ++day) {
+        if (reached()) return day;
+        s.advance(kDay);
+    }
+    return -1;
+}
+/// A private building large enough to keep a crew busy for weeks, away from every other one that a test uses.
+Id largeBuilding(const Simulation& s) {
+    Id best = 0;
+    for (const auto& b : s.w.buildings)
+        if (b.agency == kNone && b.value > at(s.w.buildings, best).value) best = b.id;
+    return best;
+}
+
+void damage() {
+    using namespace physics;
+    // Layout: every cell of the ring belongs to exactly one side, and the panels of a side tile it.
+    for (const Facade f : {facadeOf(6, 6, 1), facadeOf(43, 17, 34), facadeOf(400, 400, 90)}) {
+        double area[4] = {};
+        for (int c = 0; c < f.grid().cells(); ++c) {
+            const Panel p = panelOf(f, c);
+            CHECK(p.side >= 0 && p.side < 4 && p.u0 >= 0 && p.u1 <= 1 + 1e-12 && p.v0 >= 0 && p.v1 <= 1 + 1e-12);
+            area[p.side] += (p.u1 - p.u0) * (p.v1 - p.v0);
+        }
+        for (double a : area) CHECK(std::abs(a - 1) < 1e-9);
+        CHECK(f.grid().cells() <= 4 * kMaxColumns * kMaxLevels);
+    }
+    // A blow stays local, windows go before walls, and a harder blow never breaks less.
+    const Grid wall = facadeOf(30, 30, 12).grid();
+    double before = 0;
+    for (double impulse : {2.0, 10.0, 30.0, 66.0}) {
+        double lost = 0;
+        for (const Loss& l : fracture(wall, {2, impulse, 3, false}, kWindow, kFacade, Rng{5})) {
+            CHECK(l.skin >= l.body && l.skin <= 1);
+            const int across = std::abs(l.cell % wall.around - 2);
+            CHECK(std::min(across, wall.around - across) < 3 && l.cell / wall.around < 3);
+            lost += l.skin + l.body;
+        }
+        CHECK(lost > before);
+        before = lost;
+    }
+    CHECK(fracture(wall, {2, 0.5, 3, false}, kWindow, kFacade, Rng{5}).empty());
+    // Debris obeys its cap, comes to rest on the ground outside the wall, and is the same every time.
+    const std::vector<DebrisSource> falling = {{Material::Masonry, 0, 0, 20, 0, 1, 6, 0.9, 500, 1},
+                                               {Material::Glass, 9, 0, 3, 0, 1, 6, 0.3, 100, 2}};
+    const auto pieces = settleDebris(falling, 60), again = settleDebris(falling, 60);
+    CHECK(pieces.size() == 60 && settleDebris(falling, 0).empty() && settleDebris(falling, 5000).size() == 600);
+    int glass = 0;
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        const Piece& p = pieces[i];
+        glass += p.material == Material::Glass;
+        CHECK(p.z >= 0 && p.z < 4 && p.y >= 0 && p.y < 25 && p.seconds > 0 && p.seconds <= kDebrisSteps / 30.0);
+        CHECK(p.x == again[i].x && p.z == again[i].z);
+    }
+    CHECK(glass == 10); // both sources keep their share
+
+    Simulation s;
+    CHECK(s.create(quiet(), 9).empty());
+    s.advanceTo(kDay);
+    // Windows break without harming the wall, and that is a small job.
+    const Id tower = largeBuilding(s);
+    const double sound = at(s.w.buildings, tower).condition;
+    CHECK(s.apply(blow(TargetKind::Building, tower, 3.5, 1)).empty());
+    const Damage panes = s.w.damages.back();
+    CHECK(panes.hits.size() == 1 && panes.hits[0].cell == 1 && panes.hits[0].skin == 1 && panes.hits[0].body == 0);
+    CHECK(panes.labour < 2 && !panes.replacement && panes.cordon == kNone);
+    CHECK(at(s.w.buildings, tower).condition < sound);
+    CHECK(!s.apply(blow(TargetKind::Building, tower, 0.5)).empty()); // not even a pane
+    // A hard blow damages part of the wall; the far side of a large building is untouched.
+    CHECK(s.apply(blow(TargetKind::Building, tower, 40, 1)).empty());
+    const Damage& d = s.w.damages.back();
+    CHECK(d.hits.size() > 1 && static_cast<int>(d.hits.size()) < s.cellsOf(TargetKind::Building, tower));
+    for (const Hit& h : d.hits) CHECK(h.body <= d.hits[1].body + 1e-12); // nothing is worse than where it was struck
+
+    // A position on a component leads back to that component.
+    for (Id b = 0; b < 40; ++b) {
+        Simulation one = s;
+        CHECK(one.apply(hit(TargetKind::Building, b, 1)).empty());
+        for (const auto& c : siteView(one, one.w.damages.back().id).cells)
+            CHECK(cellNear(one, TargetKind::Building, b, c.x, c.y, c.z) == c.cell);
+    }
+    for (int c = 0; c < kRoadGrid.cells(); ++c) {
+        const Edge& e = at(s.w.edges, 6);
+        const StreetPoint p = roadCell(at(s.w.nodes, e.from), at(s.w.nodes, e.to), e.kind, c);
+        CHECK(cellNear(s, TargetKind::Road, 6, p.x, p.y, 0) == c);
+    }
+    CHECK(cellNear(s, TargetKind::Vehicle, 0, 0, 0, 0) == kNone && cellNear(s, TargetKind::Building, 99999, 0, 0, 0) == kNone);
+
+    // Street furniture breaks one piece at a time.
+    CHECK(s.apply(hit(TargetKind::Prop, 4, 0.9, 1)).empty() && s.w.damages.back().cell == 1);
+    CHECK(s.apply(hit(TargetKind::Prop, 4, 0.9, 2)).empty() && s.w.damages.back().cell == 2);
+    CHECK(!s.apply(hit(TargetKind::Prop, 4, 0.9, 77)).empty());
+    // Vehicles are hurt on the side that was struck.
+    CHECK(s.apply(blow(TargetKind::Vehicle, 0, 12, 2)).empty());
+    double worst = 0;
+    Id side = kNone;
+    for (const Hit& h : s.w.damages.back().hits)
+        if (h.body > worst) worst = h.body, side = h.cell;
+    CHECK(side == 2 && at(s.w.vehicles, 0).status == VehicleStatus::AwaitingRepair);
+
+    // A lightly damaged road narrows, a badly damaged one closes.
+    const double free = [&] {
+        Edge e = at(s.w.edges, 20);
+        return e.load = e.capacity, s.edgeSeconds(e);
+    }();
+    CHECK(s.apply(hit(TargetKind::Road, 20, 0.2)).empty());
+    Edge narrowed = at(s.w.edges, 20);
+    narrowed.load = narrowed.capacity;
+    CHECK(narrowed.closures == 0 && narrowed.blocked > 0 && s.edgeSeconds(narrowed) > free * 1.3);
+    CHECK(s.apply(hit(TargetKind::Road, 20, 0.5)).empty());
+    CHECK(at(s.w.edges, 20).closures == 1 && at(s.w.edges, 20).blocked == 0);
+
+    // Materials are data: a scenario that makes masonry soft breaks more, and changing one value keeps the others.
+    Json root;
+    std::string e;
+    Scenario soft = quiet();
+    CHECK(parseJson(R"({"damage_model":{"materials":{"masonry":{"capacity":10}},"facades":{"office":"masonry"},"cordon":0.2}})",
+                    root, e));
+    JsonReader reader(root);
+    reader.read(root, soft);
+    CHECK(reader.ok() && validate(soft).empty());
+    const auto& masonry = soft.damageModel.materials.of[idx(Material::Masonry)];
+    CHECK(masonry.toughness.capacity == 10 && masonry.toughness.threshold == kFacade.threshold && soft.damageModel.reach == 5);
+    CHECK(soft.damageModel.facades.of[idx(BuildingKind::Office)] == "masonry" &&
+          soft.damageModel.facades.of[idx(BuildingKind::House)] == "timber");
+    Scenario bad = soft;
+    bad.damageModel.facades.of[0] = "cheese";
+    CHECK(validate(bad).find("cheese") != std::string::npos);
+    bad = soft;
+    bad.damageModel.materials.of[0].toughness.capacity = 0;
+    CHECK(validate(bad).find("glass") != std::string::npos);
+    Simulation weak, firm;
+    Scenario hard = quiet();
+    hard.damageModel.facades.of.fill("masonry");
+    soft.damageModel.facades.of.fill("masonry");
+    CHECK(weak.create(soft, 9).empty() && firm.create(hard, 9).empty());
+    for (auto* x : {&weak, &firm}) CHECK(x->apply(blow(TargetKind::Building, tower, 14, 1)).empty());
+    CHECK(weak.w.damages[0].severity > 3 * firm.w.damages[0].severity);
+    CHECK(weak.w.damages[0].cordon != kNone && firm.w.damages[0].cordon == kNone);
+
+    // A fire burns until the incident is over, then smokes, then stops, while the building stays damaged.
+    Simulation blaze;
+    CHECK(blaze.create(quiet(), 12).empty());
+    blaze.advanceTo(9 * kHour);
+    for (int i = 0; i < 20 && blaze.w.damages.empty(); ++i)
+        CHECK(blaze.apply(cmd(CommandType::TriggerIncident, blaze.typeIndex("fire"), 0, kNone, 0.8)).empty());
+    CHECK(!blaze.w.damages.empty() && blaze.w.damages[0].cause == DamageCause::Fire);
+    CHECK(fireAt(blaze, blaze.w.damages[0]).fire > 0.3);
+    CHECK(until(blaze, 2, [&] { return fireAt(blaze, blaze.w.damages[0]).fire == 0; }) >= 0);
+    CHECK(fireAt(blaze, blaze.w.damages[0]).smoke > 0);
+    blaze.advance(3 * kDay);
+    CHECK(fireAt(blaze, blaze.w.damages[0]).smoke == 0 && blaze.w.damages[0].stage != RecoveryStage::Reopened);
+
+    // Impacts are commands like any other, so a replay needs no physics engine.
+    s.advance(40 * kDay);
+    Simulation replay;
+    CHECK(replay.create(s.w.scenario, s.w.seed).empty());
+    for (const auto& c : s.w.commands) {
+        replay.advanceTo(c.t);
+        CHECK(replay.apply(c).empty());
+    }
+    replay.advanceTo(s.w.now);
+    CHECK(replay.stateHash() == s.stateHash());
+}
+
+void reconstruction() {
+    // Repeated damage before the survey is one job; afterwards it is another, and closing one does not mend the other.
+    Simulation s;
+    CHECK(s.create(quiet(), 9).empty());
+    s.advanceTo(kDay);
+    const Id tower = largeBuilding(s);
+    Building& b = at(s.w.buildings, tower);
+    const double sound = b.sound;
+    CHECK(b.condition == sound);
+    CHECK(s.apply(hit(TargetKind::Building, tower, 0.3, 1)).empty());
+    const double once = s.w.damages[0].cost;
+    CHECK(s.apply(hit(TargetKind::Building, tower, 0.3, 1)).empty());
+    CHECK(s.w.damages.size() == 1 && std::abs(s.w.damages[0].severity - 0.51) < 1e-12 && s.w.damages[0].cost > once * 1.4);
+    CHECK(std::abs(b.condition - sound * 0.49) < 1e-12);
+    CHECK(until(s, 30, [&] { return s.w.damages[0].stage >= RecoveryStage::Assessed; }) > 0);
+    CHECK(s.apply(hit(TargetKind::Building, tower, 0.4, s.facade(b).grid().around / 2)).empty()); // the far side
+    CHECK(s.w.damages.size() == 2);
+    CHECK(until(s, 900, [&] {
+              return (s.w.damages[0].stage == RecoveryStage::Reopened) != (s.w.damages[1].stage == RecoveryStage::Reopened);
+          }) > 0);
+    const Damage& still = s.w.damages[s.w.damages[0].stage == RecoveryStage::Reopened ? 1 : 0];
+    CHECK(std::abs(b.condition - b.sound * (1 - still.severity)) < 1e-12 && b.condition < 0.65 && !still.hits.empty());
+    CHECK(until(s, 900, [&] { return openDamage(s) == 0; }) >= 0);
+    CHECK(b.condition == b.sound && b.condition >= sound && s.w.damages[0].hits.empty());
+
+    // Two holes in one road: mending the first leaves the second.
+    CHECK(s.apply(hit(TargetKind::Road, 12, 0.6, 1)).empty());
+    CHECK(until(s, 30, [&] { return s.w.damages[2].stage >= RecoveryStage::Assessed; }) > 0);
+    CHECK(s.apply(hit(TargetKind::Road, 12, 0.7, 6)).empty() && at(s.w.edges, 12).closures == 2);
+    CHECK(until(s, 400, [&] { return s.w.damages[2].stage == RecoveryStage::Reopened; }) > 0);
+    CHECK(s.w.damages[3].stage != RecoveryStage::Reopened && at(s.w.edges, 12).closures == 1 &&
+          at(s.w.edges, 12).condition < 0.4);
+
+    // Partial repair: components are finished one by one, debris goes first, and the cordon lifts once it is gone. Every step
+    // uses money, labour and materials in proportion.
+    Simulation part;
+    CHECK(part.create(quiet(), 9).empty());
+    part.advanceTo(kDay);
+    CHECK(part.apply(hit(TargetKind::Building, tower, 0.7, 1)).empty());
+    const auto job = [&]() -> const Damage& { return part.w.damages[0]; };
+    const Id street = job().cordon;
+    CHECK(street != kNone && at(part.w.edges, street).closures == 1);
+    CHECK(debrisLeft(part, job()) == 1 && !siteView(part, 0).pieces.empty());
+    CHECK(until(part, 60, [&] { return job().stage == RecoveryStage::Reconstructing; }) > 0);
+    const double cost = job().cost;
+    double done = 0, repaired = 0;
+    size_t pieces = 1000;
+    bool halfway = false, workers = false, scaffold = false;
+    while (job().stage == RecoveryStage::Reconstructing) {
+        const double tonnes = part.w.materials, funds = part.w.recoveryFunds, spent = part.w.recoverySpent, paid = job().paid;
+        part.advance(kDay);
+        const double share = (job().done - done) / job().labour;
+        const double bills = part.w.recoverySpent - spent; // this site, and once a month routine resurfacing elsewhere
+        CHECK(std::abs(job().paid - paid - share * cost) < 1e-3 && bills >= share * cost - 1e-3);
+        CHECK(std::abs(funds + part.w.recoveryAnnual / kDaysPerYear - bills - part.w.recoveryFunds) < 1e-3);
+        if (part.w.now / kDay % 7) CHECK(std::abs(tonnes - share * job().materials - part.w.materials) < 1e-6);
+        CHECK(share <= job().crews * 1.1 * 1.1 / job().labour + 1e-9 || job().crews == 0);
+        done = job().done;
+        const SiteView v = siteView(part, 0);
+        double now = 0;
+        for (const auto& c : v.cells) now += c.repaired;
+        CHECK(now >= repaired && v.pieces.size() <= pieces);
+        repaired = now, pieces = v.pieces.size();
+        CHECK((job().cordon == kNone) == (done >= 0.25 * job().labour) &&
+              at(part.w.edges, street).closures == (job().cordon != kNone));
+        halfway |= now > 0 && now < static_cast<double>(v.cells.size());
+        for (const auto& [name, n] : v.props) workers |= name == "construction_worker", scaffold |= name == "scaffold";
+        CHECK(at(part.w.buildings, tower).condition < 0.4); // still unsafe until it passes inspection
+    }
+    CHECK(halfway && workers && scaffold && pieces == 0 && repaired == static_cast<double>(job().hits.size()));
+
+    // New damage during the work destroys some of it, and doing it again costs again.
+    Simulation back;
+    CHECK(back.create(quiet(), 9).empty());
+    back.advanceTo(kDay);
+    CHECK(back.apply(hit(TargetKind::Building, tower, 0.7, 1)).empty());
+    CHECK(until(back, 200, [&] { return back.w.damages[0].done > 0.7 * back.w.damages[0].labour; }) > 0);
+    const double reached = back.w.damages[0].done;
+    CHECK(back.apply(hit(TargetKind::Building, tower, 0.7, 1)).empty());
+    CHECK(back.w.damages.size() == 2 && back.w.damages[0].done < 0.9 * reached && back.w.damages[0].setbacks == 1);
+    CHECK(until(back, 900, [&] { return openDamage(back) == 0; }) > 0);
+    CHECK(back.w.damages[0].paid > 1.05 * back.w.damages[0].cost);
+    // The same just before the inspection: the inspection that was due must not pass it.
+    CHECK(back.apply(hit(TargetKind::Building, tower, 0.5, 1)).empty());
+    CHECK(until(back, 900, [&] { return back.w.damages[2].stage == RecoveryStage::Inspection; }) > 0);
+    CHECK(back.apply(hit(TargetKind::Building, tower, 0.8, 1)).empty());
+    CHECK(back.w.damages[2].stage == RecoveryStage::Authorised && back.w.damages[2].done < back.w.damages[2].labour);
+    back.advance(kDay);
+    CHECK(back.w.damages[2].stage < RecoveryStage::Inspection);
+    CHECK(until(back, 900, [&] { return openDamage(back) == 0; }) > 0);
+    for (const auto& c : back.w.contractors) CHECK(c.busy == 0);
+
+    // Money runs out in the middle: the crew waits, then leaves. What is built stays, and work resumes when there is money.
+    Simulation poor;
+    CHECK(poor.create(quiet(), 9).empty());
+    poor.advanceTo(kDay);
+    CHECK(poor.apply(hit(TargetKind::Building, tower, 0.8, 1)).empty());
+    const auto site = [&]() -> const Damage& { return poor.w.damages[0]; };
+    CHECK(until(poor, 200, [&] { return site().done > 0.4 * site().labour; }) > 0);
+    CHECK(poor.apply(cmd(CommandType::SetRecoveryBudget, kNone, kNone, kNone, 0)).empty());
+    poor.w.recoveryFunds = 0;
+    const double kept = site().done, shown = hitRepaired(poor, site(), 0);
+    poor.advance(2 * kDay);
+    CHECK(site().stage == RecoveryStage::Reconstructing && site().stall == StallReason::Funds && site().done == kept);
+    for (const auto& [name, n] : worksiteProps(site())) CHECK(name != "construction_worker" && name != "dump_truck");
+    poor.advance(200 * kDay);
+    CHECK(site().stage == RecoveryStage::Authorised && site().standDowns == 1 && site().done == kept &&
+          site().contractor == kNone);
+    CHECK(shown > 0 && hitRepaired(poor, site(), 0) == shown);
+    CHECK(at(poor.w.buildings, tower).condition < 0.3);
+    scaffold = false;
+    for (const auto& [name, n] : worksiteProps(site())) scaffold |= name == "scaffold";
+    CHECK(scaffold);
+    for (const auto& c : poor.w.contractors) CHECK(c.busy == 0); // free to work elsewhere
+    Simulation stopped;
+    CHECK(stopped.load(poor.save()).empty()); // an abandoned site survives a save
+    CHECK(poor.apply(cmd(CommandType::SetRecoveryBudget, kNone, kNone, kNone, 2e7)).empty());
+    CHECK(stopped.apply(cmd(CommandType::SetRecoveryBudget, kNone, kNone, kNone, 2e7)).empty());
+    CHECK(until(poor, 900, [&] { return site().stage == RecoveryStage::Reopened; }) > 0);
+    stopped.advanceTo(poor.w.now);
+    CHECK(poor.stateHash() == stopped.stateHash());
+    CHECK(std::abs(site().paid - site().cost) < 0.2 * site().cost); // finished work was not paid for twice
+
+    // Without materials, the same.
+    Simulation bare;
+    CHECK(bare.create(quiet(), 9).empty());
+    bare.w.materials = bare.w.scenario.tuning.materialsPerWeek = 0;
+    CHECK(bare.apply(hit(TargetKind::Building, tower, 0.8, 1)).empty());
+    bare.advance(200 * kDay);
+    CHECK(bare.w.damages[0].stage == RecoveryStage::Contracted && bare.w.damages[0].stall == StallReason::Materials &&
+          bare.w.damages[0].paid == 0);
+
+    // Nothing else mends damage: a year of routine road and fleet care leaves unfunded sites as they are.
+    Simulation idle;
+    CHECK(idle.create(quiet(), 9).empty());
+    CHECK(idle.apply(hit(TargetKind::Road, 14, 0.3)).empty() && idle.apply(hit(TargetKind::Vehicle, 0, 0.5)).empty());
+    CHECK(idle.apply(hit(TargetKind::Prop, 9, 0.8, 1)).empty() && idle.apply(hit(TargetKind::Building, tower, 0.9)).empty());
+    for (auto& c : idle.w.contractors) c.crews = c.baseCrews = 0; // money, but nobody to do the work
+    const double road = at(idle.w.edges, 14).condition, car = at(idle.w.vehicles, 0).condition,
+                 house = at(idle.w.buildings, tower).condition;
+    idle.advance(360 * kDay);
+    CHECK(openDamage(idle) == 4 && idle.w.damages[3].stall == StallReason::Crews);
+    CHECK(at(idle.w.edges, 14).condition <= road && at(idle.w.vehicles, 0).condition <= car &&
+          at(idle.w.buildings, tower).condition == house);
+    CHECK(at(idle.w.edges, 14).blocked > 0 && siteView(idle, 2).pieces.size() > 0);
+}
+
+void persistence() {
+    // Saving at every stage changes nothing: same future, same cracks, same rubble.
+    Simulation a;
+    CHECK(a.create(scenario(), 41).empty());
+    a.advanceTo(kDay);
+    const Id tower = largeBuilding(a);
+    CHECK(a.apply(blow(TargetKind::Building, tower, 50, 1)).empty() && a.apply(blow(TargetKind::Road, 30, 50, 3)).empty());
+    std::set<RecoveryStage> stages;
+    for (int k = 0; k < 25; ++k) {
+        a.advance(3 * kDay + 1234);
+        for (const auto& d : a.w.damages) stages.insert(d.stage);
+        const World& w = a.w;
+        const std::string here = sitesJson(a, 300, 300, {});
+        const uint64_t hash = a.stateHash();
+        CHECK(sitesJson(a, 1e6, 1e6, {}) == "[]"); // the observer leaves, and the sites are streamed out
+        CHECK(sitesJson(a, 300, 300, {}) == here && a.stateHash() == hash);
+        Simulation c;
+        CHECK(c.load(a.save()).empty() && c.stateHash() == hash && sitesJson(c, 300, 300, {}) == here);
+        if (k % 7 == 0) {
+            Simulation on = a;
+            on.advance(5 * kDay), c.advance(5 * kDay);
+            CHECK(on.stateHash() == c.stateHash());
+        }
+        // Closures always match the records and blocking incidents behind them.
+        std::vector<int> closed(w.edges.size());
+        for (const auto& d : w.damages) {
+            if (d.stage == RecoveryStage::Reopened) {
+                CHECK(d.hits.empty() && d.cordon == kNone);
+                continue;
+            }
+            if (d.kind == TargetKind::Road && d.closesRoad) ++at(closed, d.target);
+            if (d.cordon != kNone) ++at(closed, d.cordon);
+        }
+        for (Id i : w.activeIncidents)
+            if (at(w.incidents, i).blocking) ++at(closed, at(w.incidents, i).edge);
+        for (Id i = 0; i < sizeOf(w.edges); ++i) CHECK(at(w.edges, i).closures == at(closed, i));
+    }
+    CHECK(stages.size() >= 6);
+    // The budget holds however much is broken.
+    SiteBudget tight;
+    tight.maxSites = 5, tight.maxPieces = 50, tight.radius = 1e9;
+    for (Id e = 0; e < 40; ++e) a.apply(hit(TargetKind::Road, e, 0.9));
+    size_t loose = 0;
+    const auto seen = visibleSites(a, 0, 0, tight);
+    for (const auto& v : seen) loose += v.pieces.size();
+    CHECK(seen.size() == 5 && loose <= 50);
+    Json parsed;
+    std::string why;
+    CHECK(parseJson(sitesJson(a, 300, 300, {}), parsed, why) && !parsed.items.empty());
 }
 
 void population() {
@@ -416,6 +799,7 @@ void determinism() {
         if (r.chance(0.05)) {
             visibleAgents(b, r.range(0, 900), r.range(0, 700), {});
             stateJson(b);
+            sitesJson(b, r.range(0, 900), 300, {});
         }
     }
     c.advanceTo(40 * kDay);
@@ -436,7 +820,7 @@ void save() {
     Simulation keep = a;
     CHECK(!a.load("").empty() && !a.load("{}").empty() && !a.load(text.substr(0, text.size() / 2)).empty());
     std::string newer = text;
-    newer.replace(newer.find("\"save_version\":1"), 16, "\"save_version\":9");
+    newer.replace(newer.find("\"save_version\":4"), 16, "\"save_version\":9");
     CHECK(a.load(newer).find("version 9") != std::string::npos);
     CHECK(a.stateHash() == keep.stateHash()); // a refused file leaves the running game alone
 }
@@ -463,9 +847,29 @@ void commands() {
                                cmd(C::SetRecoveryBudget, 0, 0, 0, nan),
                                cmd(C::PrioritiseDamage, 0),
                                cmd(C::ReportPhysicalDamage, 0, 999999, 0, 0.5),
+                               cmd(C::ReportPhysicalDamage, 1, 5, 9999, 0.5),
+                               cmd(C::ReportPhysicalDamage, 1, 5, -2, 0.5),
+                               cmd(C::ReportImpact, 1, 5, 0, nan),
+                               cmd(C::ReportImpact, 1, 5, 0, -4),
+                               cmd(C::ReportImpact, 9, 5, 0, 40),
                                cmd(C::AdviseOfficial, 0, 0, 0, 5),
                                cmd(C::TriggerIncident, 0, 5, 0, 0.5),
                                cmd(C::TriggerIncident, s.typeIndex("misconduct"), 0, 0, 0.5),
+                               cmd(C::EnableOfficers),
+                               cmd(C::FocusOfficer, -1, 1),
+                               cmd(C::FocusOfficer, 9999, 1),
+                               cmd(C::AdviseOfficer, 0, 0, 0, 0.5),
+                               cmd(C::SetStaffing, 0, kBranchCount, 0, 0.5),
+                               cmd(C::SetStaffing, 0, 0, 0, 0.95),
+                               cmd(C::SetStaffing, 0, 0, 0, nan),
+                               cmd(C::SetStrength, 0, 1),
+                               cmd(C::SetStrength, 0, 1000000),
+                               cmd(C::SetOversightFunding, 0, 0, 0, 1.5),
+                               cmd(C::SetOversightFunding, 0, 0, 0, nan),
+                               cmd(C::AnswerRecommendation, 0, 1),
+                               cmd(C::SetProtocol, 0, 0, 0),
+                               cmd(C::SetProtocol, 0, 1, 9999),
+                               cmd(C::SetProtocol, 0, 9, 0),
                                cmd(C::Count)})
         CHECK(!s.apply(bad).empty());
     CHECK(s.stateHash() == before); // refused commands change nothing
@@ -505,6 +909,260 @@ void commands() {
     bad = scenario();
     bad.facilities.clear();
     CHECK(!validate(bad).empty());
+}
+
+/// Lets a city run while somebody looks at every officer every ten minutes.
+void watch(Simulation& s, SimTime until, const std::function<void()>& look) {
+    while (s.w.now < until) s.advance(10 * kMinute), look();
+}
+double doneBy(const Simulation& s, Activity a) { return static_cast<double>(s.w.officerStats.done[idx(a)]); }
+
+void officers() {
+    // The tables themselves: every activity has a place, and the only way back from an incident leads through aftercare.
+    for (size_t a = 0; a < kActivityCount; ++a) {
+        int modes = 0;
+        for (size_t m = 0; m < kDutyModeCount; ++m) modes += allowed(static_cast<DutyMode>(m), static_cast<Activity>(a));
+        CHECK(modes >= 1);
+    }
+    CHECK(!canEnter(DutyMode::Incident, DutyMode::Station) && !canEnter(DutyMode::Incident, DutyMode::Field));
+    CHECK(canEnter(DutyMode::Incident, DutyMode::Aftercare) && canEnter(DutyMode::Aftercare, DutyMode::Station));
+    CHECK(!canEnter(DutyMode::OffDuty, DutyMode::Incident));
+
+    // Forty ordinary days. Nobody gives an order.
+    Simulation s;
+    CHECK(s.create(scenario(), 5).empty());
+    CHECK(s.w.officers.size() == s.w.people.size());
+    int wrong = 0, returned = 0, helped = 0;
+    std::vector<int> stage(s.w.people.size(), 0); // 1 at an incident, 2 in aftercare, back to 0 on routine duty
+    watch(s, 40 * kDay, [&] {
+        stage.resize(s.w.people.size(), 0);
+        for (const auto& p : s.w.people) {
+            const Officer& o = s.officer(p.id);
+            wrong += !allowed(o.mode, o.activity) || o.memories.size() > kOfficerMemories || o.bonds.size() > kOfficerRelations ||
+                     o.plan.size() >= kPlanSteps;
+            for (double v : {o.health, o.stress, o.deterrence, o.performance, o.ambition}) wrong += !(v >= 0 && v <= 1);
+            int& k = at(stage, p.id);
+            if (o.mode == DutyMode::Incident)
+                k = 1;
+            else if (k == 1 && o.mode == DutyMode::Aftercare)
+                k = 2;
+            else if (k == 2 && (o.mode == DutyMode::Station || o.mode == DutyMode::Field))
+                k = 0, ++returned;
+            else if (o.mode == DutyMode::OffDuty)
+                k = 0;
+        }
+        for (const auto& scene : s.w.scenes) helped += scene.helped;
+    });
+    const OfficerStats& st = s.w.officerStats;
+    CHECK(wrong == 0 && st.refusedTransitions == 0);
+    CHECK(returned > 50); // back to routine work after incidents
+    CHECK(helped > 0);    // colleagues came when asked
+    for (Activity a : {Activity::Patrol, Activity::Contact, Activity::Report, Activity::Rest, Activity::Study, Activity::Peer,
+                       Activity::CheckIn, Activity::Desk, Activity::Return})
+        CHECK(doneBy(s, a) > 0);
+    CHECK(st.reports > 0.9 * static_cast<double>(st.scenes));
+    CHECK(st.contactsGood > 0 && st.contactsGood < st.contacts);
+    CHECK(st.planned > 0 && st.garbled > 0 && st.garbled < st.messages / 2);
+    CHECK(st.beliefError / static_cast<double>(st.sceneChoices) < 0.75 * st.firstError / static_cast<double>(st.scenes));
+    int supervised = 0, bonded = 0, remembered = 0;
+    for (const auto& p : s.w.people) {
+        const Officer& o = s.officer(p.id);
+        if (o.supervisor != kNone) {
+            ++supervised;
+            CHECK(at(s.w.people, o.supervisor).agency == p.agency && at(s.w.people, o.supervisor).rank > p.rank);
+        }
+        bonded += !o.bonds.empty(), remembered += !o.memories.empty();
+    }
+    CHECK(supervised > 90 && bonded > 90 && remembered > 60);
+
+    // The same city with other people in it. Character shows in what they do.
+    const auto cityOf = [&](const std::function<void(Person&, Officer&)>& change, SimTime until, const Scenario& sc) {
+        Simulation c;
+        CHECK(c.create(sc, 8).empty());
+        for (auto& p : c.w.people) change(p, at(c.w.officers, p.id));
+        c.advanceTo(until);
+        return c;
+    };
+    const auto withTrait = [&](Trait t, double v) {
+        return cityOf([=](Person&, Officer& o) { o.traits[idx(t)] = v; }, 30 * kDay, scenario());
+    };
+    const Simulation outgoing = withTrait(Trait::Extraversion, 0.9), shy = withTrait(Trait::Extraversion, 0.1);
+    CHECK(doneBy(outgoing, Activity::Peer) > 1.5 * doneBy(shy, Activity::Peer));
+    CHECK(doneBy(outgoing, Activity::Contact) > doneBy(shy, Activity::Contact));
+    const Simulation curious = withTrait(Trait::Openness, 0.9), settled = withTrait(Trait::Openness, 0.1);
+    CHECK(doneBy(curious, Activity::Study) > 1.5 * doneBy(settled, Activity::Study));
+    const Simulation kind = withTrait(Trait::Agreeableness, 0.9), hard = withTrait(Trait::Agreeableness, 0.1);
+    const auto share = [](const Simulation& c, Approach a) {
+        return static_cast<double>(c.w.officerStats.approaches[idx(a)]) / static_cast<double>(c.w.officerStats.sceneChoices);
+    };
+    CHECK(share(kind, Approach::Dialogue) > 1.2 * share(hard, Approach::Dialogue));
+
+    // Learning: officers taught the wrong lesson unlearn it from results, and only if they can learn.
+    const auto lesson = [](const Simulation& c) {
+        double sum = 0;
+        for (size_t i = 0; i < 110; ++i)
+            sum += c.w.officers[i].lessons[idx(Situation::Service) * kApproachCount + idx(Approach::Hold)];
+        return sum / 110;
+    };
+    double after[2];
+    for (bool learning : {false, true}) {
+        Simulation c;
+        CHECK(c.create(scenario(), 8).empty());
+        c.w.officerModel.learning = learning;
+        for (auto& o : c.w.officers) o.lessons[idx(Situation::Service) * kApproachCount + idx(Approach::Hold)] = 0.95;
+        c.advanceTo(120 * kDay);
+        after[learning] = lesson(c);
+    }
+    CHECK(after[0] == 0.95 || std::abs(after[0] - 0.95) < 1e-9);
+    CHECK(after[1] < 0.9);
+
+    // Retirement is a personal decision.
+    const Simulation leaving = cityOf(
+        [](Person& p, Officer& o) {
+            p.ageYears = 58, p.morale = 0.7;
+            o.retireAge = p.id % 2 ? 55 : 64;
+        },
+        90 * kDay, quiet());
+    int early = 0, late = 0;
+    for (Id p = 0; p < 110; ++p)
+        if (at(leaving.w.people, p).status == PersonStatus::Retired) ++(p % 2 ? early : late);
+    CHECK(early > 10 && late == 0);
+}
+
+void accountability() {
+    // Mistakes happen to everybody. Misconduct follows from low integrity in a poor culture, and has consequences.
+    const auto withIntegrity = [&](double v) {
+        Simulation c;
+        CHECK(c.create(scenario(), 8).empty());
+        for (auto& p : c.w.people) p.integrity = v;
+        for (auto& ag : c.w.agencies) ag.culture = v;
+        c.advanceTo(240 * kDay);
+        return c;
+    };
+    const Simulation good = withIntegrity(0.95), poor = withIntegrity(0.15);
+    CHECK(good.w.officerStats.mistakes > 20);
+    CHECK(poor.w.officerStats.misconduct > 20 && poor.w.officerStats.misconduct > 5 * good.w.officerStats.misconduct);
+    CHECK(poor.w.officerStats.misconductKnown > 0 && poor.w.officerStats.misconductKnown < poor.w.officerStats.misconduct);
+    int punished = 0;
+    Id unnoticed = kNone;
+    for (const auto& c : poor.w.conduct) {
+        if (c.sanction != Sanction::None) CHECK(c.known && c.upheld && c.closed > 0);
+        if (isMisconduct(c.kind) && c.sanction >= Sanction::Warning) ++punished;
+        if (isMisconduct(c.kind) && !c.known) unnoticed = c.person;
+        CHECK(isMisconduct(c.kind) || c.kind == ConductKind::UnfoundedComplaint || c.sanction <= Sanction::Reprimand);
+    }
+    CHECK(punished > 0 && poor.w.officerStats.sanctions[idx(Sanction::Suspension)] > 0);
+    // The Director learns only what has come to light.
+    CHECK(unnoticed != kNone);
+    int onFile = 0, known = 0;
+    Json j;
+    std::string e;
+    CHECK(parseJson(detailJson(poor, "officer", unnoticed), j, e));
+    onFile = static_cast<int>(j.find("conduct")->items.size());
+    for (const auto& c : poor.w.conduct) known += c.person == unnoticed && c.known;
+    CHECK(onFile == known);
+    CHECK(parseJson(detailJson(poor, "roster", 0), j, e) && j.find("officers")->items.size() > 30);
+    // Whoever is already under investigation answers for everything in that one case.
+    std::set<Id> open;
+    int joined = 0;
+    for (const auto& i : poor.w.investigations) {
+        std::set<Id> people;
+        int n = 0;
+        for (const auto& c : poor.w.conduct)
+            if (c.investigation == i.id) people.insert(c.person), ++n;
+        CHECK(people.size() <= 1);
+        joined += n > 1;
+        if (i.open && n) CHECK(open.insert(*people.begin()).second);
+    }
+    CHECK(joined > 0);
+}
+
+void important() {
+    using C = CommandType;
+    // A city from an older save keeps its rules, bit for bit, until the Director asks for the change.
+    Simulation old, twin;
+    CHECK(old.create(scenario(), 31, false).empty());
+    old.advanceTo(10 * kDay + 12345);
+    const std::string text = old.save();
+    CHECK(text.find("\"individual_officers\":false") != std::string::npos && text.find("\"officers\":[]") != std::string::npos);
+    CHECK(twin.load(text).empty() && !twin.minds());
+    old.advance(10 * kDay), twin.advance(10 * kDay);
+    CHECK(old.stateHash() == twin.stateHash());
+    CHECK(!old.apply(cmd(C::FocusOfficer, 0, 1)).empty());
+    CHECK(detailJson(old, "officer", 0).find("error") != std::string::npos);
+    CHECK(old.apply(cmd(C::EnableOfficers)).empty() && old.minds());
+    CHECK(!old.apply(cmd(C::EnableOfficers)).empty());
+
+    // Characters in the spotlight take advice; nobody else does.
+    CHECK(!old.apply(cmd(C::AdviseOfficer, 5, static_cast<Id>(Activity::Study), kNone, 1)).empty());
+    const auto leader = [](const Simulation& c, Id p) { return c.holdsPost(at(c.w.people, p)); };
+    CHECK(leader(old, 0) && !old.apply(cmd(C::FocusOfficer, 0, 1)).empty()); // leaders already have a mind of their own
+    const auto eligible = [&](const Simulation& c, int n) {
+        std::vector<Id> found;
+        for (Id p = 0; sizeOf(found) < n; ++p)
+            if (!leader(c, p)) found.push_back(p);
+        return found;
+    };
+    const std::vector<Id> stars = eligible(old, kMostFocused);
+    for (Id p : stars) CHECK(old.apply(cmd(C::FocusOfficer, p, 1)).empty());
+    CHECK(!old.apply(cmd(C::FocusOfficer, eligible(old, kMostFocused + 1).back(), 1)).empty());
+    CHECK(!old.apply(cmd(C::AdviseOfficer, stars[0], 99, kNone, 1)).empty());
+    CHECK(!old.apply(cmd(C::AdviseOfficer, stars[0], kNone, kNone, 3)).empty());
+    CHECK(old.apply(cmd(C::AdviseOfficer, stars[0], static_cast<Id>(Activity::Study), static_cast<Id>(Approach::Dialogue), 1))
+              .empty());
+    int wrong = 0;
+    watch(old, old.w.now + 15 * kDay, [&] {
+        for (const auto& o : old.w.officers) wrong += !allowed(o.mode, o.activity);
+    });
+    CHECK(wrong == 0 && old.w.officerStats.refusedTransitions == 0); // also for people converted in the middle of a shift
+
+    // Save, load and replay carry the characters along.
+    Simulation loaded, again;
+    CHECK(loaded.load(old.save()).empty() && loaded.save() == old.save());
+    CHECK(again.rebuild(old.w).empty());
+    CHECK(again.stateHash() == old.stateHash());
+    old.advance(10 * kDay), loaded.advance(10 * kDay);
+    CHECK(loaded.stateHash() == old.stateHash());
+    std::string broken = old.save();
+    broken.replace(broken.find("\"officers\":["), 12, "\"officers\":[],\"x\":[");
+    CHECK(!again.load(broken).empty());
+
+    // However loud the adviser, it cannot make officers firm where the rules ask for restraint, and it is asked only about the
+    // few who are followed.
+    const auto firmness = [&](double strength) {
+        Simulation c;
+        CHECK(c.create(scenario(), 12).empty());
+        const std::vector<Id> chosen = eligible(c, kMostFocused);
+        for (Id p : chosen) CHECK(c.apply(cmd(C::FocusOfficer, p, 1)).empty());
+        for (int d = 0; d < 60; ++d) {
+            for (Id p : chosen)
+                if (at(c.w.people, p).status < PersonStatus::Retired)
+                    CHECK(c.apply(cmd(C::AdviseOfficer, p, kNone, static_cast<Id>(Approach::Firm), strength)).empty());
+            c.advance(kDay);
+        }
+        return c.w.officerStats.breaches[idx(Rule::Proportionate)];
+    };
+    CHECK(firmness(1) <= firmness(0) + 3);
+    struct Loud : CognitionProvider {
+        mutable std::set<Id> asked;
+        double bias(const Official&, const Agency&, Option) const override { return 0; }
+        double officerBias(const Person& p, const Officer&, Activity a) const override {
+            asked.insert(p.id);
+            return a == Activity::Study ? 1e9 : 0;
+        }
+    } loud;
+    Simulation c;
+    CHECK(c.create(quiet(), 12).empty());
+    const Id star = eligible(c, 4).back();
+    CHECK(c.apply(cmd(C::FocusOfficer, star, 1)).empty());
+    c.cognition = &loud;
+    const auto spread = [&] {
+        std::set<int> kinds;
+        watch(c, c.w.now + 15 * kDay, [&] { kinds.insert(static_cast<int>(c.officer(star).activity)); });
+        return kinds.size();
+    };
+    CHECK(spread() >= 4); // still lives a normal working life
+    CHECK(loud.asked == std::set<Id>{star});
 }
 
 void region() {
@@ -557,6 +1215,419 @@ void region() {
     CHECK(detailJson(s, "official", -5).find("error") != std::string::npos);
 }
 
+/// Every agency has the ranks, posts and departments its scenario describes, and a bad description is refused.
+void organisation() {
+    Simulation s;
+    CHECK(s.create(scenario("metropolitan_region.json"), 4).empty());
+    std::set<AgencyTier> tiers;
+    for (const auto& ag : s.w.agencies) {
+        tiers.insert(ag.tier);
+        std::array<int, kPostRoleCount> posts{};
+        for (const auto& p : ag.positions) {
+            ++posts[idx(p.role)];
+            CHECK(p.holder != kNone && p.branches != 0);
+        }
+        CHECK(posts[idx(PostRole::Chief)] == 1 && ag.positions[0].role == PostRole::Chief && posts[idx(PostRole::Deputy)] >= 1);
+        CHECK(posts[idx(PostRole::DivisionCommander)] >= 1);
+        double share = 0;
+        for (int b = 0; b < kBranchCount; ++b) {
+            CHECK(s.branchStrength(ag, static_cast<Branch>(b)) >= 1);
+            share += at(ag.staffing, b);
+        }
+        CHECK(std::abs(share - 1) < 1e-9);
+        int supervisors = 0;
+        for (const auto& p : s.w.people) supervisors += p.agency == ag.id && p.rank > 0;
+        CHECK(supervisors >= 3);
+    }
+    CHECK(tiers.size() == static_cast<size_t>(AgencyTier::Count));
+
+    // The Director appoints the chief only. The chief chooses everybody below, and an able chief chooses better.
+    for (Id k = 1; k < sizeOf(s.w.agencies[0].positions); ++k) {
+        CHECK(s.apply(cmd(CommandType::DismissLeader, 0, k)).find("chooses deputies") != std::string::npos);
+        CHECK(s.apply(cmd(CommandType::AppointLeader, 0, k, s.w.agencies[0].positions[0].holder)).find("chooses deputies") !=
+              std::string::npos);
+    }
+    {
+        double quality[2] = {};
+        for (const bool able : {false, true}) {
+            Simulation d = s;
+            const Id boss = d.w.agencies[0].positions[0].holder;
+            Official& o = at(d.w.officials, boss);
+            o.leadership = o.integrity = able ? 1 : 0;
+            at(d.w.people, o.person).ageYears = 45; // not about to retire
+            for (auto& other : d.w.officials)       // the capable are not the flatterers
+                if (other.id != boss) other.loyalty = 1 - other.leadership;
+            for (auto& p : d.w.agencies[0].positions)
+                if (p.role != PostRole::Chief) p.holder = kNone, p.since = d.w.now;
+            const auto lower = [&](const auto& check) {
+                int n = 0;
+                for (const auto& p : d.w.agencies[0].positions) n += p.role != PostRole::Chief && check(p);
+                return n;
+            };
+            d.advance(5 * kDay);
+            CHECK(lower([](const Position& p) { return p.holder == kNone || p.acting; }) == 0);
+            for (const auto& p : d.w.agencies[0].positions)
+                if (p.role != PostRole::Chief) quality[able] += at(d.w.officials, p.holder).leadership;
+
+            // Without a chief, vacancies are only covered. The next chief settles them.
+            CHECK(d.apply(cmd(CommandType::DismissLeader, 0, 0)).empty());
+            d.w.agencies[0].positions[1].holder = kNone;
+            d.advance(10 * kDay); // long enough for a post left by the acting chief to be covered in turn
+            CHECK(d.w.agencies[0].positions[0].acting && d.w.agencies[0].positions[1].acting);
+            const Id next = d.w.agencies[0].positions[0].holder;
+            at(d.w.people, at(d.w.officials, next).person).ageYears = 45;
+            CHECK(d.apply(cmd(CommandType::AppointLeader, 0, 0, next)).empty());
+            d.advance(20 * kDay);
+            CHECK(lower([](const Position& p) { return p.holder == kNone || p.acting; }) == 0);
+        }
+        CHECK(quality[1] > quality[0]);
+    }
+
+    // The Director reshapes a department; transfers and recruitment carry it out over the following months.
+    const int before = s.branchStrength(s.w.agencies[0], Branch::Investigation);
+    const double share = s.w.agencies[0].staffing[idx(Branch::Investigation)];
+    CHECK(s.apply(cmd(CommandType::SetStaffing, 0, static_cast<Id>(Branch::Investigation), kNone, share + 0.1)).empty());
+    double total = 0;
+    for (double x : s.w.agencies[0].staffing) total += x;
+    CHECK(std::abs(total - 1) < 1e-9);
+    CHECK(s.branchStrength(s.w.agencies[0], Branch::Investigation) == before); // nobody moves overnight
+    s.advanceTo(120 * kDay);
+    CHECK(s.branchStrength(s.w.agencies[0], Branch::Investigation) > before);
+
+    const auto refused = [](const std::function<void(OrganisationDef&)>& spoil, const char* why) {
+        Scenario sc = scenario();
+        spoil(sc.agencies[0].organisation);
+        Simulation x;
+        const std::string problem = x.create(sc, 1);
+        if (problem.find(why) == std::string::npos) std::printf("  expected '%s', got '%s'\n", why, problem.c_str());
+        return problem.find(why) != std::string::npos;
+    };
+    CHECK(refused([](auto& o) { o.tier = "galactic"; }, "unknown tier"));
+    CHECK(refused([](auto& o) { o.staffing["catering"] = 1; }, "unknown branch"));
+    CHECK(refused([](auto& o) { o.staffing["patrol"] = -1; }, "negative share"));
+    CHECK(refused([](auto& o) { o.divisions.push_back(o.divisions.at(0)); }, "two divisions"));
+    CHECK(refused([](auto& o) { o.districts.push_back({"Nowhere Command", "atlantis"}); }, "unknown district"));
+    CHECK(refused([](auto& o) { o.academyDays = 0; }, "unusable length"));
+    CHECK(refused([](auto& o) { o.deputies.resize(80, {"Deputy", {"patrol"}}); }, "more leaders"));
+}
+
+/// The working day: each kind of duty happens, in order, and calls interrupt it.
+void operations() {
+    Simulation s;
+    CHECK(s.create(scenario(), 12).empty());
+    std::set<Duty> seen;
+    int working = 0, away = 0;
+    for (int step = 0; step < 6 * 24 * 10; ++step) { // ten days, looked at every ten minutes
+        s.advance(10 * kMinute);
+        for (const auto& u : s.w.units) {
+            if (u.status == UnitStatus::OffDuty) continue;
+            seen.insert(u.duty);
+            ++working;
+            if (u.shiftEnds < u.shiftStart || (u.incident != kNone && u.duty != Duty::Response)) CHECK(false);
+            for (Id p : u.crew) away += at(s.w.people, p).leaveUntil > s.w.now || !at(s.w.people, p).onDuty;
+        }
+    }
+    CHECK(working > 1000 && away == 0); // nobody on leave or off duty is in a crew
+    for (Duty d : {Duty::Briefing, Duty::Equipment, Duty::Patrol, Duty::Response, Duty::Community, Duty::Reports, Duty::Break,
+                   Duty::Standby})
+        CHECK(seen.count(d));
+
+    // Over three months every duty takes time in the police service, and the routine is kept.
+    s.advanceTo(90 * kDay);
+    for (const auto& ag : s.w.agencies) {
+        const OperationsStats& o = ag.ops;
+        for (int d = 0; d < kDutyCount; ++d)
+            if (ag.id == 0) CHECK(at(o.minutes, d) > 0);
+        CHECK(o.briefings > 0 && o.community > 0 && o.services > 0);
+        CHECK(o.breaks > 4 * o.missedBreaks);
+        CHECK(o.handovers > 4 * o.missedHandovers); // missed when a crew is still out on a call
+        CHECK(o.reportsDue > 0 && o.reportsFiled > 0.7 * o.reportsDue);
+        CHECK(ag.equipment > 0 && ag.equipment <= 1 && ag.backlog >= 0);
+    }
+    // Vehicles go in for service and come back.
+    int serviced = 0;
+    for (const auto& v : s.w.vehicles) {
+        serviced += v.lastService > 0;
+        if (v.status == VehicleStatus::Servicing) CHECK(v.unit == kNone);
+    }
+    CHECK(serviced > 0);
+
+    // A call interrupts whatever a crew is doing, and leaves a report to write.
+    Simulation q;
+    CHECK(q.create(quiet(), 12).empty());
+    q.advanceTo(2 * kDay + 11 * kHour);
+    const int due = q.w.agencies[0].ops.reportsDue;
+    CHECK(q.apply(cmd(CommandType::TriggerIncident, q.typeIndex("property_crime"), 0, kNone, 0.4)).empty());
+    bool responded = false;
+    for (int k = 0; k < 24 * 60 && q.w.incidents.at(0).status != IncidentStatus::Resolved; ++k) {
+        q.advance(kMinute);
+        for (Id u : q.w.incidents[0].units) responded |= at(q.w.units, u).duty == Duty::Response;
+    }
+    CHECK(responded && q.w.incidents[0].status == IncidentStatus::Resolved);
+    q.advance(kDay);
+    CHECK(q.w.agencies[0].ops.reportsDue > due);
+}
+
+/// From application to retirement.
+void careers() {
+    Simulation s;
+    CHECK(s.create(scenario(), 14).empty());
+    // Follow every patrol recruit of two years through the academy and probation. Some resign or are hurt on the way; that is
+    // life.
+    struct Trainee {
+        Id id;
+        SimTime ends, trial;
+        bool graduated = false, done = false;
+    };
+    std::vector<Trainee> trainees;
+    std::set<Id> known;
+    int confirmed = 0;
+    while (s.w.now < 1000 * kDay) {
+        s.advance(kDay);
+        if (s.w.now < 720 * kDay)
+            for (auto& p : s.w.people) {
+                if (p.status != PersonStatus::Training || p.branch != Branch::Patrol || !known.insert(p.id).second) continue;
+                const Agency& employer = at(s.w.agencies, p.agency);
+                const SimTime academy = employer.academyDays * kDay;
+                CHECK(p.statusUntil > s.w.now + academy - 2 * kDay && p.statusUntil <= s.w.now + academy);
+                p.skill = p.integrity = 0.95; // certain to pass
+                trainees.push_back({p.id, p.statusUntil, employer.probationDays * kDay});
+            }
+        for (auto& t : trainees) {
+            const Person& p = at(s.w.people, t.id);
+            if (s.w.now <= t.ends - kDay) CHECK(p.status == PersonStatus::Training && p.unit == kNone);
+            if (!t.graduated && s.w.now >= t.ends + kDay) {
+                t.graduated = true;
+                CHECK(p.status != PersonStatus::Training && p.probationUntil == t.ends + t.trial);
+            }
+            if (t.done || s.w.now < t.ends + t.trial + 2 * kDay) continue;
+            t.done = true;
+            if (p.status != PersonStatus::Active) continue;
+            ++confirmed;
+            CHECK(p.probationUntil == 0 && p.rating > 0.7);
+        }
+    }
+    CHECK(confirmed >= 3);
+
+    // Three years: every step of a career happens somewhere.
+    s.advanceTo(1080 * kDay);
+    OperationsStats sum;
+    int promoted = 0;
+    for (const auto& ag : s.w.agencies) {
+        const OperationsStats& o = ag.ops;
+        sum.applicants += o.applicants, sum.graduates += o.graduates, sum.confirmed += o.confirmed, sum.reviews += o.reviews;
+        sum.transfers += o.transfers, sum.retired += o.retired, sum.resigned += o.resigned, sum.coached += o.coached;
+        promoted += ag.stats.promoted;
+        CHECK(o.applicants >= ag.stats.hired - o.transfers && o.graduates <= ag.stats.hired);
+        CHECK(ag.record.size() == 36);
+    }
+    CHECK(sum.applicants > 0 && sum.graduates > 0 && sum.confirmed > 0 && sum.reviews > 300 && sum.coached > 0);
+    CHECK(sum.transfers > 0 && sum.retired > 0 && sum.resigned > 0 && promoted > 0);
+    for (const auto& p : s.w.people) {
+        if (p.status >= PersonStatus::Retired) CHECK(p.unit == kNone && !p.onDuty);
+        if (p.status == PersonStatus::Training) CHECK(p.unit == kNone && p.rank == 0);
+        if (p.probationUntil && p.status == PersonStatus::Active) CHECK(p.rank == 0); // nobody is promoted on probation
+    }
+
+    // A chief who reaches retirement age leaves, and the post is filled again.
+    const Id chief = s.w.agencies[0].positions[0].holder;
+    CHECK(chief != kNone);
+    if (chief == kNone) return;
+    const Id person = at(s.w.officials, chief).person;
+    at(s.w.people, person).ageYears = 70;
+    s.advance(31 * kDay);
+    CHECK(at(s.w.people, person).status == PersonStatus::Retired && s.w.agencies[0].positions[0].holder != chief);
+    s.advance(30 * kDay);
+    CHECK(s.w.agencies[0].positions[0].holder != kNone);
+
+    // The policies of the Director shape careers: training builds skill and costs money, welfare lifts morale and costs money.
+    const auto year = [](Policy p, double level) {
+        Scenario sc = quiet();
+        sc.civilians = 30;
+        Simulation x;
+        CHECK(x.create(sc, 15).empty());
+        CHECK(x.apply(policy(0, p, level)).empty());
+        for (auto& o : x.w.officials) o.loyalty = o.directorTrust = 1, o.preferences.fill(0);
+        x.advanceTo(360 * kDay);
+        return std::pair{measure(x, 0), x.w.agencies[0]};
+    };
+    const auto [taught, taughtAgency] = year(Policy::TrainingInvestment, 1);
+    const auto [untaught, untaughtAgency] = year(Policy::TrainingInvestment, 0);
+    CHECK(taught.skill > untaught.skill + 0.01 && taughtAgency.spentTraining > untaughtAgency.spentTraining);
+    const auto [cared, caredAgency] = year(Policy::StaffWelfare, 1);
+    const auto [neglected, neglectedAgency] = year(Policy::StaffWelfare, 0);
+    CHECK(cared.morale > neglected.morale + 0.03 && caredAgency.spentWelfare > neglectedAgency.spentWelfare);
+}
+
+/// Agencies share and dispute work, and a commission none of them controls looks over their shoulders.
+void cooperation() {
+    Simulation s;
+    CHECK(s.create(scenario("metropolitan_region.json"), 17).empty());
+    s.advanceTo(90 * kDay);
+    int aid = 0, disputes = 0;
+    for (const auto& ag : s.w.agencies) aid += ag.stats.mutualAid, disputes += ag.stats.disputes;
+    CHECK(aid > 0 && disputes > 0);
+    CHECK(!s.w.protocols.empty()); // repeated disputes end in a ruling
+    const Oversight& o = s.w.oversight;
+    CHECK(o.audits > 0 && o.spent > 0 && !o.recommendations.empty());
+    for (const auto& v : s.w.investigations) {
+        CHECK((v.agency == kNone) == v.oversight);
+        if (v.accountability) CHECK(v.agency != v.subjectAgency); // nobody investigates themselves
+        if (v.oversight) CHECK(v.accountability);
+    }
+
+    // The Director's own ruling decides who leads, and replaces an earlier one.
+    const auto agency = [&](const char* key) {
+        for (const auto& ag : s.w.agencies)
+            if (ag.key == key) return ag.id;
+        return kNone;
+    };
+    const Id police = agency("marine_police"), guard = agency("coast_guard"), type = s.typeIndex("vessel_distress");
+    Id sea = kNone;
+    for (const auto& d : s.w.districts)
+        if (d.key == "saltmarsh") sea = d.id;
+    for (Id lead : {guard, police}) {
+        const Id other = lead == guard ? police : guard;
+        CHECK(s.apply(cmd(CommandType::SetProtocol, lead, other, type)).empty());
+        int valid = 0;
+        for (const auto& p : s.w.protocols)
+            valid += p.type == type && p.until > s.w.now && (p.lead == lead || p.lead == other) &&
+                     (p.other == lead || p.other == other);
+        CHECK(valid == 1);
+        const size_t first = s.w.incidents.size();
+        for (int k = 0; k < 3; ++k) {
+            CHECK(s.apply(cmd(CommandType::TriggerIncident, type, sea, kNone, 0.4)).empty());
+            s.advance(12 * kHour);
+        }
+        int led = 0, wrong = 0;
+        for (size_t i = first; i < s.w.incidents.size(); ++i)
+            if (s.w.incidents[i].type == type) led += s.w.incidents[i].lead == lead, wrong += s.w.incidents[i].lead == other;
+        CHECK(led > wrong);
+    }
+
+    // Advice: the agency answers first. The Director can overrule a refusal once, at the price of the chief's trust.
+    Simulation q;
+    CHECK(q.create(quiet(), 18).empty());
+    Recommendation r;
+    r.id = 0, r.agency = 0, r.policy = Policy::Transparency, r.level = 0.95, r.text = "test";
+    q.w.oversight.recommendations = {r};
+    CHECK(!q.apply(cmd(CommandType::AnswerRecommendation, 0, 1)).empty()); // not answered yet
+    q.w.oversight.recommendations[0].status = AdviceStatus::Rejected;
+    const double trust = q.chief(q.w.agencies[0])->directorTrust, level = q.w.agencies[0].effective[idx(Policy::Transparency)];
+    CHECK(q.apply(cmd(CommandType::AnswerRecommendation, 0, 1)).empty());
+    CHECK(q.w.oversight.recommendations[0].status == AdviceStatus::Ordered);
+    CHECK(q.chief(q.w.agencies[0])->directorTrust < trust && q.w.agencies[0].effective[idx(Policy::Transparency)] > level);
+    CHECK(!q.apply(cmd(CommandType::AnswerRecommendation, 0, 0)).empty()); // settled
+
+    // Funding buys audits, not verdicts.
+    Simulation funded, starved;
+    for (auto* x : {&funded, &starved}) {
+        CHECK(x->create(quiet(), 19).empty());
+        CHECK(x->apply(cmd(CommandType::SetOversightFunding, kNone, kNone, kNone, x == &funded)).empty());
+        x->advanceTo(180 * kDay);
+    }
+    CHECK(funded.w.oversight.audits > 5 && starved.w.oversight.audits == 0 && starved.w.oversight.spent == 0);
+}
+
+/// A city saved before agencies had departments still loads, keeps its past and carries on.
+void migration() {
+    const std::string old = slurp("../../Tests/simulation/saves/version_1_before_departments.json");
+    CHECK(old.find("\"save_version\":1") != std::string::npos);
+    Simulation s, again;
+    const std::string problem = s.load(old);
+    if (!problem.empty()) std::printf("  %s\n", problem.c_str());
+    CHECK(problem.empty() && again.load(old).empty());
+    if (!problem.empty()) return;
+    CHECK(s.w.saveVersion == kSaveVersion && s.w.migratedFrom == 1 && s.w.now == 9 * kDay);
+    CHECK(s.w.people.size() >= 110 && s.w.civilians.size() == 5);
+    for (const auto& ag : s.w.agencies)
+        for (int b = 0; b < kBranchCount; ++b) CHECK(s.branchStrength(ag, static_cast<Branch>(b)) >= 1);
+    Simulation copy;
+    CHECK(copy.load(s.save()).empty() && copy.save() == s.save()); // now an ordinary save of the present version
+    s.advance(60 * kDay), again.advance(60 * kDay);
+    CHECK(s.stateHash() == again.stateHash());
+    for (const auto& ag : s.w.agencies) CHECK(ag.ops.briefings > 0 && ag.stats.resolved > 0);
+    std::string broken = old;
+    broken.replace(broken.find("\"agencies\":["), 12, "\"agencies\":7,\"x\":[");
+    CHECK(!again.load(broken).empty());
+}
+
+/// The same city twice: on day 10 the same person becomes chief of police, able in one city and unable in the other. The chief
+/// then chooses the deputies and commanders. Everything else is equal, so any difference comes from that one appointment.
+struct Effect {
+    AgencyMeasures good, bad; ///< totals count from the day of the appointment
+};
+std::vector<Effect> changeLeaders(int days, int seeds) {
+    std::vector<Effect> all;
+    for (int seed = 1; seed <= seeds; ++seed) {
+        Effect e;
+        for (const bool able : {true, false}) {
+            Scenario sc = scenario();
+            sc.civilians = 30; // residents matter little here and cost time
+            Simulation s;
+            CHECK(s.create(sc, static_cast<uint64_t>(seed)).empty());
+            s.advanceTo(10 * kDay);
+            Id successor = kNone;
+            for (const auto& o : s.w.officials)
+                if (o.agency == 0 && o.available && !s.postOf(at(s.w.people, o.person)) && successor == kNone) successor = o.id;
+            CHECK(successor != kNone);
+            if (successor == kNone) return all;
+            Official& o = at(s.w.officials, successor);
+            o.leadership = o.communication = o.crisis = o.integrity = o.traits[1] = able ? 0.9 : 0.2;
+            at(s.w.people, o.person).ageYears = 45; // not about to retire
+            CHECK(s.apply(cmd(CommandType::AppointLeader, 0, 0, successor)).empty());
+            const AgencyMeasures from = measure(s, 0);
+            s.advance(days * kDay);
+            AgencyMeasures m = measure(s, 0);
+            m.left -= from.left, m.responses -= from.responses, m.resolved -= from.resolved, m.balance -= from.balance;
+            m.responseMinutes -= from.responseMinutes, m.closingMinutes -= from.closingMinutes;
+            (able ? e.good : e.bad) = m;
+        }
+        all.push_back(e);
+    }
+    return all;
+}
+/// Mean advantage of the able leaders. `every` asks that the sign is the same in each city.
+double advantage(const std::vector<Effect>& all, const std::function<double(const AgencyMeasures&)>& of, bool every = false) {
+    double sum = 0;
+    for (const auto& e : all) {
+        const double d = of(e.good) - of(e.bad);
+        if (every) CHECK(d > 0);
+        sum += d;
+    }
+    return sum / static_cast<double>(all.size());
+}
+double closing(const AgencyMeasures& m) { return -m.closingMinutes / std::max(1, m.resolved); } ///< higher is better
+
+void effects30() { // a month: the tone changes, the institution hardly does
+    const auto e = changeLeaders(30, 4);
+    CHECK(advantage(e, [](const auto& m) { return m.command; }, true) > 0.1);
+    const double morale = advantage(e, [](const auto& m) { return m.morale; }, true);
+    CHECK(morale > 0.02 && morale < 0.2);
+    CHECK(advantage(e, closing) > 0);
+    CHECK(std::abs(advantage(e, [](const auto& m) { return m.skill; })) < 0.02);
+    CHECK(std::abs(advantage(e, [](const auto& m) { return static_cast<double>(m.strength); })) <= 2);
+}
+void effects90() {                        // a season: morale, standing and the pace of work follow
+    const auto e = changeLeaders(90, 12); // public confidence differs too much between cities to be judged by a few
+    CHECK(advantage(e, [](const auto& m) { return m.command; }, true) > 0.2);
+    CHECK(advantage(e, [](const auto& m) { return m.morale; }, true) > 0.12);
+    CHECK(advantage(e, [](const auto& m) { return m.reputation; }, true) > 0.05);
+    CHECK(advantage(e, closing, true) > 5);
+    CHECK(advantage(e, [](const auto& m) { return m.confidence; }) > 0);
+}
+void effects365() { // a year: staffing, skill, public confidence and the budget as well
+    const auto e = changeLeaders(365, 4);
+    CHECK(advantage(e, [](const auto& m) { return m.morale; }, true) > 0.2);
+    CHECK(advantage(e, [](const auto& m) { return m.reputation; }, true) > 0.2);
+    CHECK(advantage(e, [](const auto& m) { return m.skill; }, true) > 0.02);
+    CHECK(advantage(e, [](const auto& m) { return m.confidence; }, true) > 0.05);
+    CHECK(advantage(e, [](const auto& m) { return static_cast<double>(-m.left); }) > 2);
+    CHECK(advantage(e, closing, true) > 8);
+    CHECK(advantage(e, [](const auto& m) { return m.balance; }, true) > 100000);
+    CHECK(advantage(e, [](const auto& m) { return -m.backlog; }) > 100);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -568,11 +1639,25 @@ int main(int argc, char** argv) {
                                                                     {"leadership", leadership},
                                                                     {"events", events},
                                                                     {"recovery", recovery},
+                                                                    {"damage", damage},
+                                                                    {"reconstruction", reconstruction},
+                                                                    {"persistence", persistence},
                                                                     {"population", population},
                                                                     {"determinism", determinism},
                                                                     {"save", save},
                                                                     {"commands", commands},
-                                                                    {"region", region}};
+                                                                    {"officers", officers},
+                                                                    {"conduct", accountability},
+                                                                    {"important", important},
+                                                                    {"region", region},
+                                                                    {"organisation", organisation},
+                                                                    {"operations", operations},
+                                                                    {"careers", careers},
+                                                                    {"cooperation", cooperation},
+                                                                    {"migration", migration},
+                                                                    {"effects_30", effects30},
+                                                                    {"effects_90", effects90},
+                                                                    {"effects_365", effects365}};
     bool ran = false;
     for (const auto& [name, run] : groups) {
         if (argc > 2 && std::string(argv[2]) != name) continue;

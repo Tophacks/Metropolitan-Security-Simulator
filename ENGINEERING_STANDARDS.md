@@ -5,7 +5,7 @@
 - Never iterate an unordered container or compare pointers where the order can reach the state.
 - Use the subsystem's own random stream. Never use `rand` or `<random>` distributions; their results differ between libraries.
 - Names say what a thing is. Comments say why, not what. `.clang-format` settles layout.
-- No warnings with GCC and Clang.
+- No warnings with GCC, Clang and Visual Studio.
 
 ## C++ in Unreal
 - Follow Epic's coding standard. Keep logic in the core and presentation in the plugin.

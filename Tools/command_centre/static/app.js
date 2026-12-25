@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Strategic dashboard. All state lives in the simulation; this page draws it and sends the Director's decisions as commands.
+import { institution } from './institution.js';
 const $ = id => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -12,7 +13,7 @@ const h = (tag, props = {}, ...kids) => {
   e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false));
   return e;
 };
-const words = s => { const t = String(s).replaceAll('_', ' '); return t[0].toUpperCase() + t.slice(1); };
+const words = s => { const t = String(s).replaceAll('_', ' '); return t && t[0].toUpperCase() + t.slice(1); };
 const money = v => { const a = Math.abs(v); return (v < 0 ? '−' : '') + '$' + (a >= 1e6 ? (a / 1e6).toFixed(a >= 1e8 ? 0 : 1) + 'M' : a >= 1e3 ? Math.round(a / 1e3) + 'k' : Math.round(a)); };
 const pct = v => Math.round(v * 100) + '%';
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -71,6 +72,7 @@ function open(title, ...content) {
   if (!$('dialog').open) $('dialog').showModal();
 }
 
+const inst = institution({ h, get, order, open, words, money, pct, chart, say, state: () => S, map: () => map, close: () => $('dialog').close(), follow: id => { selected = { kind: 'unit', id, follow: true }; view.k = Math.max(view.k, 2.2); }, character: id => officer(id) });
 // --- panels ---------------------------------------------------------------------------------------------------------------------------
 const severity = v => v > 0.6 ? ['high', 'Severe'] : v > 0.3 ? ['mid', 'Serious'] : ['low', 'Minor'];
 const key = a => h('span', { class: 'key', style: `background:${/^#[0-9a-f]{6}$/i.test(a.colour) ? a.colour : '#888'}` });
@@ -95,6 +97,9 @@ const panels = {
       h('ul', { class: 'list' }, S.agencies.map(a => h('li', {},
         h('div', { class: 'line' }, h('span', {}, key(a), h('button', { class: 'link', onclick: () => openAgency(a.id) }, a.name)), h('span', { class: 'num' }, `${a.on_duty} on duty`)),
         h('div', { class: 'muted' }, `Led by ${a.positions[0].holder ? a.positions[0].holder.name : 'nobody'}. Standing ${pct(a.reputation)}, ${a.strength} of ${a.authorised} staff.`)))),
+      !S.individual_officers && h('div', { class: 'actions' }, h('button', { onclick: () => order('enable_officers', {}, 'Every officer now has a character of their own.') }, 'Turn officers into individual characters')),
+      S.followed.length > 0 && h('h3', {}, 'Officers you follow'),
+      S.followed.length > 0 && h('ul', { class: 'list' }, S.followed.map(o => h('li', { class: 'line' }, h('button', { class: 'link', onclick: () => officer(o.id) }, o.name), h('span', { class: 'muted' }, `${S.agencies[o.agency].short}, ${doing(o)}`)))),
       h('h3', {}, 'City priorities'), ...S.priorities.map((v, k) => slider(words(map.priorities[k]), v, x => order('set_priority', { a: k, x }))),
     ];
     const a = S.agencies[agency], j = map.jurisdiction[agency];
@@ -102,17 +107,19 @@ const panels = {
     return [
       h('button', { onclick: () => { agency = null; render(); } }, 'All agencies'),
       h('h2', { style: 'margin-top:12px' }, key(a), a.name),
-      h('dl', { class: 'facts' }, ...Object.entries({ 'Staff': `${a.strength} of ${a.authorised}`, 'On duty': a.on_duty, 'In training': a.training, 'Injured': a.injured, 'Vehicles ready': a.vehicles_ready, 'In repair': a.vehicles_out, 'Balance': money(a.balance), 'Response': a.response_min ? a.response_min + ' min' : 'none yet', 'Standing': pct(a.reputation) })
+      h('dl', { class: 'facts' }, ...Object.entries({ 'Service': words(a.tier), 'Staff': `${a.strength} of ${a.authorised}`, 'On duty': a.on_duty, 'In training': a.training, 'On probation': a.on_probation, 'On leave': a.on_leave, 'Injured': a.injured, 'Morale': pct(a.morale), 'Leadership': pct(a.command), 'Vehicles ready': a.vehicles_ready, 'In repair or service': a.vehicles_out + a.servicing, 'Reports overdue': a.backlog, 'Balance': money(a.balance), 'Response': a.response_min ? a.response_min + ' min' : 'none yet', 'Standing': pct(a.reputation) })
         .map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v))))),
-      h('div', { class: 'actions' }, h('button', { onclick: () => goHeadquarters(a.id) }, 'Show headquarters'), h('button', { onclick: () => record(a) }, 'Mandate, fleet and record')),
-      h('h3', {}, 'Leadership'),
-      h('ul', { class: 'list' }, a.positions.map((p, n) => h('li', {},
-        h('div', { class: 'line' }, h('span', {}, p.holder ? h('button', { class: 'link', onclick: () => person(p.holder.id) }, p.holder.name) : h('span', { class: 'sev high' }, 'Vacant'), h('span', { class: 'muted' }, ` ${p.title}${p.acting ? ', acting' : ''}`)),
-          h('span', {}, h('button', { onclick: () => candidates(a, n, p) }, p.holder && !p.acting ? 'Replace' : 'Appoint'))),
-        p.holder && p.holder.reason ? h('div', { class: 'muted' }, 'Last decision: ' + words(p.holder.reason) + '.') : null))),
+      h('div', { class: 'actions' }, h('button', { onclick: () => goHeadquarters(a.id) }, 'Show headquarters'), h('button', { onclick: () => record(a) }, 'Mandate, fleet and record'), S.individual_officers && h('button', { onclick: () => roster(a) }, 'Officers')),
+      ...inst.leadership(a),
+      h('h3', {}, 'On duty now'),
+      a.on_duty ? h('p', {}, a.duties.map((n, k) => [n, map.duties[k]]).filter(x => x[0]).sort((x, y) => y[0] - x[0]).map(([n, d]) => `${n} ${words(d).toLowerCase()}`).join(', ') + '.') : h('p', { class: 'muted' }, 'Nobody.'),
       h('h3', {}, 'Policy direction'),
       h('p', { class: 'muted' }, 'The black tick shows what the agency practises now. Leaders bend direction toward their own judgement.'),
       ...a.directive.map((v, k) => slider(words(map.policies[k]), v, x => order('set_policy', { a: a.id, b: k, x }), a.effective[k])),
+      h('h3', {}, 'Departments'),
+      h('p', { class: 'muted' }, 'Share of the members in each branch. Transfers and recruitment follow over the next months.'),
+      ...a.staffing.map((v, k) => slider(`${words(map.branches[k])} (${a.members[k]})`, v, x => order('set_staffing', { a: a.id, b: k, x }))),
+      strength(a),
       h('h3', {}, 'Budget'),
       slider('Share of the envelope', a.share, x => order('set_budget_share', { a: a.id, x })),
       h('p', { class: 'muted' }, `The yearly security envelope is ${money(S.security_envelope)}.`),
@@ -133,10 +140,22 @@ const panels = {
         h('div', {}, h('b', {}, S.agencies[r.agency].short), ' asks for ', r.text, r.amount ? ` (${money(r.amount)})` : '', '.'),
         h('div', { class: 'muted' }, `Lapses in ${r.days_left} days`),
         h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('decide_request', { a: r.id, b: 1 }, 'Approved.') }, 'Approve'), h('button', { onclick: () => order('decide_request', { a: r.id, b: 0 }, 'Declined.') }, 'Decline'))))) : h('p', { class: 'muted' }, 'No request is waiting.'),
+      ...inst.concerns(),
       h('h3', {}, 'Conduct findings to review'),
-      reviews.length ? h('ul', { class: 'list' }, reviews.map(v => h('li', {}, h('b', {}, v.title), h('div', { class: 'muted' }, v.finding || S.agencies[v.agency].name), h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('review_investigation', { a: v.id }, 'Finding published.') }, 'Review and publish'))))) : h('p', { class: 'muted' }, 'No finding is waiting.'),
+      reviews.length ? h('ul', { class: 'list' }, reviews.map(v => h('li', {}, h('b', {}, v.title), h('div', { class: 'muted' }, v.finding || investigates(v)), h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('review_investigation', { a: v.id }, 'Finding published.') }, 'Review and publish'))))) : h('p', { class: 'muted' }, 'No finding is waiting.'),
+      h('h3', {}, S.oversight.name),
+      h('p', { class: 'muted' }, `Independent of every agency. You decide its funding, not its findings. ${S.oversight.audits} audits, ${S.oversight.cases} cases, ${S.oversight.findings} substantiated.`),
+      slider('Funding', S.oversight.funding, x => order('set_oversight_funding', { x })),
+      h('ul', { class: 'list' }, [...S.oversight.recommendations].reverse().map(r => h('li', {},
+        h('div', {}, h('b', {}, S.agencies[r.agency].short), `: raise ${words(r.policy).toLowerCase()} to ${pct(r.level)}, because ${r.why}.`),
+        r.status === 'rejected'
+          ? [h('div', { class: 'muted' }, 'The agency refuses. You may overrule it.'), h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('answer_recommendation', { a: r.id, b: 1 }, 'Ordered.') }, 'Order it'), h('button', { onclick: () => order('answer_recommendation', { a: r.id, b: 0 }, 'The agency is upheld.') }, 'Uphold the agency'))]
+          : h('div', { class: 'muted' }, { open: 'Waiting for the agency', accepted: 'Accepted', ordered: 'Ordered by you', dropped: 'Not followed' }[r.status])))),
+      (S.protocols.length > 0 || S.joint_operations.length > 0) && h('h3', {}, 'Agreements between agencies'),
+      h('ul', { class: 'list' }, S.joint_operations.map(j => h('li', {}, `${S.agencies[j.a].short} and ${S.agencies[j.b].short}: joint operation`, h('div', { class: 'muted' }, `${j.days_left} days left`))),
+        S.protocols.map(p => h('li', {}, `${p.type}: ${S.agencies[p.lead].short} leads, ${S.agencies[p.other].short} assists`, h('div', { class: 'muted' }, `used ${p.used} times, ${p.days_left} days left`), h('div', { class: 'actions' }, h('button', { onclick: () => order('set_protocol', { a: p.other, b: p.lead, c: p.type_id }, 'The lead changes.') }, `Let the ${S.agencies[p.other].short} lead`))))),
       h('h3', {}, 'Open investigations'),
-      running.length ? h('ul', { class: 'list' }, running.map(v => h('li', {}, h('div', { class: 'line' }, h('span', {}, v.title), h('span', { class: 'num' }, pct(v.progress))), h('div', { class: 'muted' }, S.agencies[v.agency].short), h('div', { class: 'bar' }, h('i', { style: `width:${v.progress * 100}%` }))))) : h('p', { class: 'muted' }, 'No investigation is open.'),
+      running.length ? h('ul', { class: 'list' }, running.map(v => h('li', {}, h('div', { class: 'line' }, h('span', {}, v.title), h('span', { class: 'num' }, pct(v.progress))), h('div', { class: 'muted' }, [investigates(v), v.lead].filter(Boolean).join(', ')), h('div', { class: 'bar' }, h('i', { style: `width:${v.progress * 100}%` }))))) : h('p', { class: 'muted' }, 'No investigation is open.'),
     ];
   },
 
@@ -149,7 +168,9 @@ const panels = {
       h('h3', {}, `Damage being repaired (${list.length})`),
       list.length ? h('ul', { class: 'list' }, list.slice(0, 60).map(d => h('li', {},
         h('div', { class: 'line' }, h('button', { class: 'link', onclick: () => { selected = { kind: 'damage', id: d.id }; centre(d.x, d.y); } }, d.label), h('span', { class: 'num' }, money(d.cost))),
-        h('div', { class: 'muted' }, [words(map.stages[d.stage]), d.stage === 5 ? pct(d.progress) + ' built' : null, d.contractor || null, d.closes_road ? 'road closed' : null, `day ${d.days}`].filter(Boolean).join(', ')),
+        h('div', { class: 'muted' }, [words(map.stages[d.stage]), d.progress > 0 && d.stage < 6 ? pct(d.progress) + ' built' : null, d.contractor || null, d.closes_road ? 'road closed' : null, d.cordon ? d.cordon + ' closed below' : null, `day ${d.days}`].filter(Boolean).join(', ')),
+        h('div', { class: 'muted' }, [`${words(d.cause)} damage to ${d.parts} ${d.parts === 1 ? 'part' : 'parts'}`, d.setbacks ? `damaged again during repair ${d.setbacks === 1 ? 'once' : d.setbacks + ' times'}` : null].filter(Boolean).join(', ')),
+        d.stall ? h('div', { class: 'stalled' }, { funds: 'Waiting for money', materials: 'Waiting for materials', crews: 'Waiting for a free crew' }[d.stall] + (d.stage < 5 && d.progress > 0 ? '. The contractor has left the site unfinished.' : '')) : null,
         h('div', { class: 'stages', role: 'img', 'aria-label': `Stage ${d.stage + 1} of 8` }, map.stages.map((_, k) => h('i', { class: k <= d.stage ? 'done' : '' }))),
         h('div', { class: 'actions' }, h('button', { onclick: () => order('prioritise_damage', { a: d.id, b: d.priority ? 0 : 1 }) }, d.priority ? 'Remove priority' : 'Give priority'))))) : h('p', { class: 'muted' }, 'Everything is in service.'),
     ];
@@ -158,11 +179,16 @@ const panels = {
   history() {
     const H = S.history;
     if (H.length < 2) return [h('p', { class: 'muted' }, 'Daily figures appear after two full days.')];
-    const charts = [['Public confidence', 1, v => pct(v), [0, 1]], ['Average response', 2, v => v.toFixed(1) + ' min'], ['Incidents per day', 3, v => String(Math.round(v))], ['Open damage records', 4, v => String(Math.round(v))], ['Roads closed', 6, v => String(Math.round(v))]];
+    const charts = [['Public confidence', 1, v => pct(v), [0, 1]], ['Average response', 2, v => v.toFixed(1) + ' min'], ['Incidents per day', 3, v => String(Math.round(v))], ['Open damage records', 4, v => String(Math.round(v))], ['Roads closed', 6, v => String(Math.round(v))], ['Staff morale', 7, v => pct(v), [0, 1]]];
     return [...charts.map(c => chart(H, ...c)), h('details', {}, h('summary', {}, 'Show as a table'), h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Day'), charts.map(c => h('th', { class: 'r' }, c[0])))), h('tbody', {}, [...H].reverse().slice(0, 60).map(r => h('tr', {}, h('td', {}, String(r[0] + 1)), charts.map(c => h('td', { class: 'r' }, c[2](r[c[1]]))))))))];
   },
 };
 
+const investigates = v => v.agency < 0 ? S.oversight.name : S.agencies[v.agency].short;
+function strength(a) {
+  const box = h('input', { type: 'number', min: 3, step: 1, value: String(a.authorised), 'aria-label': 'Authorised strength', style: 'width:80px;padding:4px 6px' });
+  return h('div', { class: 'line' }, h('span', {}, 'Authorised strength'), h('span', {}, box, ' ', h('button', { onclick: () => order('set_strength', { a: a.id, b: Math.round(+box.value) }, 'Strength set.') }, 'Set')));
+}
 function slider(label, value, commit, now) {
   const out = h('output', {}, pct(value));
   const input = h('input', { type: 'range', min: 0, max: 100, value: String(Math.round(value * 100)), 'aria-label': label, oninput: e => { out.textContent = e.target.value + '%'; }, onchange: e => commit(+e.target.value / 100) });
@@ -190,35 +216,54 @@ function chart(H, title, col, format, range) {
   return h('div', { class: 'chart' }, h('div', { class: 'line' }, h('h3', {}, title), latest), g);
 }
 
-const TRAITS = { leadership: 'Leadership', integrity: 'Integrity', crisis: 'Crisis handling', communication: 'Communication', loyalty: 'Loyalty' };
-async function candidates(a, n, p) {
-  const { candidates: list } = await get('/api/detail?kind=candidates&id=' + a.id);
-  const current = p.holder && !p.acting ? p.holder.id : -1;
-  const rows = list.filter(c => c.official.id !== current).sort((x, y) => y.official.leadership + y.official.crisis + y.official.integrity - x.official.leadership - x.official.crisis - x.official.integrity);
-  open(`${p.title}, ${a.short}`,
-    h('p', { class: 'muted' }, p.holder ? `${p.holder.name} holds the post${p.acting ? ' for the time being' : ' and would be removed from it'}.` : 'The post is vacant.'),
-    h('div', { style: 'overflow-x:auto' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', { class: 'r' }, 'Years'), Object.values(TRAITS).map(t => h('th', { class: 'r' }, t)), h('th', {}))),
-      h('tbody', {}, rows.map(c => h('tr', {}, h('td', {}, c.official.name, h('div', { class: 'muted' }, c.post || (c.agency >= 0 ? S.agencies[c.agency].short + ' staff' : 'From outside'))), h('td', { class: 'r' }, String(c.official.experience)), Object.keys(TRAITS).map(t => h('td', { class: 'r' }, pct(c.official[t]))),
-        h('td', { class: 'r' }, h('button', { onclick: async () => { if (await order('appoint_leader', { a: a.id, b: n, c: c.official.id }, `${c.official.name} appointed.`)) $('dialog').close(); } }, 'Appoint'))))))),
-    current >= 0 && h('div', { class: 'actions' }, h('button', { onclick: async () => { if (await order('dismiss_leader', { a: a.id, b: n }, 'Dismissed. A deputy acts until you appoint somebody.')) $('dialog').close(); } }, `Dismiss ${p.holder.name}`)));
+// Officers act on their own; this only shows what their files and colleagues know.
+const RANKS = ['Officer', 'Senior officer', 'Supervisor', 'Commander'];
+const BY = { thanked: 'Thanked by', rebuffed: 'Rebuffed by', supported_by: 'Supported by', let_down_by: 'Let down by' };
+const recalls = m => BY[m.kind] ? `${BY[m.kind]} ${m.who || 'colleagues'}` : words(m.kind) + (m.who ? `, with ${m.who}` : '');
+const doing = o => o.leads ? 'leading the agency' : words(o.status !== 'active' ? o.status : o.mode === 'off_duty' ? 'off_duty' : o.activity).toLowerCase();
+async function roster(a) {
+  const { officers } = await get('/api/detail?kind=roster&id=' + a.id);
+  officers.sort((x, y) => (y.mode !== 'off_duty') - (x.mode !== 'off_duty') || y.leads - x.leads || y.rank - x.rank || x.id - y.id);
+  open(`Officers, ${a.short}`, h('div', { style: 'overflow-x:auto' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Now'), ['Years', 'Stress', 'Fatigue', 'Morale'].map(t => h('th', { class: 'r' }, t)))),
+    h('tbody', {}, officers.map(o => h('tr', {}, h('td', {}, h('button', { class: 'link', onclick: () => officer(o.id) }, o.name), h('div', { class: 'muted' }, (RANKS[o.rank] || 'Officer') + (o.focus ? ', followed' : ''))), h('td', {}, words(doing(o))),
+      h('td', { class: 'r' }, String(o.experience)), ['stress', 'fatigue', 'morale'].map(k => h('td', { class: 'r' }, pct(o[k])))))))));
 }
-async function person(id) {
-  const d = await get('/api/detail?kind=official&id=' + id), o = d.official;
-  open(o.name, h('dl', { class: 'facts' }, ...Object.entries({ 'Experience': o.experience + ' years', ...Object.fromEntries(Object.entries(TRAITS).map(([k, v]) => [v, pct(o[k])])), 'Stress': pct(o.stress), 'Trust in you': pct(o.trust) }).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
-    h('h3', {}, 'Would choose, left alone'), h('p', {}, d.preferences.map((v, k) => [v, map.policies[k]]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => words(x[1])).join(', ') + '.'),
-    h('h3', {}, 'Career'), h('ul', { class: 'list' }, d.career.map(c => h('li', {}, c))),
-    d.memories.length > 0 && h('h3', {}, 'Remembers'), d.memories.length > 0 && h('ul', { class: 'list' }, d.memories.slice(-8).reverse().map(m => h('li', { class: 'line' }, h('span', {}, words(m.kind)), h('span', { class: 'muted' }, m.clock)))));
+async function officer(id) {
+  const d = await get('/api/detail?kind=officer&id=' + id);
+  if (d.error) return say('That officer is not on file.');
+  const o = d.officer, facts = v => h('dl', { class: 'facts' }, ...Object.entries(v).map(([k, x]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(x)))));
+  const share = v => facts(Object.fromEntries(Object.entries(v).map(([k, x]) => [words(k), pct(x)])));
+  const c = d.last_choice, s = d.scene;
+  open(o.name,
+    h('p', { class: 'muted' }, `${RANKS[o.rank] || 'Officer'}, ${S.agencies[o.agency].name}. Reports to ${d.supervisor || 'the leadership'}. Now: ${doing(o)}.`),
+    !o.leads && h('div', { class: 'actions' }, h('button', { class: 'main', onclick: async () => { if (await order('focus_officer', { a: id, b: o.focus ? 0 : 1 }, o.focus ? 'No longer followed.' : 'Followed as an important character.')) officer(id); } }, o.focus ? 'Stop following' : 'Follow as an important character')),
+    h('div', { class: 'actions' }, h('button', { onclick: () => inst.officer(id, () => officer(id)) }, 'Service record and equipment')),
+    facts({ Age: d.age, Experience: o.experience + ' years', Stress: pct(o.stress), Fatigue: pct(o.fatigue), Morale: pct(o.morale), Health: pct(o.health), 'Incidents handled': d.scenes, 'Talks with residents': d.contacts, 'Reports filed': d.reports_filed, 'Reports due': d.reports_due, 'Career aim': words(d.goal), 'Plans to retire at': d.retire_age }),
+    s && h('h3', {}, 'At the scene'), s && h('p', {}, `Reads it as ${severity(s.believed_severity)[1].toLowerCase()}, give or take ${pct(s.doubt)}. Approach: ${words(s.approach).toLowerCase()}.${s.assistance_requests ? ' Has asked for assistance.' : ''}`),
+    c && h('h3', {}, 'Last choice'), c && h('p', {}, words(c.chosen) + (c.runner_up ? `, rather than ${words(c.runner_up).toLowerCase()}` : '') + '.' + (d.plan.length ? ` Next: ${d.plan.map(x => words(x).toLowerCase()).join(', then ')}.` : '')),
+    h('h3', {}, 'Personality'), share(d.traits), h('h3', {}, 'Abilities'), share(d.craft), h('h3', {}, 'Familiar with'), share(d.practice),
+    d.relationships.length > 0 && h('h3', {}, 'Colleagues'), d.relationships.length > 0 && h('ul', { class: 'list' }, [...d.relationships].sort((x, y) => y.trust - x.trust).map(r => h('li', { class: 'line' }, h('button', { class: 'link', onclick: () => officer(r.id) }, r.name), h('span', { class: 'muted' }, (r.trust > 0.3 ? 'Trusts' : r.trust < -0.1 ? 'Distrusts' : 'Knows') + (r.supervisor ? ', supervisor' : ''))))),
+    d.memories.length > 0 && h('h3', {}, 'Remembers'), d.memories.length > 0 && h('ul', { class: 'list' }, d.memories.slice(-8).reverse().map(m => h('li', { class: 'line' }, h('span', {}, recalls(m), m.where ? h('span', { class: 'muted' }, `, ${m.where}`) : null), h('span', { class: 'muted' }, m.clock)))),
+    d.conduct.length > 0 && h('h3', {}, 'Conduct file'), d.conduct.length > 0 && h('ul', { class: 'list' }, [...d.conduct].reverse().map(x => h('li', { class: 'line' }, h('span', {}, `${words(x.kind)}: ${x.result}${x.self_reported ? ', reported by the officer' : ''}`), h('span', { class: 'muted' }, x.clock)))));
 }
 async function record(a) {
   const d = await get('/api/detail?kind=agency&id=' + a.id);
   const list = (title, v) => v.length ? [h('h3', {}, title), h('ul', { class: 'list' }, v.map(x => h('li', {}, x)))] : [];
-  open(d.name, ...list('Authority', d.authority), ...list('Limits', d.limits), h('h3', {}, 'Vehicles'),
+  const table = rows => h('dl', { class: 'facts' }, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v)))));
+  const worked = d.minutes.reduce((t, m) => t + m, 0) || 1;
+  open(d.name, ...list('Authority', d.authority), ...list('Limits', d.limits),
+    h('h3', {}, 'Leadership by branch'), table(d.command.map((v, k) => [words(map.branches[k]), pct(v)])),
+    h('h3', {}, 'How working time is spent'), table(d.minutes.map((m, k) => [words(map.duties[k]), pct(m / worked)])),
+    h('h3', {}, 'Operations and careers so far'), table(Object.entries(d.operations).map(([k, v]) => [words(k), v])),
+    h('h3', {}, 'Spending so far'), table(['payroll', 'fleet', 'training', 'welfare', 'equipment', 'overhead', 'oversight', 'reform'].map(k => [words(k), money(d[k])])),
+    h('p', { class: 'muted' }, `Academy ${d.academy_days} days, probation ${d.probation_days} days, retirement at ${d.retirement_age}.`),
+    h('h3', {}, 'Vehicles'),
     h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Callsign'), h('th', {}, 'Type'), h('th', {}, 'Status'), h('th', { class: 'r' }, 'Condition'), h('th', { class: 'r' }, 'km'))), h('tbody', {}, d.vehicles.map(v => h('tr', {}, h('td', {}, v.callsign), h('td', {}, words(v.kind)), h('td', {}, words(v.status)), h('td', { class: 'r' }, pct(v.condition)), h('td', { class: 'r' }, String(v.km)))))),
     ...list('Record', [...d.history].reverse()));
 }
 
 function render() {
-  const waiting = S.requests.length + S.investigations.filter(v => v.accountability && !v.open && !v.reviewed).length;
+  const waiting = S.requests.length + S.investigations.filter(v => v.accountability && !v.open && !v.reviewed).length + S.oversight.recommendations.filter(r => r.status === 'rejected').length + S.establishment.concerns.filter(c => c.open).length;
   const counts = { incidents: S.incidents.length, decisions: waiting, recovery: S.damages.length };
   $('tabs').replaceChildren(...Object.entries(TABS).map(([k, label]) => h('button', { role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; if (k === 'agencies') agency = null; $('panel').scrollTop = 0; render(); } }, label, counts[k] ? h('b', {}, String(counts[k])) : null)));
   $('panel').replaceChildren(...panels[tab]().flat().filter(Boolean));

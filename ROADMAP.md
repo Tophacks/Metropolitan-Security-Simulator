@@ -11,6 +11,8 @@ Phases overlap. A box is ticked only when the work has been tested.
 - [x] Three agencies, 110 staff, 500 residents, traffic, incidents
 - [x] Damage and repair in eight stages
 - [x] Command centre and 3D observer in the browser
+- [x] On foot in the browser: movement, vehicles, interactions, injuries, ragdolls
+- [ ] Injuries and encounters near the player known to the core
 - [ ] The same district running in Unreal
 
 **3. City life**
@@ -20,11 +22,16 @@ Phases overlap. A box is ticked only when the work has been tested.
 
 **4. Institutions in depth**
 - [x] Fourteen agencies with contested jurisdiction
+- [x] Departments, daily duties, careers and independent oversight
+- [x] Leadership effects tested over 30, 90 and 365 days
+- [x] Chiefs who appoint, restructure, procure and object on their own, with leadership searches and independent oversight
+- [x] Issued equipment that wears out, runs short and is visible on officers
 - [ ] Courts, legislature and elections
 - [ ] Agency culture that changes over years
 
 **5. Characters**
 - [x] Officials with memory and bounded outside advice
+- [x] Eight agencies with four uniforms each, on bodies and faces made from numbers
 - [ ] Conversations with officials
 - [ ] Residents with social ties
 
