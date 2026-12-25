@@ -8,15 +8,22 @@
 namespace metro {
 
 namespace {
-double homeWeight(const Building& b) { return b.kind == BuildingKind::House ? 1.0 : b.kind == BuildingKind::Apartment ? 1.0 + b.floors : 0.0; }
+double homeWeight(const Building& b) {
+    return b.kind == BuildingKind::House ? 1.0 : b.kind == BuildingKind::Apartment ? 1.0 + b.floors : 0.0;
+}
 double jobWeight(const Building& b) {
     switch (b.kind) {
     case BuildingKind::House:
-    case BuildingKind::Apartment: return 0;
-    case BuildingKind::Office: return 1.0 + b.floors;
-    case BuildingKind::Hospital: return 8;
-    case BuildingKind::Shop: return 1.5;
-    default: return 2.5;
+    case BuildingKind::Apartment:
+        return 0;
+    case BuildingKind::Office:
+        return 1.0 + b.floors;
+    case BuildingKind::Hospital:
+        return 8;
+    case BuildingKind::Shop:
+        return 1.5;
+    default:
+        return 2.5;
     }
 }
 /// Draws an index from cumulative weights.
@@ -28,15 +35,17 @@ Id draw(const std::vector<double>& cumulative, Rng& r) {
 } // namespace
 
 std::string Simulation::makeName(Rng& r) {
-    static constexpr const char* first[] = {"Adaeze", "Amir",  "Anneke", "Aria",   "Bao",    "Beatriz", "Callum", "Camille", "Dario", "Devika",
-                                            "Eero",   "Elena", "Farid",  "Fiona",  "Gareth", "Hana",    "Idris",  "Ines",    "Jonas", "Kavya",
-                                            "Kofi",   "Leila", "Luca",   "Maren",  "Mateo",  "Mei",     "Nadia",  "Noor",    "Oskar", "Petra",
-                                            "Quinn",  "Rafael", "Ravi",  "Renata", "Samir",  "Sigrid",  "Tamsin", "Tomas",   "Yara",  "Zofia"};
-    static constexpr const char* last[] = {"Abara",   "Albrecht", "Arslan",  "Bellamy", "Castellan", "Chaudry", "Darrow",  "Desrosiers",
-                                           "Eklund",  "Farrow",   "Galloway", "Haddad",  "Halvorsen", "Ibarra",  "Jansen",  "Kaminski",
-                                           "Kessler", "Lachance", "Lindqvist", "Mbeki",  "Moreau",    "Nakagawa", "Novak",  "Okafor",
-                                           "Oyelaran", "Pelletier", "Quintero", "Rahimi", "Rosewood", "Santoro", "Sandhu",  "Tremaine",
-                                           "Ueda",    "Vance",    "Vasquez", "Whitlock", "Winterbourne", "Yilmaz", "Zhang", "Zielinski"};
+    static constexpr const char* first[] = {"Adaeze", "Amir",   "Anneke", "Aria",   "Bao",    "Beatriz", "Callum", "Camille",
+                                            "Dario",  "Devika", "Eero",   "Elena",  "Farid",  "Fiona",   "Gareth", "Hana",
+                                            "Idris",  "Ines",   "Jonas",  "Kavya",  "Kofi",   "Leila",   "Luca",   "Maren",
+                                            "Mateo",  "Mei",    "Nadia",  "Noor",   "Oskar",  "Petra",   "Quinn",  "Rafael",
+                                            "Ravi",   "Renata", "Samir",  "Sigrid", "Tamsin", "Tomas",   "Yara",   "Zofia"};
+    static constexpr const char* last[] = {
+        "Abara",    "Albrecht",  "Arslan",    "Bellamy",  "Castellan",    "Chaudry",  "Darrow", "Desrosiers",
+        "Eklund",   "Farrow",    "Galloway",  "Haddad",   "Halvorsen",    "Ibarra",   "Jansen", "Kaminski",
+        "Kessler",  "Lachance",  "Lindqvist", "Mbeki",    "Moreau",       "Nakagawa", "Novak",  "Okafor",
+        "Oyelaran", "Pelletier", "Quintero",  "Rahimi",   "Rosewood",     "Santoro",  "Sandhu", "Tremaine",
+        "Ueda",     "Vance",     "Vasquez",   "Whitlock", "Winterbourne", "Yilmaz",   "Zhang",  "Zielinski"};
     const int f = r.index(static_cast<int>(std::size(first)));
     return std::string(first[f]) + " " + last[r.index(static_cast<int>(std::size(last)))];
 }
@@ -85,7 +94,9 @@ void Simulation::civilianTravel(Civilian& c, Id building, CivilianState then) {
     const Node& a = at(w.nodes, c.node);
     const Building& b = at(w.buildings, building);
     const double metres = std::abs(a.x - b.x) + std::abs(a.y - b.y);
-    c.mode = metres < 450 || (metres < 1100 && r.chance(0.5)) ? TravelMode::Walk : r.chance(0.28) ? TravelMode::Transit : TravelMode::Drive;
+    c.mode = metres < 450 || (metres < 1100 && r.chance(0.5)) ? TravelMode::Walk
+             : r.chance(0.28)                                 ? TravelMode::Transit
+                                                              : TravelMode::Drive;
     c.destination = building;
     c.destinationState = then;
     c.state = CivilianState::Travelling;
@@ -94,7 +105,8 @@ void Simulation::civilianTravel(Civilian& c, Id building, CivilianState then) {
     civilianLeave(c);
     // Transit riders travel at bus speed including the wait; the buses themselves are separate vehicles.
     const Id id = c.id;
-    const Id mover = startMover(MoverKind::Civilian, id, c.node, b.node, c.mode, c.mode == TravelMode::Transit ? 0.55 : 1.0, false, false);
+    const Id mover =
+        startMover(MoverKind::Civilian, id, c.node, b.node, c.mode, c.mode == TravelMode::Transit ? 0.55 : 1.0, false, false);
     at(w.civilians, id).mover = mover;
 }
 
@@ -105,10 +117,13 @@ void Simulation::civilianArrived(Id id) {
     civilianEnter(c, c.destination);
     SimTime stay;
     switch (c.state) {
-    case CivilianState::Working: stay = static_cast<SimTime>(r.range(7.2, 9.0) * kHour); break;
+    case CivilianState::Working:
+        stay = static_cast<SimTime>(r.range(7.2, 9.0) * kHour);
+        break;
     case CivilianState::Leisure:
         stay = r.between(35, 150) * kMinute;
-        if (at(w.buildings, c.destination).kind == BuildingKind::Shop) at(w.districts, at(w.buildings, c.destination).district).commerce += 1;
+        if (at(w.buildings, c.destination).kind == BuildingKind::Shop)
+            at(w.districts, at(w.buildings, c.destination).district).commerce += 1;
         break;
     default: { // home until the next working day or the next errand
         const SimTime day = w.now - w.now % kDay;
@@ -116,7 +131,8 @@ void Simulation::civilianArrived(Id id) {
             SimTime next = day + (c.workMinute - r.between(15, 45)) * kMinute;
             while (next <= w.now + 5 * kHour) next += kDay;
             const bool weekend = (next / kDay) % 7 >= 5;
-            if (weekend && r.chance(0.75)) next = std::max(w.now + 5 * kHour, next - next % kDay + r.between(600, 1200) * kMinute);
+            if (weekend && r.chance(0.75))
+                next = std::max(w.now + 5 * kHour, next - next % kDay + r.between(600, 1200) * kMinute);
             stay = next - w.now;
         } else {
             const SimTime next = day + kDay + r.between(540, 1200) * kMinute;
@@ -127,7 +143,9 @@ void Simulation::civilianArrived(Id id) {
     planCivilian(id, stay);
 }
 
-void Simulation::planCivilian(Id id, SimTime delay) { schedule(w.now + delay, EventType::CivilianNext, id, ++at(w.civilians, id).chain); }
+void Simulation::planCivilian(Id id, SimTime delay) {
+    schedule(w.now + delay, EventType::CivilianNext, id, ++at(w.civilians, id).chain);
+}
 
 void Simulation::civilianNext(Id id, int chain) {
     Civilian& c = at(w.civilians, id);
@@ -139,7 +157,8 @@ void Simulation::civilianNext(Id id, int chain) {
             const auto& local = at(w.districts, at(w.nodes, c.node).district).buildings;
             for (int k = 0; k < 6; ++k) {
                 const Id b = at(local, r.index(sizeOf(local)));
-                if (at(w.buildings, b).kind == BuildingKind::Shop && at(w.buildings, b).condition > 0.4) return civilianTravel(c, b, CivilianState::Leisure);
+                if (at(w.buildings, b).kind == BuildingKind::Shop && at(w.buildings, b).condition > 0.4)
+                    return civilianTravel(c, b, CivilianState::Leisure);
             }
         }
         return civilianTravel(c, c.home, CivilianState::Home);
@@ -179,7 +198,8 @@ void Simulation::injureCivilians(Incident& inc, int count) {
         c.state = CivilianState::Hospital;
         ++c.chain;
         ++c.injuries;
-        const double days = r.range(0.3, 2) + r.uniform() * inc.severity * 12;
+        const double shortest = r.range(0.3, 2);
+        const double days = shortest + r.uniform() * inc.severity * 12;
         schedule(w.now + static_cast<SimTime>(days * kDay), EventType::CivilianRecovered, c.id);
     }
     inc.casualties += count;
@@ -199,7 +219,10 @@ void Simulation::reactToIncident(Incident& inc) {
     const IncidentTypeDef& t = def(inc);
     const Node n = at(w.nodes, inc.node);
     const double radius = 180 + 260 * inc.severity;
-    const double threat = t.lawful ? 0.05 : inc.severity * (t.needs.empty() ? 0.5 : t.needs[0].capability == "medical" ? 0.25 : 1.0);
+    const double threat = t.lawful ? 0.05
+                                   : inc.severity * (t.needs.empty()                      ? 0.5
+                                                     : t.needs[0].capability == "medical" ? 0.25
+                                                                                          : 1.0);
     int helpers = 0, reporters = 0;
     for (auto& c : w.civilians) {
         if (c.state != CivilianState::Travelling || c.mover == kNone) continue;
@@ -209,9 +232,14 @@ void Simulation::reactToIncident(Incident& inc) {
         if (std::abs(x - n.x) > radius || std::abs(y - n.y) > radius) continue;
         // Each reaction has a utility built from the person's traits; the highest one wins.
         const double flee = threat * (1.4 - c.bravery), help = c.empathy * c.bravery * (1.2 - threat) * inc.severity * 1.6;
-        const double report = c.trust * (0.35 + 0.5 * inc.severity) * (t.lawful ? 0.1 : 1), observe = 0.28 * (1 - threat), avoid = 0.22 + 0.4 * threat;
+        const double report = c.trust * (0.35 + 0.5 * inc.severity) * (t.lawful ? 0.1 : 1), observe = 0.28 * (1 - threat),
+                     avoid = 0.22 + 0.4 * threat;
         const double best = std::max({flee, help, report, observe, avoid});
-        c.reaction = best == flee ? Reaction::Flee : best == help ? Reaction::Help : best == report ? Reaction::Report : best == observe ? Reaction::Observe : Reaction::Avoid;
+        c.reaction = best == flee      ? Reaction::Flee
+                     : best == help    ? Reaction::Help
+                     : best == report  ? Reaction::Report
+                     : best == observe ? Reaction::Observe
+                                       : Reaction::Avoid;
         c.reactionUntil = w.now + 10 * kMinute;
         helpers += c.reaction == Reaction::Help;
         reporters += c.reaction == Reaction::Report;

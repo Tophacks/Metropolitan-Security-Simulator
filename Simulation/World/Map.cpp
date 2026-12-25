@@ -9,50 +9,74 @@ namespace metro {
 
 namespace {
 
-constexpr const char* kAvenues[] = {"Alder", "Beacon", "Calder", "Dunmore", "Elgin", "Fenwick", "Garrison", "Hollis", "Inverary", "Juniper",
-                                    "Kestrel", "Larch", "Marlowe", "Norwood", "Orchard", "Prescott", "Quarry", "Rowan", "Sable", "Thistle"};
-constexpr const char* kOrdinals[] = {"First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth",
-                                     "Eleventh", "Twelfth", "Thirteenth", "Fourteenth", "Fifteenth", "Sixteenth"};
+constexpr const char* kAvenues[] = {"Alder",   "Beacon",   "Calder",  "Dunmore", "Elgin", "Fenwick", "Garrison",
+                                    "Hollis",  "Inverary", "Juniper", "Kestrel", "Larch", "Marlowe", "Norwood",
+                                    "Orchard", "Prescott", "Quarry",  "Rowan",   "Sable", "Thistle"};
+constexpr const char* kOrdinals[] = {"First",      "Second",     "Third",     "Fourth",   "Fifth",    "Sixth",
+                                     "Seventh",    "Eighth",     "Ninth",     "Tenth",    "Eleventh", "Twelfth",
+                                     "Thirteenth", "Fourteenth", "Fifteenth", "Sixteenth"};
 
 struct RoadClass {
     double speed, capacity;
 };
 RoadClass roadClass(RoadKind k) {
     switch (k) {
-    case RoadKind::Street: return {11.1, 3};
-    case RoadKind::Arterial: return {16.7, 6};
-    case RoadKind::Highway: return {27.8, 14};
-    case RoadKind::Bridge: return {19.4, 10};
-    case RoadKind::Tunnel: return {19.4, 10};
-    default: return {9.0, 50};
+    case RoadKind::Street:
+        return {11.1, 3};
+    case RoadKind::Arterial:
+        return {16.7, 6};
+    case RoadKind::Highway:
+        return {27.8, 14};
+    case RoadKind::Bridge:
+        return {19.4, 10};
+    case RoadKind::Tunnel:
+        return {19.4, 10};
+    default:
+        return {9.0, 50};
     }
 }
 
 /// Weights for house, apartment, shop, office, factory, warehouse, school.
 std::array<double, 7> buildingMix(DistrictKind k) {
     switch (k) {
-    case DistrictKind::Downtown: return {0.02, 0.30, 0.26, 0.38, 0, 0, 0.04};
-    case DistrictKind::Residential: return {0.62, 0.20, 0.10, 0.03, 0, 0, 0.05};
-    case DistrictKind::Industrial: return {0.05, 0.05, 0.08, 0.10, 0.42, 0.30, 0};
-    case DistrictKind::Harbour: return {0.12, 0.22, 0.18, 0.10, 0.12, 0.26, 0};
-    case DistrictKind::Airport: return {0.05, 0.05, 0.15, 0.25, 0.10, 0.40, 0};
-    default: return {0.10, 0.25, 0.15, 0.45, 0, 0, 0.05};
+    case DistrictKind::Downtown:
+        return {0.02, 0.30, 0.26, 0.38, 0, 0, 0.04};
+    case DistrictKind::Residential:
+        return {0.62, 0.20, 0.10, 0.03, 0, 0, 0.05};
+    case DistrictKind::Industrial:
+        return {0.05, 0.05, 0.08, 0.10, 0.42, 0.30, 0};
+    case DistrictKind::Harbour:
+        return {0.12, 0.22, 0.18, 0.10, 0.12, 0.26, 0};
+    case DistrictKind::Airport:
+        return {0.05, 0.05, 0.15, 0.25, 0.10, 0.40, 0};
+    default:
+        return {0.10, 0.25, 0.15, 0.45, 0, 0, 0.05};
     }
 }
 
 int floorsFor(BuildingKind k, DistrictKind d, Rng& r) {
     switch (k) {
-    case BuildingKind::House: return r.between(1, 2);
-    case BuildingKind::Apartment: return d == DistrictKind::Downtown ? r.between(8, 22) : r.between(3, 7);
-    case BuildingKind::Office: return d == DistrictKind::Downtown ? r.between(10, 34) : r.between(3, 9);
-    case BuildingKind::Shop: return r.between(1, 3);
-    case BuildingKind::Hospital: return r.between(6, 9);
+    case BuildingKind::House:
+        return r.between(1, 2);
+    case BuildingKind::Apartment:
+        return d == DistrictKind::Downtown ? r.between(8, 22) : r.between(3, 7);
+    case BuildingKind::Office:
+        return d == DistrictKind::Downtown ? r.between(10, 34) : r.between(3, 9);
+    case BuildingKind::Shop:
+        return r.between(1, 3);
+    case BuildingKind::Hospital:
+        return r.between(6, 9);
     case BuildingKind::PoliceHeadquarters:
-    case BuildingKind::IntelligenceHeadquarters: return r.between(7, 11);
-    case BuildingKind::GovernmentBuilding: return r.between(4, 8);
-    case BuildingKind::OperationsCentre: return 4;
-    case BuildingKind::PoliceStation: return 3;
-    default: return r.between(1, 3);
+    case BuildingKind::IntelligenceHeadquarters:
+        return r.between(7, 11);
+    case BuildingKind::GovernmentBuilding:
+        return r.between(4, 8);
+    case BuildingKind::OperationsCentre:
+        return 4;
+    case BuildingKind::PoliceStation:
+        return 3;
+    default:
+        return r.between(1, 3);
     }
 }
 
@@ -162,7 +186,8 @@ void Simulation::buildMap() {
             b.floors = floorsFor(kind, d.kind, r);
             b.condition = r.range(0.75, 1.0);
             b.value = b.width * b.depth * b.floors * (small ? 1500 : 2400);
-            b.name = name.empty() ? std::to_string(b.id + 100) + " " + at(w.edges, at(w.nodes, b.node).edges.front()).name : std::move(name);
+            b.name = name.empty() ? std::to_string(b.id + 100) + " " + at(w.edges, at(w.nodes, b.node).edges.front()).name
+                                  : std::move(name);
             dist.buildings.push_back(b.id);
             w.buildings.push_back(std::move(b));
             return w.buildings.back().id;
@@ -212,7 +237,10 @@ void Simulation::buildMap() {
         if (p == kNone) continue;
         taken.push_back(p);
         taken.push_back(q);
-        const char* suffix = kind == RoadKind::Bridge ? " Bridge" : kind == RoadKind::Tunnel ? " Tunnel" : kind == RoadKind::Water ? " Passage" : " Expressway";
+        const char* suffix = kind == RoadKind::Bridge   ? " Bridge"
+                             : kind == RoadKind::Tunnel ? " Tunnel"
+                             : kind == RoadKind::Water  ? " Passage"
+                                                        : " Expressway";
         addEdge(p, q, kind, a->id, a->name + "\u2013" + b->name + suffix);
     }
 }

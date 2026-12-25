@@ -1,0 +1,3 @@
+# Unreal code follows Epic's layout (tabs, Allman braces), which its own tools apply.
+DisableFormat: true
+SortIncludes: false

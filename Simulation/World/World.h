@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Persistent world state. Plain structs, no behaviour: every field is listed in io(), so saving, loading and hashing cannot drift apart.
+// Persistent world state. Plain structs, no behaviour: every field is listed in io(), so saving, loading and hashing cannot drift
+// apart.
 #pragma once
 #include "Core/Json.h"
 #include "Core/Rng.h"
@@ -19,8 +20,22 @@ constexpr double clamp01(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 constexpr double lerp(double a, double b, double t) { return a + (b - a) * t; }
 
 enum class EventType : int {
-    HourTick, DayTick, MonthTick, ShiftChange, CivilianNext, MoverStep, IncidentReport, IncidentUpdate, RecoveryStep,
-    VehicleDelivery, PatrolNext, ServiceNext, PersonRecovered, CivilianRecovered, WorksReturn, Count
+    HourTick,
+    DayTick,
+    MonthTick,
+    ShiftChange,
+    CivilianNext,
+    MoverStep,
+    IncidentReport,
+    IncidentUpdate,
+    RecoveryStep,
+    VehicleDelivery,
+    PatrolNext,
+    ServiceNext,
+    PersonRecovered,
+    CivilianRecovered,
+    WorksReturn,
+    Count
 };
 struct Event {
     SimTime t = 0;
@@ -85,7 +100,7 @@ struct Edge {
     double condition = 1; ///< 1 is new
     double load = 0;      ///< vehicles on the edge now
     double dayVolume = 0, volumeTrend = 0;
-    int closures = 0;     ///< count of independent reasons for closure; open when 0
+    int closures = 0; ///< count of independent reasons for closure; open when 0
     std::string name;
 };
 inline void io(auto& a, Edge& v) {
@@ -408,8 +423,8 @@ struct Mover {
     bool active = false;
     double speedFactor = 1;
     TravelMode mode = TravelMode::Drive;
-    std::vector<Id> path; ///< edges
-    int step = 0;         ///< index of the edge being travelled
+    std::vector<Id> path;            ///< edges
+    int step = 0;                    ///< index of the edge being travelled
     Id node = kNone, target = kNone; ///< node the current edge started at, and the destination
     SimTime entered = 0, leaves = 0;
 };
@@ -450,7 +465,7 @@ struct Incident {
     Id district = kNone, edge = kNone, node = kNone, building = kNone;
     SimTime created = 0, reported = 0, arrived = 0, closed = 0;
     Id lead = kNone, parent = kNone, subject = kNone, subjectPerson = kNone;
-    std::vector<double> work;     ///< outstanding unit-minutes per need
+    std::vector<double> work; ///< outstanding unit-minutes per need
     std::vector<Id> units, assisting;
     int casualties = 0;
     bool blocking = false, disputed = false;
@@ -626,13 +641,26 @@ inline void io(auto& a, DayRecord& v) {
 }
 
 enum class CommandType : int {
-    AppointLeader, DismissLeader, SetPolicy, SetPriority, SetBudgetShare, AuthoriseReform, SetCooperation, DecideRequest,
-    ReviewInvestigation, SetRecoveryBudget, PrioritiseDamage, ReportPhysicalDamage, AdviseOfficial, TriggerIncident, Count
+    AppointLeader,
+    DismissLeader,
+    SetPolicy,
+    SetPriority,
+    SetBudgetShare,
+    AuthoriseReform,
+    SetCooperation,
+    DecideRequest,
+    ReviewInvestigation,
+    SetRecoveryBudget,
+    PrioritiseDamage,
+    ReportPhysicalDamage,
+    AdviseOfficial,
+    TriggerIncident,
+    Count
 };
 constexpr const char* kCommandNames[] = {
-    "appoint_leader", "dismiss_leader", "set_policy", "set_priority", "set_budget_share", "authorise_reform", "set_cooperation",
-    "decide_request", "review_investigation", "set_recovery_budget", "prioritise_damage", "report_physical_damage",
-    "advise_official", "trigger_incident"};
+    "appoint_leader",    "dismiss_leader",         "set_policy",      "set_priority",         "set_budget_share",
+    "authorise_reform",  "set_cooperation",        "decide_request",  "review_investigation", "set_recovery_budget",
+    "prioritise_damage", "report_physical_damage", "advise_official", "trigger_incident"};
 
 /// Every outside influence on the simulation is a command. Scenario + seed + command list reproduces a run exactly.
 struct Command {

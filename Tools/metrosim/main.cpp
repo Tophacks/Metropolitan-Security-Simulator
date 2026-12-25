@@ -72,7 +72,8 @@ double peakMemory() {
 
 void report(const Simulation& sim) {
     const World& w = sim.w;
-    std::printf("%s | %s | events processed %llu\n", w.scenario.name.c_str(), clockText(w.now).c_str(), static_cast<unsigned long long>(w.eventsProcessed));
+    std::printf("%s | %s | events processed %llu\n", w.scenario.name.c_str(), clockText(w.now).c_str(),
+                static_cast<unsigned long long>(w.eventsProcessed));
     std::printf("state hash %016llx\n", static_cast<unsigned long long>(sim.stateHash()));
     std::map<std::string, std::array<int, 3>> byType;
     for (const auto& i : w.incidents) {
@@ -83,21 +84,27 @@ void report(const Simulation& sim) {
     }
     std::printf("%-26s %8s %9s %8s\n", "incident", "total", "resolved", "expired");
     for (const auto& [k, n] : byType) std::printf("%-26s %8d %9d %8d\n", k.c_str(), n[0], n[1], n[2]);
-    std::printf("\n%-24s %5s/%-5s %8s %8s %8s %7s %11s\n", "agency", "staff", "auth", "resolved", "expired", "resp min", "reput.", "balance");
+    std::printf("\n%-24s %5s/%-5s %8s %8s %8s %7s %11s\n", "agency", "staff", "auth", "resolved", "expired", "resp min", "reput.",
+                "balance");
     for (const auto& a : w.agencies)
-        std::printf("%-24s %5d/%-5d %8d %8d %8.1f %7.2f %11.0f\n", a.shortName.c_str(), sim.headcount(a), a.authorisedStrength, a.stats.resolved, a.stats.expired,
-                    a.stats.responses ? a.stats.responseSeconds / a.stats.responses / 60 : 0.0, a.reputation, a.balance);
+        std::printf("%-24s %5d/%-5d %8d %8d %8.1f %7.2f %11.0f\n", a.shortName.c_str(), sim.headcount(a), a.authorisedStrength,
+                    a.stats.resolved, a.stats.expired, a.stats.responses ? a.stats.responseSeconds / a.stats.responses / 60 : 0.0,
+                    a.reputation, a.balance);
     std::array<int, kRecoveryStageCount> stages{};
     double longest = 0;
     for (const auto& d : w.damages) {
         ++stages[idx(d.stage)];
-        if (d.stage == RecoveryStage::Reopened) longest = std::max(longest, static_cast<double>(d.reached[7] - d.reached[0]) / kDay);
+        if (d.stage == RecoveryStage::Reopened)
+            longest = std::max(longest, static_cast<double>(d.reached[7] - d.reached[0]) / kDay);
     }
     std::printf("\ndamage records:");
     for (int i = 0; i < kRecoveryStageCount; ++i) std::printf(" %s %d", kRecoveryStageNames[i], stages[static_cast<size_t>(i)]);
-    std::printf("\nlongest completed recovery %.0f days | recovery funds %.0f | spent %.0f\n", longest, w.recoveryFunds, w.recoverySpent);
-    std::printf("trips: walk %lld, drive %lld, transit %lld | reroutes %lld | detours %lld\n", static_cast<long long>(w.tripsByMode[0]), static_cast<long long>(w.tripsByMode[1]),
-                static_cast<long long>(w.tripsByMode[2]), static_cast<long long>(w.reroutes), static_cast<long long>(w.strandedTrips));
+    std::printf("\nlongest completed recovery %.0f days | recovery funds %.0f | spent %.0f\n", longest, w.recoveryFunds,
+                w.recoverySpent);
+    std::printf("trips: walk %lld, drive %lld, transit %lld | reroutes %lld | detours %lld\n",
+                static_cast<long long>(w.tripsByMode[0]), static_cast<long long>(w.tripsByMode[1]),
+                static_cast<long long>(w.tripsByMode[2]), static_cast<long long>(w.reroutes),
+                static_cast<long long>(w.strandedTrips));
     if (!w.days.empty()) std::printf("public confidence %.3f -> %.3f\n", w.days.front().confidence, w.days.back().confidence);
 }
 
@@ -139,28 +146,40 @@ int serve(Simulation& sim) {
             const double v = number(k, -1);
             return v >= -1 && v < 2e9 ? static_cast<Id>(v) : kNone;
         };
-        if (!parseJson(line, q, error)) problem(error);
-        else if (const std::string op = text("op"); op == "map") reply = mapJson(sim);
-        else if (op == "state") reply = stateJson(sim);
-        else if (op == "detail") reply = detailJson(sim, text("kind"), id("id"));
+        if (!parseJson(line, q, error))
+            problem(error);
+        else if (const std::string op = text("op"); op == "map")
+            reply = mapJson(sim);
+        else if (op == "state")
+            reply = stateJson(sim);
+        else if (op == "detail")
+            reply = detailJson(sim, text("kind"), id("id"));
         else if (op == "advance") {
             const double dt = number("seconds", 0);
-            if (!(dt >= 0 && dt <= 366.0 * kDay)) problem("can advance by at most one year at a time");
-            else sim.advance(static_cast<SimTime>(dt)), reply = "{\"now\":" + std::to_string(sim.w.now) + "}";
+            if (!(dt >= 0 && dt <= 366.0 * kDay))
+                problem("can advance by at most one year at a time");
+            else
+                sim.advance(static_cast<SimTime>(dt)), reply = "{\"now\":" + std::to_string(sim.w.now) + "}";
         } else if (op == "command") {
             Command c;
             const int kind = indexOfName(kCommandNames, text("type"));
             c.type = kind < 0 ? CommandType::Count : static_cast<CommandType>(kind);
             c.a = id("a"), c.b = id("b"), c.c = id("c"), c.x = number("x", 0);
             const std::string refused = sim.apply(c);
-            if (refused.empty()) reply = "{\"ok\":true}";
-            else problem(refused);
-        } else if (op == "save") reply = sim.save();
+            if (refused.empty())
+                reply = "{\"ok\":true}";
+            else
+                problem(refused);
+        } else if (op == "save")
+            reply = sim.save();
         else if (op == "load") {
             const std::string bad = sim.load(text("text"));
-            if (bad.empty()) reply = "{\"ok\":true}";
-            else problem(bad);
-        } else problem("unknown op");
+            if (bad.empty())
+                reply = "{\"ok\":true}";
+            else
+                problem(bad);
+        } else
+            problem("unknown op");
         std::cout << reply << '\n' << std::flush;
     }
     return 0;
@@ -207,11 +226,13 @@ int main(int argc, char** argv) {
         for (const auto& c : commands) {
             if (c.t > end) break;
             sim.advanceTo(c.t);
-            if (std::string refused = sim.apply(c); !refused.empty()) return fail(std::string(kCommandNames[idx(c.type)]) + " refused: " + refused);
+            if (std::string refused = sim.apply(c); !refused.empty())
+                return fail(std::string(kCommandNames[idx(c.type)]) + " refused: " + refused);
         }
         sim.advanceTo(end);
         report(sim);
-        if (const std::string path = o.get("save", ""); !path.empty() && !writeFile(path, sim.save())) return fail("cannot write " + path);
+        if (const std::string path = o.get("save", ""); !path.empty() && !writeFile(path, sim.save()))
+            return fail("cannot write " + path);
         return 0;
     }
     if (command == "replay") {
@@ -223,7 +244,8 @@ int main(int argc, char** argv) {
         }
         again.advanceTo(sim.w.now);
         const bool same = again.stateHash() == sim.stateHash();
-        std::printf("%s: %zu commands, %s\n", same ? "identical" : "DIFFERENT", sim.w.commands.size(), clockText(sim.w.now).c_str());
+        std::printf("%s: %zu commands, %s\n", same ? "identical" : "DIFFERENT", sim.w.commands.size(),
+                    clockText(sim.w.now).c_str());
         return same ? 0 : 2;
     }
     if (command == "bench") {
@@ -236,17 +258,20 @@ int main(int argc, char** argv) {
         Simulation copy;
         const auto loadStart = std::chrono::steady_clock::now();
         if (std::string problem = copy.load(text); !problem.empty()) return fail(problem);
-        std::printf("{\"scenario\":\"%s\",\"civilians\":%zu,\"personnel\":%zu,\"days\":%g,\"seconds\":%.3f,\"events\":%llu,\"events_per_second\":%.0f,"
+        std::printf("{\"scenario\":\"%s\",\"civilians\":%zu,\"personnel\":%zu,\"days\":%g,\"seconds\":%.3f,\"events\":%llu,"
+                    "\"events_per_second\":%.0f,"
                     "\"times_real_time\":%.0f,\"save_mib\":%.2f,\"save_seconds\":%.3f,\"load_seconds\":%.3f,\"peak_mib\":%.1f}\n",
-                    sim.w.scenario.key.c_str(), sim.w.civilians.size(), sim.w.people.size(), days, run, static_cast<unsigned long long>(sim.w.eventsProcessed),
-                    static_cast<double>(sim.w.eventsProcessed) / run, days * 86400 / run, static_cast<double>(text.size()) / 1048576, save, seconds(loadStart), peakMemory());
+                    sim.w.scenario.key.c_str(), sim.w.civilians.size(), sim.w.people.size(), days, run,
+                    static_cast<unsigned long long>(sim.w.eventsProcessed), static_cast<double>(sim.w.eventsProcessed) / run,
+                    days * 86400 / run, static_cast<double>(text.size()) / 1048576, save, seconds(loadStart), peakMemory());
         return 0;
     }
     if (command == "log") {
         sim.advanceTo(end);
         const int level = std::atoi(o.get("level", "0").c_str());
         for (const auto& e : sim.w.log)
-            if (e.level >= level) std::printf("%-24s %-14s %s\n", clockText(e.t).c_str(), nameOf(kLogCategoryNames, e.category), e.text.c_str());
+            if (e.level >= level)
+                std::printf("%-24s %-14s %s\n", clockText(e.t).c_str(), nameOf(kLogCategoryNames, e.category), e.text.c_str());
         return 0;
     }
     return fail("unknown command '" + command + "'; try: metrosim help");

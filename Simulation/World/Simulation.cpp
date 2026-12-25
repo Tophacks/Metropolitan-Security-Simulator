@@ -54,7 +54,8 @@ std::string Simulation::load(const std::string& text) {
     const Json* version = root.find("save_version");
     if (!version || version->type != Json::Type::Int) return "not a Metropolitan Security save";
     if (version->integer != kSaveVersion)
-        return "save version " + std::to_string(version->integer) + " is not supported by this build (expects " + std::to_string(kSaveVersion) + ")";
+        return "save version " + std::to_string(version->integer) + " is not supported by this build (expects " +
+               std::to_string(kSaveVersion) + ")";
     World loaded;
     JsonReader reader(root);
     reader.read(root, loaded);
@@ -84,26 +85,53 @@ void Simulation::advanceTo(SimTime t) {
 
 void Simulation::process(const Event& e) {
     switch (e.type) {
-    case EventType::HourTick: hourTick(); break;
-    case EventType::DayTick: dayTick(); break;
-    case EventType::MonthTick: monthTick(); break;
+    case EventType::HourTick:
+        hourTick();
+        break;
+    case EventType::DayTick:
+        dayTick();
+        break;
+    case EventType::MonthTick:
+        monthTick();
+        break;
     case EventType::ShiftChange:
         shiftChange();
         // The bootstrap shift at midnight (a = 2) does not repeat; the 06:00 one recurs every eight hours.
         if (e.a == 0) schedule(w.now + 8 * kHour, EventType::ShiftChange, 0);
         break;
-    case EventType::CivilianNext: civilianNext(e.a, e.b); break;
-    case EventType::MoverStep: moverStep(e.a, e.b); break;
-    case EventType::IncidentReport: incidentReport(e.a); break;
-    case EventType::IncidentUpdate: incidentUpdate(e.a); break;
-    case EventType::RecoveryStep: recoveryStep(e.a); break;
-    case EventType::VehicleDelivery: vehicleDelivery(e.a, e.b); break;
-    case EventType::PatrolNext: patrolNext(e.a, e.b); break;
-    case EventType::ServiceNext: serviceNext(static_cast<MoverKind>(e.b), e.a); break;
-    case EventType::PersonRecovered: personRecovered(e.a); break;
-    case EventType::CivilianRecovered: civilianRecovered(e.a); break;
+    case EventType::CivilianNext:
+        civilianNext(e.a, e.b);
+        break;
+    case EventType::MoverStep:
+        moverStep(e.a, e.b);
+        break;
+    case EventType::IncidentReport:
+        incidentReport(e.a);
+        break;
+    case EventType::IncidentUpdate:
+        incidentUpdate(e.a);
+        break;
+    case EventType::RecoveryStep:
+        recoveryStep(e.a);
+        break;
+    case EventType::VehicleDelivery:
+        vehicleDelivery(e.a, e.b);
+        break;
+    case EventType::PatrolNext:
+        patrolNext(e.a, e.b);
+        break;
+    case EventType::ServiceNext:
+        serviceNext(static_cast<MoverKind>(e.b), e.a);
+        break;
+    case EventType::PersonRecovered:
+        personRecovered(e.a);
+        break;
+    case EventType::CivilianRecovered:
+        civilianRecovered(e.a);
+        break;
     case EventType::WorksReturn:
-    case EventType::Count: break;
+    case EventType::Count:
+        break;
     }
 }
 
@@ -125,7 +153,11 @@ void Simulation::dayTick() {
     if (r.chance(w.weather == Weather::Clear ? 0.35 : 0.6)) {
         const double u = r.uniform();
         const bool winter = (w.now / kDay) % kDaysPerYear < 80 || (w.now / kDay) % kDaysPerYear > 330;
-        w.weather = u < 0.55 ? Weather::Clear : u < 0.85 ? Weather::Rain : u < 0.92 ? Weather::Storm : winter ? Weather::Snow : Weather::Heat;
+        w.weather = u < 0.55   ? Weather::Clear
+                    : u < 0.85 ? Weather::Rain
+                    : u < 0.92 ? Weather::Storm
+                    : winter   ? Weather::Snow
+                               : Weather::Heat;
         if (w.weather == Weather::Storm) log(LogCategory::System, 1, "Severe storm warning issued for the region.");
     }
 
@@ -199,7 +231,8 @@ std::string Simulation::apply(Command c) {
         if (!unit()) return "a policy level must be between 0 and 1";
         Agency& ag = at(w.agencies, c.a);
         at(ag.directive, c.b) = c.x;
-        log(LogCategory::Director, 1, "Directive to " + ag.shortName + ": " + kPolicyNames[c.b] + " set to " + percent(c.x) + ".", c.a);
+        log(LogCategory::Director, 1, "Directive to " + ag.shortName + ": " + kPolicyNames[c.b] + " set to " + percent(c.x) + ".",
+            c.a);
         break;
     }
     case CommandType::SetPriority:
@@ -216,7 +249,9 @@ std::string Simulation::apply(Command c) {
         const double others = 1 - target.budgetShare;
         if (w.agencies.size() == 1) return "the only agency always receives the whole envelope";
         for (auto& ag : w.agencies)
-            if (ag.id != c.a) ag.budgetShare = others > 1e-9 ? ag.budgetShare / others * (1 - c.x) : (1 - c.x) / static_cast<double>(w.agencies.size() - 1);
+            if (ag.id != c.a)
+                ag.budgetShare =
+                    others > 1e-9 ? ag.budgetShare / others * (1 - c.x) : (1 - c.x) / static_cast<double>(w.agencies.size() - 1);
         target.budgetShare = c.x;
         log(LogCategory::Director, 1, target.shortName + " now receives " + percent(c.x) + " of the security budget.", c.a);
         break;
@@ -230,7 +265,9 @@ std::string Simulation::apply(Command c) {
         if (!agencyOk(c.a) || !agencyOk(c.b) || c.a == c.b) return "choose two different agencies";
         if (!unit()) return "cooperation must be between 0 and 1";
         at(at(w.agencies, c.a).cooperation, c.b) = at(at(w.agencies, c.b).cooperation, c.a) = c.x;
-        log(LogCategory::Director, 1, "Cooperation agreement between " + at(w.agencies, c.a).shortName + " and " + at(w.agencies, c.b).shortName + " set to " + percent(c.x) + ".");
+        log(LogCategory::Director, 1,
+            "Cooperation agreement between " + at(w.agencies, c.a).shortName + " and " + at(w.agencies, c.b).shortName +
+                " set to " + percent(c.x) + ".");
         break;
     case CommandType::DecideRequest: {
         if (c.a < 0 || c.a >= sizeOf(w.requests)) return "unknown request";
@@ -255,17 +292,22 @@ std::string Simulation::apply(Command c) {
     case CommandType::SetRecoveryBudget:
         if (!(c.x >= 0 && c.x <= 1e10)) return "the recovery budget must be between 0 and 10 billion";
         w.recoveryAnnual = c.x;
-        log(LogCategory::Director, 1, "Annual infrastructure recovery budget set to " + std::to_string(static_cast<int64_t>(c.x)) + ".");
+        log(LogCategory::Director, 1,
+            "Annual infrastructure recovery budget set to " + std::to_string(static_cast<int64_t>(c.x)) + ".");
         break;
     case CommandType::PrioritiseDamage:
         if (c.a < 0 || c.a >= sizeOf(w.damages)) return "unknown damage record";
         at(w.damages, c.a).priority = c.b != 0 ? 1 : 0;
-        log(LogCategory::Director, 0, at(w.damages, c.a).label + (c.b != 0 ? " moved to the front of the repair queue." : " returned to the normal repair queue."));
+        log(LogCategory::Director, 0,
+            at(w.damages, c.a).label +
+                (c.b != 0 ? " moved to the front of the repair queue." : " returned to the normal repair queue."));
         break;
     case CommandType::ReportPhysicalDamage: {
         if (c.a < 0 || c.a >= static_cast<Id>(TargetKind::Count)) return "unknown target kind";
         const auto kind = static_cast<TargetKind>(c.a);
-        const Id count = kind == TargetKind::Building ? sizeOf(w.buildings) : kind == TargetKind::Vehicle ? sizeOf(w.vehicles) : sizeOf(w.edges);
+        const Id count = kind == TargetKind::Building  ? sizeOf(w.buildings)
+                         : kind == TargetKind::Vehicle ? sizeOf(w.vehicles)
+                                                       : sizeOf(w.edges);
         if (c.b < 0 || c.b >= count) return "unknown target";
         if (!unit()) return "severity must be between 0 and 1";
         if (addDamage(kind, c.b, c.x, kNone) == kNone) return "too slight to record, or already out of service";
@@ -287,8 +329,10 @@ std::string Simulation::apply(Command c) {
         createIncident(c.a, c.b, c.x);
         break;
     }
-    case CommandType::Count: return "unknown command";
-    default: return "unknown command";
+    case CommandType::Count:
+        return "unknown command";
+    default:
+        return "unknown command";
     }
     w.commands.push_back(c);
     return {};

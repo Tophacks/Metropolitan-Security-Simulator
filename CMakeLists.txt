@@ -31,7 +31,16 @@ endif()
 add_executable(metrosim Tools/metrosim/main.cpp)
 target_link_libraries(metrosim PRIVATE metrosim_core)
 
+# The plugin's engine-free half is built and tested here too; only the thin Unreal layer around it needs the engine.
+set(METRO_PLUGIN ${CMAKE_SOURCE_DIR}/Game/Plugins/MetroSim/Source/MetroSim/Private)
+add_executable(metrosim_bridge_tests Tests/simulation/bridge_tests.cpp ${METRO_PLUGIN}/MetroCity.cpp ${METRO_PLUGIN}/MetroSimCore.cpp)
+target_include_directories(metrosim_bridge_tests PRIVATE ${METRO_PLUGIN} ${CMAKE_SOURCE_DIR}/Simulation ${CMAKE_SOURCE_DIR})
+if(NOT MSVC)
+  target_compile_options(metrosim_bridge_tests PRIVATE -Wall -Wextra -Wshadow -ffp-contract=off -fno-exceptions -fno-rtti)
+endif()
+
 enable_testing()
+add_test(NAME unreal.bridge COMMAND metrosim_bridge_tests ${CMAKE_SOURCE_DIR}/Simulation/Data)
 add_executable(metrosim_tests Tests/simulation/tests.cpp)
 target_link_libraries(metrosim_tests PRIVATE metrosim_core)
 set(METRO_TEST_GROUPS core map institutions leadership events recovery population determinism save commands region)

@@ -8,10 +8,14 @@ void appendQuoted(std::string& out, std::string_view s) {
     out += '"';
     for (char ch : s) {
         const auto c = static_cast<unsigned char>(ch);
-        if (c == '"' || c == '\\') (out += '\\') += ch;
-        else if (c == '\n') out += "\\n";
-        else if (c < 0x20) ((out += "\\u00") += hex[c >> 4]) += hex[c & 15];
-        else out += ch;
+        if (c == '"' || c == '\\')
+            (out += '\\') += ch;
+        else if (c == '\n')
+            out += "\\n";
+        else if (c < 0x20)
+            ((out += "\\u00") += hex[c >> 4]) += hex[c & 15];
+        else
+            out += ch;
     }
     out += '"';
 }
@@ -29,7 +33,7 @@ void appendNumber(std::string& out, double v) {
 namespace {
 
 class Parser {
-public:
+  public:
     Parser(std::string_view s, std::string& e) : p(s.data()), begin(s.data()), end(s.data() + s.size()), error(e) {}
 
     bool document(Json& out) {
@@ -38,7 +42,7 @@ public:
         return p == end || fail("trailing characters");
     }
 
-private:
+  private:
     const char* p;
     const char* begin;
     const char* end;
@@ -62,13 +66,24 @@ private:
         skip();
         if (p >= end) return fail("unexpected end");
         switch (*p) {
-        case '{': return object(out, depth);
-        case '[': return array(out, depth);
-        case '"': out.type = Json::Type::String; return string(out.text);
-        case 't': out.type = Json::Type::Bool; out.boolean = true; return literal("true");
-        case 'f': out.type = Json::Type::Bool; return literal("false");
-        case 'n': return literal("null");
-        default: return number(out);
+        case '{':
+            return object(out, depth);
+        case '[':
+            return array(out, depth);
+        case '"':
+            out.type = Json::Type::String;
+            return string(out.text);
+        case 't':
+            out.type = Json::Type::Bool;
+            out.boolean = true;
+            return literal("true");
+        case 'f':
+            out.type = Json::Type::Bool;
+            return literal("false");
+        case 'n':
+            return literal("null");
+        default:
+            return number(out);
         }
     }
 
@@ -98,7 +113,10 @@ private:
         for (int i = 0; i < 4; ++i, ++p) {
             if (p >= end) return fail("bad escape");
             const char c = *p;
-            const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+            const int d = c >= '0' && c <= '9'   ? c - '0'
+                          : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                          : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                                                 : -1;
             if (d < 0) return fail("bad escape");
             v = v * 16 + static_cast<unsigned>(d);
         }
@@ -107,10 +125,14 @@ private:
 
     static void utf8(std::string& s, unsigned c) {
         auto put = [&](unsigned b) { s += static_cast<char>(b); };
-        if (c < 0x80) put(c);
-        else if (c < 0x800) put(0xC0 | (c >> 6)), put(0x80 | (c & 63));
-        else if (c < 0x10000) put(0xE0 | (c >> 12)), put(0x80 | ((c >> 6) & 63)), put(0x80 | (c & 63));
-        else put(0xF0 | (c >> 18)), put(0x80 | ((c >> 12) & 63)), put(0x80 | ((c >> 6) & 63)), put(0x80 | (c & 63));
+        if (c < 0x80)
+            put(c);
+        else if (c < 0x800)
+            put(0xC0 | (c >> 6)), put(0x80 | (c & 63));
+        else if (c < 0x10000)
+            put(0xE0 | (c >> 12)), put(0x80 | ((c >> 6) & 63)), put(0x80 | (c & 63));
+        else
+            put(0xF0 | (c >> 18)), put(0x80 | ((c >> 12) & 63)), put(0x80 | ((c >> 6) & 63)), put(0x80 | (c & 63));
     }
 
     bool string(std::string& s) {
@@ -124,11 +146,21 @@ private:
             if (++p >= end) break;
             const char c = *p++;
             switch (c) {
-            case 'n': s += '\n'; break;
-            case 't': s += '\t'; break;
-            case 'r': s += '\r'; break;
-            case 'b': s += '\b'; break;
-            case 'f': s += '\f'; break;
+            case 'n':
+                s += '\n';
+                break;
+            case 't':
+                s += '\t';
+                break;
+            case 'r':
+                s += '\r';
+                break;
+            case 'b':
+                s += '\b';
+                break;
+            case 'f':
+                s += '\f';
+                break;
             case 'u': {
                 unsigned v;
                 if (!hex4(v)) return false;
@@ -142,7 +174,8 @@ private:
                 utf8(s, v);
                 break;
             }
-            default: s += c;
+            default:
+                s += c;
             }
         }
         if (p >= end) return fail("unterminated string");
@@ -158,9 +191,12 @@ private:
         for (;;) {
             if (!value(out.items.emplace_back(), depth + 1)) return false;
             skip();
-            if (p < end && *p == ',') ++p;
-            else if (p < end && *p == ']') return ++p, true;
-            else return fail("expected ',' or ']'");
+            if (p < end && *p == ',')
+                ++p;
+            else if (p < end && *p == ']')
+                return ++p, true;
+            else
+                return fail("expected ',' or ']'");
         }
     }
 
@@ -179,9 +215,12 @@ private:
             ++p;
             if (!value(m.second, depth + 1)) return false;
             skip();
-            if (p < end && *p == ',') ++p;
-            else if (p < end && *p == '}') return ++p, true;
-            else return fail("expected ',' or '}'");
+            if (p < end && *p == ',')
+                ++p;
+            else if (p < end && *p == '}')
+                return ++p, true;
+            else
+                return fail("expected ',' or '}'");
         }
     }
 };

@@ -16,7 +16,8 @@ constexpr int kReformMonths[] = {8, 10, 6, 5};
 
 std::string money(double v) {
     std::string digits = std::to_string(static_cast<int64_t>(std::llround(v)));
-    for (int i = static_cast<int>(digits.size()) - 3; i > (digits[0] == '-' ? 1 : 0); i -= 3) digits.insert(static_cast<size_t>(i), ",");
+    for (int i = static_cast<int>(digits.size()) - 3; i > (digits[0] == '-' ? 1 : 0); i -= 3)
+        digits.insert(static_cast<size_t>(i), ",");
     return digits;
 }
 } // namespace
@@ -45,7 +46,8 @@ void Simulation::createAgencies() {
         for (const auto& p : a.policies) at(ag.directive, indexOfName(kPolicyNames, p.first)) = clamp01(p.second);
         ag.effective = ag.directive;
         ag.cooperation.assign(w.scenario.agencies.size(), 0.5);
-        ag.positions = {{"Chief", kNone, false, 0}, {"Deputy, Operations", kNone, false, 0}, {"Deputy, Administration", kNone, false, 0}};
+        ag.positions = {
+            {"Chief", kNone, false, 0}, {"Deputy, Operations", kNone, false, 0}, {"Deputy, Administration", kNone, false, 0}};
         for (const auto& b : w.buildings)
             if (b.agency == ag.id) ag.facilities.push_back(b.id);
         w.agencies.push_back(std::move(ag));
@@ -63,7 +65,8 @@ void Simulation::createAgencies() {
             createPerson(ag, age, experience, q < kRankShare[3] ? 3 : q < kRankShare[3] + kRankShare[2] ? 2 : q < 0.31 ? 1 : 0);
         }
         for (const auto& f : w.scenario.agencies[i].fleet)
-            for (int k = 0; k < f.second; ++k) createVehicle(ag, static_cast<VehicleKind>(indexOfName(kVehicleKindNames, f.first)));
+            for (int k = 0; k < f.second; ++k)
+                createVehicle(ag, static_cast<VehicleKind>(indexOfName(kVehicleKindNames, f.first)));
     }
 }
 
@@ -164,7 +167,8 @@ void Simulation::shiftChange() {
             for (size_t i = 0; i < pool.size(); ++i) {
                 const size_t k = idx(at(w.vehicles, pool[i]).kind);
                 const double share = (fielded[k] + 0.5) / owned[k];
-                if (share < best && next + static_cast<size_t>(crewSize(static_cast<VehicleKind>(k))) <= crew.size()) best = share, pick = i;
+                if (share < best && next + static_cast<size_t>(crewSize(static_cast<VehicleKind>(k))) <= crew.size())
+                    best = share, pick = i;
             }
             if (pick == pool.size()) break;
             Vehicle& v = at(w.vehicles, pool[pick]);
@@ -203,7 +207,8 @@ void Simulation::shiftChange() {
             planPatrol(uid, 2, 12);
         }
         // Everybody without a vehicle does station work and rests a little.
-        for (; next < crew.size(); ++next) at(w.people, crew[next]).fatigue = std::max(0.0, at(w.people, crew[next]).fatigue - 0.05);
+        for (; next < crew.size(); ++next)
+            at(w.people, crew[next]).fatigue = std::max(0.0, at(w.people, crew[next]).fatigue - 0.05);
     }
 }
 
@@ -239,7 +244,9 @@ void Simulation::sendUnit(Id unit, Id node, UnitStatus status) {
     const bool water = isVessel(at(w.vehicles, vehicle).kind), urgent = status == UnitStatus::Responding;
     // Call handling and turnout: crews already on the road leave sooner; preparedness shortens both.
     SimTime delay = 0;
-    if (urgent) delay = static_cast<SimTime>(rng(Stream::Dispatch).range(60, u.mover != kNone ? 120 : 240) * (1.3 - 0.6 * effectOf(at(w.agencies, u.agency), Policy::Preparedness)));
+    if (urgent)
+        delay = static_cast<SimTime>(rng(Stream::Dispatch).range(60, u.mover != kNone ? 120 : 240) *
+                                     (1.3 - 0.6 * effectOf(at(w.agencies, u.agency), Policy::Preparedness)));
     u.mover = kNone;
     const Id mover = startMover(MoverKind::Unit, unit, from, node, TravelMode::Drive, urgent ? 1.8 : 1.0, water, urgent, delay);
     at(w.units, unit).mover = mover;
@@ -251,7 +258,8 @@ void Simulation::sendUnit(Id unit, Id node, UnitStatus status) {
 }
 
 void Simulation::planPatrol(Id unit, int minMinutes, int maxMinutes) {
-    schedule(w.now + rng(Stream::Dispatch).between(minMinutes, maxMinutes) * kMinute, EventType::PatrolNext, unit, ++at(w.units, unit).chain);
+    schedule(w.now + rng(Stream::Dispatch).between(minMinutes, maxMinutes) * kMinute, EventType::PatrolNext, unit,
+             ++at(w.units, unit).chain);
 }
 
 void Simulation::patrolNext(Id unit, int chain) {
@@ -321,9 +329,11 @@ void Simulation::personRecovered(Id person) {
     if (p.statusUntil > w.now) return; // extended in the meantime
     if (p.status == PersonStatus::Training) {
         p.skill = clamp01(p.skill + 0.06);
-        log(LogCategory::Agency, 0, p.name + " completes training and joins the " + at(w.agencies, p.agency).shortName + ".", p.agency);
+        log(LogCategory::Agency, 0, p.name + " completes training and joins the " + at(w.agencies, p.agency).shortName + ".",
+            p.agency);
     }
-    if (p.status == PersonStatus::Training || p.status == PersonStatus::Injured || p.status == PersonStatus::Suspended) p.status = PersonStatus::Active;
+    if (p.status == PersonStatus::Training || p.status == PersonStatus::Injured || p.status == PersonStatus::Suspended)
+        p.status = PersonStatus::Active;
 }
 
 // --- Personnel --------------------------------------------------------------------------------------------------------------
@@ -348,7 +358,8 @@ void Simulation::personnelMonth(Agency& ag) {
     for (auto& p : w.people) {
         if (p.agency != ag.id || p.status >= PersonStatus::Retired) continue;
         const bool old = p.ageYears >= 63 || (p.ageYears >= 56 && p.experience >= 25 && r.chance(0.03));
-        const bool quits = !old && p.official == kNone && p.unit == kNone && r.chance(0.002 + 0.012 * std::max(0.0, 0.5 - p.morale) * 2);
+        const bool quits =
+            !old && p.official == kNone && p.unit == kNone && r.chance(0.002 + 0.012 * std::max(0.0, 0.5 - p.morale) * 2);
         if ((old || quits) && p.unit == kNone) {
             if (p.official != kNone) {
                 for (int k = 0; k < sizeOf(ag.positions); ++k)
@@ -358,7 +369,10 @@ void Simulation::personnelMonth(Agency& ag) {
             p.status = old ? PersonStatus::Retired : PersonStatus::Resigned;
             ++ag.stats.left;
             ++ag.monthStats.left;
-            log(LogCategory::Agency, 0, p.name + (old ? " retires from the " : " resigns from the ") + ag.shortName + " after " + std::to_string(static_cast<int>(p.experience)) + " years.", ag.id);
+            log(LogCategory::Agency, 0,
+                p.name + (old ? " retires from the " : " resigns from the ") + ag.shortName + " after " +
+                    std::to_string(static_cast<int>(p.experience)) + " years.",
+                ag.id);
             continue;
         }
         ++strength;
@@ -372,8 +386,10 @@ void Simulation::personnelMonth(Agency& ag) {
             Person* best = nullptr;
             double bestScore = -1;
             for (auto& p : w.people) {
-                if (p.agency != ag.id || p.status != PersonStatus::Active || p.rank != rank - 1 || p.experience < rank * 2.5) continue;
-                const double merit = p.skill + 0.4 * p.integrity + 0.02 * std::min(p.experience, 20.0) + 0.05 * p.commendations - 0.15 * p.complaints;
+                if (p.agency != ag.id || p.status != PersonStatus::Active || p.rank != rank - 1 || p.experience < rank * 2.5)
+                    continue;
+                const double merit = p.skill + 0.4 * p.integrity + 0.02 * std::min(p.experience, 20.0) + 0.05 * p.commendations -
+                                     0.15 * p.complaints;
                 const double score = merit + (1 - ag.culture) * 0.6 * r.uniform();
                 if (score > bestScore) bestScore = score, best = &p;
             }
@@ -409,7 +425,9 @@ void Simulation::personnelMonth(Agency& ag) {
         ++ag.stats.hired;
         ++ag.monthStats.hired;
     }
-    if (hired) log(LogCategory::Agency, 0, ag.shortName + " admits " + std::to_string(hired) + (hired == 1 ? " recruit" : " recruits") + " to training.", ag.id);
+    if (hired)
+        log(LogCategory::Agency, 0,
+            ag.shortName + " admits " + std::to_string(hired) + (hired == 1 ? " recruit" : " recruits") + " to training.", ag.id);
 }
 
 void Simulation::agencyMonth(Agency& ag) {
@@ -448,9 +466,11 @@ void Simulation::agencyMonth(Agency& ag) {
     }
 
     const AgencyStats& m = ag.monthStats;
-    const std::string response = m.responses ? std::to_string(static_cast<int>(m.responseSeconds / m.responses / 60 + 0.5)) + " min mean response" : "no responses";
-    ag.history.push_back("Month " + std::to_string(w.now / kDay / kDaysPerMonth) + ": " + std::to_string(m.resolved) + " resolved, " +
-                         std::to_string(m.expired) + " expired, " + response + ", balance " + money(ag.balance));
+    const std::string response =
+        m.responses ? std::to_string(static_cast<int>(m.responseSeconds / m.responses / 60 + 0.5)) + " min mean response"
+                    : "no responses";
+    ag.history.push_back("Month " + std::to_string(w.now / kDay / kDaysPerMonth) + ": " + std::to_string(m.resolved) +
+                         " resolved, " + std::to_string(m.expired) + " expired, " + response + ", balance " + money(ag.balance));
     ag.monthStats = {};
 }
 
@@ -461,7 +481,8 @@ std::string Simulation::startReform(Agency& ag, Reform kind) {
     ag.balance -= cost;
     ag.spentReform += cost;
     ag.reforms.push_back({kind, w.now + kReformMonths[idx(kind)] * kDaysPerMonth * kDay, false});
-    log(LogCategory::Accountability, 1, "Reform authorised for " + ag.shortName + ": " + kReformNames[idx(kind)] + " (cost " + money(cost) + ").", ag.id);
+    log(LogCategory::Accountability, 1,
+        "Reform authorised for " + ag.shortName + ": " + kReformNames[idx(kind)] + " (cost " + money(cost) + ").", ag.id);
     return {};
 }
 
@@ -472,7 +493,9 @@ void Simulation::requestsDay() {
     for (auto& r : w.requests) {
         if (!r.open || w.now - r.created < 14 * kDay) continue;
         const Agency& ag = at(w.agencies, r.agency);
-        resolveRequest(r, r.kind == RequestKind::Funding ? ag.balance < 0 && r.amount < w.securityEnvelope * 0.02 : ag.balance > 0, "the deputy director");
+        resolveRequest(r,
+                       r.kind == RequestKind::Funding ? ag.balance < 0 && r.amount < w.securityEnvelope * 0.02 : ag.balance > 0,
+                       "the deputy director");
     }
 }
 
@@ -482,7 +505,8 @@ void Simulation::resolveRequest(Request& r, bool approve, const std::string& by)
     r.resolution = (approve ? "approved by " : "declined by ") + by;
     if (approve && r.kind == RequestKind::Funding) ag.balance += r.amount;
     if (approve && r.kind == RequestKind::Reform) {
-        if (std::string problem = startReform(ag, static_cast<Reform>(r.detail)); !problem.empty()) r.resolution += " (" + problem + ")";
+        if (std::string problem = startReform(ag, static_cast<Reform>(r.detail)); !problem.empty())
+            r.resolution += " (" + problem + ")";
     }
     if (approve && r.kind == RequestKind::Vehicles) {
         ag.balance -= r.amount;

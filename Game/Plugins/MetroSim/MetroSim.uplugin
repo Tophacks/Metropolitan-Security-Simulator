@@ -1,0 +1,12 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "MetroSim",
+  "Description": "Runs the engine-independent city simulation inside Unreal and shows it in the world.",
+  "Category": "Simulation",
+  "CreatedBy": "Metropolitan Security Simulator contributors",
+  "EnabledByDefault": true,
+  "CanContainContent": false,
+  "Modules": [{"Name": "MetroSim", "Type": "Runtime", "LoadingPhase": "Default"}]
+}

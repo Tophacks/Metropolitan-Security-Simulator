@@ -26,7 +26,8 @@ std::string validate(const Scenario& s) {
         if (same != 1) return "district '" + d.key + "' repeats a key or grid position";
     }
     for (const auto& l : s.links) {
-        if (!hasKey(s.districts, l.from) || !hasKey(s.districts, l.to)) return "link " + l.from + "-" + l.to + " names an unknown district";
+        if (!hasKey(s.districts, l.from) || !hasKey(s.districts, l.to))
+            return "link " + l.from + "-" + l.to + " names an unknown district";
         if (indexOfName(kRoadKindNames, l.kind) < 0) return "link " + l.from + "-" + l.to + " has unknown kind '" + l.kind + "'";
     }
     for (const auto& a : s.agencies) {
@@ -37,14 +38,16 @@ std::string validate(const Scenario& s) {
         for (const auto& c : a.capabilities)
             if (indexOfName(kCapabilityNames, c) < 0) return "agency '" + a.key + "' has unknown capability '" + c + "'";
         for (const auto& f : a.fleet)
-            if (indexOfName(kVehicleKindNames, f.first) < 0) return "agency '" + a.key + "' has unknown vehicle '" + f.first + "'";
+            if (indexOfName(kVehicleKindNames, f.first) < 0)
+                return "agency '" + a.key + "' has unknown vehicle '" + f.first + "'";
         for (const auto& p : a.policies)
             if (indexOfName(kPolicyNames, p.first) < 0) return "agency '" + a.key + "' has unknown policy '" + p.first + "'";
         for (const auto& j : a.jurisdiction) {
             for (const auto& i : j.incidents)
                 if (!hasKey(s.incidentTypes, i)) return "agency '" + a.key + "' claims unknown incident '" + i + "'";
             for (const auto& k : j.districtKinds)
-                if (indexOfName(kDistrictKindNames, k) < 0) return "agency '" + a.key + "' claims unknown district kind '" + k + "'";
+                if (indexOfName(kDistrictKindNames, k) < 0)
+                    return "agency '" + a.key + "' claims unknown district kind '" + k + "'";
             for (const auto& k : j.roadKinds)
                 if (indexOfName(kRoadKindNames, k) < 0) return "agency '" + a.key + "' claims unknown road kind '" + k + "'";
         }
@@ -59,14 +62,17 @@ std::string validate(const Scenario& s) {
     }
     for (const auto& t : s.incidentTypes) {
         for (const auto& n : t.needs)
-            if (indexOfName(kCapabilityNames, n.capability) < 0) return "incident '" + t.key + "' needs unknown '" + n.capability + "'";
+            if (indexOfName(kCapabilityNames, n.capability) < 0)
+                return "incident '" + t.key + "' needs unknown '" + n.capability + "'";
         for (const auto* other : {&t.escalatesTo, &t.mistakenFor})
-            if (!other->empty() && !hasKey(s.incidentTypes, *other)) return "incident '" + t.key + "' refers to unknown '" + *other + "'";
+            if (!other->empty() && !hasKey(s.incidentTypes, *other))
+                return "incident '" + t.key + "' refers to unknown '" + *other + "'";
         for (const auto& k : t.districtKinds)
             if (indexOfName(kDistrictKindNames, k) < 0) return "incident '" + t.key + "' names unknown district kind '" + k + "'";
         if (!t.damageTarget.empty() && indexOfName(kTargetKindNames, t.damageTarget) < 0)
             return "incident '" + t.key + "' has unknown damage target '" + t.damageTarget + "'";
-        if (t.severityMin < 0 || t.severityMax > 1 || t.severityMin > t.severityMax) return "incident '" + t.key + "' has a bad severity range";
+        if (t.severityMin < 0 || t.severityMax > 1 || t.severityMin > t.severityMax)
+            return "incident '" + t.key + "' has a bad severity range";
         if (!t.administrative && t.needs.empty()) return "incident '" + t.key + "' needs at least one capability";
     }
     return {};

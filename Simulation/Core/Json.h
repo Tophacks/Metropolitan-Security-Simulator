@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Small JSON reader/writer and the archive used for saves, scenarios and state hashes. No exceptions (Unreal builds without them).
+// Small JSON reader/writer and the archive used for saves, scenarios and state hashes. No exceptions (Unreal builds without
+// them).
 #pragma once
 #include <array>
 #include <charconv>
@@ -13,6 +14,8 @@
 
 namespace metro {
 
+struct JsonMember;
+
 struct Json {
     enum class Type { Null, Bool, Int, Double, String, Array, Object };
     Type type = Type::Null;
@@ -21,13 +24,9 @@ struct Json {
     double number = 0;
     std::string text;
     std::vector<Json> items;
-    std::vector<std::pair<std::string, Json>> members;
+    std::vector<JsonMember> members;
 
-    const Json* find(std::string_view key) const {
-        for (const auto& m : members)
-            if (m.first == key) return &m.second;
-        return nullptr;
-    }
+    const Json* find(std::string_view key) const;
     bool isNumber() const { return type == Type::Int || type == Type::Double; }
     double asDouble(double fallback = 0) const { return isNumber() ? number : fallback; }
     int64_t asInt(int64_t fallback = 0) const {
@@ -35,6 +34,17 @@ struct Json {
     }
     std::string asString(const std::string& fallback = {}) const { return type == Type::String ? text : fallback; }
 };
+
+/// Defined after Json: a pair of an incomplete type would only compile with some standard libraries.
+struct JsonMember {
+    std::string first;
+    Json second;
+};
+inline const Json* Json::find(std::string_view key) const {
+    for (const auto& m : members)
+        if (m.first == key) return &m.second;
+    return nullptr;
+}
 
 /// Parses `text`. On failure returns false and describes the problem in `error`.
 bool parseJson(std::string_view text, Json& out, std::string& error);
@@ -48,7 +58,7 @@ inline uint64_t fnv1a(std::string_view s, uint64_t h = 0xcbf29ce484222325ull) {
 
 /// Writes any type that has an `io(archive, value)` overload. Doubles use the shortest text that parses back to the same bits.
 class JsonWriter {
-public:
+  public:
     static constexpr bool kReading = false;
     std::string out;
 
@@ -61,11 +71,16 @@ public:
     }
 
     template <class T> void write(const T& v) {
-        if constexpr (std::is_same_v<T, bool>) out += v ? "true" : "false";
-        else if constexpr (std::is_enum_v<T>) appendInt(static_cast<int64_t>(v));
-        else if constexpr (std::is_integral_v<T>) appendInt(static_cast<int64_t>(v));
-        else if constexpr (std::is_floating_point_v<T>) appendNumber(out, v);
-        else if constexpr (std::is_same_v<T, std::string>) appendQuoted(out, v);
+        if constexpr (std::is_same_v<T, bool>)
+            out += v ? "true" : "false";
+        else if constexpr (std::is_enum_v<T>)
+            appendInt(static_cast<int64_t>(v));
+        else if constexpr (std::is_integral_v<T>)
+            appendInt(static_cast<int64_t>(v));
+        else if constexpr (std::is_floating_point_v<T>)
+            appendNumber(out, v);
+        else if constexpr (std::is_same_v<T, std::string>)
+            appendQuoted(out, v);
         else {
             const bool saved = needComma;
             needComma = false;
@@ -91,7 +106,7 @@ public:
         out += '}';
     }
 
-private:
+  private:
     bool needComma = false;
     void appendInt(int64_t v) {
         char b[24];
@@ -112,7 +127,7 @@ private:
 
 /// Reads the same `io` overloads. Missing keys keep the member's default; wrong types are recorded in `error`.
 class JsonReader {
-public:
+  public:
     static constexpr bool kReading = true;
     const Json* node = nullptr;
     std::string error;
@@ -161,7 +176,7 @@ public:
         for (const auto& [k, item] : n.members) read(item, m[k], key);
     }
 
-private:
+  private:
     void fail(const char* key, const char* expected) {
         if (error.empty()) error = std::string("field '") + key + "' should be a " + expected;
     }

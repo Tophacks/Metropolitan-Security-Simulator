@@ -12,7 +12,7 @@ namespace metro {
 namespace {
 constexpr double kDailyCrewCost = 2400;
 constexpr double kInsuredShare = 0.7; ///< part of the bill for private buildings that owners and insurers pay
-constexpr double kMinorRoad = 0.35; ///< road damage up to this level leaves one lane open
+constexpr double kMinorRoad = 0.35;   ///< road damage up to this level leaves one lane open
 } // namespace
 
 Id Simulation::addDamage(TargetKind kind, Id target, double severity, Id incident) {
@@ -84,7 +84,8 @@ Id Simulation::addDamage(TargetKind kind, Id target, double severity, Id inciden
 }
 
 void Simulation::applyDamageEffect(Damage& d) {
-    const std::string note = "Day " + std::to_string(w.now / kDay) + ": damaged (" + std::to_string(static_cast<int>(d.severity * 100)) + "%)";
+    const std::string note =
+        "Day " + std::to_string(w.now / kDay) + ": damaged (" + std::to_string(static_cast<int>(d.severity * 100)) + "%)";
     if (d.kind == TargetKind::Road) {
         Edge& e = at(w.edges, d.target);
         e.condition = std::max(0.02, e.condition * (1 - d.severity));
@@ -107,10 +108,12 @@ void Simulation::recoveryStep(Id id) {
     Rng& r = rng(Stream::Recovery);
     if (d.stage == RecoveryStage::Occurred) {
         d.stage = RecoveryStage::Recorded;
-        const double days = d.kind == TargetKind::Vehicle || d.kind == TargetKind::Prop ? r.range(0.3, 1.5) : r.range(1, 4) + 8 * d.severity;
+        const double days =
+            d.kind == TargetKind::Vehicle || d.kind == TargetKind::Prop ? r.range(0.3, 1.5) : r.range(1, 4) + 8 * d.severity;
         schedule(w.now + static_cast<SimTime>(days * kDay), EventType::RecoveryStep, id);
         if (d.closesRoad || d.severity > 0.4)
-            log(LogCategory::Recovery, d.severity > 0.6 ? 2 : 1, "Damage recorded: " + d.label + (d.closesRoad ? " is closed." : "."), kNone, d.incident);
+            log(LogCategory::Recovery, d.severity > 0.6 ? 2 : 1,
+                "Damage recorded: " + d.label + (d.closesRoad ? " is closed." : "."), kNone, d.incident);
     } else if (d.stage == RecoveryStage::Recorded) {
         d.stage = RecoveryStage::Assessed;
         d.cost *= r.range(0.85, 1.3); // the survey replaces the first estimate
@@ -143,13 +146,18 @@ void Simulation::restore(Damage& d) {
         v.status = VehicleStatus::Available;
         v.history.push_back(note);
     }
-    if (d.closesRoad || d.severity > 0.4) log(LogCategory::Recovery, 1, d.label + (d.closesRoad ? " reopens" : " is back in service") + " after " + std::to_string((w.now - d.reached[0]) / kDay) + " days.", kNone, d.incident);
+    if (d.closesRoad || d.severity > 0.4)
+        log(LogCategory::Recovery, 1,
+            d.label + (d.closesRoad ? " reopens" : " is back in service") + " after " +
+                std::to_string((w.now - d.reached[0]) / kDay) + " days.",
+            kNone, d.incident);
 }
 
 void Simulation::recoveryDay() {
     Rng& r = rng(Stream::Recovery);
     w.recoveryFunds += w.recoveryAnnual / kDaysPerYear;
-    if (w.now / kDay % 7 == 0) w.materials = std::min(w.materials + w.scenario.tuning.materialsPerWeek, w.scenario.tuning.materialsPerWeek * 12);
+    if (w.now / kDay % 7 == 0)
+        w.materials = std::min(w.materials + w.scenario.tuning.materialsPerWeek, w.scenario.tuning.materialsPerWeek * 12);
 
     // Queue: the Director's priorities first, then closures and public facilities, then by how long each has waited.
     std::vector<std::pair<double, Id>> queue;
@@ -168,7 +176,8 @@ void Simulation::recoveryDay() {
         Damage& d = at(w.damages, id);
         const bool vehicle = d.kind == TargetKind::Vehicle;
         if (d.stage == RecoveryStage::Assessed) {
-            // Work starts when a first instalment is available. Agencies pay for their own vehicles and may overdraw to keep them running.
+            // Work starts when a first instalment is available. Agencies pay for their own vehicles and may overdraw to keep them
+            // running.
             const double instalment = vehicle && d.replacement ? d.cost : d.cost * 0.2;
             if (vehicle) {
                 Agency& ag = at(w.agencies, at(w.vehicles, d.target).agency);
@@ -207,27 +216,34 @@ void Simulation::recoveryDay() {
             d.stage = RecoveryStage::Reconstructing;
             d.reached[idx(d.stage)] = w.now;
             if (vehicle) at(w.vehicles, d.target).status = VehicleStatus::InRepair;
-            if (d.closesRoad || d.severity > 0.5) log(LogCategory::Recovery, 0, at(w.contractors, d.contractor).name + " starts work on " + d.label + ".", kNone, d.incident);
+            if (d.closesRoad || d.severity > 0.5)
+                log(LogCategory::Recovery, 0, at(w.contractors, d.contractor).name + " starts work on " + d.label + ".", kNone,
+                    d.incident);
         } else {
             Contractor& k = at(w.contractors, d.contractor);
-            double work = std::min(d.crews * k.productivity * (foul && !vehicle ? 0.4 : 1.0) * r.range(0.8, 1.1), d.labour - d.done);
+            double work =
+                std::min(d.crews * k.productivity * (foul && !vehicle ? 0.4 : 1.0) * r.range(0.8, 1.1), d.labour - d.done);
             const double share = d.labour > 0 ? work / d.labour : 1;
             const double tonnes = share * d.materials, bill = share * d.cost;
             double& purse = vehicle ? at(w.agencies, at(w.vehicles, d.target).agency).balance : w.recoveryFunds;
-            if (tonnes > w.materials || (!vehicle && bill > purse)) continue; // the site stands idle until supplies or money arrive
+            if (tonnes > w.materials || (!vehicle && bill > purse))
+                continue; // the site stands idle until supplies or money arrive
             w.materials -= tonnes;
             purse -= bill;
             d.paid += bill;
             d.done += work;
-            if (vehicle) at(w.agencies, at(w.vehicles, d.target).agency).spentFleet += bill;
-            else w.recoverySpent += bill;
+            if (vehicle)
+                at(w.agencies, at(w.vehicles, d.target).agency).spentFleet += bill;
+            else
+                w.recoverySpent += bill;
             if (d.done < d.labour - 1e-9) continue;
             k.busy -= d.crews;
             d.crews = 0;
             ++k.completed;
             d.stage = RecoveryStage::Inspection;
             d.reached[idx(d.stage)] = w.now;
-            schedule(w.now + static_cast<SimTime>((vehicle || d.kind == TargetKind::Prop ? 0.2 : r.range(1, 5)) * kDay), EventType::RecoveryStep, id);
+            schedule(w.now + static_cast<SimTime>((vehicle || d.kind == TargetKind::Prop ? 0.2 : r.range(1, 5)) * kDay),
+                     EventType::RecoveryStep, id);
         }
     }
 }

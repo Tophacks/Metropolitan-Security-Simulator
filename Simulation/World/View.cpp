@@ -12,7 +12,7 @@ namespace {
 
 /// Builds JSON objects field by field.
 class Obj {
-public:
+  public:
     explicit Obj(std::string& o) : out(o) { out += '{'; }
     ~Obj() { out += '}'; }
     Obj(const Obj&) = delete;
@@ -40,7 +40,7 @@ public:
         out += ']';
     }
 
-private:
+  private:
     std::string& out;
     bool first = true;
 };
@@ -53,8 +53,10 @@ template <class V, class F> void list(std::string& out, const V& items, F&& each
         if (!first) out += ',';
         const size_t start = out.size();
         each(i);
-        if (out.size() == start) out.resize(before); // the callback skipped this item
-        else first = false;
+        if (out.size() == start)
+            out.resize(before); // the callback skipped this item
+        else
+            first = false;
     }
     out += ']';
 }
@@ -80,7 +82,8 @@ void officialSummary(const Official& o, std::string& out) {
 std::string clockText(SimTime t) {
     const long long day = t / kDay, hour = t % kDay / kHour, minute = t % kHour / kMinute;
     char b[48];
-    std::snprintf(b, sizeof b, "Year %lld, day %lld, %02lld:%02lld", day / kDaysPerYear + 1, day % kDaysPerYear + 1, hour, minute);
+    std::snprintf(b, sizeof b, "Year %lld, day %lld, %02lld:%02lld", day / kDaysPerYear + 1, day % kDaysPerYear + 1, hour,
+                  minute);
     return b;
 }
 
@@ -105,8 +108,10 @@ std::vector<AgentView> visibleAgents(const Simulation& sim, double ox, double oy
     ranked.reserve(agents.size());
     for (const auto& [d, i] : order) {
         AgentView a = agents[i];
-        if (d <= budget.fullRadius && full < budget.maxFull) a.fidelity = Fidelity::Full, ++full;
-        else if (d <= budget.reducedRadius && reduced < budget.maxReduced) a.fidelity = Fidelity::Reduced, ++reduced;
+        if (d <= budget.fullRadius && full < budget.maxFull)
+            a.fidelity = Fidelity::Full, ++full;
+        else if (d <= budget.reducedRadius && reduced < budget.maxReduced)
+            a.fidelity = Fidelity::Reduced, ++reduced;
         ranked.push_back(a);
     }
     return ranked;
@@ -167,7 +172,31 @@ std::string mapJson(const Simulation& sim) {
             o.num("d", b.depth, 1);
             o.integer("floors", b.floors);
         });
-        const auto names = [&](const char* key, const auto& table) { list(j.key(key), table, [&](const char* s) { appendQuoted(out, s); }); };
+        // Per agency and district: 0 no mandate, 1 supporting or on some roads only, 2 primary. Road and incident limits are
+        // listed as text.
+        list(j.key("jurisdiction"), w.agencies, [&](const Agency& ag) {
+            Obj o(out);
+            list(o.key("districts"), w.districts, [&](const District& d) {
+                int level = 0;
+                for (const auto& g : ag.jurisdiction)
+                    if (g.districtKinds.empty() || std::find(g.districtKinds.begin(), g.districtKinds.end(),
+                                                             kDistrictKindNames[idx(d.kind)]) != g.districtKinds.end())
+                        level = std::max(level, g.primary && g.roadKinds.empty() ? 2 : 1);
+                out += std::to_string(level);
+            });
+            std::vector<std::string> incidents, roads;
+            for (const auto& g : ag.jurisdiction) {
+                incidents.insert(incidents.end(), g.incidents.begin(), g.incidents.end());
+                roads.insert(roads.end(), g.roadKinds.begin(), g.roadKinds.end());
+            }
+            for (auto* v : {&incidents, &roads})
+                std::sort(v->begin(), v->end()), v->erase(std::unique(v->begin(), v->end()), v->end());
+            o.strings("incidents", incidents);
+            o.strings("roads", roads);
+        });
+        const auto names = [&](const char* key, const auto& table) {
+            list(j.key(key), table, [&](const char* s) { appendQuoted(out, s); });
+        };
         names("policies", kPolicyNames);
         names("priorities", kPriorityNames);
         names("reforms", kReformNames);
@@ -193,7 +222,8 @@ std::string stateJson(const Simulation& sim) {
         j.str("clock", clockText(w.now));
         j.str("weather", nameOf(kWeatherNames, w.weather));
         double confidence = 0, residents = 0;
-        for (const auto& d : w.districts) confidence += d.confidence * d.representedResidents, residents += d.representedResidents;
+        for (const auto& d : w.districts)
+            confidence += d.confidence * d.representedResidents, residents += d.representedResidents;
         j.num("confidence", residents > 0 ? confidence / residents : 0);
         j.num("economy", w.economyIndex);
         j.num("security_envelope", w.securityEnvelope, 0);
@@ -227,8 +257,12 @@ std::string stateJson(const Simulation& sim) {
             o.integer("authorised", ag.authorisedStrength);
             int duty = 0, training = 0, hurt = 0, out_ = 0;
             for (const auto& p : w.people)
-                if (p.agency == ag.id) duty += p.unit != kNone, training += p.status == PersonStatus::Training, hurt += p.status == PersonStatus::Injured;
-            for (Id v : ag.vehicles) out_ += at(w.vehicles, v).status == VehicleStatus::AwaitingRepair || at(w.vehicles, v).status == VehicleStatus::InRepair;
+                if (p.agency == ag.id)
+                    duty += p.unit != kNone, training += p.status == PersonStatus::Training,
+                        hurt += p.status == PersonStatus::Injured;
+            for (Id v : ag.vehicles)
+                out_ += at(w.vehicles, v).status == VehicleStatus::AwaitingRepair ||
+                        at(w.vehicles, v).status == VehicleStatus::InRepair;
             o.integer("on_duty", duty);
             o.integer("training", training);
             o.integer("injured", hurt);
@@ -255,8 +289,10 @@ std::string stateJson(const Simulation& sim) {
                 f.str("title", p.title);
                 f.flag("acting", p.acting);
                 f.key("holder");
-                if (p.holder == kNone) out += "null";
-                else officialSummary(at(w.officials, p.holder), out);
+                if (p.holder == kNone)
+                    out += "null";
+                else
+                    officialSummary(at(w.officials, p.holder), out);
             });
         });
         list(j.key("incidents"), w.activeIncidents, [&](Id id) {
@@ -284,8 +320,9 @@ std::string stateJson(const Simulation& sim) {
             double x, y, h;
             sim.moverPosition(m, x, y, h);
             const Id agency = m.kind == MoverKind::Unit ? at(w.units, m.owner).agency : kNone;
-            out += '[' + std::to_string(static_cast<int>(m.kind)) + ',' + std::to_string(std::lround(x)) + ',' + std::to_string(std::lround(y)) + ',' +
-                   std::to_string(m.owner) + ',' + std::to_string(agency) + ',' + std::to_string(static_cast<int>(m.mode)) + ']';
+            out += '[' + std::to_string(static_cast<int>(m.kind)) + ',' + std::to_string(std::lround(x)) + ',' +
+                   std::to_string(std::lround(y)) + ',' + std::to_string(m.owner) + ',' + std::to_string(agency) + ',' +
+                   std::to_string(static_cast<int>(m.mode)) + ']';
         });
         list(j.key("units"), w.units, [&](const Unit& u) {
             if (u.status == UnitStatus::OffDuty) return;
@@ -301,7 +338,8 @@ std::string stateJson(const Simulation& sim) {
             o.num("y", y, 0);
         });
         list(j.key("roads"), w.edges, [&](const Edge& e) { // load ratio, condition in percent, closed
-            out += '[' + std::to_string(std::lround(100 * std::min(3.0, e.load / e.capacity))) + ',' + std::to_string(std::lround(100 * e.condition)) + ',' + (e.closures ? "1" : "0") + ']';
+            out += '[' + std::to_string(std::lround(100 * std::min(3.0, e.load / e.capacity))) + ',' +
+                   std::to_string(std::lround(100 * e.condition)) + ',' + (e.closures ? "1" : "0") + ']';
         });
         list(j.key("damaged_buildings"), w.buildings, [&](const Building& b) {
             if (b.condition >= 0.7) return;
@@ -342,7 +380,9 @@ std::string stateJson(const Simulation& sim) {
         });
         const size_t from = w.investigations.size() > 40 ? w.investigations.size() - 40 : 0;
         list(j.key("investigations"), w.investigations, [&](const Investigation& v) {
-            if (static_cast<size_t>(v.id) < from && !(v.accountability && !v.open && !v.reviewed && static_cast<size_t>(v.id) + 200 >= w.investigations.size())) return;
+            if (static_cast<size_t>(v.id) < from &&
+                !(v.accountability && !v.open && !v.reviewed && static_cast<size_t>(v.id) + 200 >= w.investigations.size()))
+                return;
             Obj o(out);
             o.integer("id", v.id);
             o.integer("agency", v.agency);
@@ -353,21 +393,25 @@ std::string stateJson(const Simulation& sim) {
             o.flag("reviewed", v.reviewed);
             o.num("progress", clamp01(v.progress / v.effort), 2);
         });
-        list(j.key("log"), std::vector<LogEntry>(w.log.end() - static_cast<std::ptrdiff_t>(std::min<size_t>(w.log.size(), 120)), w.log.end()), [&](const LogEntry& e) {
-            Obj o(out);
-            o.integer("seq", e.seq);
-            o.str("clock", clockText(e.t));
-            o.str("category", nameOf(kLogCategoryNames, e.category));
-            o.integer("level", e.level);
-            o.integer("agency", e.agency);
-            o.str("text", e.text);
-        });
+        list(j.key("log"),
+             std::vector<LogEntry>(w.log.end() - static_cast<std::ptrdiff_t>(std::min<size_t>(w.log.size(), 120)), w.log.end()),
+             [&](const LogEntry& e) {
+                 Obj o(out);
+                 o.integer("seq", e.seq);
+                 o.str("clock", clockText(e.t));
+                 o.str("category", nameOf(kLogCategoryNames, e.category));
+                 o.integer("level", e.level);
+                 o.integer("agency", e.agency);
+                 o.str("text", e.text);
+             });
         // At most 180 points, always including the latest day.
         const size_t step = w.days.size() / 180 + 1;
         list(j.key("history"), w.days, [&](const DayRecord& d) {
-            if ((static_cast<size_t>(d.day) + 1 - w.days.size()) % step != 0 && static_cast<size_t>(d.day) + 1 != w.days.size()) return;
+            if ((static_cast<size_t>(d.day) + 1 - w.days.size()) % step != 0 && static_cast<size_t>(d.day) + 1 != w.days.size())
+                return;
             out += '[' + std::to_string(d.day);
-            for (double v : {d.confidence, d.responseMinutes, static_cast<double>(d.incidents), static_cast<double>(d.openDamage), d.recoveryFunds, static_cast<double>(d.roadsClosed)}) {
+            for (double v : {d.confidence, d.responseMinutes, static_cast<double>(d.incidents), static_cast<double>(d.openDamage),
+                             d.recoveryFunds, static_cast<double>(d.roadsClosed)}) {
                 out += ',';
                 appendNumber(out, std::round(v * 1000) / 1000);
             }

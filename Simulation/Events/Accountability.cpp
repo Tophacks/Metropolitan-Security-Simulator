@@ -23,15 +23,19 @@ void Simulation::openInvestigation(const Incident& inc) {
     double score = -1e9;
     for (const auto& ag : w.agencies) {
         if (!ag.can[idx(Capability::Investigation)] && !ag.can[idx(Capability::Intelligence)]) continue;
-        const double s = (ag.id == inc.lead ? 1 : 0) + effectOf(ag, Policy::InvestigationFocus) - (t.administrative && ag.id == inc.subject ? 5 : 0);
+        const double s = (ag.id == inc.lead ? 1 : 0) + effectOf(ag, Policy::InvestigationFocus) -
+                         (t.administrative && ag.id == inc.subject ? 5 : 0);
         if (s > score) score = s, best = ag.id;
     }
     v.agency = best == kNone ? inc.lead : best;
     if (t.administrative && v.agency == inc.subject) v.evidence *= 0.6;
     v.title = t.label + " in " + at(w.districts, inc.district).name;
     if (t.key == "misconduct") v.title = "Alleged misconduct in the " + at(w.agencies, inc.subject).shortName;
-    if (t.key == "interagency_dispute") v.title = "Dispute between " + at(w.agencies, inc.lead).shortName + " and " + at(w.agencies, inc.subject).shortName;
-    if (t.key == "intelligence_conflict") v.title = "Conflicting assessments: " + at(w.agencies, inc.lead).shortName + " and " + at(w.agencies, inc.subject).shortName;
+    if (t.key == "interagency_dispute")
+        v.title = "Dispute between " + at(w.agencies, inc.lead).shortName + " and " + at(w.agencies, inc.subject).shortName;
+    if (t.key == "intelligence_conflict")
+        v.title =
+            "Conflicting assessments: " + at(w.agencies, inc.lead).shortName + " and " + at(w.agencies, inc.subject).shortName;
     w.investigations.push_back(std::move(v));
 }
 
@@ -41,7 +45,8 @@ void Simulation::accountabilityHour() {
     for (Id a = 0; a < sizeOf(w.agencies); ++a) {
         const double culture = at(w.agencies, a).culture;
         const double openness = effectOf(at(w.agencies, a), Policy::Transparency);
-        const double rate = headcount(at(w.agencies, a)) * 0.00004 * (1.2 - culture) * (0.6 + 0.6 * openness); // openness surfaces more cases
+        const double rate =
+            headcount(at(w.agencies, a)) * 0.00004 * (1.2 - culture) * (0.6 + 0.6 * openness); // openness surfaces more cases
         const bool happens = r.chance(rate);
         if (!happens || misconduct == kNone) continue;
         // The least principled of a few random serving members.
@@ -60,7 +65,8 @@ void Simulation::accountabilityHour() {
         ++at(w.people, person).complaints;
         ++at(w.agencies, a).stats.misconduct;
         openInvestigation(inc);
-        log(LogCategory::Accountability, 1, "A complaint is lodged about conduct in the " + at(w.agencies, a).shortName + ".", a, id);
+        log(LogCategory::Accountability, 1, "A complaint is lodged about conduct in the " + at(w.agencies, a).shortName + ".", a,
+            id);
     }
 
     // Two services studying the same threat may reach different conclusions.
@@ -73,12 +79,17 @@ void Simulation::accountabilityHour() {
     Id b = at(analysts, r.index(sizeOf(analysts)));
     if (a == b) return;
     if (u >= 0.0016 * static_cast<double>(analysts.size()) * (1.2 - at(at(w.agencies, a).cooperation, b))) return;
-    const Id id = createIncident(conflict, r.index(sizeOf(w.districts)), r.range(0.2, 0.8));
+    const Id district = r.index(sizeOf(w.districts));
+    const double severity = r.range(0.2, 0.8);
+    const Id id = createIncident(conflict, district, severity);
     Incident& inc = at(w.incidents, id);
     inc.lead = a;
     inc.subject = b;
     openInvestigation(inc);
-    log(LogCategory::Accountability, 1, at(w.agencies, a).shortName + " and " + at(w.agencies, b).shortName + " submit conflicting threat assessments for " + at(w.districts, inc.district).name + ".", a, id);
+    log(LogCategory::Accountability, 1,
+        at(w.agencies, a).shortName + " and " + at(w.agencies, b).shortName + " submit conflicting threat assessments for " +
+            at(w.districts, inc.district).name + ".",
+        a, id);
 }
 
 void Simulation::investigationsDay() {
@@ -117,7 +128,8 @@ void Simulation::investigationsDay() {
                         schedule(p.statusUntil, EventType::PersonRecovered, p.id);
                     }
                 }
-                v.finding = std::string("Substantiated. ") + (dismissed ? "The member was dismissed." : "Disciplinary measures were taken.");
+                v.finding = std::string("Substantiated. ") +
+                            (dismissed ? "The member was dismissed." : "Disciplinary measures were taken.");
                 const double harm = 0.05 * inc.severity * (1.2 - openness); // handled in the open, it costs less trust
                 subject.reputation = clamp01(subject.reputation - harm);
                 d.confidence = clamp01(d.confidence - 0.5 * harm);
@@ -130,13 +142,17 @@ void Simulation::investigationsDay() {
             double& x = at(at(w.agencies, inc.lead).cooperation, inc.subject);
             x = clamp01(x + gain);
             at(at(w.agencies, inc.subject).cooperation, inc.lead) = x;
-            v.finding = v.substantiated ? "Mandates clarified; both agencies accept the ruling." : "No agreement on the mandate; the question stays open.";
+            v.finding = v.substantiated ? "Mandates clarified; both agencies accept the ruling."
+                                        : "No agreement on the mandate; the question stays open.";
         } else if (key == "intelligence_conflict") {
             const Id right = r.chance(0.5) ? inc.lead : inc.subject;
-            v.finding = v.substantiated ? "The assessment by the " + at(w.agencies, right).shortName + " was the better supported." : "The evidence does not settle the disagreement.";
+            v.finding = v.substantiated
+                            ? "The assessment by the " + at(w.agencies, right).shortName + " was the better supported."
+                            : "The evidence does not settle the disagreement.";
             if (v.substantiated) at(w.agencies, right).reputation = clamp01(at(w.agencies, right).reputation + 0.01);
         } else {
-            v.finding = v.substantiated ? "Responsibility established; the case was referred to the courts." : "The case was closed without establishing responsibility.";
+            v.finding = v.substantiated ? "Responsibility established; the case was referred to the courts."
+                                        : "The case was closed without establishing responsibility.";
             d.confidence = clamp01(d.confidence + (v.substantiated ? 0.004 : -0.001));
         }
         if (inc.status == IncidentStatus::Administrative) {
@@ -144,7 +160,8 @@ void Simulation::investigationsDay() {
             inc.closed = w.now;
             inc.outcome = v.finding;
         }
-        log(LogCategory::Accountability, v.accountability ? 1 : 0, "Report delivered: " + v.title + ". " + v.finding, v.agency, v.incident);
+        log(LogCategory::Accountability, v.accountability ? 1 : 0, "Report delivered: " + v.title + ". " + v.finding, v.agency,
+            v.incident);
     }
 }
 

@@ -11,11 +11,13 @@ class CognitionProvider;
 /// Element access by entity id.
 template <class V> auto& at(V& v, Id i) { return v[static_cast<size_t>(i)]; }
 /// Moves an opinion in 0..1 by `change`. The closer it already is to an extreme, the less it moves.
-constexpr double sway(double opinion, double change) { return clamp01(opinion + change * (change < 0 ? opinion : 1 - opinion) * 2); }
+constexpr double sway(double opinion, double change) {
+    return clamp01(opinion + change * (change < 0 ? opinion : 1 - opinion) * 2);
+}
 template <class V> Id sizeOf(const V& v) { return static_cast<Id>(v.size()); }
 
 class Simulation {
-public:
+  public:
     World w;
 
     // --- World/ -------------------------------------------------------------------------------------------------------------
@@ -65,7 +67,7 @@ public:
     /// Optional richer model for senior officials. Its influence is bounded; see Intelligence/Cognition.h.
     const CognitionProvider* cognition = nullptr;
 
-private:
+  private:
     // World
     Rng& rng(Stream s) { return w.rng[static_cast<size_t>(s)]; }
     void schedule(SimTime t, EventType type, Id a = kNone, Id b = kNone);
@@ -77,7 +79,8 @@ private:
     void monthTick();
 
     // Transportation
-    Id startMover(MoverKind kind, Id owner, Id from, Id to, TravelMode mode, double speedFactor, bool water, bool emergency, SimTime delay = 0);
+    Id startMover(MoverKind kind, Id owner, Id from, Id to, TravelMode mode, double speedFactor, bool water, bool emergency,
+                  SimTime delay = 0);
     void enterEdge(Id mover, SimTime delay = 0);
     void leaveEdge(Mover& m);
     void moverStep(Id mover, int generation);

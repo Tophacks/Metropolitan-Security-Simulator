@@ -12,7 +12,7 @@ namespace metro {
 namespace {
 constexpr SimTime kUpdate = 5 * kMinute;
 constexpr SimTime kMakeDo = 90 * kMinute; ///< after this long, crews close a scene without a speciality nobody can supply
-constexpr SimTime kGiveUp = 10 * kHour; ///< an incident nobody attends ends by itself
+constexpr SimTime kGiveUp = 10 * kHour;   ///< an incident nobody attends ends by itself
 bool contains(const std::vector<std::string>& v, const std::string& s) { return std::find(v.begin(), v.end(), s) != v.end(); }
 Capability capabilityOf(const NeedDef& n) { return static_cast<Capability>(indexOfName(kCapabilityNames, n.capability)); }
 } // namespace
@@ -34,7 +34,8 @@ double Simulation::hazard(const IncidentTypeDef& t, const District& d) const {
     const double roads = std::max<double>(1, static_cast<double>(d.edges.size()));
     int police = 0;
     for (const auto& ag : w.agencies)
-        if (ag.can[idx(Capability::Patrol)]) prevention += effectOf(ag, Policy::Prevention), patrol += effectOf(ag, Policy::VisiblePatrol), ++police;
+        if (ag.can[idx(Capability::Patrol)])
+            prevention += effectOf(ag, Policy::Prevention), patrol += effectOf(ag, Policy::VisiblePatrol), ++police;
     if (police) prevention /= police, patrol /= police;
 
     const HazardWeights& z = t.hazard;
@@ -42,7 +43,10 @@ double Simulation::hazard(const IncidentTypeDef& t, const District& d) const {
     f *= 1 + z.night * (hour >= 21 || hour < 5 ? 1.0 : 0.0);
     f *= 1 + z.distrust * std::max(0.0, 1 - d.confidence - 0.35) / 0.65;
     f *= 1 + z.wear * wear / roads;
-    f *= 1 + z.storm * (w.weather == Weather::Storm ? 1.0 : w.weather == Weather::Snow ? 0.6 : w.weather == Weather::Rain ? 0.2 : 0.0);
+    f *= 1 + z.storm * (w.weather == Weather::Storm  ? 1.0
+                        : w.weather == Weather::Snow ? 0.6
+                        : w.weather == Weather::Rain ? 0.2
+                                                     : 0.0);
     f *= 1 + z.heat * (w.weather == Weather::Heat ? 1.0 : 0.0);
     f *= 1 - z.preventionRelief * prevention;
     f *= 1 - z.patrolRelief * patrol;
@@ -105,9 +109,11 @@ Id Simulation::createIncident(Id type, Id district, double severity, Id parent, 
                 }
         }
         inc.node = at(w.edges, inc.edge).from;
-        if (at(w.nodes, inc.node).district != district && at(w.nodes, at(w.edges, inc.edge).to).district == district) inc.node = at(w.edges, inc.edge).to;
+        if (at(w.nodes, inc.node).district != district && at(w.nodes, at(w.edges, inc.edge).to).district == district)
+            inc.node = at(w.edges, inc.edge).to;
     }
-    for (const auto& n : t.needs) inc.work.push_back(unitsNeeded(n, inc.severity) * (t.sceneMinutes + t.sceneMinutesSevere * inc.severity));
+    for (const auto& n : t.needs)
+        inc.work.push_back(unitsNeeded(n, inc.severity) * (t.sceneMinutes + t.sceneMinutesSevere * inc.severity));
 
     // First reports are incomplete: the severity is an estimate and the kind may be mistaken.
     inc.reportedSeverity = clamp01(r.normal(inc.severity, t.reportNoise));
@@ -126,7 +132,8 @@ Id Simulation::createIncident(Id type, Id district, double severity, Id parent, 
     if (r.chance(t.damageChance * (0.4 + stored.severity))) incidentDamage(stored);
     if (t.casualtyChance > 0) {
         int hurt = 0;
-        for (int i = 0; i < 1 + static_cast<int>(stored.severity * 4); ++i) hurt += r.chance(t.casualtyChance * (0.3 + stored.severity));
+        for (int i = 0; i < 1 + static_cast<int>(stored.severity * 4); ++i)
+            hurt += r.chance(t.casualtyChance * (0.3 + stored.severity));
         if (hurt) injureCivilians(stored, hurt);
     }
     schedule(stored.reported, EventType::IncidentReport, stored.id);
@@ -166,7 +173,8 @@ std::vector<Simulation::Claim> Simulation::jurisdictionFor(const Incident& inc) 
             if (!j.districtKinds.empty() && !contains(j.districtKinds, district)) continue;
             if (!j.roadKinds.empty() && !contains(j.roadKinds, road)) continue;
             // A narrower mandate outranks a general one.
-            const double score = (j.primary ? 10 : 0) + (j.incidents.empty() ? 0 : 1) + (j.districtKinds.empty() ? 0 : 2) + (j.roadKinds.empty() ? 0 : 2);
+            const double score = (j.primary ? 10 : 0) + (j.incidents.empty() ? 0 : 1) + (j.districtKinds.empty() ? 0 : 2) +
+                                 (j.roadKinds.empty() ? 0 : 2);
             if (score > best.score) best.score = score, best.primary = j.primary;
         }
         if (best.score >= 0) claims.push_back(best);
@@ -184,8 +192,15 @@ void Simulation::incidentReport(Id id) {
         const auto claims = jurisdictionFor(inc);
         inc.lead = claims.empty() ? 0 : claims[0].agency;
         const IncidentTypeDef& shown = at(w.scenario.incidentTypes, inc.reportedType);
-        log(LogCategory::Incident, inc.severity > 0.6 ? 2 : inc.severity > 0.3 ? 1 : 0,
-            shown.label + " reported in " + at(w.districts, inc.district).name + (inc.building != kNone ? " at " + at(w.buildings, inc.building).name : inc.edge != kNone ? " on " + at(w.edges, inc.edge).name : "") + ".",
+        log(LogCategory::Incident,
+            inc.severity > 0.6   ? 2
+            : inc.severity > 0.3 ? 1
+                                 : 0,
+            shown.label + " reported in " + at(w.districts, inc.district).name +
+                (inc.building != kNone ? " at " + at(w.buildings, inc.building).name
+                 : inc.edge != kNone   ? " on " + at(w.edges, inc.edge).name
+                                       : "") +
+                ".",
             inc.lead, id);
 
         // Two primary mandates of equal weight are contested. Cooperation and trust between the agencies decide how that ends.
@@ -199,7 +214,10 @@ void Simulation::incidentReport(Id id) {
                 for (Id x : {a, b}) ++at(w.agencies, x).stats.disputes;
                 at(at(w.agencies, a).cooperation, b) = at(at(w.agencies, b).cooperation, a) = clamp01(cooperation - 0.02);
                 const Id kind = typeIndex("interagency_dispute");
-                log(LogCategory::Agency, 1, at(w.agencies, a).shortName + " and " + at(w.agencies, b).shortName + " both claim the " + shown.label + " in " + at(w.districts, inc.district).name + ".", a, id);
+                log(LogCategory::Agency, 1,
+                    at(w.agencies, a).shortName + " and " + at(w.agencies, b).shortName + " both claim the " + shown.label +
+                        " in " + at(w.districts, inc.district).name + ".",
+                    a, id);
                 if (kind != kNone) {
                     const Id dispute = createIncident(kind, inc.district, inc.severity, id); // may move `inc`
                     at(w.incidents, dispute).lead = a;
@@ -230,12 +248,15 @@ void Simulation::dispatch(Incident& inc) {
         const double caution = 0.15 * (effectOf(lead, Policy::Preparedness) - 0.5);
         int missing = unitsNeeded(n, clamp01((inc.arrived ? inc.severity : inc.reportedSeverity) + caution));
         for (Id u : inc.units)
-            if (provides(at(w.vehicles, at(w.units, u).vehicle).kind, cap) && at(w.agencies, at(w.units, u).agency).can[idx(cap)]) --missing;
+            if (provides(at(w.vehicles, at(w.units, u).vehicle).kind, cap) && at(w.agencies, at(w.units, u).agency).can[idx(cap)])
+                --missing;
         while (missing-- > 0) {
             Id best = kNone;
             double bestScore = -1e18;
             for (const auto& u : w.units) {
-                if (u.incident != kNone || (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning)) continue;
+                if (u.incident != kNone ||
+                    (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning))
+                    continue;
                 const Agency& ag = at(w.agencies, u.agency);
                 if (!ag.can[idx(cap)] || !provides(at(w.vehicles, u.vehicle).kind, cap)) continue;
                 double penalty = 0;
@@ -243,11 +264,13 @@ void Simulation::dispatch(Incident& inc) {
                     bool claimant = false;
                     for (const auto& c : claims) claimant |= c.agency == ag.id;
                     const double cooperation = at(lead.cooperation, ag.id);
-                    if (!claimant && cooperation * (0.5 + effectOf(ag, Policy::MutualAid)) < 0.3) continue; // no agreement strong enough
+                    if (!claimant && cooperation * (0.5 + effectOf(ag, Policy::MutualAid)) < 0.3)
+                        continue; // no agreement strong enough
                     penalty = claimant ? 2 : 10 - 6 * cooperation;
                 }
                 const Id here = u.mover != kNone ? at(w.movers, u.mover).node : u.node;
-                const double metres = std::abs(at(w.nodes, here).x - at(w.nodes, inc.node).x) + std::abs(at(w.nodes, here).y - at(w.nodes, inc.node).y);
+                const double metres = std::abs(at(w.nodes, here).x - at(w.nodes, inc.node).x) +
+                                      std::abs(at(w.nodes, here).y - at(w.nodes, inc.node).y);
                 double skill = 0, fatigue = 0;
                 for (Id p : u.crew) skill += at(w.people, p).skill, fatigue += at(w.people, p).fatigue;
                 const double crew = std::max<double>(1, static_cast<double>(u.crew.size()));
@@ -286,7 +309,8 @@ void Simulation::incidentUpdate(Id id) {
                 double skill = 0;
                 for (Id p : u.crew) skill += at(w.people, p).skill * (1 - 0.4 * at(w.people, p).fatigue);
                 const Official* o = chief(ag);
-                power += (0.5 + skill / std::max<double>(1, static_cast<double>(u.crew.size()))) * (0.85 + 0.3 * (o ? o->crisis : 0.3));
+                power += (0.5 + skill / std::max<double>(1, static_cast<double>(u.crew.size()))) *
+                         (0.85 + 0.3 * (o ? o->crisis : 0.3));
             }
             if (inc.work[i] > 0 && power == 0) {
                 unserved = true;
@@ -300,13 +324,19 @@ void Simulation::incidentUpdate(Id id) {
         }
         if (present && inc.certainty < 1) { // the first crew corrects the picture
             if (inc.reportedType != inc.type)
-                log(LogCategory::Incident, 1, "Crews on scene in " + at(w.districts, inc.district).name + " confirm a " + t.label + ", not a " + at(w.scenario.incidentTypes, inc.reportedType).label + ".", inc.lead, id);
+                log(LogCategory::Incident, 1,
+                    "Crews on scene in " + at(w.districts, inc.district).name + " confirm a " + t.label + ", not a " +
+                        at(w.scenario.incidentTypes, inc.reportedType).label + ".",
+                    inc.lead, id);
             inc.reportedType = inc.type;
             inc.reportedSeverity = inc.severity;
             inc.certainty = 1;
         }
         if (finished) {
-            closeIncident(inc, IncidentStatus::Resolved, t.lawful ? "concluded peacefully" : improvised ? "resolved without every speciality it needed" : "resolved");
+            closeIncident(inc, IncidentStatus::Resolved,
+                          t.lawful     ? "concluded peacefully"
+                          : improvised ? "resolved without every speciality it needed"
+                                       : "resolved");
             return;
         }
         // Crews whose part is done become available again while others keep working.
@@ -315,12 +345,16 @@ void Simulation::incidentUpdate(Id id) {
             const Unit& u = at(w.units, uid);
             if (u.status != UnitStatus::OnScene) continue;
             bool needed = false;
-            for (size_t i = 0; i < t.needs.size(); ++i) needed |= inc.work[i] > 0 && provides(at(w.vehicles, u.vehicle).kind, capabilityOf(t.needs[i])) && at(w.agencies, u.agency).can[idx(capabilityOf(t.needs[i]))];
+            for (size_t i = 0; i < t.needs.size(); ++i)
+                needed |= inc.work[i] > 0 && provides(at(w.vehicles, u.vehicle).kind, capabilityOf(t.needs[i])) &&
+                          at(w.agencies, u.agency).can[idx(capabilityOf(t.needs[i]))];
             if (needed || inc.units.size() == 1) continue;
             inc.units.erase(inc.units.begin() + static_cast<std::ptrdiff_t>(k));
             releaseUnit(uid);
         }
-        if (unserved && !t.lawful) inc.severity = clamp01(inc.severity + t.escalationPerHour * static_cast<double>(kUpdate) / static_cast<double>(kHour));
+        if (unserved && !t.lawful)
+            inc.severity =
+                clamp01(inc.severity + t.escalationPerHour * static_cast<double>(kUpdate) / static_cast<double>(kHour));
         if (w.now - inc.reported > kGiveUp) {
             closeIncident(inc, IncidentStatus::Expired, "ended without an adequate response");
             return;
@@ -334,7 +368,8 @@ void Simulation::incidentUpdate(Id id) {
                     p.status = PersonStatus::Injured;
                     p.statusUntil = w.now + static_cast<SimTime>(r.range(3, 45) * kDay);
                     schedule(p.statusUntil, EventType::PersonRecovered, p.id);
-                    log(LogCategory::Agency, 1, p.name + " of the " + at(w.agencies, u.agency).shortName + " is injured on duty.", u.agency, id);
+                    log(LogCategory::Agency, 1, p.name + " of the " + at(w.agencies, u.agency).shortName + " is injured on duty.",
+                        u.agency, id);
                 }
             }
         }
@@ -355,7 +390,10 @@ void Simulation::incidentUpdate(Id id) {
         if (at(w.incidents, a).parent == id && at(w.incidents, a).type == type) return;
     const Id edge = inc.edge, building = inc.building, district = inc.district;
     const double severity = clamp01(0.25 + 0.6 * inc.severity * r.uniform());
-    log(LogCategory::Incident, 2, at(w.scenario.incidentTypes, type).label + " develops near the " + t.label + " in " + at(w.districts, district).name + ".", inc.lead, id);
+    log(LogCategory::Incident, 2,
+        at(w.scenario.incidentTypes, type).label + " develops near the " + t.label + " in " + at(w.districts, district).name +
+            ".",
+        inc.lead, id);
     createIncident(type, district, severity, id, edge, building);
 }
 
@@ -394,11 +432,16 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
             q.fatigue = std::min(1.0, q.fatigue + 0.02);
             if (good && inc.severity > 0.6 && r.chance(0.05)) ++q.commendations;
         }
-        if (rough && r.chance(0.05 * inc.severity)) addDamage(TargetKind::Vehicle, at(w.units, u).vehicle, r.range(0.15, 1.0) * inc.severity, id);
+        if (rough && r.chance(0.05 * inc.severity))
+            addDamage(TargetKind::Vehicle, at(w.units, u).vehicle, r.range(0.15, 1.0) * inc.severity, id);
     }
-    log(LogCategory::Incident, good ? 0 : 1, t.label + " in " + d.name + " " + outcome + (inc.casualties ? " (" + std::to_string(inc.casualties) + " injured)" : "") + ".", inc.lead, id);
+    log(LogCategory::Incident, good ? 0 : 1,
+        t.label + " in " + d.name + " " + outcome + (inc.casualties ? " (" + std::to_string(inc.casualties) + " injured)" : "") +
+            ".",
+        inc.lead, id);
     if (r.chance(t.investigationChance * (0.4 + inc.severity))) openInvestigation(inc);
-    if (Official* o = chief(lead); o && inc.severity > 0.6) remember(*o, good ? "crisis_resolved" : "crisis_lost", good ? 0.35 : -0.6, inc.severity);
+    if (Official* o = chief(lead); o && inc.severity > 0.6)
+        remember(*o, good ? "crisis_resolved" : "crisis_lost", good ? 0.35 : -0.6, inc.severity);
     for (Id u : units) releaseUnit(u);
 }
 

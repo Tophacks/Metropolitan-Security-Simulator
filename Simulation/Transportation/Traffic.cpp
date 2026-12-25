@@ -85,7 +85,8 @@ void Simulation::openEdge(Id edge) {
     if (e.closures > 0) --e.closures;
 }
 
-Id Simulation::startMover(MoverKind kind, Id owner, Id from, Id to, TravelMode mode, double speedFactor, bool water, bool emergency, SimTime delay) {
+Id Simulation::startMover(MoverKind kind, Id owner, Id from, Id to, TravelMode mode, double speedFactor, bool water,
+                          bool emergency, SimTime delay) {
     Id id;
     if (w.freeMovers.empty()) {
         id = sizeOf(w.movers);
@@ -121,8 +122,10 @@ void Simulation::enterEdge(Id mover, SimTime delay) {
     Mover& m = at(w.movers, mover);
     Edge& e = at(w.edges, at(m.path, m.step));
     double seconds;
-    if (m.mode == TravelMode::Walk) seconds = e.length / kWalkSpeed;
-    else seconds = (m.kind == MoverKind::Unit && m.speedFactor > 1 ? e.length / e.speed : edgeSeconds(e)) / m.speedFactor;
+    if (m.mode == TravelMode::Walk)
+        seconds = e.length / kWalkSpeed;
+    else
+        seconds = (m.kind == MoverKind::Unit && m.speedFactor > 1 ? e.length / e.speed : edgeSeconds(e)) / m.speedFactor;
     if (m.mode == TravelMode::Drive) {
         e.load += 1;
         e.dayVolume += 1;
@@ -213,7 +216,8 @@ void Simulation::moverArrived(Id mover) {
         break;
     }
     case MoverKind::Works:
-    case MoverKind::Count: break;
+    case MoverKind::Count:
+        break;
     }
 }
 
@@ -225,7 +229,8 @@ void Simulation::moverPosition(const Mover& m, double& x, double& y, double& hea
     if (!m.active || m.path.empty() || m.step >= static_cast<int>(m.path.size())) return;
     const Edge& e = at(w.edges, at(m.path, m.step));
     const Node& b = at(w.nodes, e.from == m.node ? e.to : e.from);
-    const double f = m.leaves > m.entered ? clamp01(static_cast<double>(w.now - m.entered) / static_cast<double>(m.leaves - m.entered)) : 1;
+    const double f =
+        m.leaves > m.entered ? clamp01(static_cast<double>(w.now - m.entered) / static_cast<double>(m.leaves - m.entered)) : 1;
     x = lerp(a.x, b.x, f);
     y = lerp(a.y, b.y, f);
     heading = std::atan2(b.y - a.y, b.x - a.x);
@@ -248,7 +253,8 @@ void Simulation::createServices() {
             s.stops = d.waterNodes;
             s.node = d.waterNodes[i];
             w.vessels.push_back(s);
-            schedule(4 * kHour + static_cast<SimTime>(i) * 40 * kMinute, EventType::ServiceNext, sizeOf(w.vessels) - 1, static_cast<Id>(MoverKind::Vessel));
+            schedule(4 * kHour + static_cast<SimTime>(i) * 40 * kMinute, EventType::ServiceNext, sizeOf(w.vessels) - 1,
+                     static_cast<Id>(MoverKind::Vessel));
         }
     }
     for (int i = 0; i < w.scenario.tuning.deliveryVans; ++i) {
@@ -279,7 +285,8 @@ void Simulation::serviceNext(MoverKind kind, Id index) {
         const District& d = at(w.districts, r.index(sizeOf(w.districts)));
         target = d.buildings.empty() ? d.roadNodes[0] : at(w.buildings, at(d.buildings, r.index(sizeOf(d.buildings)))).node;
     }
-    const Id mover = startMover(kind, index, s.node, target, TravelMode::Drive, kind == MoverKind::Bus ? 0.8 : 1.0, kind == MoverKind::Vessel, false);
+    const Id mover = startMover(kind, index, s.node, target, TravelMode::Drive, kind == MoverKind::Bus ? 0.8 : 1.0,
+                                kind == MoverKind::Vessel, false);
     at(list, index).mover = mover;
 }
 

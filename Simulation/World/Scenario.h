@@ -87,7 +87,7 @@ template <class A> void io(A& a, IncidentTypeDef& v) {
 
 struct DistrictDef {
     std::string key, name, kind = "residential";
-    int column = 0, row = 0;       ///< position in the regional grid
+    int column = 0, row = 0; ///< position in the regional grid
     int blocksX = 6, blocksY = 6;
     double representedResidents = 50000;
     double residentShare = 1, jobShare = 1; ///< relative weights for homes and workplaces
@@ -143,8 +143,8 @@ struct AgencyDef {
     std::vector<std::string> legalAuthority, legalLimits;
     int strength = 30;
     double annualBudget = 5e6;
-    double patrolShare = 0.6;            ///< share of on-duty units kept on patrol rather than in station
-    std::map<std::string, int> fleet;   ///< vehicle kind -> count
+    double patrolShare = 0.6;         ///< share of on-duty units kept on patrol rather than in station
+    std::map<std::string, int> fleet; ///< vehicle kind -> count
     std::map<std::string, double> policies;
 };
 template <class A> void io(A& a, AgencyDef& v) {
@@ -179,8 +179,8 @@ template <class A> void io(A& a, ContractorDef& v) {
 }
 
 struct Tuning {
-    double incidentRate = 1;      ///< multiplies every incident rate
-    double repairDuration = 1;    ///< multiplies labour, so 10 turns weeks into months
+    double incidentRate = 1;   ///< multiplies every incident rate
+    double repairDuration = 1; ///< multiplies labour, so 10 turns weeks into months
     double repairCost = 1;
     double annualRecoveryBudget = 9e6;
     double materialsPerWeek = 260; ///< tonnes delivered

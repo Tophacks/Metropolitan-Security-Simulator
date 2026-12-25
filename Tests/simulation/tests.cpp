@@ -18,10 +18,10 @@ namespace {
 
 int failures = 0, checks = 0;
 std::string dataFolder;
-#define CHECK(cond)                                                                                                                                  \
-    do {                                                                                                                                             \
-        ++checks;                                                                                                                                    \
-        if (!(cond)) ++failures, std::printf("  FAILED %s:%d: %s\n", __FILE__, __LINE__, #cond);                                                      \
+#define CHECK(cond)                                                                                                              \
+    do {                                                                                                                         \
+        ++checks;                                                                                                                \
+        if (!(cond)) ++failures, std::printf("  FAILED %s:%d: %s\n", __FILE__, __LINE__, #cond);                                 \
     } while (0)
 
 std::string slurp(const std::string& name) {
@@ -54,7 +54,8 @@ void core() {
     std::string e;
     CHECK(parseJson(R"({"a":[1,2.5,-3e2,true,null,"x\n\u00e9\ud83d\ude00"]})", j, e));
     CHECK(j.find("a")->items.size() == 6 && j.find("a")->items[5].text == "x\n\u00e9\U0001F600");
-    for (const char* bad : {"", "{", "[1,]", "{\"a\" 1}", "[1] x", "\"\\ud800\"", "nul", "[1e]", "\"abc", "-"}) CHECK(!parseJson(bad, j, e) && !e.empty());
+    for (const char* bad : {"", "{", "[1,]", "{\"a\" 1}", "[1] x", "\"\\ud800\"", "nul", "[1e]", "\"abc", "-"})
+        CHECK(!parseJson(bad, j, e) && !e.empty());
     CHECK(!parseJson(std::string(100000, '['), j, e)); // must not exhaust the stack
 
     // Doubles survive a round trip bit for bit.
@@ -98,8 +99,10 @@ void map() {
                 at(d, e.from) = std::min(at(d, e.from), at(d, e.to) + s.edgeSeconds(e));
             }
         const auto path = s.findPath(from, to, false, false);
-        if (at(d, to) > 1e17 || from == to) CHECK(path.empty());
-        else CHECK(std::abs(s.pathSeconds(path, false) - at(d, to)) < 1e-6);
+        if (at(d, to) > 1e17 || from == to)
+            CHECK(path.empty());
+        else
+            CHECK(std::abs(s.pathSeconds(path, false) - at(d, to)) < 1e-6);
         for (Id e : path) CHECK(at(s.w.edges, e).closures == 0);
     }
     Edge e = s.w.edges[0];
@@ -159,7 +162,8 @@ void leadership() {
     CHECK(s.w.agencies[0].positions[0].holder == kNone);
     CHECK(!s.apply(cmd(CommandType::DismissLeader, 0, 0)).empty()); // already vacant
     s.advance(6 * kDay);
-    CHECK(s.w.agencies[0].positions[0].holder != kNone && s.w.agencies[0].positions[0].acting && s.w.agencies[0].positions[0].holder != chief);
+    CHECK(s.w.agencies[0].positions[0].holder != kNone && s.w.agencies[0].positions[0].acting &&
+          s.w.agencies[0].positions[0].holder != chief);
 
     // Appointing somebody from another agency moves them and records it.
     const Id outsider = s.w.agencies[1].positions[1].holder;
@@ -187,9 +191,21 @@ void leadership() {
     CHECK(level(loyal) > 0.85 && level(rebel) < 0.6);
 
     // Every chief decides monthly and leaves a readable reason; memories stay bounded.
-    s.advance(400 * kDay);
-    for (const auto& ag : s.w.agencies) CHECK(!s.chief(ag)->lastReason.empty());
-    for (const auto& o : s.w.officials) CHECK(o.memories.size() <= 12 && o.mood >= -1 && o.mood <= 1 && o.stress >= 0 && o.stress <= 1);
+    // A chief appointed within the last month has had no meeting yet, and a post may be vacant.
+    s.advance(365 * kDay);
+    std::vector<Id> before;
+    for (const auto& ag : s.w.agencies) before.push_back(ag.positions[0].holder);
+    s.advance(35 * kDay);
+    int longServing = 0;
+    for (const auto& ag : s.w.agencies) {
+        const Official* o = s.chief(ag);
+        if (!o || o->id != at(before, ag.id)) continue;
+        ++longServing;
+        CHECK(!o->lastReason.empty());
+    }
+    CHECK(longServing >= 1);
+    for (const auto& o : s.w.officials)
+        CHECK(o.memories.size() <= 12 && o.mood >= -1 && o.mood <= 1 && o.stress >= 0 && o.stress <= 1);
 
     // An outside model can only nudge: a provider that shouts is clamped.
     struct Loud : CognitionProvider {
@@ -199,7 +215,8 @@ void leadership() {
     CHECK(nudged.create(quiet(), 5).empty());
     nudged.cognition = &loud;
     nudged.advanceTo(35 * kDay);
-    for (const auto& ag : nudged.w.agencies) CHECK(nudged.chief(ag)->lastDecision != "expand_fleet"); // nothing is lost, so there is no need for it
+    for (const auto& ag : nudged.w.agencies)
+        CHECK(nudged.chief(ag)->lastDecision != "expand_fleet"); // nothing is lost, so there is no need for it
 }
 
 void events() {
@@ -236,7 +253,9 @@ void events() {
     Simulation busy;
     CHECK(busy.create(quiet(), 2).empty());
     busy.advanceTo(9 * kHour);
-    for (int i = 0; i < 6; ++i) CHECK(busy.apply(cmd(CommandType::TriggerIncident, busy.typeIndex(i % 2 ? "fire" : "traffic_collision"), 0, kNone, 0.6)).empty());
+    for (int i = 0; i < 6; ++i)
+        CHECK(busy.apply(cmd(CommandType::TriggerIncident, busy.typeIndex(i % 2 ? "fire" : "traffic_collision"), 0, kNone, 0.6))
+                  .empty());
     busy.advance(20 * kMinute);
     std::set<Id> used;
     for (Id a : busy.w.activeIncidents)
@@ -373,7 +392,8 @@ void population() {
     // Casualties go to hospital and come back.
     CHECK(r.apply(cmd(CommandType::TriggerIncident, r.typeIndex("medical_emergency"), 0, kNone, 1)).empty());
     int hospital = 0;
-    for (int i = 0; i < 12; ++i) CHECK(r.apply(cmd(CommandType::TriggerIncident, r.typeIndex("violent_crime"), 0, kNone, 1)).empty());
+    for (int i = 0; i < 12; ++i)
+        CHECK(r.apply(cmd(CommandType::TriggerIncident, r.typeIndex("violent_crime"), 0, kNone, 1)).empty());
     for (const auto& c : r.w.civilians) hospital += c.state == CivilianState::Hospital;
     CHECK(hospital > 0);
     r.advance(30 * kDay);
@@ -427,11 +447,26 @@ void commands() {
     const uint64_t before = s.stateHash();
     const double nan = std::nan("");
     using C = CommandType;
-    for (const Command& bad : {cmd(C::AppointLeader, 9, 0, 0), cmd(C::AppointLeader, 0, 7, 0), cmd(C::AppointLeader, 0, 0, 9999), cmd(C::DismissLeader, -1, 0), policy(0, Policy::Count, 0.5),
-                               policy(0, Policy::Prevention, 2), policy(0, Policy::Prevention, nan), cmd(C::SetPriority, 99, 0, 0, 0.5), cmd(C::SetBudgetShare, 0, 0, 0, -1),
-                               cmd(C::AuthoriseReform, 0, 44), cmd(C::SetCooperation, 1, 1, 0, 0.5), cmd(C::DecideRequest, 0), cmd(C::ReviewInvestigation, 0), cmd(C::SetRecoveryBudget, 0, 0, 0, nan),
-                               cmd(C::PrioritiseDamage, 0), cmd(C::ReportPhysicalDamage, 0, 999999, 0, 0.5), cmd(C::AdviseOfficial, 0, 0, 0, 5), cmd(C::TriggerIncident, 0, 5, 0, 0.5),
-                               cmd(C::TriggerIncident, s.typeIndex("misconduct"), 0, 0, 0.5), cmd(C::Count)})
+    for (const Command& bad : {cmd(C::AppointLeader, 9, 0, 0),
+                               cmd(C::AppointLeader, 0, 7, 0),
+                               cmd(C::AppointLeader, 0, 0, 9999),
+                               cmd(C::DismissLeader, -1, 0),
+                               policy(0, Policy::Count, 0.5),
+                               policy(0, Policy::Prevention, 2),
+                               policy(0, Policy::Prevention, nan),
+                               cmd(C::SetPriority, 99, 0, 0, 0.5),
+                               cmd(C::SetBudgetShare, 0, 0, 0, -1),
+                               cmd(C::AuthoriseReform, 0, 44),
+                               cmd(C::SetCooperation, 1, 1, 0, 0.5),
+                               cmd(C::DecideRequest, 0),
+                               cmd(C::ReviewInvestigation, 0),
+                               cmd(C::SetRecoveryBudget, 0, 0, 0, nan),
+                               cmd(C::PrioritiseDamage, 0),
+                               cmd(C::ReportPhysicalDamage, 0, 999999, 0, 0.5),
+                               cmd(C::AdviseOfficial, 0, 0, 0, 5),
+                               cmd(C::TriggerIncident, 0, 5, 0, 0.5),
+                               cmd(C::TriggerIncident, s.typeIndex("misconduct"), 0, 0, 0.5),
+                               cmd(C::Count)})
         CHECK(!s.apply(bad).empty());
     CHECK(s.stateHash() == before); // refused commands change nothing
 
@@ -442,7 +477,8 @@ void commands() {
     CHECK(!s.apply(cmd(C::AuthoriseReform, 0, static_cast<Id>(Reform::IndependentOversight))).empty());
     s.advanceTo(50 * kDay);
     CHECK(s.apply(cmd(C::SetCooperation, 0, 1, kNone, 0.9)).empty());
-    CHECK(s.apply(cmd(C::AdviseOfficial, s.w.agencies[0].positions[0].holder, static_cast<Id>(Option::InternalReview), kNone, 1)).empty());
+    CHECK(s.apply(cmd(C::AdviseOfficial, s.w.agencies[0].positions[0].holder, static_cast<Id>(Option::InternalReview), kNone, 1))
+              .empty());
     CHECK(s.apply(cmd(C::ReportPhysicalDamage, 1, 5, kNone, 0.7)).empty());
     s.advanceTo(100 * kDay);
     Simulation again;
@@ -494,12 +530,16 @@ void region() {
     CHECK(claim("traffic_collision", "ironworks", RoadKind::Highway)[0].agency == agency("provincial_police"));
     CHECK(claim("fire", "fernhill", RoadKind::Street)[0].agency == agency("fire_ems"));
     const auto sea = claim("vessel_distress", "saltmarsh", RoadKind::Street);
-    CHECK(sea.size() >= 2 && sea[0].primary && sea[1].primary && sea[0].score == sea[1].score); // Marine Police and Coast Guard contest it
+    CHECK(sea.size() >= 2 && sea[0].primary && sea[1].primary &&
+          sea[0].score == sea[1].score); // Marine Police and Coast Guard contest it
     s.advanceTo(20 * kDay);
-    CHECK(s.w.agencies[idx(static_cast<Policy>(agency("marine_police")))].stats.resolved + s.w.agencies[idx(static_cast<Policy>(agency("coast_guard")))].stats.resolved > 0);
+    CHECK(s.w.agencies[idx(static_cast<Policy>(agency("marine_police")))].stats.resolved +
+              s.w.agencies[idx(static_cast<Policy>(agency("coast_guard")))].stats.resolved >
+          0);
     for (const auto& u : s.w.units) // boats stay on water, cars on land
         if (u.status != UnitStatus::OffDuty && u.mover != kNone)
-            for (Id e : at(s.w.movers, u.mover).path) CHECK((at(s.w.edges, e).kind == RoadKind::Water) == isVessel(at(s.w.vehicles, u.vehicle).kind));
+            for (Id e : at(s.w.movers, u.mover).path)
+                CHECK((at(s.w.edges, e).kind == RoadKind::Water) == isVessel(at(s.w.vehicles, u.vehicle).kind));
 
     // Detail follows the observer and respects its budget.
     FidelityBudget b;
@@ -512,7 +552,8 @@ void region() {
     CHECK(agents.size() > 40 && full <= 5 && reduced <= 20 && full + reduced > 0);
     Json j;
     std::string e;
-    CHECK(parseJson(stateJson(s), j, e) && parseJson(mapJson(s), j, e) && parseJson(detailJson(s, "agency", 0), j, e) && parseJson(detailJson(s, "official", 1), j, e));
+    CHECK(parseJson(stateJson(s), j, e) && parseJson(mapJson(s), j, e) && parseJson(detailJson(s, "agency", 0), j, e) &&
+          parseJson(detailJson(s, "official", 1), j, e));
     CHECK(detailJson(s, "official", -5).find("error") != std::string::npos);
 }
 
@@ -521,9 +562,17 @@ void region() {
 int main(int argc, char** argv) {
     if (argc < 2) return std::printf("usage: metrosim_tests <data folder> [group]\n"), 2;
     dataFolder = argv[1];
-    const std::pair<const char*, std::function<void()>> groups[] = {
-        {"core", core},         {"map", map},           {"institutions", institutions}, {"leadership", leadership},   {"events", events}, {"recovery", recovery},
-        {"population", population}, {"determinism", determinism}, {"save", save},         {"commands", commands}, {"region", region}};
+    const std::pair<const char*, std::function<void()>> groups[] = {{"core", core},
+                                                                    {"map", map},
+                                                                    {"institutions", institutions},
+                                                                    {"leadership", leadership},
+                                                                    {"events", events},
+                                                                    {"recovery", recovery},
+                                                                    {"population", population},
+                                                                    {"determinism", determinism},
+                                                                    {"save", save},
+                                                                    {"commands", commands},
+                                                                    {"region", region}};
     bool ran = false;
     for (const auto& [name, run] : groups) {
         if (argc > 2 && std::string(argv[2]) != name) continue;
