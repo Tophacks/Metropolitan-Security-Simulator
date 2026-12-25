@@ -32,8 +32,9 @@ void Simulation::economyMonth() {
         double payroll = 0;
         for (const auto& p : w.people)
             if (p.agency == ag.id && p.status < PersonStatus::Retired)
-                payroll += w.scenario.tuning.monthlyWage * (1 + 0.2 * p.rank);
-        constexpr double allowance[] = {0.8, 0.5, 0.25, 0.25}; // for holding a post, by role
+                payroll += w.scenario.tuning.monthlyWage *
+                           (1 + 0.2 * p.rank + (p.official != kNone && !postOf(p) ? 0.25 : 0)); // senior staff without a post
+        constexpr double allowance[] = {0.8, 0.5, 0.25, 0.25};                                  // for holding a post, by role
         for (const auto& p : ag.positions)
             if (p.holder != kNone) payroll += w.scenario.tuning.monthlyWage * allowance[idx(p.role)];
         ag.balance += income - payroll;

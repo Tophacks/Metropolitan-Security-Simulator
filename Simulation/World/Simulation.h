@@ -8,6 +8,9 @@
 namespace metro {
 
 class CognitionProvider;
+namespace est {
+class Establishment;
+}
 
 /// Element access by entity id.
 template <class V> auto& at(V& v, Id i) { return v[static_cast<size_t>(i)]; }
@@ -97,6 +100,8 @@ class Simulation {
     const CognitionProvider* cognition = nullptr;
 
   private:
+    friend class est::Establishment; ///< Establishment/: officials, divisions, equipment and accountability
+
     // World
     Rng& rng(Stream s) { return w.rng[static_cast<size_t>(s)]; }
     void schedule(SimTime t, EventType type, Id a = kNone, Id b = kNone);
@@ -155,6 +160,11 @@ class Simulation {
     void transfers(Agency& ag);
     void recruit(Agency& ag);
     void balanceRoster(Agency& ag);
+    struct PolicyCosts {
+        double training = 0, welfare = 0, equipment = 0;
+    };
+    PolicyCosts policyCosts(const Agency& ag) const; ///< what the policies in force cost in a month
+    double policySpending(const Agency& ag) const;   ///< the part of it that is paid
     void runningCosts(Agency& ag);
     SimTime endOfShift(SimTime t) const;
     Id homeNode(const Vehicle& v) const;
@@ -191,9 +201,8 @@ class Simulation {
     void createOfficials();
     Id createOfficial(Agency& ag, Id person);
     void officialsDay();
-    Id chooseCommander(const Agency& ag, int position, const Official* chooser) const;
+    Id standIn(const Agency& ag, int position) const;
     void fillPosts(Agency& ag);
-    void reviewCommanders(Agency& ag);
     void commanderDecision(Agency& ag);
     void remember(Official& o, const std::string& kind, double valence, double salience);
     void appoint(Agency& ag, int position, Id official, bool acting);

@@ -4,7 +4,7 @@
 // This file sets the frame of a shift. Within it, individual officers decide for themselves: see Intelligence/OfficerDuty.cpp.
 #include "Institutions/Duties.h"
 #include "Institutions/Fleet.h"
-#include "World/Simulation.h"
+#include "Establishment/Establishment.h"
 
 #include <algorithm>
 #include <cmath>
@@ -119,12 +119,14 @@ void Simulation::shiftChange() {
         const auto available = [&](VehicleKind k) {
             return std::count_if(crew.begin(), crew.end(), [&](Id p) { return suits(p, k, false) || suits(p, k, true); });
         };
-        const auto take = [&](VehicleKind k, Id district) {
+        const auto take = [&](const Vehicle& v, Id district) {
+            const VehicleKind k = v.kind;
             size_t best = 0;
             int bestScore = -1;
             for (size_t i = 0; i < crew.size(); ++i) {
                 if (!suits(crew[i], k, true) && !suits(crew[i], k, false)) continue;
-                const int score = 2 * suits(crew[i], k, true) + (at(w.people, crew[i]).district == district);
+                const int score = 2 * suits(crew[i], k, true) + (at(w.people, crew[i]).district == district) +
+                                  est::Establishment(*this).seated(crew[i], v.id);
                 if (score > bestScore) bestScore = score, best = i;
             }
             const Id p = crew[best];
@@ -183,12 +185,13 @@ void Simulation::shiftChange() {
             u.shiftEnds = endOfShift(w.now);
             const Id district = at(w.buildings, v.home).district;
             for (int k = 0; k < crewSize(v.kind); ++k) {
-                u.crew.push_back(take(v.kind, district));
+                u.crew.push_back(take(v, district));
                 at(w.people, u.crew.back()).unit = uid;
             }
             v.status = VehicleStatus::InUse;
             v.unit = uid;
-            u.briefing = briefing; // counts only once the crew has heard all of it; see dutyDone
+            u.kit = 0.85 * est::crewReadiness(*this, uid); // before the crew has checked what it carries
+            u.briefing = briefing;                         // counts only once the crew has heard all of it; see dutyDone
             planPatrol(uid, 12, 20);
             if (minds())
                 for (size_t k = 1; k < u.crew.size(); ++k) think(u.crew[k], 5 * kMinute);
@@ -399,7 +402,7 @@ bool Simulation::dutyDone(Unit& u) {
         planPatrol(u.id, 4, 10);
         return false;
     case Duty::Equipment:
-        u.kit = 0.75 * ag.equipment;
+        u.kit = est::crewReadiness(*this, u.id);
         break;
     case Duty::Break:
         u.hadBreak = true;

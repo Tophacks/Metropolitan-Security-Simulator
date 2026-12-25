@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import math
 
-from ..core.mesh import Asset, Mesh, interpolate
-from ..core.skeleton import Skeleton
+import numpy as np
 
-COVER = {"shirt": 0.010, "jacket": 0.020, "coat": 0.026}  # garment thickness at reference height, metres
+from ..core.mesh import Asset, Mesh, interpolate
+from ..core.skeleton import Skeleton, grounded, palm
+
+COVER = {"shirt": 0.010, "jacket_closed": 0.016, "jacket": 0.020, "coat": 0.026}  # garment thickness at reference height, metres
 
 
 def body(spec):
@@ -283,6 +285,47 @@ def chest_panel(m, b, thick, k, n):
         m.loft(rings, "top", smooth=False, bone=[w for f in fs for w in [spine_weights(f)] * 4])
 
 
+REFERENCE = dict(h=1.75, girth=1.0, sh=1.0, hip=1.0, belly=0.0)
+
+
+def mounts(b, sk, thick):
+    """Where equipment sits. Items have X forward and Z up; the axes here turn them into the place where they are worn or held."""
+    h, k = b["h"], b["h"] / 1.75
+    same = np.eye(3)
+    turned = np.diag((-1.0, -1.0, 1.0))
+    down = np.array([(0, 0, 1), (0, 1, 0), (-1, 0, 0)], float)  # X points to the ground, Z to the front
+    c, s = math.cos(math.radians(32)), math.sin(math.radians(32))
+    slung = np.c_[(0, s, -c), (-1, 0, 0), (0, c, s)]  # flat against the body, pointing down to the left
+    w, df, db = (x + thick for x in torso_at(b, 0.555))
+    cw, cf, cb = (x + thick for x in torso_at(b, 0.72))
+    rw, rf, rb = torso_at(REFERENCE, 0.72)
+    fit = ((cf + cb) / (rf + rb + 0.020), cw / (rw + 0.010), k)
+    size = (k, k, k)
+    around = lambda deg, out: ((df - db) / 2 + ((df + db) / 2 + out) * math.cos(math.radians(deg)), (w + out) * math.sin(math.radians(deg)), 0.548 * h)
+    out = {
+        "hip_r": ("pelvis", around(-92, 0.040), down, size), "hip_l": ("pelvis", around(92, 0.045), down, size),
+        "belt_l": ("pelvis", around(118, 0.045), down, size), "belt_l2": ("pelvis", around(70, 0.045), down, size),
+        "belt_r": ("pelvis", around(-66, 0.045), same, size), "belt_back": ("pelvis", around(180, 0.030), same, size),
+        "back_low": ("spine_01", (-db - 0.105, 0, 0.675 * h), turned, size),
+        "chest": ("spine_02", ((cf - cb) / 2 - (rf - rb) / 2 * fit[0], 0, 0.72 * h), same, fit),
+        "chest_front": ("spine_02", (cf + 0.085, -0.05 * k, 0.70 * h), slung, size),
+        "back": ("spine_02", (-cb - 0.075, -0.06 * k, 0.765 * h), slung, size),
+        "pack": ("spine_02", (-cb - 0.125, 0, 0.815 * h), turned, size), "back_flat": ("spine_02", (-cb + 0.040, 0, 0.76 * h), turned, size),
+        "sternum": ("spine_03", (cf + 0.040, 0, 0.752 * h), same, size),
+        "shoulder_l": ("spine_03", (cf * 0.86 + 0.040, 0.105 * k, 0.768 * h), same, size),
+        "chest_r": ("spine_02", (cf + 0.075, 0, 0.668 * h), down, size),
+        "head": ("head", (0, 0, 0.934 * h), same, size), "ground": ("root", (0.7, 0.8, 0), same, (1, 1, 1)),
+    }
+    for side in "rl":
+        at, frame = palm(sk, side)
+        out[f"hand_{side}"] = (f"hand_{side}", at, frame, size)
+        out[f"grip_{side}"] = (f"hand_{side}", at, np.c_[(1, 0, 0), np.cross(-frame[:, 0], (1, 0, 0)), -frame[:, 0]], size)
+        # The shield stands upright while its bearer holds the shield stance.
+        a, e = np.array(sk.head[f"lowerarm_{side}"]), np.array(sk.head[f"hand_{side}"])
+        out[f"forearm_{side}"] = (f"lowerarm_{side}", a + (e - a) * 0.6, sk.matrices(grounded(sk, "shield", 0.0))[f"lowerarm_{side}"][:3, :3].T, size)
+    return out
+
+
 def character(spec, lod):
     b = body(spec)
     h, gi = b["h"], b["girth"]
@@ -296,7 +339,7 @@ def character(spec, lod):
     thick = COVER[o["top"]] * k
 
     top = Mesh("top")
-    f0 = {"shirt": 0.505, "jacket": 0.455, "coat": 0.36}[o["top"]]
+    f0 = {"shirt": 0.505, "jacket_closed": 0.500, "jacket": 0.455, "coat": 0.36}[o["top"]]
     rings, fs = torso_rings(b, f0, 0.846, (18, 10, 6)[lod], seg, thick, 0.16 if o["top"] == "coat" else 0.10)
     weights = [hem_weights(f, p[1], b) for f, r in zip(fs, rings) for p in r]
 
@@ -424,7 +467,7 @@ def character(spec, lod):
             limb(kit, sk, [f"thigh_{s}", f"calf_{s}"], leg, "vest_band", seg, 1, 0.012, 0.80, 0.85)
     if kit.faces:
         a.parts.append(kit)
-    a.sockets.update(hand_r=sk.tail["hand_r"], hand_l=sk.tail["hand_l"], head=(0, 0, h), back=(-0.18 * k, 0, 0.70 * h))
+    a.mounts = mounts(b, sk, thick)
     return a
 
 

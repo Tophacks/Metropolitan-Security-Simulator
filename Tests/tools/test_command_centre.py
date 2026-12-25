@@ -158,3 +158,33 @@ def test_yard_runs_without_a_simulation_core(tmp_path):
         assert call(base + "/physical/../../server.py")[0] == 404
     finally:
         p.terminate()
+
+
+def detail(url, kind, i):
+    return json.loads(call(f"{url}/api/detail?kind={kind}&id={i}")[1])
+
+
+def test_the_director_searches_for_a_chief_and_appoints_one(url):
+    assert call(url + "/api/command", {"type": "open_search", "a": 1})[0] == 200
+    q = next(s for s in state(url)["state"]["establishment"]["searches"] if s["agency"] == 1)
+    c = detail(url, "search", q["id"])["candidates"][-1]
+    assert call(url + "/api/command", {"type": "interview_candidate", "a": q["id"], "b": c["official"], "c": 2})[0] == 200
+    after = next(x for x in detail(url, "search", q["id"])["candidates"] if x["official"] == c["official"])
+    assert len(after["evidence"]) == len(c["evidence"]) + 1
+    assert not any(isinstance(v, float) for e in after["evidence"] for v in e.values())  # words, never the hidden numbers
+    code, reply = call(url + "/api/command", {"type": "appoint_leader", "a": 1, "b": 1, "c": c["official"]})
+    assert code == 400 and b"chooses deputies" in reply
+    assert call(url + "/api/command", {"type": "appoint_leader", "a": 1, "b": 0, "c": c["official"]})[0] == 200
+    assert detail(url, "organisation", 1)["positions"][0]["official"] == c["official"]
+
+
+def test_every_screen_of_an_agency_has_data(url):
+    for kind, key in {"organisation": "divisions", "results": "measures", "procurement": "suppliers", "inventory": "categories", "finance": "accounts"}.items():
+        assert detail(url, kind, 0)[key], kind
+    assert "cases" in detail(url, "complaints", 0)
+    d = detail(url, "division", detail(url, "organisation", 0)["divisions"][0]["id"])
+    officer = detail(url, "officer", d["staff"][0]["id"])
+    assert officer["equipment"] and all(e["asset"] and e["socket"] for e in officer["equipment"])
+    member = detail(url, "member", d["staff"][0]["id"])  # the same record, also served for cities without individual officers
+    assert member["name"] == officer["officer"]["name"] and member["equipment"] == officer["equipment"]
+    assert "error" in detail(url, "officer", 999999)

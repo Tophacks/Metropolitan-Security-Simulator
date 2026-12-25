@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Agencies as institutions: creation, money, fleet replacement, reforms and requests to the Director. The structure is in
 // Organisation.cpp, the working day in Operations.cpp and careers in Personnel.cpp.
-#include "World/Simulation.h"
+#include "Establishment/Establishment.h"
 #include "Institutions/Fleet.h"
 
 #include <algorithm>
@@ -154,25 +154,34 @@ void Simulation::agencyMonth(Agency& ag) {
     ag.monthStats = {};
 }
 
-void Simulation::runningCosts(Agency& ag) {
+Simulation::PolicyCosts Simulation::policyCosts(const Agency& ag) const {
     const int people = headcount(ag);
     const double payroll = people * w.scenario.tuning.monthlyWage;
+    return {payroll * 0.04 * effectOf(ag, Policy::TrainingInvestment), payroll * 0.05 * effectOf(ag, Policy::StaffWelfare),
+            people * 120.0 * (0.6 + 0.4 * effectOf(ag, Policy::Preparedness))};
+}
+
+double Simulation::policySpending(const Agency& ag) const {
+    const PolicyCosts c = policyCosts(ag);
+    return ag.balance > 0 ? c.training + c.welfare + c.equipment : 0;
+}
+
+void Simulation::runningCosts(Agency& ag) {
     const auto pay = [&](double& account, double cost) {
         account += cost;
         ag.balance -= cost;
     };
     // Waste is what weak administration costs: duplicated orders, late invoices, idle stock.
-    pay(ag.spentOverhead, payroll * 0.08 * (1.1 - commandOf(ag, Branch::Administration)));
-    if (ag.balance > 0) { // an overdrawn agency stops everything it can postpone
-        pay(ag.spentTraining, payroll * 0.04 * effectOf(ag, Policy::TrainingInvestment));
-        pay(ag.spentWelfare, payroll * 0.05 * effectOf(ag, Policy::StaffWelfare));
-        const double stock = 0.6 + 0.4 * effectOf(ag, Policy::Preparedness);
-        if (ag.equipment < stock) {
-            pay(ag.spentEquipment, (stock - ag.equipment) * people * 1500);
-            ag.equipment = stock;
-        }
+    pay(ag.spentOverhead, headcount(ag) * w.scenario.tuning.monthlyWage * 0.08 * (1.1 - commandOf(ag, Branch::Administration)));
+    const bool solvent = ag.balance > 0; // an overdrawn agency stops everything it can postpone
+    const PolicyCosts c = policyCosts(ag);
+    if (solvent) {
+        pay(ag.spentTraining, c.training);
+        pay(ag.spentWelfare, c.welfare);
+        pay(ag.spentEquipment, c.equipment);
     }
-    ag.equipment = std::max(0.2, ag.equipment - 0.08); // a month of wear
+    // Preparedness pays for equipment. What is bought, and how it wears, is up to the establishment's registry.
+    est::Establishment(*this).maintainStock(ag, solvent ? c.equipment : 0);
 }
 
 std::string Simulation::startReform(Agency& ag, Reform kind) {

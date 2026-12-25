@@ -6,6 +6,7 @@
 #include "World/Street.h"
 #include "World/View.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>

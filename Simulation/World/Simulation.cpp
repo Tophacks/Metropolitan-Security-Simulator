@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-#include "World/Simulation.h"
+#include "Establishment/Establishment.h"
 #include "World/Street.h"
 
 #include <algorithm>
@@ -27,6 +27,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     for (const auto& c : scenario.contractors)
         w.contractors.push_back({c.name, c.crews, 0, 0, c.crews, c.productivity, c.roads, c.buildings, c.vehicles});
 
+    est::Establishment(*this).seed();
     buildMap();
     createAgencies();
     createOfficials();
@@ -37,6 +38,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     if (minds()) enableOfficers();
     createCivilians();
     createServices();
+    est::Establishment(*this).found();
     w.today.day = 0;
 
     schedule(0, EventType::HourTick);
@@ -141,9 +143,18 @@ void Simulation::migrate(const Json& root) {
                           : root.find("officers") != nullptr ? 1
                                                              : 0;
         for (auto& c : w.commands)
-            if (c.type >= CommandType::ReportImpact) c.type = static_cast<CommandType>(static_cast<int>(c.type) + shift);
+            if (c.type >= CommandType::ReportImpact && c.type < CommandType::Count)
+                c.type = static_cast<CommandType>(static_cast<int>(c.type) + shift);
     }
     if (!organised) adoptOrganisation();
+    if (w.establishment.schema == 0) {
+        // Conversion is not something that happened in the city, so it leaves no entries in its log.
+        const auto entries = w.log;
+        const auto seq = w.logSeq;
+        est::Establishment(*this).upgrade();
+        w.log = entries;
+        w.logSeq = seq;
+    }
     w.migratedFrom = from;
     w.saveVersion = kSaveVersion;
 }
@@ -256,6 +267,7 @@ void Simulation::dayTick() {
     }
     if (minds()) officersDay();
     officialsDay();
+    est::Establishment(*this).day();
     investigationsDay();
     trafficDay();
     recoveryDay();
@@ -297,7 +309,7 @@ void Simulation::monthTick() {
     for (auto& ag : w.agencies) {
         personnelMonth(ag);
         commanderDecision(ag);
-        reviewCommanders(ag);
+        est::Establishment(*this).month(ag);
         agencyMonth(ag);
     }
     if (minds()) // after every transfer between agencies
@@ -309,6 +321,11 @@ std::string Simulation::apply(Command c) {
     c.t = w.now;
     const auto agencyOk = [&](Id i) { return i >= 0 && i < sizeOf(w.agencies); };
     const auto unit = [&] { return c.x >= 0 && c.x <= 1; }; // false for NaN as well
+    if (est::Establishment establishment(*this); establishment.owns(c.type)) {
+        if (std::string problem = establishment.apply(c); !problem.empty()) return problem;
+        w.commands.push_back(c);
+        return {};
+    }
     const auto percent = [](double v) { return std::to_string(static_cast<int>(v * 100 + 0.5)) + "%"; };
 
     switch (c.type) {
@@ -319,6 +336,8 @@ std::string Simulation::apply(Command c) {
         if (!at(w.officials, c.c).available) return at(w.officials, c.c).name + " is not available";
         if (at(at(w.agencies, c.a).positions, c.b).holder == c.c && !at(at(w.agencies, c.a).positions, c.b).acting)
             return at(w.officials, c.c).name + " already holds that post";
+        if (std::string problem = est::Establishment(*this).prepareAppointment(at(w.agencies, c.a), c.b, c.c); !problem.empty())
+            return problem;
         appoint(at(w.agencies, c.a), c.b, c.c, false);
         break;
     }

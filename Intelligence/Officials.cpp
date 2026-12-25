@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Senior officials: attributes, memory, mood, relationships, and the monthly utility-based decision of each agency chief.
+#include "Institutions/Fleet.h"
 #include "Intelligence/Cognition.h"
-#include "World/Simulation.h"
+#include "Establishment/Establishment.h"
 
 #include <algorithm>
 #include <cmath>
@@ -73,9 +74,10 @@ Id Simulation::createOfficial(Agency& ag, Id person) {
     lean(Policy::MutualAid, 0.3 * (o.traits[Agreeableness] - 0.5));
     o.career.push_back("Joined the " + ag.shortName + " " + std::to_string(static_cast<int>(p.experience)) +
                        " years before the current administration");
-    p.official = o.id;
+    const Id id = p.official = o.id;
     w.officials.push_back(std::move(o));
-    return p.official;
+    est::Establishment(*this).makeProfile(id);
+    return id;
 }
 
 const Official* Simulation::chief(const Agency& ag) const {
@@ -118,6 +120,7 @@ void Simulation::appoint(Agency& ag, int position, Id official, bool acting) {
     }
     remember(o, "appointed", 0.6, 0.9);
     if (!acting && position == 0) o.directorTrust = clamp01(o.directorTrust + 0.15); // the Director's own choice
+    est::Establishment(*this).appointed(ag, position, official, acting);
     log(LogCategory::Leadership, acting ? 0 : 2,
         o.name + (acting ? " becomes acting " : " is appointed ") + p.title + " of the " + ag.shortName + ".", ag.id);
 }
@@ -136,10 +139,12 @@ void Simulation::vacate(Agency& ag, int position, const std::string& why) {
             if (q.agency == ag.id && q.status < PersonStatus::Retired)
                 q.morale = clamp01(q.morale - (p.role == PostRole::Chief ? 0.12 : 0.05) * respect);
     }
+    const Id gone = p.holder;
     p.holder = kNone;
     p.acting = false;
     p.since = w.now;
     log(LogCategory::Leadership, 2, o.name + " leaves the post of " + p.title + ", " + ag.shortName + " (" + why + ").", ag.id);
+    est::Establishment(*this).left(ag, position, gone, why);
 }
 
 void Simulation::remember(Official& o, const std::string& kind, double valence, double salience) {
@@ -161,19 +166,11 @@ void Simulation::remember(Official& o, const std::string& kind, double valence, 
 namespace {
 /// How suitable a candidate looks to a chief. An able, honest chief judges on merit; a weak one prefers people who are loyal and
 /// liked. Without a chooser, merit alone decides.
-double suitability(const Official& o, const Official* chooser) {
-    const double merit = (o.leadership + 0.5 * o.integrity + 0.02 * std::min(o.experience, 25.0)) / 2;
-    if (!chooser) return merit;
-    double trust = 0;
-    for (const auto& r : chooser->relations)
-        if (r.other == o.id) trust = r.trust;
-    const double favour = 0.6 * o.loyalty + 0.4 * (trust + 1) / 2;
-    return lerp(favour, merit, clamp01(0.6 * chooser->leadership + 0.4 * chooser->integrity));
-}
 } // namespace
 
-/// The internal candidate for a post, or kNone. Holders of higher or equal posts are not considered.
-Id Simulation::chooseCommander(const Agency& ag, int position, const Official* chooser) const {
+/// The internal candidate who covers a post while nobody can fill it properly, or kNone. Holders of higher or equal posts are not
+/// considered.
+Id Simulation::standIn(const Agency& ag, int position) const {
     const Position& p = at(ag.positions, position);
     Id best = kNone;
     double score = 0;
@@ -183,7 +180,7 @@ Id Simulation::chooseCommander(const Agency& ag, int position, const Official* c
         for (const auto& m : o.memories) dismissed |= m.kind == "left_office";
         for (const auto& other : ag.positions) busy |= &other != &p && other.holder == o.id && other.role <= p.role;
         if (busy) continue;
-        const double s = suitability(o, chooser) - (dismissed ? 5 : 0);
+        const double s = (o.leadership + 0.5 * o.integrity + 0.02 * std::min(o.experience, 25.0)) / 2 - (dismissed ? 5 : 0);
         if (best == kNone || s > score) score = s, best = o.id;
     }
     return best;
@@ -193,12 +190,12 @@ Id Simulation::chooseCommander(const Agency& ag, int position, const Official* c
 /// acting leaders.
 void Simulation::fillPosts(Agency& ag) {
     for (int k = 0; k < sizeOf(ag.positions); ++k) {
-        const Official* boss = k > 0 && !ag.positions[0].acting ? chief(ag) : nullptr;
+        const bool settled = k > 0 && !ag.positions[0].acting && chief(ag);
         Position& p = at(ag.positions, k);
         const bool vacant = p.holder == kNone && w.now - p.since >= 3 * kDay;
-        const bool unsettled = boss && p.acting && w.now - ag.positions[0].since >= 14 * kDay;
+        const bool unsettled = settled && p.acting && w.now - ag.positions[0].since >= 14 * kDay;
         if (!vacant && !unsettled) continue;
-        Id best = chooseCommander(ag, k, boss);
+        Id best = settled ? est::Establishment(*this).chooseHolder(ag, k) : standIn(ag, k);
         if (best == kNone) { // grow a new senior official from the ranks
             Id senior = kNone;
             for (const auto& q : w.people)
@@ -214,31 +211,9 @@ void Simulation::fillPosts(Agency& ag) {
             log(LogCategory::Leadership, 1,
                 at(w.officials, best).name + " is confirmed as " + p.title + " of the " + ag.shortName + ".", ag.id);
         } else {
-            appoint(ag, k, best, boss == nullptr);
+            appoint(ag, k, best, !settled);
         }
     }
-}
-
-/// Once a month a settled chief may replace one deputy or commander, if somebody without a post is clearly better in the
-/// chief's eyes. Leaders get half a year to show what they can do.
-void Simulation::reviewCommanders(Agency& ag) {
-    const Official* boss = chief(ag);
-    if (!boss || ag.positions[0].acting || w.now - ag.positions[0].since < 30 * kDay) return;
-    int worst = kNone;
-    Id successor = kNone;
-    double gain = 0.12;
-    for (int k = 1; k < sizeOf(ag.positions); ++k) {
-        const Position& p = at(ag.positions, k);
-        if (p.holder == kNone || p.acting || w.now - p.since < 180 * kDay) continue;
-        for (const auto& o : w.officials) {
-            if (!o.available || o.agency != ag.id || postOf(at(w.people, o.person))) continue;
-            if (std::any_of(o.memories.begin(), o.memories.end(), [](const Memory& m) { return m.kind == "left_office"; }))
-                continue;
-            const double better = suitability(o, boss) - suitability(at(w.officials, p.holder), boss);
-            if (better > gain) gain = better, worst = k, successor = o.id;
-        }
-    }
-    if (worst != kNone) appoint(ag, worst, successor, false);
 }
 
 void Simulation::officialsDay() {
@@ -442,8 +417,14 @@ void Simulation::commanderDecision(Agency& ag) {
         break;
     case Option::ExpandFleet: {
         const VehicleKind k = at(w.vehicles, ag.vehicles[0]).kind;
-        request(RequestKind::Vehicles, static_cast<int>(k), k == VehicleKind::FireEngine ? 780000 : 90000,
-                std::string("an additional vehicle: ") + kVehicleKindNames[idx(k)]);
+        const double price = vehiclePrice(k);
+        if (ag.balance > price * 1.2) { // within the agency's own budget: nobody asks the Director about a single car
+            ag.balance -= price;
+            ag.spentFleet += price;
+            schedule(w.now + 45 * kDay, EventType::VehicleDelivery, ag.id, static_cast<Id>(k));
+        } else {
+            request(RequestKind::Funding, 0, price, std::string("funding to add to the fleet: ") + kVehicleKindNames[idx(k)]);
+        }
         break;
     }
     case Option::RecruitmentDrive:

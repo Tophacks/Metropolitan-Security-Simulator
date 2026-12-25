@@ -4,6 +4,7 @@
 // Simulation (x, y) in metres maps to scene (x, z). Models face +X; building fronts face +Z.
 import * as T from './vendor/three.min.js';
 import { Destruction, dent } from './destruction.js';
+import { equipment, UNIFORM } from './equipment.js';
 
 const $ = id => document.getElementById(id);
 const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url); return r.json(); };
@@ -244,19 +245,28 @@ function motion(dt) {
 }
 /** Crews on foot at scenes and worksites: they have no movement of their own in the simulation, so they are staged around the spot. */
 function standing(dt) {
-  const list = [];
-  for (const u of S.units) if (u.status === 'on_scene') for (let i = 0; i < 2; i++) list.push([`s:${u.id}:${i}:${u.vehicle}`, CREW[u.vehicle] || 'municipal_officer', u.x + 5 + 1.6 * i, u.y + 6 + (u.id % 3), i ? 2.4 : -0.6, i ? 'radio' : 'idle']);
+  const list = [], places = new Map();
+  for (const u of S.units) if (u.status === 'on_scene' && Math.hypot(u.x - camera.position.x, u.y - camera.position.z) < 280) {
+    const spot = `${Math.round(u.x / 20)}:${Math.round(u.y / 20)}`, n = places.get(spot) || 0, officers = gear.crew(u.id);
+    places.set(spot, n + 1);
+    officers.forEach((o, i) => {
+      const clip = gear.stance(o, officers, i), kneel = clip === 'treat' || clip === 'hurt', id = category[UNIFORM[o.uniform]] ? UNIFORM[o.uniform] : CREW[u.vehicle] || 'municipal_officer';
+      list.push([`s:${u.id}:${o.id}:${id}`, id, u.x + 5 + (kneel ? 0.85 : 1.6) * i, u.y + 6 + 2.4 * n, kneel ? (i ? Math.PI : 0) : /ready|aim|present|shield/.test(clip) ? -1.2 + 0.3 * i : i ? 2.4 : -0.6, clip, o]);
+    });
+  }
   destruction.workers.forEach(([x, z, yaw], i) => list.push([`s:w${i}`, 'construction_worker', x, z, yaw, i % 3 ? 'work' : 'idle']));
   const seen = new Set();
-  for (const [k, id, x, z, yaw, clip] of list) {
+  for (const [k, id, x, z, yaw, clip, officer] of list) {
     if (Math.hypot(x - camera.position.x, z - camera.position.z) > 260) continue;
     seen.add(k);
     const a = actors.get(k);
     if (!a) { if (!pending.has(k)) { pending.add(k); figure(id).then(v => { v.person = true; live.add(v.object); actors.set(k, v); }).catch(() => {}).finally(() => pending.delete(k)); } continue; }
-    a.object.position.set(x, 0.1, z); a.object.rotation.y = yaw; play(a, clip); a.mixer.update(Math.min(dt, 0.1) * (speed ? 1 : 0));
+    a.object.position.set(x, 0.1, z); a.object.rotation.y = yaw; if (officer) { a.officer = officer; gear.dress(a, officer, id); } play(a, clip); a.mixer.update(Math.min(dt, 0.1) * (speed ? 1 : 0));
   }
   for (const [k, a] of actors) if (k.startsWith('s:') && !seen.has(k)) { live.remove(a.object); actors.delete(k); }
 }
+
+const gear = equipment({ scene, camera, model, get, state: () => S, detail: () => Q.near, speed: () => speed });
 
 // Incident markers: a tall translucent column, red for danger and blue for a lawful assembly.
 const markers = new T.Group(); scene.add(markers);
@@ -279,14 +289,15 @@ function daylight() {
 }
 
 // --- cameras --------------------------------------------------------------------------------------------------------------------------
-const MODES = { free: 'Free', street: 'Street', vehicle: 'Vehicle', person: 'Person', headquarters: 'Headquarters', worksite: 'Worksite', aerial: 'Aerial', foot: 'On foot' };
-let mode = 'aerial', following = null, pick = 0, yaw = 0.6, pitch = -0.5, spin = 0;
+const MODES = { free: 'Free', street: 'Street', vehicle: 'Vehicle', person: 'Person', headquarters: 'Headquarters', worksite: 'Worksite', aerial: 'Aerial', foot: 'On foot', officer: 'Officer', commander: 'Commander', incident: 'Incident' };
+let mode = 'aerial', followed = null, following = null, pick = 0, yaw = 0.6, pitch = -0.5, spin = 0;
 const keys = new Set(), centreOf = () => { const d = map.districts[0]; return [d.x + d.w / 2, d.y + d.h / 2]; };
 for (const [k, name] of Object.entries(MODES)) $('cameras').append(Object.assign(document.createElement('button'), { textContent: name, onclick: () => setMode(k) }));
+const press = () => [...$('cameras').children].forEach((b, i) => b.setAttribute('aria-pressed', String(Object.keys(MODES)[i] === mode)));
 function setMode(m) {
   if (m === 'foot' && mode !== 'foot') enter(); else if (m !== 'foot') leave();
   mode = m; pick = 0; following = null; $('next').hidden = m === 'foot';
-  [...$('cameras').children].forEach((b, i) => b.setAttribute('aria-pressed', String(Object.keys(MODES)[i] === m)));
+  press();
   if (m === 'street') { const e = map.edges.reduce((best, e) => { const f = e => Math.hypot((e.x1 + e.x2) / 2 - camera.position.x, (e.y1 + e.y2) / 2 - camera.position.z); return e.kind !== 'water' && f(e) < f(best) ? e : best; }); camera.position.set((e.x1 + e.x2) / 2, 1.8, (e.y1 + e.y2) / 2 + ROAD[e.kind] / 2 + 1); pitch = 0; }
   if (m === 'free' && camera.position.y < 12) camera.position.y = 12;
   next(0);
@@ -307,8 +318,31 @@ async function enter() {
   } catch (e) { if (turn === entering) { setMode('street'); $('target').textContent = 'The physical layer could not be loaded: ' + e.message; } }
 }
 function leave() { entering++; walk?.free(); walk = null; }
+/** Officers and commanders are followed by person: in the car, on foot at a scene, or at the station they work from. */
+let person = null, personAt = 0;
+async function track(id) {
+  if (id >= 0) person = { id };
+  const d = person && await get('/api/detail?kind=member&id=' + person.id).catch(() => null);
+  if (!d || d.error || !person || d.id !== person.id) return;
+  Object.assign(person, d); personAt = performance.now();
+  if (mode === 'officer' || mode === 'commander') $('target').textContent = `${d.name}, ${d.division_name || S.agencies[d.agency].short}${d.health < 1 ? ', recovering' : ''}`;
+}
+async function nextPerson() {
+  if (mode === 'officer') {
+    const units = S.units.filter(u => u.status !== 'station').sort((a, b) => (b.status === 'on_scene') - (a.status === 'on_scene') || a.id - b.id);
+    if (!units.length) { person = null; $('target').textContent = 'No officer is out at the moment'; return; }
+    const d = await get('/api/detail?kind=crew&id=' + units[(pick >> 1) % units.length].id);
+    if (d.officers?.length) track(d.officers[pick % d.officers.length].id);
+  } else {
+    const all = S.establishment.agencies.flatMap(a => a.divisions), d = await get('/api/detail?kind=division&id=' + all[pick % all.length].id);
+    if (d.commander_person >= 0) track(d.commander_person); else $('target').textContent = `${d.name} has no commander`;
+  }
+}
+const incidents = () => [...S.incidents].sort((a, b) => b.units - a.units || b.severity - a.severity);
 function next(step = 1) {
   pick += step; let text = '';
+  if (mode === 'officer' || mode === 'commander') { nextPerson(); return; }
+  if (mode === 'incident') { const i = incidents()[pick % (S.incidents.length || 1)]; followed = i ? i.id : null; text = i ? `${i.type}, ${S.agencies[i.lead].short} leads` : 'No incident is open'; }
   if (mode === 'vehicle' || mode === 'person') {
     const all = [...actors].filter(([k, a]) => (mode === 'person' ? a.person && !k.startsWith('s:') : !a.person)).sort(([a, x], [b, y]) => (mode === 'vehicle' ? +b.startsWith('u') - +a.startsWith('u') : 0) || (y.v || 0) - (x.v || 0));
     if (all.length) { const [k, a] = all[pick % all.length]; following = k; text = a.p?.unit ? a.p.unit.callsign : a.person ? 'Civilian on foot' : a.id.replaceAll('_', ' '); } else text = mode === 'person' ? 'Nobody is out walking right now' : 'No vehicle is moving right now';
@@ -321,6 +355,13 @@ const sites = () => [...S.damages].sort((a, b) => b.props.length - a.props.lengt
 $('next').onclick = () => next();
 const look = (x, y, z) => { camera.lookAt(x, y, z); };
 const look3 = (x, z, angle, r) => { camera.position.set(x + Math.cos(angle) * r, r * 0.3 - pitch * 6, z + Math.sin(angle) * r); look(x, 2.5, z); };
+/** An angle near `angle` from which (x, z) can be seen at distance r without standing in a building or looking through one. */
+function openAngle(x, z, angle, r) {
+  const near = map.buildings.filter(b => Math.abs(b.x - x) < b.w / 2 + r + 2 && Math.abs(b.y - z) < b.d / 2 + r + 2);
+  const blocked = s => { for (let t = 0.4; t <= 1.05; t += 0.1) { const px = x + Math.cos(s) * r * t, pz = z + Math.sin(s) * r * t; if (near.some(b => Math.abs(px - b.x) < b.w / 2 + 0.8 && Math.abs(pz - b.y) < b.d / 2 + 0.8)) return true; } return false; };
+  for (let i = 0; i < 16; i++) { const s = angle + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8; if (!blocked(s)) return s; }
+  return null;
+}
 function steer(dt) {
   if (mode === 'foot') { walk?.update(dt); return; }
   if (mode === 'free' || mode === 'street') {
@@ -338,8 +379,21 @@ function steer(dt) {
   } else if (mode === 'worksite') {
     const d = sites()[pick % (sites().length || 1)], seen = d && destruction.sites.get(d.id)?.data, front = seen && d.kind === 'building' && Destruction.front(seen), c = seen?.cells[0];
     if (d) { const b = d.kind === 'building', f = front ? [front.nx, front.nz] : b ? nearestRoad(d.x, d.y) : [0, 1], s = Math.atan2(f[1], f[0]) + 0.55 + (yaw - 0.6), r = b ? 26 : d.kind === 'prop' ? 8 : 15; look3(front ? front.x + f[0] * 4 : c && c[6] ? c[6] : seen ? seen.x : d.x, front ? front.y + f[1] * 4 : c && c[7] ? c[7] : seen ? seen.y : d.y, s, r); }
+  } else if (mode === 'incident') {
+    const i = S.incidents.find(i => i.id === followed);
+    if (!i) { next(0); return; }
+    // Look at the people who answered, if any have arrived; otherwise at the place itself.
+    const u = S.units.find(u => u.status === 'on_scene' && Math.hypot(u.x - i.x, u.y - i.y) < 60), x = u ? u.x + 7 : i.x, z = u ? u.y + 7 : i.y, s = openAngle(x, z, yaw + 0.5, 11);
+    if (s === null) { camera.position.set(x + 26, 34 - pitch * 12, z + 26); look(x, 1, z); } else look3(x, z, s, 11);
   } else {
-    const a = actors.get(following);
+    let a = actors.get(following);
+    if (mode === 'officer' || mode === 'commander') {
+      if (!person || person.x === undefined) return;
+      if (performance.now() - personAt > 2500) { personAt = performance.now(); track(-1); }
+      a = [...actors.values()].find(v => v.officer?.id === person.id) || (person.unit >= 0 && actors.get('u:' + person.unit));
+      if (!a) { look3(person.x, person.y, yaw, 38); return; }
+      if (a.officer) { const o = a.object.position, s = yaw + 0.7; /* the side away from the vehicle */ camera.position.lerp(new T.Vector3(o.x + Math.cos(s) * 3.2, 1.75 - pitch * 0.6, o.z + Math.sin(s) * 3.2), Math.min(1, dt * 4)); look(o.x, o.y + 1.1, o.z); return; }
+    }
     if (!a) { next(0); return; }
     const o = a.object.position, r = a.person ? 3.6 : 11, s = a.yaw + (yaw - 0.6), want = new T.Vector3(o.x - Math.cos(s) * r, o.y + (a.person ? 2.0 : 4.2) - pitch * 2, o.z + Math.sin(s) * r);
     if (camera.position.distanceTo(want) > 90) camera.position.copy(want); else camera.position.lerp(want, Math.min(1, dt * 5));
@@ -351,7 +405,7 @@ $('view').addEventListener('pointerdown', e => { dragging = true; $('view').setP
 $('view').addEventListener('pointerup', () => { dragging = false; });
 $('view').addEventListener('pointermove', e => { if (dragging) { yaw += e.movementX * 0.005 * (mode === 'free' || mode === 'street' ? -1 : 1); pitch = Math.max(-1.45, Math.min(1, pitch + e.movementY * 0.004)); } });
 $('view').addEventListener('wheel', e => { if (mode === 'free') camera.position.y = Math.max(1.6, camera.position.y * Math.exp(e.deltaY * 0.001)); }, { passive: true });
-addEventListener('keydown', e => { if (/SELECT|INPUT/.test(e.target.tagName)) return; keys.add(e.code); if (/^Digit[1-8]$/.test(e.code)) setMode(Object.keys(MODES)[+e.code[5] - 1]); if (e.code === 'KeyN' && mode !== 'foot') next(); if (e.code === 'KeyV' && mode === 'foot') setMode('street'); if (e.code.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keydown', e => { if (/SELECT|INPUT/.test(e.target.tagName)) return; keys.add(e.code); if (/^Digit[1-9]$/.test(e.code)) setMode(Object.keys(MODES)[+e.code[5] - 1]); if (e.code === 'KeyN' && mode !== 'foot') next(); if (e.code === 'KeyV' && mode === 'foot') setMode('street'); if (e.code.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 
 for (const [v, name] of [[0, 'Pause'], [1, 'Real time'], [60, '1×'], [300, '5×'], [1200, '20×'], [6000, '100×']]) $('speeds').append(Object.assign(document.createElement('button'), { textContent: name, value: String(v), onclick: () => post('/api/speed', { speed: v }).then(poll) }));
@@ -365,7 +419,7 @@ function loop(now) {
   const dt = Math.min(0.25, (now - before) / 1000); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
-  motion(dt); steer(Math.min(dt, 0.1)); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); renderer.render(scene, camera);
+  motion(dt); gear.frame(dt); steer(Math.min(dt, 0.1)); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); renderer.render(scene, camera);
   frames++;
   if (now - since > 1000) { $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws`; frames = 0; since = now; }
 }
@@ -373,7 +427,7 @@ let polling = false;
 async function poll() {
   if (polling) return; polling = true;
   try {
-    const r = await get('/api/state'); S = r.state; speed = r.speed; snapshot(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
+    const r = await get('/api/state'); S = r.state; speed = r.speed; snapshot(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
     [...$('speeds').children].forEach(b => b.setAttribute('aria-pressed', String(+b.value === speed)));
     await damage();
   } catch { /* the next poll tries again */ } finally { polling = false; }
@@ -384,8 +438,14 @@ async function start() {
   const r = await get('/api/state'); S = r.state; speed = r.speed;
   if (!r.assets) { $('message').textContent = 'The 3D models have not been built yet. Run: python -m CityAssets build'; return; }
   settle(); await construct(); await poll();
-  $('message').textContent = ''; setMode('aerial'); setInterval(poll, 400); requestAnimationFrame(loop);
-  window.observer = { walk: () => walk, setMode, next, actors, camera, destruction, renderer, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
+  $('message').textContent = ''; setMode('aerial');
+  $('sound').onclick = () => { const on = gear.toggleSound(); $('sound').textContent = on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(on)); };
+  const [kind, id] = (new URLSearchParams(location.search).get('follow') || '').split(':');
+  if (kind === 'officer') { mode = 'officer'; track(+id); }
+  if (kind === 'division') { mode = 'commander'; const d = await get('/api/detail?kind=division&id=' + +id); if (d.commander_person >= 0) track(d.commander_person); }
+  if (kind === 'incident') { mode = 'incident'; followed = +id; }
+  if (kind) press(); setInterval(poll, 400); requestAnimationFrame(loop);
+  window.observer = { walk: () => walk, setMode, next, actors, gear, track, camera, destruction, renderer, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
 }
 $('quality').value = Object.keys(QUALITY).find(k => QUALITY[k] === Q);
 start().catch(e => { $('message').textContent = 'The city could not be loaded: ' + e.message; });

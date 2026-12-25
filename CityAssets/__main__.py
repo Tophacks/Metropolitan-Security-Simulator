@@ -26,7 +26,7 @@ def examine(asset_id):
         if lod == 0:
             lo, hi = a.bounds()
             size = [round(float(x), 2) for x in hi - lo]
-            extra = {"parts": [p.name for p in a.parts], "sockets": sorted(a.sockets), "bones": len(a.skeleton.parent) if a.skeleton else 0}
+            extra = {"parts": [p.name for p in a.parts], "sockets": sorted([*a.sockets, *a.mounts]), "bones": len(a.skeleton.parent) if a.skeleton else 0}
     if not lods[0]["triangles"] >= lods[1]["triangles"] >= lods[2]["triangles"]:
         problems.append(f"{asset_id}: levels of detail do not get simpler")
     entry = {"id": asset_id, "name": spec["name"], "category": spec["category"], "agency": spec.get("agency"), "source": spec["source"], "generator": spec["generator"], "size_m": size, "lods": lods, **extra}
@@ -59,7 +59,7 @@ def registry_markdown(entries):
            "Geometry digests identify the exact shape; CI regenerates every asset and compares them.", "",
            "Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0 (see `Licenses/ASSETS.md`).", "",
            f"{len(entries)} assets, {LODS} levels of detail each.", ""]
-    for cat in ("vehicle", "vessel", "aircraft", "character", "building", "infrastructure", "fracture"):
+    for cat in ("vehicle", "vessel", "aircraft", "character", "equipment", "building", "infrastructure", "fracture"):
         out += [f"## {cat.capitalize()}", "", "| Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |", "|---|---|---|---|---|---|---|"]
         for e in entries:
             if e["category"] == cat:

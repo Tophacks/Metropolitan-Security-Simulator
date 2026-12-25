@@ -1,6 +1,6 @@
 # Metropolitan Security Simulator
 
-You are the Director of Metropolitan Security. You choose leaders, set policy, share out money and answer for the results. The agencies, their staff, the traffic and several hundred residents run themselves, and they keep going while you look away.
+You are the Director of Metropolitan Security. You choose the heads of agencies, set policy, share out money and answer for the results. You do not drive the patrol car, deploy a team or buy a radio. The agencies, their staff, the traffic and several hundred residents run themselves, and they keep going while you look away.
 
 ![The district observer, showing a repair site](Documentation/images/observer.jpg)
 
@@ -13,10 +13,11 @@ This is an early prototype.
 | Part | State |
 |---|---|
 | Simulation core (C++20, no dependencies) | Works. Tested with GCC and Clang, and with address and undefined-behaviour sanitizers |
-| Command centre (browser) | Works. Policy, appointments, officers, budgets, map, incidents, repairs, history, saves |
-| 3D observer (browser, WebGL) | Works. Seven cameras, animated people, vehicles, broken windows and walls, debris, fire, smoke and worksites |
+| Establishment: recruitment, divisions, equipment, procurement, oversight | Works. See [how it behaves and what was measured](Documentation/ESTABLISHMENT.md) |
+| Command centre (browser) | Works. Policy, leadership searches, officers, budgets, agency files, map, incidents, repairs, history, saves |
+| 3D observer (browser, WebGL) | Works. Eleven cameras, animated people in their issued equipment, vehicles, broken windows and walls, debris, fire, smoke and worksites |
 | [Physical layer](Documentation/PHYSICAL.md) (browser) | Works. Walk, drive and interact on foot, in the city or a training yard. Frame rate not yet measured on a graphics card |
-| Asset library | 72 original assets at 3 levels of detail, generated and validated by script |
+| Asset library | 117 original assets at 3 levels of detail, generated and validated by script |
 | Unreal Engine 5.8 project | **Written, but never compiled or run in Unreal.** Its engine-free half is built and tested |
 | City Sample, NVIDIA features | Not started. See [Unreal setup](Documentation/UNREAL.md) and [NVIDIA](Integrations/NVIDIA.md) |
 
@@ -49,6 +50,7 @@ To walk around yourself, choose "On foot" in the observer. The training yard nee
 - **Independent oversight** that audits every agency and gives advice they may refuse.
 - **Leaders** with experience, integrity, loyalties and memory. They request money, propose reforms and make mistakes. Vacancies weaken an agency.
 - **Officers** with a personality, memories, friends and career plans. They patrol, talk to residents, call for help, write reports, learn, make mistakes and answer for misconduct. See [Officers](Documentation/OFFICERS.md).
+- **Chiefs who run their own agency.** They appoint deputies and commanders, open and close specialist divisions, buy and maintain equipment, and object to orders they think are wrong. You learn about candidates through interviews and references, never through numbers.
 - **Residents** with homes, jobs and opinions. Confidence depends on what they see happen.
 - **Events** that lead to other events. Lawful demonstrations are a right in this simulation and are never treated as violence.
 - **Damage that stays** until someone inspects it, pays for it and rebuilds it, in eight stages, with contractors, materials and closed roads. Windows, walls, road sections, vehicle sides and street furniture break and are repaired one by one. See [Destruction](Documentation/DESTRUCTION.md).

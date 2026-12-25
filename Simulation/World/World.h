@@ -5,6 +5,7 @@
 #include "Core/Json.h"
 #include "Core/Rng.h"
 #include "World/Basics.h"
+#include "Establishment/State.h"
 #include "World/Enums.h"
 #include "World/Officer.h"
 #include "World/Scenario.h"
@@ -975,6 +976,7 @@ struct World {
     std::vector<Message> messages; ///< most recent only
     OfficerModel officerModel;
     OfficerStats officerStats;
+    est::State establishment; ///< officials' profiles, divisions, equipment and accountability; see Establishment/
 };
 inline void io(auto& a, World& v) {
     a("save_version", v.saveVersion);
@@ -1036,6 +1038,7 @@ inline void io(auto& a, World& v) {
     a("messages", v.messages);
     a("officer_model", v.officerModel);
     a("officer_stats", v.officerStats);
+    a("establishment", v.establishment);
 }
 
 } // namespace metro

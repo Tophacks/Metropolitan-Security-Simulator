@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Careers: recruitment, academy, probation, reviews, leave, rosters, transfers, promotion and retirement. None of it needs
 // orders; the Director's policies and the quality of the leaders decide how well it goes.
-#include "World/Simulation.h"
+#include "Establishment/Establishment.h"
 
 #include <algorithm>
 #include <cmath>
@@ -283,6 +283,7 @@ void Simulation::transfers(Agency& ag) {
         }
         if (!best) break;
         best->branch = static_cast<Branch>(thin);
+        est::Establishment(*this).branchChanged(best->id);
         --at(have, full);
         ++at(have, thin);
         ++ag.ops.transfers;
@@ -345,7 +346,9 @@ void Simulation::recruit(Agency& ag) {
     // Recruitment follows vacancies, money, academy places and the agency's standing with applicants.
     const double drive = ag.recruitDrive;
     ag.recruitDrive = 0;
-    const int vacancies = ag.authorisedStrength - headcount(ag);
+    // While the agency has no settled chief one place stays open, because the next one may come from outside.
+    const bool headless = ag.positions[0].holder == kNone || ag.positions[0].acting;
+    const int vacancies = ag.authorisedStrength - headcount(ag) - (headless ? 1 : 0);
     if (vacancies <= 0) return;
     if (ag.balance < 0) {
         log(LogCategory::Agency, 1, ag.shortName + " freezes hiring: the budget is overdrawn.", ag.id);
@@ -359,7 +362,8 @@ void Simulation::recruit(Agency& ag) {
         instructors += p.branch == Branch::Training && p.status == PersonStatus::Active;
         learning += p.status == PersonStatus::Training;
     }
-    const double interest = r.range(2, 6) * (0.5 + ag.reputation) + ag.authorisedStrength * 0.03;
+    const double interest =
+        r.range(2, 6) * (0.5 + ag.reputation) + ag.authorisedStrength * 0.03 + est::Establishment(*this).extraApplicants(ag);
     const int applicants = std::max(0, static_cast<int>(interest * 3 * (1 + drive)));
     ag.ops.applicants += applicants;
     // Of three applicants about one is accepted; high standards turn more away and slow administration loses some.

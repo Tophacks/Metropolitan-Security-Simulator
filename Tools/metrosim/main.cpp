@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // metrosim: headless runner. `metrosim help` lists the commands.
+#include "Establishment/Establishment.h"
+#include "Establishment/View.h"
 #include "World/View.h"
 
 #include <algorithm>
@@ -113,6 +115,96 @@ void report(const Simulation& sim) {
     if (!w.days.empty()) std::printf("public confidence %.3f -> %.3f\n", w.days.front().confidence, w.days.back().confidence);
 }
 
+/// Results for experiments: one JSON object. Unlike the views for players, it includes officials' hidden abilities.
+std::string metrics(Simulation& sim) {
+    using namespace est;
+    const World& w = sim.w;
+    const State& e = w.establishment;
+    Establishment tool(sim);
+    std::string out;
+    {
+        Obj j(out);
+        j.str("scenario", w.scenario.key);
+        j.integer("seed", static_cast<int64_t>(w.seed));
+        j.integer("days", w.now / kDay);
+        char hash[20];
+        std::snprintf(hash, sizeof hash, "%016llx", static_cast<unsigned long long>(sim.stateHash()));
+        j.str("hash", hash);
+        j.num("confidence", w.days.empty() ? 0 : w.days.back().confidence);
+        list(j.key("agencies"), w.agencies, [&](const Agency& ag) {
+            const Institution& i = at(e.agencies, ag.id);
+            Obj o(out);
+            o.str("key", ag.key);
+            o.integer("staff", sim.headcount(ag));
+            o.num("balance", ag.balance, 0);
+            o.integer("resolved", ag.stats.resolved);
+            o.integer("expired", ag.stats.expired);
+            o.integer("left", ag.stats.left);
+            o.num("response_min", ag.stats.responses ? ag.stats.responseSeconds / ag.stats.responses / 60 : 0, 2);
+            {
+                Obj s(o.key("scores"));
+                for (int k = 0; k < kMeasures; ++k) s.num(kMeasureNames[k], at(i.scores, k));
+            }
+            std::map<std::string, int> plans, orders;
+            for (const auto& d : e.decisions)
+                if (d.agency == ag.id) ++plans[nameOf(kPlanNames, d.plan)];
+            double quality = 0, bought = 0, cost = 0;
+            for (const auto& x : e.orders) {
+                if (x.agency != ag.id) continue;
+                ++orders[nameOf(kOrderStatusNames, x.status)];
+                if (x.status != OrderStatus::Delivered) continue;
+                quality += at(e.models, x.model).quality * x.quantity;
+                bought += x.quantity;
+                cost += x.paid;
+            }
+            {
+                Obj s(o.key("decisions"));
+                for (const auto& [k, n] : plans) s.integer(k.c_str(), n);
+            }
+            {
+                Obj s(o.key("orders"));
+                for (const auto& [k, n] : orders) s.integer(k.c_str(), n);
+            }
+            o.num("bought_quality", bought > 0 ? quality / bought : 0);
+            o.num("bought_items", bought, 0);
+            o.num("bought_cost", cost, 0);
+            o.num("shortage", i.shortage);
+            o.num("training_standard", i.trainingStandard);
+            o.num("losses", i.losses, 0);
+            o.num("turnover_cost", i.turnover, 0);
+            o.num("division_cost", i.overheads, 0);
+            {
+                Obj s(o.key("spent"));
+                for (int k = 0; k < kAccounts; ++k) s.num(kAccountNames[k], at(i.spent, k), 0);
+            }
+            std::vector<std::string> own;
+            int dissolved = 0;
+            for (const auto& d : e.divisions)
+                if (d.agency == ag.id)
+                    d.status == DivisionStatus::Dissolved ? void(++dissolved) : own.push_back(nameOf(kDivisionNames, d.kind));
+            o.strings("divisions", own);
+            o.integer("dissolved", dissolved);
+            int cases = 0, upheld = 0, concerns = 0;
+            for (const auto& c : e.cases) cases += c.agency == ag.id, upheld += c.agency == ag.id && c.upheld;
+            for (const auto& c : e.concerns) concerns += c.agency == ag.id;
+            o.integer("cases", cases);
+            o.integer("cases_upheld", upheld);
+            o.integer("concerns", concerns);
+            list(o.key("chiefs"), i.chiefs, [&](const Tenure& t) {
+                Obj s(out);
+                s.str("name", at(w.officials, t.official).name);
+                s.str("philosophy", nameOf(kPhilosophyNames, tool.profile(t.official).philosophy));
+                s.num("competence", tool.competence(t.official));
+                s.integer("from", t.from / kDay);
+                s.integer("to", t.to < 0 ? -1 : t.to / kDay);
+                s.flag("acting", t.acting);
+                s.str("why", t.why);
+            });
+        });
+    }
+    return out;
+}
+
 /// Reads commands from a JSON array of {day, type, a, b, c, x}, sorted by day.
 std::string readCommands(const std::string& path, std::vector<Command>& out) {
     std::string text, error;
@@ -122,10 +214,10 @@ std::string readCommands(const std::string& path, std::vector<Command>& out) {
     for (const auto& i : root.items) {
         Command c;
         const Json *day = i.find("day"), *type = i.find("type"), *x = i.find("x");
-        const int kind = type ? indexOfName(kCommandNames, type->asString()) : -1;
-        if (!day || kind < 0) return "each command needs a day and a known type";
+        const CommandType kind = type ? est::commandByName(type->asString()) : CommandType::Count;
+        if (!day || kind == CommandType::Count) return "each command needs a day and a known type";
         c.t = static_cast<SimTime>(day->asDouble() * kDay);
-        c.type = static_cast<CommandType>(kind);
+        c.type = kind;
         for (auto [key, slot] : {std::pair{"a", &c.a}, std::pair{"b", &c.b}, std::pair{"c", &c.c}})
             if (const Json* v = i.find(key)) *slot = static_cast<Id>(v->asInt());
         if (x) c.x = x->asDouble();
@@ -169,8 +261,7 @@ int serve(Simulation& sim) {
                 sim.advance(static_cast<SimTime>(dt)), reply = "{\"now\":" + std::to_string(sim.w.now) + "}";
         } else if (op == "command") {
             Command c;
-            const int kind = indexOfName(kCommandNames, text("type"));
-            c.type = kind < 0 ? CommandType::Count : static_cast<CommandType>(kind);
+            c.type = est::commandByName(text("type"));
             c.a = id("a"), c.b = id("b"), c.c = id("c"), c.x = number("x", 0);
             const std::string refused = sim.apply(c);
             if (refused.empty())
@@ -407,6 +498,8 @@ constexpr const char* kHelp = R"(metrosim <command> [--option value]...
   run     --days N [--commands file.json] [--save file]   simulate and print a report
   replay  --load file                                     rebuild a save from its seed and command log, compare hashes
   bench   --days N                                        measure throughput and memory
+  metrics --days N [--commands file.json]                 results of every agency as JSON, for experiments
+  catalogue                                               equipment models as JSON
   log     --days N [--level 0|1|2]                        simulate and print the last log entries
   officers --days N [--without planning|learning|uncertainty|deliberation]
                                                           measure how officers behave and decide
@@ -441,7 +534,11 @@ int main(int argc, char** argv) {
 
     if (command == "serve") return serve(sim);
     if (command == "leadership") return leadership(o, sim);
-    if (command == "run") {
+    if (command == "catalogue") {
+        std::cout << est::catalogueJson(sim.w.establishment.models) << "\n";
+        return 0;
+    }
+    if (command == "run" || command == "metrics") {
         std::vector<Command> commands;
         if (const std::string path = o.get("commands", ""); !path.empty())
             if (std::string problem = readCommands(path, commands); !problem.empty()) return fail(path + ": " + problem);
@@ -449,10 +546,13 @@ int main(int argc, char** argv) {
             if (c.t > end) break;
             sim.advanceTo(c.t);
             if (std::string refused = sim.apply(c); !refused.empty())
-                return fail(std::string(kCommandNames[idx(c.type)]) + " refused: " + refused);
+                return fail(std::string(est::commandName(c.type)) + " refused: " + refused);
         }
         sim.advanceTo(end);
-        report(sim);
+        if (command == "run")
+            report(sim);
+        else
+            std::cout << metrics(sim) << "\n";
         if (const std::string path = o.get("save", ""); !path.empty() && !writeFile(path, sim.save()))
             return fail("cannot write " + path);
         return 0;

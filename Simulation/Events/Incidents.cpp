@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Incidents: emergence from conditions, incomplete first reports, multi-agency dispatch, escalation and closure.
+#include "Establishment/Establishment.h"
 #include "Institutions/Fleet.h"
 #include "Physics/DamageModel.h"
 #include "World/Simulation.h"
@@ -330,10 +331,9 @@ void Simulation::incidentUpdate(Id id) {
                 double skill = 0;
                 for (Id p : u.crew) skill += at(w.people, p).skill * (1 - 0.4 * at(w.people, p).fatigue);
                 const Official* o = chief(ag);
-                const double support =
-                    1 + 0.15 * (u.briefing - 0.6) + 0.15 * (u.kit - 0.6) + 0.4 * (commandOf(ag, Branch::Patrol) - 0.6);
+                const double support = 1 + 0.15 * (u.briefing - 0.6) + 0.4 * (commandOf(ag, Branch::Patrol) - 0.6);
                 power += (0.5 + skill / std::max<double>(1, static_cast<double>(u.crew.size()))) *
-                         (0.85 + 0.3 * (o ? o->crisis : 0.3)) * support;
+                         (0.85 + 0.3 * (o ? o->crisis : 0.3)) * support * est::Establishment(*this).crewFactor(inc, u);
             }
             if (inc.work[i] > 0 && power == 0) {
                 unserved = true;
@@ -382,27 +382,13 @@ void Simulation::incidentUpdate(Id id) {
             closeIncident(inc, IncidentStatus::Expired, "ended without an adequate response");
             return;
         }
-        // Crews can be hurt when an incident is violent; restraint and preparation lower the risk.
-        const Scene* scene = sceneOf(id);
-        const double peril = !scene                              ? 1
-                             : scene->approach == Approach::Hold ? 0.3
-                                                                 : 0.4 + 1.1 * scene->tension; // a calmer scene is a safer one
-        if (present && !t.lawful && t.hazard.distrust > 0 && inc.severity > 0.4 && r.chance(0.004 * inc.severity * peril)) {
-            const Unit& u = at(w.units, inc.units[0]);
-            if (!u.crew.empty()) {
-                Person& p = at(w.people, u.crew[0]);
-                if (p.status == PersonStatus::Active) {
-                    p.status = PersonStatus::Injured;
-                    p.statusUntil = w.now + static_cast<SimTime>(r.range(3, 45) * kDay);
-                    schedule(p.statusUntil, EventType::PersonRecovered, p.id);
-                    log(LogCategory::Agency, 1, p.name + " of the " + at(w.agencies, u.agency).shortName + " is injured on duty.",
-                        u.agency, id);
-                    if (minds()) {
-                        mind(p.id).health = clamp01(mind(p.id).health - r.range(0.1, 0.4));
-                        remember(p.id, MemoryKind::Injury, -0.8, 0.9, kNone, inc.district, static_cast<int>(situationOf(inc)));
-                    }
-                }
-            }
+        // Crews can be hurt when an incident is violent. Equipment, training and restraint decide how that ends, and a calmer
+        // scene is a safer one.
+        if (present && !t.lawful) {
+            const Scene* scene = sceneOf(id);
+            est::Establishment(*this).contact(inc, !scene                              ? 1
+                                                   : scene->approach == Approach::Hold ? 0.3
+                                                                                       : 0.4 + 1.1 * scene->tension);
         }
         dispatch(inc);
         schedule(w.now + kUpdate, EventType::IncidentUpdate, id);
@@ -484,6 +470,7 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
     if (r.chance(t.investigationChance * (0.4 + inc.severity))) openInvestigation(inc);
     if (Official* o = chief(lead); o && inc.severity > 0.6)
         remember(*o, good ? "crisis_resolved" : "crisis_lost", good ? 0.35 : -0.6, inc.severity);
+    est::Establishment(*this).incidentClosed(inc, good);
     for (Id u : units) releaseUnit(u);
 }
 

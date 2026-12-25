@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from CityAssets.core.mesh import Mesh
-from CityAssets.core.skeleton import ANIMATIONS, FLOOR, ONCE, clip_library, grounded
+from CityAssets.core.skeleton import ANIMATIONS, FLOOR, ONCE, angles, clip_library, grounded, palm, rotation
 from CityAssets.registry import bindings, generate, specifications
 from CityAssets.validate import check
 
@@ -136,3 +136,43 @@ def test_agencies_exist_in_a_scenario():
         doc = json.loads(f.read_text())
         keys |= {a["key"] for a in doc.get("agencies", [])} if isinstance(doc, dict) else set()
     assert {s["agency"] for s in SPECS.values() if "agency" in s} - {"public_works"} <= keys
+
+
+def test_equipment_matches_the_simulation():
+    text = (ROOT / "Simulation/Establishment/Catalogue.cpp").read_text()
+    prefixes = {i.split("_")[0] for i, s in SPECS.items() if s["category"] == "equipment"}
+    used = {n for n in re.findall(r'"([a-z]+_[a-z0-9_]+)"', text) if n.split("_")[0] in prefixes}
+    assert {i for i, s in SPECS.items() if s["category"] == "equipment"} <= used
+    # Every place the simulation puts an item exists on every character, and follows a bone.
+    table = text[text.index("Carry table[]"):text.index("static_assert(sizeof table")]
+    sockets = set(re.findall(r'"(\w+)"', table))
+    for i in PEOPLE:
+        a = generate(SPECS[i], 2)
+        assert sockets <= set(a.mounts)
+        assert all(bone in a.skeleton.parent for bone, *_ in a.mounts.values())
+
+
+def test_uniforms_exist_for_every_division():
+    view = (ROOT / "Simulation/Establishment/View.cpp").read_text()
+    used = set(re.findall(r'"(\w+)"', re.search(r"outfits\[\] = \{(.*?)\};", view, re.S)[1]))
+    assert used == set(bindings()["uniform"])
+
+
+@pytest.mark.parametrize("asset_id", ["municipal_officer", "provincial_officer", "hazard_officer"])
+def test_hands_hold_long_items_with_both_hands(asset_id):
+    sk = generate(SPECS[asset_id], 2).skeleton
+    k = SPECS[asset_id]["geometry"]["height"] / 1.75
+    for name in ("ready", "aim"):
+        m = sk.matrices(grounded(sk, name, 0.3))
+        at = {s: (m[f"hand_{s}"] @ np.append(palm(sk, s)[0], 1))[:3] for s in "rl"}
+        muzzle = m["hand_r"][:3, :3] @ palm(sk, "r")[1][:, 0]
+        along = (at["l"] - at["r"]) @ muzzle
+        assert 0.15 * k < along < 0.30 * k  # the supporting hand is on the fore-end, not in the air
+        assert np.linalg.norm(at["l"] - at["r"] - muzzle * along) < 0.06 * k
+    shield = sk.matrices(grounded(sk, "shield", 0.0))["lowerarm_l"][:3, :3] @ np.array(generate(SPECS[asset_id], 2).mounts["forearm_l"][2])
+    assert np.allclose(shield, np.eye(3), atol=1e-6)
+
+
+def test_angles_invert_rotation():
+    for r in ((10, 20, 30), (-80, 45, 170), (5, -89, 12)):
+        assert np.allclose(rotation(*angles(rotation(*r))), rotation(*r))

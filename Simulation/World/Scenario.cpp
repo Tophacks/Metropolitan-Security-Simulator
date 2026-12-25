@@ -81,6 +81,11 @@ std::string validate(const Scenario& s) {
                 return "agency '" + a.key + "' has unknown vehicle '" + f.first + "'";
         for (const auto& p : a.policies)
             if (indexOfName(kPolicyNames, p.first) < 0) return "agency '" + a.key + "' has unknown policy '" + p.first + "'";
+        if (!a.chiefPhilosophy.empty() && indexOfName(est::kPhilosophyNames, a.chiefPhilosophy) < 0)
+            return "agency '" + a.key + "' has unknown chief philosophy '" + a.chiefPhilosophy + "'";
+        for (const auto& p : a.chiefAttributes)
+            if (indexOfName(est::kAttributeNames, p.first) < 0)
+                return "agency '" + a.key + "' has unknown chief attribute '" + p.first + "'";
         for (const auto& j : a.jurisdiction) {
             for (const auto& i : j.incidents)
                 if (!hasKey(s.incidentTypes, i)) return "agency '" + a.key + "' claims unknown incident '" + i + "'";
@@ -133,6 +138,18 @@ std::string validate(const Scenario& s) {
     if (!(m.reach >= 0 && m.reach <= 50) || !(m.standDownDays >= 1) || !(m.burnHours > 0) || !(m.smoulderHours > 0) ||
         m.debrisPerSite < 0 || m.debrisPerSite > 500)
         return "damage_model has a value out of range";
+    for (const auto& x : s.equipment) {
+        const int c = static_cast<int>(x.category);
+        if (x.key.empty() || x.name.empty()) return "an equipment model needs a key and a name";
+        if (c < 0 || c >= est::kCategories) return "equipment '" + x.key + "' has an unknown category";
+        if (!(x.cost > 0) || !(x.upkeep >= 0) || !(x.durability >= 0.5))
+            return "equipment '" + x.key + "' has a bad cost or durability";
+        if (!(x.quality >= 0 && x.quality <= 1) || !(x.training >= 0 && x.training <= 1))
+            return "equipment '" + x.key + "' has a rating outside 0..1";
+    }
+    for (const auto& u : s.suppliers)
+        if (!(u.price > 0) || !(u.leadDays >= 1) || !(u.reliability >= 0 && u.reliability <= 1))
+            return "supplier '" + u.name + "' has a bad price, lead time or reliability";
     return {};
 }
 

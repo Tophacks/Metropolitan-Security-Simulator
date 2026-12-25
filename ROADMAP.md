@@ -24,6 +24,8 @@ Phases overlap. A box is ticked only when the work has been tested.
 - [x] Fourteen agencies with contested jurisdiction
 - [x] Departments, daily duties, careers and independent oversight
 - [x] Leadership effects tested over 30, 90 and 365 days
+- [x] Chiefs who appoint, restructure, procure and object on their own, with leadership searches and independent oversight
+- [x] Issued equipment that wears out, runs short and is visible on officers
 - [ ] Courts, legislature and elections
 - [ ] Agency culture that changes over years
 

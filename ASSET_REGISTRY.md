@@ -6,7 +6,7 @@ Every asset here is original work made by this repository's generators. Nothing 
 
 Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0 (see `Licenses/ASSETS.md`).
 
-72 assets, 3 levels of detail each.
+117 assets, 3 levels of detail each.
 
 ## Vehicle
 
@@ -52,14 +52,64 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 | `civilian_c` | Civilian, older adult |  | 0.34 × 1.23 × 1.71 | 6226 / 2962 / 1310 |  | `565808a6f8a47fa1` |
 | `civilian_d` | Civilian, headscarf |  | 0.33 × 1.13 × 1.65 | 6006 / 2790 / 1202 |  | `782d9dddc94c899c` |
 | `suspect` | Fictional offender |  | 0.34 × 1.26 × 1.78 | 6610 / 3114 / 1384 |  | `e24c66513d32374d` |
-| `municipal_officer` | Metropolitan Police officer | metropolitan_police | 0.35 × 1.3 × 1.82 | 7282 / 3762 / 1456 |  | `0e09220f5b96c738` |
+| `municipal_officer` | Metropolitan Police officer | metropolitan_police | 0.35 × 1.3 × 1.82 | 7282 / 3762 / 1456 | uniform:patrol | `0e09220f5b96c738` |
 | `provincial_officer` | Provincial Police officer | provincial_police | 0.34 × 1.21 × 1.74 | 7306 / 3730 / 1436 |  | `00dc99d51924b90d` |
 | `federal_guard` | Federal Guard officer | federal_guard | 0.36 × 1.36 × 1.86 | 6914 / 3538 / 1400 |  | `90aa32606b7761a4` |
-| `investigative_agent` | Federal investigative agent | investigative_bureau | 0.34 × 1.18 × 1.71 | 6454 / 3150 / 1366 |  | `402b0bd074b8d89b` |
+| `investigative_agent` | Federal investigative agent | investigative_bureau | 0.34 × 1.18 × 1.71 | 6454 / 3150 / 1366 | uniform:plain | `402b0bd074b8d89b` |
 | `paramedic` | Paramedic | fire_ems | 0.46 × 1.18 × 1.7 | 6958 / 3526 / 1400 |  | `c24f7709a1a4c383` |
 | `firefighter` | Firefighter | fire_ems | 0.49 × 1.34 × 1.87 | 6898 / 3402 / 1428 |  | `fc72a4be8d3f49d1` |
 | `construction_worker` | Construction worker | public_works | 0.34 × 1.28 × 1.8 | 7062 / 3422 / 1374 | prop:construction_worker | `ef39b1baf49262d2` |
 | `government_official` | Government official |  | 0.34 × 1.27 × 1.78 | 6286 / 3022 / 1310 |  | `21ca1681c4a417e8` |
+| `traffic_officer` | Traffic officer | metropolitan_police | 0.34 × 1.24 × 1.76 | 7110 / 3534 / 1436 | uniform:traffic | `8a3eaa80321d487a` |
+| `response_officer` | Emergency response officer | metropolitan_police | 0.34 × 1.34 × 1.84 | 6110 / 3030 / 1202 | uniform:response | `1f34746693be1922` |
+| `public_order_officer` | Public order officer | metropolitan_police | 0.34 × 1.29 × 1.8 | 6566 / 3294 / 1346 | uniform:public_order | `7dc2778440176bf4` |
+| `canine_officer` | Canine handler | metropolitan_police | 0.32 × 1.26 × 1.78 | 6538 / 3226 / 1276 | uniform:canine | `15265b89db1b7173` |
+| `flight_officer` | Air support crew | metropolitan_police | 0.34 × 1.2 × 1.72 | 5910 / 2822 / 1234 | uniform:flight | `45ce23a0bf92c7e9` |
+| `marine_officer` | Marine officer | metropolitan_police | 0.34 × 1.26 × 1.79 | 6670 / 3062 / 1318 | uniform:marine | `f109d87b282a70ec` |
+| `hazard_officer` | Hazard disposal technician | metropolitan_police | 0.39 × 1.33 × 1.81 | 6226 / 2986 / 1322 | uniform:hazard | `41c6b46fac184501` |
+| `rescue_officer` | Search and rescue specialist | fire_ems | 0.33 × 1.25 × 1.78 | 7002 / 3498 / 1452 | uniform:rescue | `a73df33f3a100ad8` |
+| `forensic_officer` | Forensic examiner | metropolitan_police | 0.34 × 1.17 × 1.69 | 5998 / 2910 / 1234 | uniform:forensic | `ec2982c02fa46535` |
+
+## Equipment
+
+| Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
+|---|---|---|---|---|---|---|
+| `sidearm_aldane_p4` | Aldane P4 |  | 0.22 × 0.03 × 0.14 | 260 / 132 / 44 |  | `a31a5be027126bef` |
+| `sidearm_corvane_s9` | Corvane S9 |  | 0.19 × 0.03 × 0.14 | 260 / 132 / 44 |  | `2ec3bf866929804f` |
+| `rifle_tarnfield_warden` | Tarnfield Warden |  | 0.94 × 0.05 × 0.21 | 424 / 236 / 100 |  | `ae956965be485b19` |
+| `rifle_corvane_r2` | Corvane R2 |  | 0.85 × 0.04 × 0.25 | 480 / 276 / 104 |  | `6fc6ffbbb9c449a7` |
+| `carbine_aldane_k7` | Aldane K7 |  | 0.62 × 0.05 × 0.23 | 396 / 240 / 104 |  | `f0765afb3528160a` |
+| `carbine_hexley_strand` | Hexley Strand |  | 0.57 × 0.06 × 0.26 | 432 / 276 / 104 |  | `5ed8e14c36773e9a` |
+| `precision_tarnfield_longview` | Tarnfield Longview |  | 1.18 × 0.07 × 0.24 | 644 / 372 / 132 |  | `b5d4a900f1a5f4e0` |
+| `shotgun_tarnfield_bulwark` | Tarnfield Bulwark |  | 0.99 × 0.04 × 0.19 | 416 / 264 / 116 |  | `b408aba37c170892` |
+| `device_lumenar_arc` | Lumenar Arc |  | 0.19 × 0.04 × 0.15 | 156 / 96 / 48 |  | `ed2a510a6c8b4013` |
+| `device_lumenar_arc2` | Lumenar Arc II |  | 0.17 × 0.04 × 0.15 | 156 / 96 / 48 |  | `8d165d557ebc6b56` |
+| `baton_greywell` | Greywell Extending Baton |  | 0.53 × 0.03 × 0.03 | 312 / 168 / 48 |  | `ae55dc789608d9c0` |
+| `spray_fenwick_mist` | Fenwick Mist |  | 0.04 × 0.04 × 0.13 | 224 / 120 / 64 |  | `17bdb18e21c90694` |
+| `armour_greywell_shift` | Greywell Shift Vest |  | 0.32 × 0.43 × 0.36 | 724 / 280 / 76 |  | `b5f72597ece75013` |
+| `armour_orrin_guardian` | Orrin Guardian |  | 0.31 × 0.42 × 0.34 | 680 / 268 / 76 |  | `980e45cc80d452be` |
+| `armour_orrin_bastion` | Orrin Bastion |  | 0.38 × 0.5 × 0.47 | 1108 / 472 / 216 |  | `f9a26c73f1b382be` |
+| `armour_hexley_carapace` | Hexley Carapace |  | 0.37 × 0.5 × 0.39 | 980 / 408 / 188 |  | `47932eb8ba15e81b` |
+| `helmet_fenwick_dome` | Fenwick Dome |  | 0.28 × 0.27 × 0.27 | 708 / 336 / 136 |  | `1a5ff07a7df83c0b` |
+| `helmet_orrin_crest` | Orrin Crest |  | 0.27 × 0.24 × 0.26 | 808 / 340 / 116 |  | `06f3b5ee4c68e2d2` |
+| `shield_orrin_rampart` | Orrin Rampart |  | 0.14 × 0.54 × 1.03 | 600 / 344 / 152 |  | `af03b7e7fb36e9c0` |
+| `shield_fenwick_round` | Fenwick Round |  | 0.1 × 0.62 × 0.62 | 424 / 216 / 106 |  | `b663b20de16ae07c` |
+| `goggles_fenwick_clearline` | Fenwick Clearline |  | 0.23 × 0.2 × 0.06 | 216 / 216 / 60 |  | `fb5a095c75742968` |
+| `respirator_fenwick` | Fenwick Breather |  | 0.19 × 0.19 × 0.11 | 236 / 140 / 88 |  | `206cc8a0f7d22de1` |
+| `respirator_hexley_aerie` | Hexley Aerie |  | 0.16 × 0.2 × 0.11 | 340 / 196 / 116 |  | `28f3ff591a1647dd` |
+| `radio_brightmoor_link` | Brightmoor Link |  | 0.04 × 0.06 × 0.21 | 188 / 124 / 28 |  | `67091eb6b19050a0` |
+| `radio_lumenar_chorus` | Lumenar Chorus |  | 0.03 × 0.06 × 0.17 | 188 / 124 / 28 |  | `8e2261665ee8db36` |
+| `camera_brightmoor_witness` | Brightmoor Witness |  | 0.03 × 0.05 × 0.08 | 160 / 80 / 40 |  | `22618a0cc0aba14c` |
+| `camera_lumenar_iris` | Lumenar Iris |  | 0.03 × 0.05 × 0.05 | 160 / 80 / 40 |  | `33ea48bd92bb5ce5` |
+| `restraints_greywell` | Greywell Pair |  | 0.01 × 0.16 × 0.08 | 356 / 196 / 132 |  | `86c07a350f022d48` |
+| `flashlight_brightmoor_beam` | Brightmoor Beam |  | 0.2 × 0.04 × 0.04 | 428 / 124 / 60 |  | `f4f3b27b6572a7d2` |
+| `medkit_caldera_field` | Caldera Field Kit |  | 0.15 × 0.26 × 0.24 | 160 / 160 / 36 |  | `cb62827b1007ffe8` |
+| `medkit_caldera_responder` | Caldera Responder |  | 0.18 × 0.31 × 0.3 | 160 / 160 / 36 |  | `be1a0e82f9de5991` |
+| `binoculars_brightmoor_scout` | Brightmoor Scout |  | 0.16 × 0.12 × 0.06 | 512 / 264 / 92 |  | `709d22f79aa46ec6` |
+| `rescue_caldera_ropeworks` | Caldera Ropeworks Set |  | 0.29 × 0.33 × 0.46 | 520 / 328 / 92 |  | `eec8c88f4d7a75f9` |
+| `robot_hexley_burrow` | Hexley Burrow |  | 0.98 × 0.61 × 0.78 | 912 / 576 / 152 |  | `1e0f5e3bcc2cbbbb` |
+| `comms_brightmoor_relay` | Brightmoor Relay |  | 0.16 × 0.32 × 0.79 | 252 / 252 / 32 |  | `d1e0e4309f0b8e5f` |
+| `comms_lumenar_mast` | Lumenar Mast |  | 0.14 × 0.3 × 0.97 | 280 / 280 / 32 |  | `949bd43d538f85a0` |
 
 ## Building
 

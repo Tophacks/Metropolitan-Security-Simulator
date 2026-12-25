@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "MetroCity.h"
 
+#include "Establishment/Establishment.h"
 #include "World/Street.h"
 #include "World/View.h"
 
@@ -168,16 +169,13 @@ int City::cellNear(int kind, int target, double x, double y, double z) const {
 }
 
 std::string City::command(const std::string& name, int a, int b, int c, double x) {
-    for (size_t i = 0; i < std::size(metro::kCommandNames); ++i)
-        if (name == metro::kCommandNames[i]) {
-            metro::Command order;
-            order.type = static_cast<metro::CommandType>(i);
-            order.a = a;
-            order.b = b;
-            order.c = c;
-            order.x = x;
-            return impl_->sim.apply(order);
-        }
+    metro::Command order;
+    order.type = metro::est::commandByName(name);
+    order.a = a;
+    order.b = b;
+    order.c = c;
+    order.x = x;
+    if (order.type != metro::CommandType::Count) return impl_->sim.apply(order);
     return "unknown command " + name;
 }
 

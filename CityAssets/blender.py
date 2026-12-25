@@ -33,6 +33,9 @@ def material(finish):
     n.inputs["Coat Weight"].default_value = f.get("coat", 0.0)
     if "spec" in f:
         n.inputs["Specular IOR Level"].default_value = f["spec"]
+    if "alpha" in f:
+        n.inputs["Alpha"].default_value = f["alpha"]
+        m.surface_render_method = "BLENDED"
     if "emit" in f:
         n.inputs["Emission Color"].default_value = (*f["emit"], 1)
         n.inputs["Emission Strength"].default_value = f.get("power", 1.0)
@@ -146,6 +149,13 @@ def build(asset, animate=False, livery=None):
         e = bpy.data.objects.new(f"SOCKET_{name}", None)
         bpy.context.collection.objects.link(e)
         e.parent, e.location = root, at
+    for name, (bone, at, axes, scale) in asset.mounts.items():
+        e = bpy.data.objects.new(f"SOCKET_{name}", None)
+        bpy.context.collection.objects.link(e)
+        e.parent, e.parent_type, e.parent_bone = root, "BONE", bone
+        b = root.data.bones[bone]
+        want = mathutils.Matrix.LocRotScale(mathutils.Vector(at), mathutils.Matrix([list(map(float, r)) for r in axes]), mathutils.Vector(scale))
+        e.matrix_basis = (b.matrix_local @ mathutils.Matrix.Translation((0, b.length, 0))).inverted() @ want
     if animate and asset.skeleton:
         add_actions(root, asset.skeleton)
     return root

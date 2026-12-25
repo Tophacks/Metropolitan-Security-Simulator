@@ -700,9 +700,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -742,9 +761,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -784,9 +822,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -826,9 +883,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -869,9 +945,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -914,9 +1009,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -959,9 +1073,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -1003,9 +1136,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -1046,9 +1198,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -1090,9 +1261,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -1134,9 +1324,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -1179,9 +1388,28 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -1222,9 +1450,591 @@
   ],
   "sockets": [
    "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
    "hand_l",
    "hand_r",
-   "head"
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "traffic_officer",
+  "name": "Traffic officer",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.24,
+   1.76
+  ],
+  "lods": [
+   {
+    "triangles": 7110,
+    "digest": "8a3eaa80321d487a"
+   },
+   {
+    "triangles": 3534,
+    "digest": "3dbea312d97be501"
+   },
+   {
+    "triangles": 1436,
+    "digest": "4e3ce210fc60f291"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
+   "hand_l",
+   "hand_r",
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "response_officer",
+  "name": "Emergency response officer",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.34,
+   1.84
+  ],
+  "lods": [
+   {
+    "triangles": 6110,
+    "digest": "1f34746693be1922"
+   },
+   {
+    "triangles": 3030,
+    "digest": "01417329145d31f8"
+   },
+   {
+    "triangles": 1202,
+    "digest": "55c5ef5d66392a76"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
+   "hand_l",
+   "hand_r",
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "public_order_officer",
+  "name": "Public order officer",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.29,
+   1.8
+  ],
+  "lods": [
+   {
+    "triangles": 6566,
+    "digest": "7dc2778440176bf4"
+   },
+   {
+    "triangles": 3294,
+    "digest": "cbc8c8ed413df058"
+   },
+   {
+    "triangles": 1346,
+    "digest": "5017ba62f4e4878f"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
+   "hand_l",
+   "hand_r",
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "canine_officer",
+  "name": "Canine handler",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.32,
+   1.26,
+   1.78
+  ],
+  "lods": [
+   {
+    "triangles": 6538,
+    "digest": "15265b89db1b7173"
+   },
+   {
+    "triangles": 3226,
+    "digest": "455aa52dad310bea"
+   },
+   {
+    "triangles": 1276,
+    "digest": "7e90253de885d263"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
+   "hand_l",
+   "hand_r",
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "flight_officer",
+  "name": "Air support crew",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.2,
+   1.72
+  ],
+  "lods": [
+   {
+    "triangles": 5910,
+    "digest": "45ce23a0bf92c7e9"
+   },
+   {
+    "triangles": 2822,
+    "digest": "40d8749c77e9b82f"
+   },
+   {
+    "triangles": 1234,
+    "digest": "938868f4397c5746"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
+   "hand_l",
+   "hand_r",
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "marine_officer",
+  "name": "Marine officer",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.26,
+   1.79
+  ],
+  "lods": [
+   {
+    "triangles": 6670,
+    "digest": "f109d87b282a70ec"
+   },
+   {
+    "triangles": 3062,
+    "digest": "e21b82fe3e0e9892"
+   },
+   {
+    "triangles": 1318,
+    "digest": "b309a855e02d1d42"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "headwear",
+   "vest"
+  ],
+  "sockets": [
+   "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
+   "hand_l",
+   "hand_r",
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "hazard_officer",
+  "name": "Hazard disposal technician",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.39,
+   1.33,
+   1.81
+  ],
+  "lods": [
+   {
+    "triangles": 6226,
+    "digest": "41c6b46fac184501"
+   },
+   {
+    "triangles": 2986,
+    "digest": "5c91c72918e2e807"
+   },
+   {
+    "triangles": 1322,
+    "digest": "67e593f9e565faec"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
+   "hand_l",
+   "hand_r",
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "rescue_officer",
+  "name": "Search and rescue specialist",
+  "category": "character",
+  "agency": "fire_ems",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.33,
+   1.25,
+   1.78
+  ],
+  "lods": [
+   {
+    "triangles": 7002,
+    "digest": "a73df33f3a100ad8"
+   },
+   {
+    "triangles": 3498,
+    "digest": "0c955dc23607cb71"
+   },
+   {
+    "triangles": 1452,
+    "digest": "c356773a7f4bd88e"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "headwear",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
+   "hand_l",
+   "hand_r",
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
+  ],
+  "bones": 23
+ },
+ {
+  "id": "forensic_officer",
+  "name": "Forensic examiner",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.34,
+   1.17,
+   1.69
+  ],
+  "lods": [
+   {
+    "triangles": 5998,
+    "digest": "ec2982c02fa46535"
+   },
+   {
+    "triangles": 2910,
+    "digest": "a9bf5c6fde641859"
+   },
+   {
+    "triangles": 1234,
+    "digest": "31ca2e6b164ad23a"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "hair",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
+   "hand_l",
+   "hand_r",
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
   ],
   "bones": 23
  },
@@ -1761,6 +2571,1158 @@
   ],
   "parts": [
    "structure"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "sidearm_aldane_p4",
+  "name": "Aldane P4",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_sidearm",
+  "size_m": [
+   0.22,
+   0.03,
+   0.14
+  ],
+  "lods": [
+   {
+    "triangles": 260,
+    "digest": "a31a5be027126bef"
+   },
+   {
+    "triangles": 132,
+    "digest": "0f669e53e217039d"
+   },
+   {
+    "triangles": 44,
+    "digest": "46d0498406400bb8"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "sidearm_corvane_s9",
+  "name": "Corvane S9",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_sidearm",
+  "size_m": [
+   0.19,
+   0.03,
+   0.14
+  ],
+  "lods": [
+   {
+    "triangles": 260,
+    "digest": "2ec3bf866929804f"
+   },
+   {
+    "triangles": 132,
+    "digest": "73248cf61d3a1b1e"
+   },
+   {
+    "triangles": 44,
+    "digest": "d744f407f62c0aff"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "rifle_tarnfield_warden",
+  "name": "Tarnfield Warden",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   0.94,
+   0.05,
+   0.21
+  ],
+  "lods": [
+   {
+    "triangles": 424,
+    "digest": "ae956965be485b19"
+   },
+   {
+    "triangles": 236,
+    "digest": "a4c123fbd28822a2"
+   },
+   {
+    "triangles": 100,
+    "digest": "13ba3ae27b6c644e"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "rifle_corvane_r2",
+  "name": "Corvane R2",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   0.85,
+   0.04,
+   0.25
+  ],
+  "lods": [
+   {
+    "triangles": 480,
+    "digest": "6fc6ffbbb9c449a7"
+   },
+   {
+    "triangles": 276,
+    "digest": "d290d058a7829331"
+   },
+   {
+    "triangles": 104,
+    "digest": "632f4a43bedbe2ae"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "carbine_aldane_k7",
+  "name": "Aldane K7",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   0.62,
+   0.05,
+   0.23
+  ],
+  "lods": [
+   {
+    "triangles": 396,
+    "digest": "f0765afb3528160a"
+   },
+   {
+    "triangles": 240,
+    "digest": "db23e530d725123c"
+   },
+   {
+    "triangles": 104,
+    "digest": "7b868d5f558749ef"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "carbine_hexley_strand",
+  "name": "Hexley Strand",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   0.57,
+   0.06,
+   0.26
+  ],
+  "lods": [
+   {
+    "triangles": 432,
+    "digest": "5ed8e14c36773e9a"
+   },
+   {
+    "triangles": 276,
+    "digest": "0a2f2d2c54e8339f"
+   },
+   {
+    "triangles": 104,
+    "digest": "fe687c506f7fd4d6"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "precision_tarnfield_longview",
+  "name": "Tarnfield Longview",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   1.18,
+   0.07,
+   0.24
+  ],
+  "lods": [
+   {
+    "triangles": 644,
+    "digest": "b5d4a900f1a5f4e0"
+   },
+   {
+    "triangles": 372,
+    "digest": "72eb689266d2a7de"
+   },
+   {
+    "triangles": 132,
+    "digest": "fda80856899dff23"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "shotgun_tarnfield_bulwark",
+  "name": "Tarnfield Bulwark",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   0.99,
+   0.04,
+   0.19
+  ],
+  "lods": [
+   {
+    "triangles": 416,
+    "digest": "b408aba37c170892"
+   },
+   {
+    "triangles": 264,
+    "digest": "53d26546a505590e"
+   },
+   {
+    "triangles": 116,
+    "digest": "50fdb98aa6a133c7"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "device_lumenar_arc",
+  "name": "Lumenar Arc",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_sidearm",
+  "size_m": [
+   0.19,
+   0.04,
+   0.15
+  ],
+  "lods": [
+   {
+    "triangles": 156,
+    "digest": "ed2a510a6c8b4013"
+   },
+   {
+    "triangles": 96,
+    "digest": "47420f92d536a841"
+   },
+   {
+    "triangles": 48,
+    "digest": "b6b4415f0be859ac"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "device_lumenar_arc2",
+  "name": "Lumenar Arc II",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_sidearm",
+  "size_m": [
+   0.17,
+   0.04,
+   0.15
+  ],
+  "lods": [
+   {
+    "triangles": 156,
+    "digest": "8d165d557ebc6b56"
+   },
+   {
+    "triangles": 96,
+    "digest": "07628e70fdf4e74e"
+   },
+   {
+    "triangles": 48,
+    "digest": "350e49a4ccf22d86"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "baton_greywell",
+  "name": "Greywell Extending Baton",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_baton",
+  "size_m": [
+   0.53,
+   0.03,
+   0.03
+  ],
+  "lods": [
+   {
+    "triangles": 312,
+    "digest": "ae55dc789608d9c0"
+   },
+   {
+    "triangles": 168,
+    "digest": "8303d03c5cc4858e"
+   },
+   {
+    "triangles": 48,
+    "digest": "dafb1bf3dac6027b"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "spray_fenwick_mist",
+  "name": "Fenwick Mist",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_canister",
+  "size_m": [
+   0.04,
+   0.04,
+   0.13
+  ],
+  "lods": [
+   {
+    "triangles": 224,
+    "digest": "17bdb18e21c90694"
+   },
+   {
+    "triangles": 120,
+    "digest": "21686e4a03cedd8e"
+   },
+   {
+    "triangles": 64,
+    "digest": "27ba96d704ea915b"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "armour_greywell_shift",
+  "name": "Greywell Shift Vest",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_armour",
+  "size_m": [
+   0.32,
+   0.43,
+   0.36
+  ],
+  "lods": [
+   {
+    "triangles": 724,
+    "digest": "b5f72597ece75013"
+   },
+   {
+    "triangles": 280,
+    "digest": "5453c62f5c769bb1"
+   },
+   {
+    "triangles": 76,
+    "digest": "d58b4ac88f0cfb2a"
+   }
+  ],
+  "parts": [
+   "vest"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "armour_orrin_guardian",
+  "name": "Orrin Guardian",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_armour",
+  "size_m": [
+   0.31,
+   0.42,
+   0.34
+  ],
+  "lods": [
+   {
+    "triangles": 680,
+    "digest": "980e45cc80d452be"
+   },
+   {
+    "triangles": 268,
+    "digest": "7de5c5624608e347"
+   },
+   {
+    "triangles": 76,
+    "digest": "33a765d8ed190468"
+   }
+  ],
+  "parts": [
+   "vest"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "armour_orrin_bastion",
+  "name": "Orrin Bastion",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_armour",
+  "size_m": [
+   0.38,
+   0.5,
+   0.47
+  ],
+  "lods": [
+   {
+    "triangles": 1108,
+    "digest": "f9a26c73f1b382be"
+   },
+   {
+    "triangles": 472,
+    "digest": "28f6bc3f908b1341"
+   },
+   {
+    "triangles": 216,
+    "digest": "2741c04da7fe0c04"
+   }
+  ],
+  "parts": [
+   "vest"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "armour_hexley_carapace",
+  "name": "Hexley Carapace",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_armour",
+  "size_m": [
+   0.37,
+   0.5,
+   0.39
+  ],
+  "lods": [
+   {
+    "triangles": 980,
+    "digest": "47932eb8ba15e81b"
+   },
+   {
+    "triangles": 408,
+    "digest": "11689d18f3fc8ee6"
+   },
+   {
+    "triangles": 188,
+    "digest": "8779e267b7118bb0"
+   }
+  ],
+  "parts": [
+   "vest"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "helmet_fenwick_dome",
+  "name": "Fenwick Dome",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_helmet",
+  "size_m": [
+   0.28,
+   0.27,
+   0.27
+  ],
+  "lods": [
+   {
+    "triangles": 708,
+    "digest": "1a5ff07a7df83c0b"
+   },
+   {
+    "triangles": 336,
+    "digest": "05c28e5473315b28"
+   },
+   {
+    "triangles": 136,
+    "digest": "b9f51e333d8981f1"
+   }
+  ],
+  "parts": [
+   "helmet"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "helmet_orrin_crest",
+  "name": "Orrin Crest",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_helmet",
+  "size_m": [
+   0.27,
+   0.24,
+   0.26
+  ],
+  "lods": [
+   {
+    "triangles": 808,
+    "digest": "06f3b5ee4c68e2d2"
+   },
+   {
+    "triangles": 340,
+    "digest": "54d085f71ca57f6a"
+   },
+   {
+    "triangles": 116,
+    "digest": "b543416b6417d473"
+   }
+  ],
+  "parts": [
+   "helmet"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "shield_orrin_rampart",
+  "name": "Orrin Rampart",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_shield",
+  "size_m": [
+   0.14,
+   0.54,
+   1.03
+  ],
+  "lods": [
+   {
+    "triangles": 600,
+    "digest": "af03b7e7fb36e9c0"
+   },
+   {
+    "triangles": 344,
+    "digest": "2514ad40e919d5b0"
+   },
+   {
+    "triangles": 152,
+    "digest": "cc854610de0a3ea3"
+   }
+  ],
+  "parts": [
+   "shield"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "shield_fenwick_round",
+  "name": "Fenwick Round",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_shield",
+  "size_m": [
+   0.1,
+   0.62,
+   0.62
+  ],
+  "lods": [
+   {
+    "triangles": 424,
+    "digest": "b663b20de16ae07c"
+   },
+   {
+    "triangles": 216,
+    "digest": "93cf6c2fb09490d8"
+   },
+   {
+    "triangles": 106,
+    "digest": "42625bbf0241725b"
+   }
+  ],
+  "parts": [
+   "shield"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "goggles_fenwick_clearline",
+  "name": "Fenwick Clearline",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_eyewear",
+  "size_m": [
+   0.23,
+   0.2,
+   0.06
+  ],
+  "lods": [
+   {
+    "triangles": 216,
+    "digest": "fb5a095c75742968"
+   },
+   {
+    "triangles": 216,
+    "digest": "fb5a095c75742968"
+   },
+   {
+    "triangles": 60,
+    "digest": "42bddff972c1f229"
+   }
+  ],
+  "parts": [
+   "goggles"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "respirator_fenwick",
+  "name": "Fenwick Breather",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_respirator",
+  "size_m": [
+   0.19,
+   0.19,
+   0.11
+  ],
+  "lods": [
+   {
+    "triangles": 236,
+    "digest": "206cc8a0f7d22de1"
+   },
+   {
+    "triangles": 140,
+    "digest": "036d0d7e5a4017e0"
+   },
+   {
+    "triangles": 88,
+    "digest": "78a7ad5245146fe9"
+   }
+  ],
+  "parts": [
+   "respirator"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "respirator_hexley_aerie",
+  "name": "Hexley Aerie",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_respirator",
+  "size_m": [
+   0.16,
+   0.2,
+   0.11
+  ],
+  "lods": [
+   {
+    "triangles": 340,
+    "digest": "28f3ff591a1647dd"
+   },
+   {
+    "triangles": 196,
+    "digest": "f5b672cdfd92d549"
+   },
+   {
+    "triangles": 116,
+    "digest": "29c06bdff10be215"
+   }
+  ],
+  "parts": [
+   "respirator"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "radio_brightmoor_link",
+  "name": "Brightmoor Link",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_handset",
+  "size_m": [
+   0.04,
+   0.06,
+   0.21
+  ],
+  "lods": [
+   {
+    "triangles": 188,
+    "digest": "67091eb6b19050a0"
+   },
+   {
+    "triangles": 124,
+    "digest": "bcde2edde9f6d3f5"
+   },
+   {
+    "triangles": 28,
+    "digest": "5df32f5555d89b85"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "radio_lumenar_chorus",
+  "name": "Lumenar Chorus",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_handset",
+  "size_m": [
+   0.03,
+   0.06,
+   0.17
+  ],
+  "lods": [
+   {
+    "triangles": 188,
+    "digest": "8e2261665ee8db36"
+   },
+   {
+    "triangles": 124,
+    "digest": "db5401ae7094026f"
+   },
+   {
+    "triangles": 28,
+    "digest": "566402e93a6baba5"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "camera_brightmoor_witness",
+  "name": "Brightmoor Witness",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_body_camera",
+  "size_m": [
+   0.03,
+   0.05,
+   0.08
+  ],
+  "lods": [
+   {
+    "triangles": 160,
+    "digest": "22618a0cc0aba14c"
+   },
+   {
+    "triangles": 80,
+    "digest": "b811f3fc82f763fb"
+   },
+   {
+    "triangles": 40,
+    "digest": "18783bf321fa74d9"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "camera_lumenar_iris",
+  "name": "Lumenar Iris",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_body_camera",
+  "size_m": [
+   0.03,
+   0.05,
+   0.05
+  ],
+  "lods": [
+   {
+    "triangles": 160,
+    "digest": "33ea48bd92bb5ce5"
+   },
+   {
+    "triangles": 80,
+    "digest": "bf5e143334c787fd"
+   },
+   {
+    "triangles": 40,
+    "digest": "a49676c8ecb05b5c"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "restraints_greywell",
+  "name": "Greywell Pair",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_restraints",
+  "size_m": [
+   0.01,
+   0.16,
+   0.08
+  ],
+  "lods": [
+   {
+    "triangles": 356,
+    "digest": "86c07a350f022d48"
+   },
+   {
+    "triangles": 196,
+    "digest": "5bf8d136af03232d"
+   },
+   {
+    "triangles": 132,
+    "digest": "ee95e3523f78b534"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "flashlight_brightmoor_beam",
+  "name": "Brightmoor Beam",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_flashlight",
+  "size_m": [
+   0.2,
+   0.04,
+   0.04
+  ],
+  "lods": [
+   {
+    "triangles": 428,
+    "digest": "f4f3b27b6572a7d2"
+   },
+   {
+    "triangles": 124,
+    "digest": "94324dc79586b21a"
+   },
+   {
+    "triangles": 60,
+    "digest": "9261baffdea5e082"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "medkit_caldera_field",
+  "name": "Caldera Field Kit",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_bag",
+  "size_m": [
+   0.15,
+   0.26,
+   0.24
+  ],
+  "lods": [
+   {
+    "triangles": 160,
+    "digest": "cb62827b1007ffe8"
+   },
+   {
+    "triangles": 160,
+    "digest": "1db3602c4c222026"
+   },
+   {
+    "triangles": 36,
+    "digest": "a70b07792d71137c"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "medkit_caldera_responder",
+  "name": "Caldera Responder",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_bag",
+  "size_m": [
+   0.18,
+   0.31,
+   0.3
+  ],
+  "lods": [
+   {
+    "triangles": 160,
+    "digest": "be1a0e82f9de5991"
+   },
+   {
+    "triangles": 160,
+    "digest": "29ef4636beffb753"
+   },
+   {
+    "triangles": 36,
+    "digest": "d2c2b5221b4cef4e"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "binoculars_brightmoor_scout",
+  "name": "Brightmoor Scout",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_binoculars",
+  "size_m": [
+   0.16,
+   0.12,
+   0.06
+  ],
+  "lods": [
+   {
+    "triangles": 512,
+    "digest": "709d22f79aa46ec6"
+   },
+   {
+    "triangles": 264,
+    "digest": "e77dbec3f8b57eb1"
+   },
+   {
+    "triangles": 92,
+    "digest": "137f46a63e0aa5b3"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "rescue_caldera_ropeworks",
+  "name": "Caldera Ropeworks Set",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_bag",
+  "size_m": [
+   0.29,
+   0.33,
+   0.46
+  ],
+  "lods": [
+   {
+    "triangles": 520,
+    "digest": "eec8c88f4d7a75f9"
+   },
+   {
+    "triangles": 328,
+    "digest": "1990e3b0c3cea6ea"
+   },
+   {
+    "triangles": 92,
+    "digest": "71512dab87666379"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "robot_hexley_burrow",
+  "name": "Hexley Burrow",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_robot",
+  "size_m": [
+   0.98,
+   0.61,
+   0.78
+  ],
+  "lods": [
+   {
+    "triangles": 912,
+    "digest": "1e0f5e3bcc2cbbbb"
+   },
+   {
+    "triangles": 576,
+    "digest": "ed67384d9c590ff0"
+   },
+   {
+    "triangles": 152,
+    "digest": "d779bf2723ff0aa8"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "comms_brightmoor_relay",
+  "name": "Brightmoor Relay",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_bag",
+  "size_m": [
+   0.16,
+   0.32,
+   0.79
+  ],
+  "lods": [
+   {
+    "triangles": 252,
+    "digest": "d1e0e4309f0b8e5f"
+   },
+   {
+    "triangles": 252,
+    "digest": "7a3f71f41dd2d257"
+   },
+   {
+    "triangles": 32,
+    "digest": "5c29d99fe71b3ccf"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "comms_lumenar_mast",
+  "name": "Lumenar Mast",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_bag",
+  "size_m": [
+   0.14,
+   0.3,
+   0.97
+  ],
+  "lods": [
+   {
+    "triangles": 280,
+    "digest": "949bd43d538f85a0"
+   },
+   {
+    "triangles": 280,
+    "digest": "38271c1e21dac924"
+   },
+   {
+    "triangles": 32,
+    "digest": "88ce48c25077cb40"
+   }
+  ],
+  "parts": [
+   "body"
   ],
   "sockets": [],
   "bones": 0
