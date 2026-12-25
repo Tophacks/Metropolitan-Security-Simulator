@@ -67,9 +67,10 @@ Shapes are smooth unions of simple solids, described by a distance function. Qua
 2. `people/head.py` builds the face, eyes, teeth and blend shapes. `skin.py` paints colour and pores.
 3. `people/cloth.py` wraps clothing around the body with room for the fabric. `wardrobe.py`, `limbs.py`, `headgear.py` and `insignia.py` add garments and equipment.
 4. Skin weights depend on position alone, so layers of clothing move together. A vertex follows at most four bones.
-5. `blender.py` makes materials, the rig and animation clips, then exports GLB.
+5. `people/hair.py` traces locks of hair over the head in the direction they are combed. Each lock is a strip with its own strand texture and takes its shading from the head below it, so that hundreds of strips light as one mass. Long locks are pushed out of the neck and shoulders.
+6. `blender.py` makes materials, the rig and animation clips, then exports GLB.
 
-Steps 1 to 4 need only NumPy, so CI checks every shape without Blender. The same specification gives the same mesh in every run; CI compares digests.
+Steps 1 to 5 need only NumPy, so CI checks every shape without Blender. The same specification gives the same mesh in every run; CI compares digests.
 
 | Level | Triangles allowed | Face texture | Blend shapes |
 |---|---|---|---|
@@ -84,7 +85,7 @@ Blend shapes use the common facial-capture names (`jawOpen`, `eyeBlinkLeft`). Th
 - The 13 earlier ids are unchanged and still mean the same people.
 - The 23 earlier bones keep their names and parents. Thirty finger bones are new.
 - Animation clip names, sockets and file names are unchanged.
-- Files are larger: about 8 to 9 MB, 2 to 3 MB and 0.6 to 0.7 MB for the three levels. The full model was 0.6 MB before.
+- Files are larger: about 9 to 12 MB, 2.5 to 3.4 MB and 0.6 to 0.7 MB for the three levels. The full model was 0.6 MB before.
 - The light level now carries the animation clips too. The browser observer uses it for everyone and swaps in the LOD1 model, or LOD0 at high detail, only near the camera.
 - Nothing was checked in Unreal. The import script is unchanged and still has never been run.
 
@@ -101,8 +102,8 @@ Blend shapes use the common facial-capture names (`jawOpen`, `eyeBlinkLeft`). Th
 | Volume kept by trousers in motion, worst case | 85 to 112% | 97 to 98% |
 | Stretch of the 99th percentile edge in motion | up to 3.2 times | tops 1.9 to 2.7, trousers 1.9 to 2.3 |
 | Area that folds over on itself | up to 3% | up to 1.2% |
-| Visible eye, open and in a blink | no limit set | 120 to 191 mm² open, 0 closed |
-| Slivers, that is very thin triangles | no limit set | up to 0.6% of triangles |
+| Visible eye, open and in a blink | no limit set | 108 to 176 mm² open, 0 closed |
+| Slivers, that is very thin triangles | no limit set | up to 0.5% of triangles |
 | Faces without area, broken weights, wrong winding | none | none |
 
 This caught a real fault: on wide trousers the inseam belonged to both legs and stretched ten times when walking. Looking at the renders caught three more that the numbers had missed: trouser hems that closed to a point, a skull standing out of the beret, and the foot of the neck showing through the upper back of most tops. Each now has a test.
@@ -121,16 +122,20 @@ Limits of these checks:
 Judged from the renders on this page.
 
 **Faces**
-- They read as people from a few metres and as game characters up close. Skin looks waxy, eyes are wide and a little staring, and jaws are heavy.
-- Faces are related: every seed varies the same 17 features of one underlying head. Ancestry is limited to skin tone and those features.
+- They read as people from a few metres and as game characters up close. Skin is too smooth and even, lips are stiff, and the brows of some people look worried.
+- Faces are related: every seed varies the same 25 features of one underlying head. Ancestry is limited to skin tone and those features.
 - Age is mostly wrinkles, colour and hair. Sagging is slight.
-- On pale skin the corners of the mouth have a greenish tint. In a blink the lashes lift off the lid.
+- On pale skin a faint greenish tint is left at the corners of the mouth in some expressions. It comes from light scattering in the renderer, not from the texture.
 
+![Faces and hair](../CityAssets/Renders/people_faces.jpg)
 ![Portraits](../CityAssets/Renders/people_portraits.jpg)
 ![Expressions](../CityAssets/Renders/people_expressions.jpg)
 
 **Hair**
-- Hair is a sculpted shell with flat strands on top. Bobbed and long hair looks like a hood, and dark gaps show between strands up close. It does not move.
+- Hair is flat strips over a solid layer. Up close the strips can be told apart, short hair looks a little like leaves or feathers, and fringes end in a straight line.
+- The parting is too wide and shows the layer below it, most of all on grey hair. The middle level of detail has about a quarter of the locks and looks coarser.
+- The far level has no strands at all, only the solid layer.
+- It does not move, apart from following the head and upper back. Other engines need a two-sided hair shader that does not reverse the shading on the back of a strip, or some locks turn black. The renders and the browser observer do this.
 
 **Hands**
 - Five jointed fingers, but knuckles, tendons and palm lines are missing. The hands hang open and stiff, with the thumb held away. No clip closes them.

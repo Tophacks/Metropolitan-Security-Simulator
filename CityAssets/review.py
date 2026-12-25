@@ -69,6 +69,7 @@ SHEETS = {
     "people_uniforms_formal": lambda: uniforms("formal"),
     "people_uniforms_response": lambda: uniforms("response"),
     "people_portraits": lambda: (gallery(named(PORTRAITS), 4, 0.46, 0.56), front(1.93, 7, 1.95)),
+    "people_faces": lambda: (lineup(named(["civilian_b", "guard_administrative", "marine_administrative", "civilian_a"]), 0.44, -14, 1.6), front(1.655, 6, 1.78)),
     "people_expressions": lambda: (gallery([(named(["investigative_agent"], livery={"skin": "skin_4", "hair": "hair_brown"})[0], 0, s) for s in FACE], 4, 0.40, 0.50), front(1.90, 7, 1.72)),
     "people_bodies": lambda: (lineup(bodies(), 0.92, -25, None), front(0.95, 9, 6.7)),
     "people_backs": lambda: (lineup(named(["civilian_a", "municipal_officer", "provincial_officer", "transit_patrol", "coast_guard_formal", "government_official", "firefighter", "paramedic"]), 0.92, 162), front(1.0, 9, 7.2)),
@@ -181,7 +182,7 @@ def ways():
 
 
 #: sheets that show faces closely enough to need the full texture
-CLOSE = ("people_portraits", "people_expressions", "people_materials")
+CLOSE = ("people_portraits", "people_faces", "people_expressions", "people_materials")
 
 
 def sheet(name, path, size=(1600, 900), samples=40):

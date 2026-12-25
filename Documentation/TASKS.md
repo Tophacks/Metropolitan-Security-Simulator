@@ -59,7 +59,7 @@ These tasks are independent unless "needs" says otherwise. Open an issue to clai
 | 32 | Interiors for police headquarters | L | passes budget checks |
 | 37 | Hand poses: relaxed, gripping, pointing | S | used by the radio and work clips |
 | 38 | More base heads, so that faces are less alike | L | a reviewer cannot group portraits by generator |
-| 39 | Bobbed and long hair that does not look like a hood | M | renders reviewed |
+| 39 | Softer hairlines and partings, and hair that swings | M | renders reviewed; hair clears the shoulders in every clip |
 | 40 | Check that clothing layers do not pass through each other in motion | M | part of `python -m CityAssets people` |
 
 ## Command centre
