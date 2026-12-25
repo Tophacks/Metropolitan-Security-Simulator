@@ -1,0 +1,15 @@
+name: Asset request
+description: A model, character or building the city needs
+labels: [asset]
+body:
+  - type: textarea
+    attributes: {label: What it is and where it is used}
+    validations: {required: true}
+  - type: input
+    attributes: {label: Real-world size in metres}
+    validations: {required: true}
+  - type: checkboxes
+    attributes:
+      label: Originality
+      options:
+        - {label: "The design is fictional and copies no real insignia, livery or product", required: true}

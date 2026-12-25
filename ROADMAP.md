@@ -1,0 +1,39 @@
+# Roadmap
+
+Phases overlap. A box is ticked only when the work has been tested.
+
+**1. Foundation**
+- [x] Deterministic core with saves, command log and replay
+- [x] Tests, sanitizers, benchmarks
+- [ ] Unreal project compiled and running on a contributor's machine
+
+**2. First district**
+- [x] Three agencies, 110 staff, 500 residents, traffic, incidents
+- [x] Damage and repair in eight stages
+- [x] Command centre and 3D observer in the browser
+- [ ] The same district running in Unreal
+
+**3. City life**
+- [ ] City Sample evaluated on suitable hardware, and Mass or ZoneGraph crowds driven by the core
+- [ ] Interiors for headquarters
+- [ ] Chaos destruction reporting into the core
+
+**4. Institutions in depth**
+- [x] Fourteen agencies with contested jurisdiction
+- [ ] Courts, legislature and elections
+- [ ] Agency culture that changes over years
+
+**5. Characters**
+- [x] Officials with memory and bounded outside advice
+- [ ] Conversations with officials
+- [ ] Residents with social ties
+
+**6. Region**
+- [x] Six-district scenario
+- [ ] 50,000 residents at 20× speed on an ordinary computer
+
+**7. Optional NVIDIA features**
+- [ ] DLSS and speech or facial animation behind an off-by-default interface
+
+**8. Release**
+- [ ] Tutorial, accessibility review, translations, packaged builds

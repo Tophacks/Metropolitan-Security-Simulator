@@ -1,0 +1,45 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  simulation:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: gcc, cxx: g++-13, options: ""}
+          - {name: clang, cxx: clang++-18, options: ""}
+          - {name: sanitizers, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo"}
+    name: simulation (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.options }}
+      - run: cmake --build build -j4
+      - run: ctest --test-dir build -j4 --output-on-failure
+      - if: matrix.name != 'sanitizers'
+        run: pip install --break-system-packages pytest && python3 -m pytest -q Tests/tools Tests/simulation
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --break-system-packages clang-format==18.1.8 && find Simulation Intelligence Physics Tests Tools -name "*.h" -o -name "*.cpp" | xargs clang-format --dry-run --Werror
+  assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r CityAssets/requirements.txt pytest
+      - run: python -m CityAssets registry --check
+      - run: python -m pytest -q Tests/assets

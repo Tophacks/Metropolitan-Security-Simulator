@@ -1,0 +1,12 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    attributes: {label: What happened, description: And what you expected instead}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: How to repeat it, description: "Scenario, seed and orders are ideal. A save file reproduces a city exactly."}
+    validations: {required: true}
+  - type: input
+    attributes: {label: System, description: "Operating system, compiler or browser, commit"}

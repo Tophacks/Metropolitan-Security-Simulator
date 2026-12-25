@@ -1,0 +1,26 @@
+# Third-party notices
+
+## Included in this repository
+
+| Component | Version | Licence | Where |
+|---|---|---|---|
+| three.js, with GLTFLoader and SkeletonUtils | 0.188.0 | MIT | `Tools/command_centre/static/vendor/three.min.js`, text in `three.LICENSE` next to it |
+
+## Used by tools, not included
+
+| Component | Licence | Used for |
+|---|---|---|
+| NumPy | BSD-3-Clause | geometry generation |
+| Blender as a Python module (`bpy`) | GPL-3.0-or-later | exporting and rendering assets. It runs as a separate development tool and no part of it ships with the game |
+| pytest | MIT | tests |
+| Pillow | MIT-CMU | render contact sheets |
+
+## Must never be committed
+
+Unreal Engine source or binaries, City Sample content, NVIDIA SDKs, plugins or model weights, and Fab or Marketplace purchases. Each contributor gets these from the vendor under the vendor's own terms. `.gitignore` blocks the usual folders, and reviewers check for the rest.
+
+NVIDIA, DLSS and RTX are trademarks of NVIDIA Corporation, and Unreal Engine is a trademark of Epic Games, Inc. This project is not affiliated with, sponsored by or endorsed by either company.
+
+## Reference projects
+
+RailwayAssets, TransitOps and CognitiveEngine were read for ideas only. No code or data was copied: at the time of review RailwayAssets was CC BY-NC-SA 4.0, which cannot be combined with Apache-2.0 code or CC BY 4.0 assets, and the other two had no licence file.

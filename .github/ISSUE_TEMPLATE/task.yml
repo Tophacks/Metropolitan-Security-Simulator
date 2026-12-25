@@ -1,0 +1,14 @@
+name: Task
+description: A piece of work someone can pick up
+labels: [task]
+body:
+  - type: textarea
+    attributes: {label: Goal}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: Done when, description: "A result that a reviewer can check"}
+    validations: {required: true}
+  - type: input
+    attributes: {label: Area, description: "See Documentation/OWNERSHIP.md"}
+  - type: input
+    attributes: {label: Needs, description: "Other tasks that must be finished first"}
