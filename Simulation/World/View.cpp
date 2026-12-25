@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "World/View.h"
 #include "Intelligence/Cognition.h"
+#include "World/Street.h"
 
 #include <algorithm>
 #include <cmath>
@@ -77,6 +78,15 @@ void officialSummary(const Official& o, std::string& out) {
     j.str("reason", o.lastReason);
 }
 
+/// One damaged side of a vehicle: side, windows lost, bodywork lost.
+void dent(std::string& out, const Hit& h) {
+    out += '[' + std::to_string(h.cell) + ',';
+    appendNumber(out, std::round(h.skin * 100) / 100);
+    out += ',';
+    appendNumber(out, std::round(h.body * 100) / 100);
+    out += ']';
+}
+
 } // namespace
 
 std::string clockText(SimTime t) {
@@ -117,6 +127,230 @@ std::vector<AgentView> visibleAgents(const Simulation& sim, double ox, double oy
     return ranked;
 }
 
+double hitRepaired(const Simulation& sim, const Damage& d, size_t hit) {
+    if (d.labour <= 0) return 0;
+    const double clearance = sim.w.scenario.damageModel.clearanceShare;
+    const double built = (d.done / d.labour - clearance) / (1 - clearance);
+    return clamp01(built * static_cast<double>(d.hits.size()) - static_cast<double>(hit));
+}
+
+double debrisLeft(const Simulation& sim, const Damage& d) {
+    if (d.stage == RecoveryStage::Reopened) return 0;
+    const double clearance = sim.w.scenario.damageModel.clearanceShare;
+    if (d.labour <= 0 || clearance <= 0) return d.done > 0 ? 0 : 1;
+    return clamp01(1 - d.done / d.labour / clearance);
+}
+
+FireView fireAt(const Simulation& sim, const Damage& d) {
+    if (d.stage == RecoveryStage::Reopened) return {};
+    const DamageModelDef& m = sim.w.scenario.damageModel;
+    const double hour = static_cast<double>(kHour);
+    const bool wreck = d.kind == TargetKind::Vehicle && d.severity > 0.6; // a badly damaged engine smokes for a while
+    if (d.cause != DamageCause::Fire && !wreck) return {};
+    const SimTime start = d.reached[0];
+    SimTime out = start + static_cast<SimTime>((wreck ? 0.5 : m.burnHours * d.severity) * hour);
+    if (d.cause == DamageCause::Fire && d.incident != kNone) {
+        const Incident& inc = at(sim.w.incidents, d.incident);
+        out = inc.closed ? inc.closed : sim.w.now + 1; // it burns until the crews have dealt with it
+    }
+    if (sim.w.now < out) return {d.cause == DamageCause::Fire ? 0.3 + 0.7 * d.severity : 0, 0.4 + 0.6 * d.severity};
+    const double span = std::max(0.1, (wreck ? 3 : m.smoulderHours) * d.severity) * hour;
+    return {0, 0.7 * d.severity * clamp01(1 - static_cast<double>(sim.w.now - out) / span)};
+}
+
+SiteView siteView(const Simulation& sim, Id id) {
+    const World& w = sim.w;
+    const Damage& d = at(w.damages, id);
+    const DamageModelDef& m = w.scenario.damageModel;
+    SiteView v;
+    v.damage = id;
+    v.x = d.x;
+    v.y = d.y;
+    v.debris = debrisLeft(sim, d);
+    v.effects = fireAt(sim, d);
+    v.props = worksiteProps(d);
+    if (d.hits.empty()) return v;
+
+    const physics::Material body = sim.materialOf(d.kind, d.target);
+    std::vector<physics::DebrisSource> sources;
+    // Pieces depend on the record and the cell alone, so later damage adds pieces without moving those already there.
+    const auto source = [&](const Hit& h, double x, double y, double z, double nx, double ny, double width, double size) {
+        for (const bool pane : {true, false}) {
+            const physics::Material material = pane ? physics::Material::Glass : body;
+            if (pane && (d.kind == TargetKind::Road || d.kind == TargetKind::Prop)) continue;
+            const double lost = pane ? h.skin : h.body, shed = m.materials.of[idx(material)].shed;
+            const int pieces = static_cast<int>(std::ceil(shed * lost - 0.15));
+            if (pieces <= 0) continue;
+            const uint64_t seed =
+                (static_cast<uint64_t>(id) * 1024 + static_cast<uint64_t>(h.cell) * 2 + pane) * 0x9E3779B97F4A7C15ull;
+            sources.push_back({material, x, y, z, nx, ny, width, pane ? 0.3 : size, pieces, seed});
+        }
+    };
+    if (d.kind == TargetKind::Building) {
+        const Building& b = at(w.buildings, d.target);
+        const physics::Facade f = sim.facade(b);
+        const double height = b.floors * kStorey;
+        constexpr double kNormal[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        for (size_t i = 0; i < d.hits.size(); ++i) {
+            const Hit& h = d.hits[i];
+            const physics::Panel p = physics::panelOf(f, h.cell);
+            const double nx = kNormal[p.side][0], ny = kNormal[p.side][1], length = p.side % 2 ? b.depth : b.width;
+            // Along the ring the wall runs to the left of its outward normal.
+            const double along = ((p.u0 + p.u1) / 2 - 0.5) * length, out = (p.side % 2 ? b.width : b.depth) / 2;
+            CellView c;
+            c.cell = h.cell;
+            c.panel = p;
+            c.x = b.x + nx * out - ny * along;
+            c.y = b.y + ny * out + nx * along;
+            c.z = (p.v0 + p.v1) / 2 * height;
+            c.width = (p.u1 - p.u0) * length;
+            c.height = (p.v1 - p.v0) * height;
+            c.heading = std::atan2(ny, nx);
+            c.skin = h.skin;
+            c.body = h.body;
+            c.repaired = hitRepaired(sim, d, i);
+            v.cells.push_back(c);
+            source(h, c.x, c.y, c.z, nx, ny, c.width, 0.9);
+        }
+    } else if (d.kind == TargetKind::Vehicle) {
+        // Out of service vehicles stand beside their home station.
+        const Building& b = at(w.buildings, at(w.vehicles, d.target).home);
+        const Node& n = at(w.nodes, b.node);
+        const double reach = (std::max(b.width, b.depth) / 2 + 5) / std::max(1.0, std::hypot(n.x - b.x, n.y - b.y));
+        v.x = lerp(b.x, n.x, std::min(1.0, reach)) + 3.2 * (d.target % 3 - 1);
+        v.y = lerp(b.y, n.y, std::min(1.0, reach));
+        for (size_t i = 0; i < d.hits.size(); ++i) {
+            CellView c;
+            c.cell = d.hits[i].cell;
+            c.skin = d.hits[i].skin;
+            c.body = d.hits[i].body;
+            c.repaired = hitRepaired(sim, d, i);
+            v.cells.push_back(c);
+        }
+    } else {
+        const Edge& e = at(w.edges, d.target);
+        const Node &a = at(w.nodes, e.from), &b = at(w.nodes, e.to);
+        for (size_t i = 0; i < d.hits.size(); ++i) {
+            const Hit& h = d.hits[i];
+            const bool prop = d.kind == TargetKind::Prop;
+            const StreetPoint p = prop ? propPlace(a, b, e.kind, h.cell) : roadCell(a, b, e.kind, h.cell);
+            CellView c;
+            c.cell = h.cell;
+            c.x = p.x;
+            c.y = p.y;
+            c.heading = p.heading;
+            c.width = prop ? 1 : e.length / physics::kRoadGrid.around;
+            c.height = prop ? 1 : roadWidth(e.kind) / 2;
+            c.skin = h.skin;
+            c.body = h.body;
+            c.repaired = hitRepaired(sim, d, i);
+            v.cells.push_back(c);
+            source(h, c.x, c.y, 0, 0, 0, prop ? 1.5 : std::min(4.0, c.height), prop ? 0.3 : 0.5);
+        }
+    }
+    v.pieces = physics::settleDebris(sources, m.debrisPerSite);
+    v.pieces.resize(static_cast<size_t>(std::ceil(v.debris * static_cast<double>(v.pieces.size()) - 1e-9)));
+    return v;
+}
+
+int cellNear(const Simulation& sim, TargetKind kind, Id target, double x, double y, double z) {
+    const World& w = sim.w;
+    if (target < 0) return kNone;
+    if (kind == TargetKind::Building && target < sizeOf(w.buildings)) {
+        const Building& b = at(w.buildings, target);
+        const physics::Facade f = sim.facade(b);
+        const double dx = (x - b.x) / b.width, dy = (y - b.y) / b.depth; // -0.5..0.5 inside the building
+        const int side = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0;
+        const double u = side == 0 ? dx : side == 1 ? dy : side == 2 ? -dx : -dy;
+        int first = 0, count = 1;
+        physics::columnsOf(f, side, first, count);
+        const auto slot = [](double share, int n) { return std::clamp(static_cast<int>(std::floor(share * n)), 0, n - 1); };
+        return slot(z / (b.floors * kStorey), f.levels) * f.grid().around + first + slot(u + 0.5, count);
+    }
+    if ((kind != TargetKind::Road && kind != TargetKind::Prop) || target >= sizeOf(w.edges)) return kNone;
+    const Edge& e = at(w.edges, target);
+    const Node &a = at(w.nodes, e.from), &b = at(w.nodes, e.to);
+    const int cells = kind == TargetKind::Prop ? kPropSlotCount : physics::kRoadGrid.cells();
+    int best = kNone;
+    double nearest = 0;
+    for (int c = 0; c < cells; ++c) {
+        if (kind == TargetKind::Prop && !hasProp(e.kind, c)) continue;
+        const StreetPoint p = kind == TargetKind::Prop ? propPlace(a, b, e.kind, c) : roadCell(a, b, e.kind, c);
+        const double away = std::hypot(p.x - x, p.y - y);
+        if (best == kNone || away < nearest) best = c, nearest = away;
+    }
+    return best;
+}
+
+std::vector<SiteView> visibleSites(const Simulation& sim, double x, double y, const SiteBudget& budget) {
+    std::vector<std::pair<double, Id>> order;
+    for (const auto& d : sim.w.damages) {
+        if (d.stage == RecoveryStage::Reopened) continue;
+        if (const double away = std::hypot(d.x - x, d.y - y); away <= budget.radius) order.push_back({away, d.id});
+    }
+    std::sort(order.begin(), order.end());
+    std::vector<SiteView> out;
+    int pieces = 0;
+    for (const auto& [away, id] : order) {
+        if (static_cast<int>(out.size()) >= budget.maxSites) break;
+        SiteView v = siteView(sim, id);
+        v.pieces.resize(std::min(v.pieces.size(), static_cast<size_t>(std::max(0, budget.maxPieces - pieces))));
+        pieces += static_cast<int>(v.pieces.size());
+        out.push_back(std::move(v));
+    }
+    return out;
+}
+
+std::string sitesJson(const Simulation& sim, double x, double y, const SiteBudget& budget) {
+    const World& w = sim.w;
+    std::string out;
+    const auto row = [&](std::initializer_list<double> values, double scale) {
+        out += '[';
+        bool first = true;
+        for (double v : values) {
+            if (!first) out += ',';
+            first = false;
+            appendNumber(out, std::round(v * scale) / scale + 0.0);
+        }
+        out += ']';
+    };
+    list(out, visibleSites(sim, x, y, budget), [&](const SiteView& v) {
+        const Damage& d = at(w.damages, v.damage);
+        Obj o(out);
+        o.integer("id", d.id);
+        o.str("kind", nameOf(kTargetKindNames, d.kind));
+        o.integer("target", d.target);
+        o.str("label", d.label);
+        o.integer("stage", static_cast<int>(d.stage));
+        o.num("severity", d.severity);
+        o.str("cause", nameOf(kDamageCauseNames, d.cause));
+        o.str("material", physics::kMaterialNames[idx(sim.materialOf(d.kind, d.target))]);
+        if (d.kind == TargetKind::Vehicle) o.str("vehicle", nameOf(kVehicleKindNames, at(w.vehicles, d.target).kind));
+        o.num("x", v.x, 2);
+        o.num("y", v.y, 2);
+        o.num("debris", v.debris);
+        o.num("fire", v.effects.fire);
+        o.num("smoke", v.effects.smoke);
+        // cell, side, u0, u1, v0, v1, x, y, z, width, height, heading, windows lost, wall lost, repaired
+        list(o.key("cells"), v.cells, [&](const CellView& c) {
+            const physics::Panel& p = c.panel;
+            row({static_cast<double>(c.cell), static_cast<double>(p.side), p.u0, p.u1, p.v0, p.v1, c.x, c.y, c.z, c.width,
+                 c.height, c.heading, c.skin, c.body, c.repaired},
+                1000);
+        });
+        // material, size, start x y z, rest x y z, yaw, tilt, seconds
+        list(o.key("pieces"), v.pieces, [&](const physics::Piece& p) {
+            row({static_cast<double>(p.material), p.size, p.x0, p.y0, p.z0, p.x, p.y, p.z, p.yaw, p.tilt, p.seconds}, 100);
+        });
+        list(o.key("props"), v.props, [&](const auto& p) {
+            out += '[';
+            appendQuoted(out, p.first);
+            out += ',' + std::to_string(p.second) + ']';
+        });
+    });
+    return out;
+}
+
 std::vector<std::pair<std::string, int>> worksiteProps(const Damage& d) {
     std::vector<std::pair<std::string, int>> p;
     if (d.stage == RecoveryStage::Reopened || d.stage == RecoveryStage::Occurred) return p;
@@ -124,11 +358,15 @@ std::vector<std::pair<std::string, int>> worksiteProps(const Damage& d) {
         if (d.stage == RecoveryStage::Recorded) p.push_back({"tow_truck", 1});
         return p;
     }
-    if (d.closesRoad || d.severity > 0.3) p.push_back({"barrier", 2 + static_cast<int>(d.severity * 6)});
-    if (d.stage < RecoveryStage::Reconstructing) return p;
+    bool structural = d.hits.empty();
+    for (const Hit& h : d.hits) structural |= h.body >= 0.04;
+    if (d.closesRoad || d.cordon != kNone || d.severity > 0.3) p.push_back({"barrier", 2 + static_cast<int>(d.severity * 6)});
+    if (d.stage < RecoveryStage::Reconstructing && d.done <= 0) return p;
+    // Scaffolding stays on an unfinished site; people and machines are there only on days with work.
+    if (d.kind == TargetKind::Building && structural) p.push_back({"scaffold", 2 + static_cast<int>(d.severity * 8)});
+    if (d.stage != RecoveryStage::Reconstructing || d.stall != StallReason::None) return p;
     p.push_back({"construction_worker", std::max(2, d.crews * 3)});
-    p.push_back({d.kind == TargetKind::Prop ? "repair_van" : "dump_truck", std::max(1, d.crews / 2)});
-    if (d.kind == TargetKind::Building) p.push_back({"scaffold", 2 + static_cast<int>(d.severity * 8)});
+    p.push_back({d.kind == TargetKind::Prop || !structural ? "repair_van" : "dump_truck", std::max(1, d.crews / 2)});
     if (d.kind == TargetKind::Road && d.severity > 0.3) p.push_back({"excavator", 1});
     return p;
 }
@@ -172,6 +410,21 @@ std::string mapJson(const Simulation& sim) {
             o.num("d", b.depth, 1);
             o.integer("floors", b.floors);
         });
+        // Street furniture: road, slot, x, y, heading. The slot names the model.
+        list(j.key("prop_slots"), kPropSlots, [&](const PropSlot& s) { appendQuoted(out, s.asset); });
+        j.key("props") += '[';
+        bool first = true;
+        for (Id e = 0; e < sizeOf(w.edges); ++e)
+            for (int s = 0; s < kPropSlotCount; ++s) {
+                const Edge& road = at(w.edges, e);
+                if (!hasProp(road.kind, s)) continue;
+                const StreetPoint p = propPlace(at(w.nodes, road.from), at(w.nodes, road.to), road.kind, s);
+                out += (first ? "[" : ",[") + std::to_string(e) + ',' + std::to_string(s);
+                first = false;
+                for (double v : {p.x, p.y, p.heading}) out += ',', appendNumber(out, std::round(v * 100) / 100 + 0.0);
+                out += ']';
+            }
+        out += ']';
         // Per agency and district: 0 no mandate, 1 supporting or on some roads only, 2 primary. Road and incident limits are
         // listed as text.
         list(j.key("jurisdiction"), w.agencies, [&](const Agency& ag) {
@@ -255,17 +508,17 @@ std::string stateJson(const Simulation& sim) {
             o.str("colour", ag.colour);
             o.integer("strength", sim.headcount(ag));
             o.integer("authorised", ag.authorisedStrength);
-            int duty = 0, training = 0, hurt = 0, out_ = 0;
+            int duty = 0, training = 0, injured = 0, out_ = 0;
             for (const auto& p : w.people)
                 if (p.agency == ag.id)
                     duty += p.unit != kNone, training += p.status == PersonStatus::Training,
-                        hurt += p.status == PersonStatus::Injured;
+                        injured += p.status == PersonStatus::Injured;
             for (Id v : ag.vehicles)
                 out_ += at(w.vehicles, v).status == VehicleStatus::AwaitingRepair ||
                         at(w.vehicles, v).status == VehicleStatus::InRepair;
             o.integer("on_duty", duty);
             o.integer("training", training);
-            o.integer("injured", hurt);
+            o.integer("injured", injured);
             o.integer("vehicles_ready", sim.vehiclesReady(ag));
             o.integer("vehicles_out", out_);
             o.num("share", ag.budgetShare);
@@ -324,6 +577,9 @@ std::string stateJson(const Simulation& sim) {
                    std::to_string(std::lround(y)) + ',' + std::to_string(m.owner) + ',' + std::to_string(agency) + ',' +
                    std::to_string(static_cast<int>(m.mode)) + ']';
         });
+        std::map<Id, const Damage*> hurt; // a crew at an incident finishes its work in a damaged vehicle
+        for (const auto& d : w.damages)
+            if (d.kind == TargetKind::Vehicle && d.stage != RecoveryStage::Reopened) hurt[d.target] = &d;
         list(j.key("units"), w.units, [&](const Unit& u) {
             if (u.status == UnitStatus::OffDuty) return;
             double x = at(w.nodes, u.node).x, y = at(w.nodes, u.node).y, h;
@@ -334,6 +590,8 @@ std::string stateJson(const Simulation& sim) {
             o.str("callsign", at(w.vehicles, u.vehicle).callsign);
             o.str("vehicle", nameOf(kVehicleKindNames, at(w.vehicles, u.vehicle).kind));
             o.str("status", nameOf(kUnitStatusNames, u.status));
+            if (const auto hit = hurt.find(u.vehicle); hit != hurt.end())
+                list(o.key("dents"), hit->second->hits, [&](const Hit& c) { dent(out, c); });
             o.num("x", x, 0);
             o.num("y", y, 0);
         });
@@ -352,6 +610,13 @@ std::string stateJson(const Simulation& sim) {
             o.str("label", d.label);
             o.str("kind", nameOf(kTargetKindNames, d.kind));
             o.integer("stage", static_cast<int>(d.stage));
+            o.integer("target", d.target);
+            o.integer("cell", d.cell);
+            o.str("cause", nameOf(kDamageCauseNames, d.cause));
+            o.str("stall", nameOf(kStallReasonNames, d.stall));
+            o.integer("parts", sizeOf(d.hits));
+            o.integer("setbacks", d.setbacks);
+            o.str("cordon", d.cordon == kNone ? "" : at(w.edges, d.cordon).name);
             o.num("severity", d.severity, 2);
             o.num("progress", d.labour > 0 ? d.done / d.labour : 0, 2);
             o.num("cost", d.cost, 0);

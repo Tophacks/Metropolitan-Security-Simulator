@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "World/Simulation.h"
+#include "World/Street.h"
 
 #include <algorithm>
 
@@ -53,17 +54,53 @@ std::string Simulation::load(const std::string& text) {
     if (!parseJson(text, root, error)) return "save file: " + error;
     const Json* version = root.find("save_version");
     if (!version || version->type != Json::Type::Int) return "not a Metropolitan Security save";
-    if (version->integer != kSaveVersion)
+    if (version->integer < 1 || version->integer > kSaveVersion)
         return "save version " + std::to_string(version->integer) + " is not supported by this build (expects " +
-               std::to_string(kSaveVersion) + ")";
+               std::to_string(kSaveVersion) + " or older)";
     World loaded;
     JsonReader reader(root);
     reader.read(root, loaded);
     if (!reader.ok()) return "save file: " + reader.error;
     if (std::string problem = validate(loaded.scenario); !problem.empty()) return "save file: " + problem;
+    const int from = loaded.saveVersion;
     w = std::move(loaded);
     stamp_.clear();
+    migrate(from);
     return {};
+}
+
+/// Brings a world saved by an older build up to date. Each step handles one version.
+void Simulation::migrate(int from) {
+    if (from < 2) {
+        for (auto& t : w.scenario.incidentTypes)
+            t.damageCause = t.key == "fire"                     ? "fire"
+                            : t.key == "storm_damage"           ? "weather"
+                            : t.key == "infrastructure_failure" ? "failure"
+                                                                : "impact";
+        // Version 1 knew how bad damage was but not where. Every open record gets a place; money, time and progress stay as they
+        // were.
+        for (auto& d : w.damages) {
+            if (d.stage == RecoveryStage::Reopened) continue;
+            if (d.incident != kNone)
+                d.cause = static_cast<DamageCause>(indexOfName(kDamageCauseNames, def(at(w.incidents, d.incident)).damageCause));
+            d.cell = kNone;
+            if (d.kind == TargetKind::Prop) {
+                const Edge& e = at(w.edges, d.target);
+                double nearest = 1e18;
+                for (int s = 0; s < kPropSlotCount; ++s) {
+                    if (!hasProp(e.kind, s)) continue;
+                    const StreetPoint p = propPlace(at(w.nodes, e.from), at(w.nodes, e.to), e.kind, s);
+                    if (const double away = std::hypot(p.x - d.x, p.y - d.y); away < nearest) nearest = away, d.cell = s;
+                }
+            }
+            const auto& body = w.scenario.damageModel.materials.of[idx(materialOf(d.kind, d.target))].toughness;
+            shatter(d, physics::impulseFor(body, d.severity));
+        }
+        for (auto& b : w.buildings) b.sound = b.condition / std::max(0.02, openShare(TargetKind::Building, b.id));
+        for (auto& b : w.buildings) b.sound = clamp01(b.sound), refreshTarget(TargetKind::Building, b.id);
+        for (Id e = 0; e < sizeOf(w.edges); ++e) refreshTarget(TargetKind::Road, e);
+    }
+    w.saveVersion = kSaveVersion;
 }
 
 void Simulation::schedule(SimTime t, EventType type, Id a, Id b) {
@@ -112,7 +149,7 @@ void Simulation::process(const Event& e) {
         incidentUpdate(e.a);
         break;
     case EventType::RecoveryStep:
-        recoveryStep(e.a);
+        recoveryStep(e.a, e.b);
         break;
     case EventType::VehicleDelivery:
         vehicleDelivery(e.a, e.b);
@@ -302,6 +339,7 @@ std::string Simulation::apply(Command c) {
             at(w.damages, c.a).label +
                 (c.b != 0 ? " moved to the front of the repair queue." : " returned to the normal repair queue."));
         break;
+    case CommandType::ReportImpact:
     case CommandType::ReportPhysicalDamage: {
         if (c.a < 0 || c.a >= static_cast<Id>(TargetKind::Count)) return "unknown target kind";
         const auto kind = static_cast<TargetKind>(c.a);
@@ -309,8 +347,15 @@ std::string Simulation::apply(Command c) {
                          : kind == TargetKind::Vehicle ? sizeOf(w.vehicles)
                                                        : sizeOf(w.edges);
         if (c.b < 0 || c.b >= count) return "unknown target";
-        if (!unit()) return "severity must be between 0 and 1";
-        if (addDamage(kind, c.b, c.x, kNone) == kNone) return "too slight to record, or already out of service";
+        const int cells = cellsOf(kind, c.b);
+        if (c.c < kNone || (c.c != kNone && c.c >= cells)) return "unknown part of the target";
+        if (kind == TargetKind::Prop && (cells == 0 || (c.c != kNone && !hasProp(at(w.edges, c.b).kind, c.c))))
+            return "there is no street furniture there";
+        const bool blow = c.type == CommandType::ReportImpact;
+        if (blow && !(c.x >= 0 && c.x <= 1e6)) return "an impulse must be between 0 and a million";
+        if (!blow && !unit()) return "severity must be between 0 and 1";
+        const Id record = blow ? addImpact(kind, c.b, c.x, c.c) : addDamage(kind, c.b, c.x, kNone, DamageCause::Impact, c.c);
+        if (record == kNone) return "too slight to record, or already out of service";
         if (kind == TargetKind::Vehicle) // an idle crew stands down with its vehicle; a crew at an incident finishes first
             if (const Id u = at(w.vehicles, c.b).unit; u != kNone && at(w.units, u).incident == kNone) standDown(u);
         break;

@@ -71,10 +71,28 @@ std::string validate(const Scenario& s) {
             if (indexOfName(kDistrictKindNames, k) < 0) return "incident '" + t.key + "' names unknown district kind '" + k + "'";
         if (!t.damageTarget.empty() && indexOfName(kTargetKindNames, t.damageTarget) < 0)
             return "incident '" + t.key + "' has unknown damage target '" + t.damageTarget + "'";
+        if (indexOfName(kDamageCauseNames, t.damageCause) < 0)
+            return "incident '" + t.key + "' has unknown damage cause '" + t.damageCause + "'";
         if (t.severityMin < 0 || t.severityMax > 1 || t.severityMin > t.severityMax)
             return "incident '" + t.key + "' has a bad severity range";
         if (!t.administrative && t.needs.empty()) return "incident '" + t.key + "' needs at least one capability";
     }
+    const DamageModelDef& m = s.damageModel;
+    for (size_t i = 0; i < m.materials.of.size(); ++i) {
+        const physics::MaterialDef& d = m.materials.of[i];
+        if (!(d.toughness.threshold >= 0 && d.toughness.capacity > 0 && d.shed >= 0 && d.shed <= 50 && d.flammability >= 0 &&
+              d.flammability <= 1 && d.labour > 0 && d.tonnes >= 0))
+            return std::string("damage_model.materials.") + physics::kMaterialNames[i] + " has a value out of range";
+    }
+    for (const auto& f : m.facades.of)
+        if (indexOfName(physics::kMaterialNames, f) < 0) return "damage_model.facades names unknown material '" + f + "'";
+    const auto share = [](double v) { return v >= 0 && v <= 1; };
+    if (!share(m.roadClosure) || !share(m.structureClosure) || !share(m.cordon) || !(m.laneLoss >= 0 && m.laneLoss <= 0.9) ||
+        !(m.clearanceShare >= 0 && m.clearanceShare <= 0.9))
+        return "damage_model has a share out of range";
+    if (!(m.reach >= 0 && m.reach <= 50) || !(m.standDownDays >= 1) || !(m.burnHours > 0) || !(m.smoulderHours > 0) ||
+        m.debrisPerSite < 0 || m.debrisPerSite > 500)
+        return "damage_model has a value out of range";
     return {};
 }
 

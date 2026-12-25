@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "MetroCity.h"
 
+#include "World/Street.h"
 #include "World/View.h"
 
 #include <cmath>
@@ -15,17 +16,8 @@ constexpr const char* kVehicleAssets[] = {"patrol_car", "patrol_suv", "unmarked_
 constexpr const char* kMoverAssets[] = {"sedan", "patrol_car", "city_bus", "delivery_van", "repair_van", "cutter_vessel"};
 constexpr const char* kPeople[] = {"civilian_a", "civilian_b", "civilian_c", "civilian_d"};
 constexpr const char* kCars[] = {"sedan", "hatchback", "suv"};
-
-double roadWidth(metro::RoadKind k) {
-    switch (k) {
-    case metro::RoadKind::Arterial: return 15;
-    case metro::RoadKind::Highway: return 24;
-    case metro::RoadKind::Bridge: return 16;
-    case metro::RoadKind::Tunnel: return 14;
-    case metro::RoadKind::Water: return 40;
-    default: return 9;
-    }
-}
+// By physics::Material.
+constexpr const char* kMaterialAssets[] = {"fracture_glass", "fracture_masonry", "fracture_concrete", "fracture_timber", "fracture_cladding", "fracture_asphalt", "fracture_cladding", "fracture_timber"};
 } // namespace
 
 struct City::Impl {
@@ -95,7 +87,7 @@ std::vector<Road> City::roads() const {
     for (size_t i = 0; i < w.edges.size(); ++i) {
         const metro::Edge& e = w.edges[i];
         const metro::Node &a = metro::at(w.nodes, e.from), &b = metro::at(w.nodes, e.to);
-        out.push_back({static_cast<int>(i), metro::kRoadKindNames[static_cast<size_t>(e.kind)], a.x, a.y, b.x, b.y, roadWidth(e.kind), e.closures > 0});
+        out.push_back({static_cast<int>(i), metro::kRoadKindNames[static_cast<size_t>(e.kind)], a.x, a.y, b.x, b.y, metro::roadWidth(e.kind), e.closures > 0});
     }
     return out;
 }
@@ -128,31 +120,51 @@ std::vector<Lot> City::lots() const {
     return out;
 }
 
-std::vector<Site> City::sites() const {
+std::vector<Site> City::sites(double x, double y) const {
     const metro::World& w = impl_->sim.w;
     std::vector<Site> out;
-    for (const metro::Damage& d : w.damages) {
-        if (d.stage == metro::RecoveryStage::Recorded) continue;
+    for (const metro::SiteView& v : metro::visibleSites(impl_->sim, x, y, metro::SiteBudget{})) {
+        const metro::Damage& d = metro::at(w.damages, v.damage);
         Site s;
         s.id = d.id;
         s.stage = static_cast<int>(d.stage);
+        s.kind = static_cast<int>(d.kind);
+        s.target = d.target;
+        s.x = v.x;
+        s.y = v.y;
         s.severity = d.severity;
-        s.props = metro::worksiteProps(d);
-        if (d.kind == metro::TargetKind::Building) {
-            const metro::Building& b = metro::at(w.buildings, d.target);
-            s.building = b.id;
-            s.x = b.x;
-            s.y = b.y;
-        } else if (d.kind == metro::TargetKind::Road) {
-            const metro::Edge& e = metro::at(w.edges, d.target);
-            const metro::Node &a = metro::at(w.nodes, e.from), &b = metro::at(w.nodes, e.to);
-            s.road = d.target;
-            s.x = (a.x + b.x) / 2;
-            s.y = (a.y + b.y) / 2;
-        } else continue;
+        s.material = kMaterialAssets[static_cast<size_t>(impl_->sim.materialOf(d.kind, d.target))];
+        s.fire = v.effects.fire;
+        s.smoke = v.effects.smoke;
+        for (const metro::CellView& c : v.cells) s.parts.push_back({c.cell, c.x, c.y, c.z, c.width, c.height, c.heading, c.skin, c.body, c.repaired});
+        for (const metro::physics::Piece& p : v.pieces) s.debris.push_back({kMaterialAssets[static_cast<size_t>(p.material)], p.size, p.x, p.y, p.z, p.yaw, p.tilt});
+        s.props = v.props;
         out.push_back(std::move(s));
     }
     return out;
+}
+std::string City::sitesJson(double x, double y) const { return metro::sitesJson(impl_->sim, x, y, metro::SiteBudget{}); }
+
+std::vector<Fixture> City::fixtures() const {
+    const metro::World& w = impl_->sim.w;
+    std::vector<char> broken(w.edges.size() * metro::kPropSlotCount);
+    for (const metro::Damage& d : w.damages)
+        if (d.kind == metro::TargetKind::Prop && d.stage < metro::RecoveryStage::Inspection) broken[static_cast<size_t>(d.target) * metro::kPropSlotCount + static_cast<size_t>(d.cell)] = 1;
+    std::vector<Fixture> out;
+    for (size_t i = 0; i < w.edges.size(); ++i)
+        for (int slot = 0; slot < metro::kPropSlotCount; ++slot) {
+            const metro::Edge& e = w.edges[i];
+            if (!metro::hasProp(e.kind, slot)) continue;
+            const metro::StreetPoint p = metro::propPlace(metro::at(w.nodes, e.from), metro::at(w.nodes, e.to), e.kind, slot);
+            const bool gone = broken[i * metro::kPropSlotCount + static_cast<size_t>(slot)] != 0;
+            out.push_back({std::string(metro::kPropSlots[slot].asset) + (gone ? "_broken" : ""), p.x, p.y, p.heading});
+        }
+    return out;
+}
+
+int City::cellNear(int kind, int target, double x, double y, double z) const {
+    if (kind < 0 || kind >= static_cast<int>(metro::TargetKind::Count)) return -1;
+    return metro::cellNear(impl_->sim, static_cast<metro::TargetKind>(kind), target, x, y, z);
 }
 
 std::string City::command(const std::string& name, int a, int b, int c, double x) {

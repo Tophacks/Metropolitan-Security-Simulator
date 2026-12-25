@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """End-to-end tests of the command centre server and the metrosim command line. They need a built metrosim."""
+import gzip
 import json
 import subprocess
 import sys
@@ -52,6 +53,36 @@ def test_clock_runs_without_a_client_and_stops_on_pause(url):
     assert call(url + "/api/speed", {"speed": 7})[0] == 400
 
 
+def test_damage_is_drawn_from_the_simulation_and_survives_a_camera_change(url):
+    """Leaving a district and returning shows the same damage, because the browser keeps none of its own."""
+    building = json.loads(call(url + "/api/map")[1])["buildings"][7]
+    x, y = building["x"], building["y"]
+    assert call(url + "/api/command", {"type": "report_impact", "a": 1, "b": 7, "c": 1, "x": 45})[0] == 200
+    here = json.loads(call(f"{url}/api/sites?x={x}&y={y}")[1])
+    site = next(s for s in here if s["kind"] == "building" and s["target"] == 7)
+    assert site["cells"] and site["pieces"] and site["debris"] == 1
+    assert json.loads(call(url + "/api/sites?x=500000&y=500000")[1]) == []
+    assert json.loads(call(f"{url}/api/sites?x={x}&y={y}")[1]) == here
+    code, reply = call(url + "/api/command", {"type": "report_impact", "a": 1, "b": 7, "c": 1, "x": 0.2})
+    assert code == 400 and b"slight" in reply
+    assert call(url + "/api/sites?x=here&y=0")[0] == 400
+
+
+def test_a_save_from_version_1_still_loads(tmp_path):
+    """save_v1.json.gz was written by the last version 1 build. Its damaged places stay damaged, and are then repaired as usual."""
+    old = json.loads(gzip.decompress((ROOT / "Tests/simulation/save_v1.json.gz").read_bytes()))
+    assert old["save_version"] == 1
+    (tmp_path / "old.json").write_text(json.dumps(old))
+    subprocess.run([BINARY, "run", "--load", tmp_path / "old.json", "--days", "0", "--save", tmp_path / "new.json"], check=True, capture_output=True)
+    new = json.loads((tmp_path / "new.json").read_text())
+    before, after = old["damages"], new["damages"]
+    assert new["save_version"] == 2 and len(before) == len(after) > 30
+    for a, b in zip(before, after):
+        assert (a["st"], a["tgt"], a["sev"], a["done"]) == (b["st"], b["tgt"], b["sev"], b["done"])
+        assert bool(b["hits"]) == (b["st"] != 7)  # 7 is reopened, the last stage
+    subprocess.run([BINARY, "run", "--load", tmp_path / "new.json", "--days", "30"], check=True, capture_output=True)
+
+
 def test_commands_change_the_city_and_bad_ones_are_explained(url):
     assert call(url + "/api/command", {"type": "set_policy", "a": 0, "b": 0, "x": 0.9})[0] == 200
     assert state(url)["state"]["agencies"][0]["directive"][0] == 0.9
@@ -81,7 +112,7 @@ def test_only_the_local_page_may_talk_to_the_server(url):
     for path in ("/../server.py", "/%2e%2e/server.py", "/assets/../registry.json", "/api/nothing"):
         assert call(url + path)[0] == 404
     assert call(url + "/api/save", {"name": "../outside"})[0] == 400
-    for path in ("/", "/app.js", "/style.css", "/observer.html", "/observer.js", "/vendor/three.min.js"):
+    for path in ("/", "/app.js", "/style.css", "/observer.html", "/observer.js", "/destruction.js", "/vendor/three.min.js"):
         assert call(url + path)[0] == 200
 
 
@@ -95,7 +126,7 @@ def test_replay_reproduces_a_saved_city(tmp_path):
     r = run("replay", "--load", str(save))
     assert r.returncode == 0, r.stdout + r.stderr
     city = json.loads(save.read_text())
-    key = next(k for k in walk(city) if k[-1] == "materials")
+    key = next(k for k in walk(city) if k == ("materials",))
     node = city
     for k in key[:-1]:
         node = node[k]

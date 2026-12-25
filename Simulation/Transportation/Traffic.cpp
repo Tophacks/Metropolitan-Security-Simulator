@@ -15,7 +15,7 @@ constexpr SimTime kDetour = 2 * kHour; ///< regional detour when no route exists
 
 double Simulation::edgeSeconds(const Edge& e) const {
     // Volume-delay curve in the form used by the US Bureau of Public Roads: 1 + 0.15 (v/c)^4.
-    const double ratio = std::min(e.load / e.capacity, 3.0);
+    const double ratio = std::min(e.load / (e.capacity * (1 - e.blocked)), 3.0);
     const double square = ratio * ratio;
     double t = e.length / e.speed * (1 + 0.15 * square * square);
     if (e.condition < 0.5) t *= 1.35;

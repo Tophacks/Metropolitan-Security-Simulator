@@ -3,6 +3,7 @@
 #include "Institutions/Fleet.h"
 #include "Intelligence/Cognition.h"
 #include "Physics/DamageModel.h"
+#include "World/Street.h"
 #include "World/View.h"
 
 #include <cmath>
@@ -349,6 +350,377 @@ void recovery() {
     CHECK(openDamage(funded) < 0.6 * openDamage(lean));
 }
 
+Command hit(TargetKind k, Id target, double severity, Id cell = kNone) {
+    return cmd(CommandType::ReportPhysicalDamage, static_cast<Id>(k), target, cell, severity);
+}
+Command blow(TargetKind k, Id target, double impulse, Id cell = kNone) {
+    return cmd(CommandType::ReportImpact, static_cast<Id>(k), target, cell, impulse);
+}
+/// Advances day by day until the condition holds. Returns the days it took, or -1.
+int until(Simulation& s, int limit, const std::function<bool()>& reached) {
+    for (int day = 0; day <= limit; ++day) {
+        if (reached()) return day;
+        s.advance(kDay);
+    }
+    return -1;
+}
+/// A private building large enough to keep a crew busy for weeks, away from every other one that a test uses.
+Id largeBuilding(const Simulation& s) {
+    Id best = 0;
+    for (const auto& b : s.w.buildings)
+        if (b.agency == kNone && b.value > at(s.w.buildings, best).value) best = b.id;
+    return best;
+}
+
+void damage() {
+    using namespace physics;
+    // Layout: every cell of the ring belongs to exactly one side, and the panels of a side tile it.
+    for (const Facade f : {facadeOf(6, 6, 1), facadeOf(43, 17, 34), facadeOf(400, 400, 90)}) {
+        double area[4] = {};
+        for (int c = 0; c < f.grid().cells(); ++c) {
+            const Panel p = panelOf(f, c);
+            CHECK(p.side >= 0 && p.side < 4 && p.u0 >= 0 && p.u1 <= 1 + 1e-12 && p.v0 >= 0 && p.v1 <= 1 + 1e-12);
+            area[p.side] += (p.u1 - p.u0) * (p.v1 - p.v0);
+        }
+        for (double a : area) CHECK(std::abs(a - 1) < 1e-9);
+        CHECK(f.grid().cells() <= 4 * kMaxColumns * kMaxLevels);
+    }
+    // A blow stays local, windows go before walls, and a harder blow never breaks less.
+    const Grid wall = facadeOf(30, 30, 12).grid();
+    double before = 0;
+    for (double impulse : {2.0, 10.0, 30.0, 66.0}) {
+        double lost = 0;
+        for (const Loss& l : fracture(wall, {2, impulse, 3, false}, kWindow, kFacade, Rng{5})) {
+            CHECK(l.skin >= l.body && l.skin <= 1);
+            const int across = std::abs(l.cell % wall.around - 2);
+            CHECK(std::min(across, wall.around - across) < 3 && l.cell / wall.around < 3);
+            lost += l.skin + l.body;
+        }
+        CHECK(lost > before);
+        before = lost;
+    }
+    CHECK(fracture(wall, {2, 0.5, 3, false}, kWindow, kFacade, Rng{5}).empty());
+    // Debris obeys its cap, comes to rest on the ground outside the wall, and is the same every time.
+    const std::vector<DebrisSource> falling = {{Material::Masonry, 0, 0, 20, 0, 1, 6, 0.9, 500, 1},
+                                               {Material::Glass, 9, 0, 3, 0, 1, 6, 0.3, 100, 2}};
+    const auto pieces = settleDebris(falling, 60), again = settleDebris(falling, 60);
+    CHECK(pieces.size() == 60 && settleDebris(falling, 0).empty() && settleDebris(falling, 5000).size() == 600);
+    int glass = 0;
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        const Piece& p = pieces[i];
+        glass += p.material == Material::Glass;
+        CHECK(p.z >= 0 && p.z < 4 && p.y >= 0 && p.y < 25 && p.seconds > 0 && p.seconds <= kDebrisSteps / 30.0);
+        CHECK(p.x == again[i].x && p.z == again[i].z);
+    }
+    CHECK(glass == 10); // both sources keep their share
+
+    Simulation s;
+    CHECK(s.create(quiet(), 9).empty());
+    s.advanceTo(kDay);
+    // Windows break without harming the wall, and that is a small job.
+    const Id tower = largeBuilding(s);
+    const double sound = at(s.w.buildings, tower).condition;
+    CHECK(s.apply(blow(TargetKind::Building, tower, 3.5, 1)).empty());
+    const Damage panes = s.w.damages.back();
+    CHECK(panes.hits.size() == 1 && panes.hits[0].cell == 1 && panes.hits[0].skin == 1 && panes.hits[0].body == 0);
+    CHECK(panes.labour < 2 && !panes.replacement && panes.cordon == kNone);
+    CHECK(at(s.w.buildings, tower).condition < sound);
+    CHECK(!s.apply(blow(TargetKind::Building, tower, 0.5)).empty()); // not even a pane
+    // A hard blow damages part of the wall; the far side of a large building is untouched.
+    CHECK(s.apply(blow(TargetKind::Building, tower, 40, 1)).empty());
+    const Damage& d = s.w.damages.back();
+    CHECK(d.hits.size() > 1 && static_cast<int>(d.hits.size()) < s.cellsOf(TargetKind::Building, tower));
+    for (const Hit& h : d.hits) CHECK(h.body <= d.hits[1].body + 1e-12); // nothing is worse than where it was struck
+
+    // A position on a component leads back to that component.
+    for (Id b = 0; b < 40; ++b) {
+        Simulation one = s;
+        CHECK(one.apply(hit(TargetKind::Building, b, 1)).empty());
+        for (const auto& c : siteView(one, one.w.damages.back().id).cells)
+            CHECK(cellNear(one, TargetKind::Building, b, c.x, c.y, c.z) == c.cell);
+    }
+    for (int c = 0; c < kRoadGrid.cells(); ++c) {
+        const Edge& e = at(s.w.edges, 6);
+        const StreetPoint p = roadCell(at(s.w.nodes, e.from), at(s.w.nodes, e.to), e.kind, c);
+        CHECK(cellNear(s, TargetKind::Road, 6, p.x, p.y, 0) == c);
+    }
+    CHECK(cellNear(s, TargetKind::Vehicle, 0, 0, 0, 0) == kNone && cellNear(s, TargetKind::Building, 99999, 0, 0, 0) == kNone);
+
+    // Street furniture breaks one piece at a time.
+    CHECK(s.apply(hit(TargetKind::Prop, 4, 0.9, 1)).empty() && s.w.damages.back().cell == 1);
+    CHECK(s.apply(hit(TargetKind::Prop, 4, 0.9, 2)).empty() && s.w.damages.back().cell == 2);
+    CHECK(!s.apply(hit(TargetKind::Prop, 4, 0.9, 77)).empty());
+    // Vehicles are hurt on the side that was struck.
+    CHECK(s.apply(blow(TargetKind::Vehicle, 0, 12, 2)).empty());
+    double worst = 0;
+    Id side = kNone;
+    for (const Hit& h : s.w.damages.back().hits)
+        if (h.body > worst) worst = h.body, side = h.cell;
+    CHECK(side == 2 && at(s.w.vehicles, 0).status == VehicleStatus::AwaitingRepair);
+
+    // A lightly damaged road narrows, a badly damaged one closes.
+    const double free = [&] {
+        Edge e = at(s.w.edges, 20);
+        return e.load = e.capacity, s.edgeSeconds(e);
+    }();
+    CHECK(s.apply(hit(TargetKind::Road, 20, 0.2)).empty());
+    Edge narrowed = at(s.w.edges, 20);
+    narrowed.load = narrowed.capacity;
+    CHECK(narrowed.closures == 0 && narrowed.blocked > 0 && s.edgeSeconds(narrowed) > free * 1.3);
+    CHECK(s.apply(hit(TargetKind::Road, 20, 0.5)).empty());
+    CHECK(at(s.w.edges, 20).closures == 1 && at(s.w.edges, 20).blocked == 0);
+
+    // Materials are data: a scenario that makes masonry soft breaks more, and changing one value keeps the others.
+    Json root;
+    std::string e;
+    Scenario soft = quiet();
+    CHECK(parseJson(R"({"damage_model":{"materials":{"masonry":{"capacity":10}},"facades":{"office":"masonry"},"cordon":0.2}})",
+                    root, e));
+    JsonReader reader(root);
+    reader.read(root, soft);
+    CHECK(reader.ok() && validate(soft).empty());
+    const auto& masonry = soft.damageModel.materials.of[idx(Material::Masonry)];
+    CHECK(masonry.toughness.capacity == 10 && masonry.toughness.threshold == kFacade.threshold && soft.damageModel.reach == 5);
+    CHECK(soft.damageModel.facades.of[idx(BuildingKind::Office)] == "masonry" &&
+          soft.damageModel.facades.of[idx(BuildingKind::House)] == "timber");
+    Scenario bad = soft;
+    bad.damageModel.facades.of[0] = "cheese";
+    CHECK(validate(bad).find("cheese") != std::string::npos);
+    bad = soft;
+    bad.damageModel.materials.of[0].toughness.capacity = 0;
+    CHECK(validate(bad).find("glass") != std::string::npos);
+    Simulation weak, firm;
+    Scenario hard = quiet();
+    hard.damageModel.facades.of.fill("masonry");
+    soft.damageModel.facades.of.fill("masonry");
+    CHECK(weak.create(soft, 9).empty() && firm.create(hard, 9).empty());
+    for (auto* x : {&weak, &firm}) CHECK(x->apply(blow(TargetKind::Building, tower, 14, 1)).empty());
+    CHECK(weak.w.damages[0].severity > 3 * firm.w.damages[0].severity);
+    CHECK(weak.w.damages[0].cordon != kNone && firm.w.damages[0].cordon == kNone);
+
+    // A fire burns until the incident is over, then smokes, then stops, while the building stays damaged.
+    Simulation blaze;
+    CHECK(blaze.create(quiet(), 12).empty());
+    blaze.advanceTo(9 * kHour);
+    for (int i = 0; i < 20 && blaze.w.damages.empty(); ++i)
+        CHECK(blaze.apply(cmd(CommandType::TriggerIncident, blaze.typeIndex("fire"), 0, kNone, 0.8)).empty());
+    CHECK(!blaze.w.damages.empty() && blaze.w.damages[0].cause == DamageCause::Fire);
+    CHECK(fireAt(blaze, blaze.w.damages[0]).fire > 0.3);
+    CHECK(until(blaze, 2, [&] { return fireAt(blaze, blaze.w.damages[0]).fire == 0; }) >= 0);
+    CHECK(fireAt(blaze, blaze.w.damages[0]).smoke > 0);
+    blaze.advance(3 * kDay);
+    CHECK(fireAt(blaze, blaze.w.damages[0]).smoke == 0 && blaze.w.damages[0].stage != RecoveryStage::Reopened);
+
+    // Impacts are commands like any other, so a replay needs no physics engine.
+    s.advance(40 * kDay);
+    Simulation replay;
+    CHECK(replay.create(s.w.scenario, s.w.seed).empty());
+    for (const auto& c : s.w.commands) {
+        replay.advanceTo(c.t);
+        CHECK(replay.apply(c).empty());
+    }
+    replay.advanceTo(s.w.now);
+    CHECK(replay.stateHash() == s.stateHash());
+}
+
+void reconstruction() {
+    // Repeated damage before the survey is one job; afterwards it is another, and closing one does not mend the other.
+    Simulation s;
+    CHECK(s.create(quiet(), 9).empty());
+    s.advanceTo(kDay);
+    const Id tower = largeBuilding(s);
+    Building& b = at(s.w.buildings, tower);
+    const double sound = b.sound;
+    CHECK(b.condition == sound);
+    CHECK(s.apply(hit(TargetKind::Building, tower, 0.3, 1)).empty());
+    const double once = s.w.damages[0].cost;
+    CHECK(s.apply(hit(TargetKind::Building, tower, 0.3, 1)).empty());
+    CHECK(s.w.damages.size() == 1 && std::abs(s.w.damages[0].severity - 0.51) < 1e-12 && s.w.damages[0].cost > once * 1.4);
+    CHECK(std::abs(b.condition - sound * 0.49) < 1e-12);
+    CHECK(until(s, 30, [&] { return s.w.damages[0].stage >= RecoveryStage::Assessed; }) > 0);
+    CHECK(s.apply(hit(TargetKind::Building, tower, 0.4, s.facade(b).grid().around / 2)).empty()); // the far side
+    CHECK(s.w.damages.size() == 2);
+    CHECK(until(s, 900, [&] {
+              return (s.w.damages[0].stage == RecoveryStage::Reopened) != (s.w.damages[1].stage == RecoveryStage::Reopened);
+          }) > 0);
+    const Damage& still = s.w.damages[s.w.damages[0].stage == RecoveryStage::Reopened ? 1 : 0];
+    CHECK(std::abs(b.condition - b.sound * (1 - still.severity)) < 1e-12 && b.condition < 0.65 && !still.hits.empty());
+    CHECK(until(s, 900, [&] { return openDamage(s) == 0; }) >= 0);
+    CHECK(b.condition == b.sound && b.condition >= sound && s.w.damages[0].hits.empty());
+
+    // Two holes in one road: mending the first leaves the second.
+    CHECK(s.apply(hit(TargetKind::Road, 12, 0.6, 1)).empty());
+    CHECK(until(s, 30, [&] { return s.w.damages[2].stage >= RecoveryStage::Assessed; }) > 0);
+    CHECK(s.apply(hit(TargetKind::Road, 12, 0.7, 6)).empty() && at(s.w.edges, 12).closures == 2);
+    CHECK(until(s, 400, [&] { return s.w.damages[2].stage == RecoveryStage::Reopened; }) > 0);
+    CHECK(s.w.damages[3].stage != RecoveryStage::Reopened && at(s.w.edges, 12).closures == 1 &&
+          at(s.w.edges, 12).condition < 0.4);
+
+    // Partial repair: components are finished one by one, debris goes first, and the cordon lifts once it is gone. Every step
+    // uses money, labour and materials in proportion.
+    Simulation part;
+    CHECK(part.create(quiet(), 9).empty());
+    part.advanceTo(kDay);
+    CHECK(part.apply(hit(TargetKind::Building, tower, 0.7, 1)).empty());
+    const auto job = [&]() -> const Damage& { return part.w.damages[0]; };
+    const Id street = job().cordon;
+    CHECK(street != kNone && at(part.w.edges, street).closures == 1);
+    CHECK(debrisLeft(part, job()) == 1 && !siteView(part, 0).pieces.empty());
+    CHECK(until(part, 60, [&] { return job().stage == RecoveryStage::Reconstructing; }) > 0);
+    const double cost = job().cost;
+    double done = 0, repaired = 0;
+    size_t pieces = 1000;
+    bool halfway = false, workers = false, scaffold = false;
+    while (job().stage == RecoveryStage::Reconstructing) {
+        const double tonnes = part.w.materials, funds = part.w.recoveryFunds, spent = part.w.recoverySpent, paid = job().paid;
+        part.advance(kDay);
+        const double share = (job().done - done) / job().labour;
+        const double bills = part.w.recoverySpent - spent; // this site, and once a month routine resurfacing elsewhere
+        CHECK(std::abs(job().paid - paid - share * cost) < 1e-3 && bills >= share * cost - 1e-3);
+        CHECK(std::abs(funds + part.w.recoveryAnnual / kDaysPerYear - bills - part.w.recoveryFunds) < 1e-3);
+        if (part.w.now / kDay % 7) CHECK(std::abs(tonnes - share * job().materials - part.w.materials) < 1e-6);
+        CHECK(share <= job().crews * 1.1 * 1.1 / job().labour + 1e-9 || job().crews == 0);
+        done = job().done;
+        const SiteView v = siteView(part, 0);
+        double now = 0;
+        for (const auto& c : v.cells) now += c.repaired;
+        CHECK(now >= repaired && v.pieces.size() <= pieces);
+        repaired = now, pieces = v.pieces.size();
+        CHECK((job().cordon == kNone) == (done >= 0.25 * job().labour) &&
+              at(part.w.edges, street).closures == (job().cordon != kNone));
+        halfway |= now > 0 && now < static_cast<double>(v.cells.size());
+        for (const auto& [name, n] : v.props) workers |= name == "construction_worker", scaffold |= name == "scaffold";
+        CHECK(at(part.w.buildings, tower).condition < 0.4); // still unsafe until it passes inspection
+    }
+    CHECK(halfway && workers && scaffold && pieces == 0 && repaired == static_cast<double>(job().hits.size()));
+
+    // New damage during the work destroys some of it, and doing it again costs again.
+    Simulation back;
+    CHECK(back.create(quiet(), 9).empty());
+    back.advanceTo(kDay);
+    CHECK(back.apply(hit(TargetKind::Building, tower, 0.7, 1)).empty());
+    CHECK(until(back, 200, [&] { return back.w.damages[0].done > 0.7 * back.w.damages[0].labour; }) > 0);
+    const double reached = back.w.damages[0].done;
+    CHECK(back.apply(hit(TargetKind::Building, tower, 0.7, 1)).empty());
+    CHECK(back.w.damages.size() == 2 && back.w.damages[0].done < 0.9 * reached && back.w.damages[0].setbacks == 1);
+    CHECK(until(back, 900, [&] { return openDamage(back) == 0; }) > 0);
+    CHECK(back.w.damages[0].paid > 1.05 * back.w.damages[0].cost);
+    // The same just before the inspection: the inspection that was due must not pass it.
+    CHECK(back.apply(hit(TargetKind::Building, tower, 0.5, 1)).empty());
+    CHECK(until(back, 900, [&] { return back.w.damages[2].stage == RecoveryStage::Inspection; }) > 0);
+    CHECK(back.apply(hit(TargetKind::Building, tower, 0.8, 1)).empty());
+    CHECK(back.w.damages[2].stage == RecoveryStage::Authorised && back.w.damages[2].done < back.w.damages[2].labour);
+    back.advance(kDay);
+    CHECK(back.w.damages[2].stage < RecoveryStage::Inspection);
+    CHECK(until(back, 900, [&] { return openDamage(back) == 0; }) > 0);
+    for (const auto& c : back.w.contractors) CHECK(c.busy == 0);
+
+    // Money runs out in the middle: the crew waits, then leaves. What is built stays, and work resumes when there is money.
+    Simulation poor;
+    CHECK(poor.create(quiet(), 9).empty());
+    poor.advanceTo(kDay);
+    CHECK(poor.apply(hit(TargetKind::Building, tower, 0.8, 1)).empty());
+    const auto site = [&]() -> const Damage& { return poor.w.damages[0]; };
+    CHECK(until(poor, 200, [&] { return site().done > 0.4 * site().labour; }) > 0);
+    CHECK(poor.apply(cmd(CommandType::SetRecoveryBudget, kNone, kNone, kNone, 0)).empty());
+    poor.w.recoveryFunds = 0;
+    const double kept = site().done, shown = hitRepaired(poor, site(), 0);
+    poor.advance(2 * kDay);
+    CHECK(site().stage == RecoveryStage::Reconstructing && site().stall == StallReason::Funds && site().done == kept);
+    for (const auto& [name, n] : worksiteProps(site())) CHECK(name != "construction_worker" && name != "dump_truck");
+    poor.advance(200 * kDay);
+    CHECK(site().stage == RecoveryStage::Authorised && site().standDowns == 1 && site().done == kept &&
+          site().contractor == kNone);
+    CHECK(shown > 0 && hitRepaired(poor, site(), 0) == shown);
+    CHECK(at(poor.w.buildings, tower).condition < 0.3);
+    scaffold = false;
+    for (const auto& [name, n] : worksiteProps(site())) scaffold |= name == "scaffold";
+    CHECK(scaffold);
+    for (const auto& c : poor.w.contractors) CHECK(c.busy == 0); // free to work elsewhere
+    Simulation stopped;
+    CHECK(stopped.load(poor.save()).empty()); // an abandoned site survives a save
+    CHECK(poor.apply(cmd(CommandType::SetRecoveryBudget, kNone, kNone, kNone, 2e7)).empty());
+    CHECK(stopped.apply(cmd(CommandType::SetRecoveryBudget, kNone, kNone, kNone, 2e7)).empty());
+    CHECK(until(poor, 900, [&] { return site().stage == RecoveryStage::Reopened; }) > 0);
+    stopped.advanceTo(poor.w.now);
+    CHECK(poor.stateHash() == stopped.stateHash());
+    CHECK(std::abs(site().paid - site().cost) < 0.2 * site().cost); // finished work was not paid for twice
+
+    // Without materials, the same.
+    Simulation bare;
+    CHECK(bare.create(quiet(), 9).empty());
+    bare.w.materials = bare.w.scenario.tuning.materialsPerWeek = 0;
+    CHECK(bare.apply(hit(TargetKind::Building, tower, 0.8, 1)).empty());
+    bare.advance(200 * kDay);
+    CHECK(bare.w.damages[0].stage == RecoveryStage::Contracted && bare.w.damages[0].stall == StallReason::Materials &&
+          bare.w.damages[0].paid == 0);
+
+    // Nothing else mends damage: a year of routine road and fleet care leaves unfunded sites as they are.
+    Simulation idle;
+    CHECK(idle.create(quiet(), 9).empty());
+    CHECK(idle.apply(hit(TargetKind::Road, 14, 0.3)).empty() && idle.apply(hit(TargetKind::Vehicle, 0, 0.5)).empty());
+    CHECK(idle.apply(hit(TargetKind::Prop, 9, 0.8, 1)).empty() && idle.apply(hit(TargetKind::Building, tower, 0.9)).empty());
+    for (auto& c : idle.w.contractors) c.crews = c.baseCrews = 0; // money, but nobody to do the work
+    const double road = at(idle.w.edges, 14).condition, car = at(idle.w.vehicles, 0).condition,
+                 house = at(idle.w.buildings, tower).condition;
+    idle.advance(360 * kDay);
+    CHECK(openDamage(idle) == 4 && idle.w.damages[3].stall == StallReason::Crews);
+    CHECK(at(idle.w.edges, 14).condition <= road && at(idle.w.vehicles, 0).condition <= car &&
+          at(idle.w.buildings, tower).condition == house);
+    CHECK(at(idle.w.edges, 14).blocked > 0 && siteView(idle, 2).pieces.size() > 0);
+}
+
+void persistence() {
+    // Saving at every stage changes nothing: same future, same cracks, same rubble.
+    Simulation a;
+    CHECK(a.create(scenario(), 41).empty());
+    a.advanceTo(kDay);
+    const Id tower = largeBuilding(a);
+    CHECK(a.apply(blow(TargetKind::Building, tower, 50, 1)).empty() && a.apply(blow(TargetKind::Road, 30, 50, 3)).empty());
+    std::set<RecoveryStage> stages;
+    for (int k = 0; k < 25; ++k) {
+        a.advance(3 * kDay + 1234);
+        for (const auto& d : a.w.damages) stages.insert(d.stage);
+        const World& w = a.w;
+        const std::string here = sitesJson(a, 300, 300, {});
+        const uint64_t hash = a.stateHash();
+        CHECK(sitesJson(a, 1e6, 1e6, {}) == "[]"); // the observer leaves, and the sites are streamed out
+        CHECK(sitesJson(a, 300, 300, {}) == here && a.stateHash() == hash);
+        Simulation c;
+        CHECK(c.load(a.save()).empty() && c.stateHash() == hash && sitesJson(c, 300, 300, {}) == here);
+        if (k % 7 == 0) {
+            Simulation on = a;
+            on.advance(5 * kDay), c.advance(5 * kDay);
+            CHECK(on.stateHash() == c.stateHash());
+        }
+        // Closures always match the records and blocking incidents behind them.
+        std::vector<int> closed(w.edges.size());
+        for (const auto& d : w.damages) {
+            if (d.stage == RecoveryStage::Reopened) {
+                CHECK(d.hits.empty() && d.cordon == kNone);
+                continue;
+            }
+            if (d.kind == TargetKind::Road && d.closesRoad) ++at(closed, d.target);
+            if (d.cordon != kNone) ++at(closed, d.cordon);
+        }
+        for (Id i : w.activeIncidents)
+            if (at(w.incidents, i).blocking) ++at(closed, at(w.incidents, i).edge);
+        for (Id i = 0; i < sizeOf(w.edges); ++i) CHECK(at(w.edges, i).closures == at(closed, i));
+    }
+    CHECK(stages.size() >= 6);
+    // The budget holds however much is broken.
+    SiteBudget tight;
+    tight.maxSites = 5, tight.maxPieces = 50, tight.radius = 1e9;
+    for (Id e = 0; e < 40; ++e) a.apply(hit(TargetKind::Road, e, 0.9));
+    size_t loose = 0;
+    const auto seen = visibleSites(a, 0, 0, tight);
+    for (const auto& v : seen) loose += v.pieces.size();
+    CHECK(seen.size() == 5 && loose <= 50);
+    Json parsed;
+    std::string why;
+    CHECK(parseJson(sitesJson(a, 300, 300, {}), parsed, why) && !parsed.items.empty());
+}
+
 void population() {
     Simulation s;
     CHECK(s.create(quiet(), 13).empty());
@@ -416,6 +788,7 @@ void determinism() {
         if (r.chance(0.05)) {
             visibleAgents(b, r.range(0, 900), r.range(0, 700), {});
             stateJson(b);
+            sitesJson(b, r.range(0, 900), 300, {});
         }
     }
     c.advanceTo(40 * kDay);
@@ -436,7 +809,7 @@ void save() {
     Simulation keep = a;
     CHECK(!a.load("").empty() && !a.load("{}").empty() && !a.load(text.substr(0, text.size() / 2)).empty());
     std::string newer = text;
-    newer.replace(newer.find("\"save_version\":1"), 16, "\"save_version\":9");
+    newer.replace(newer.find("\"save_version\":2"), 16, "\"save_version\":9");
     CHECK(a.load(newer).find("version 9") != std::string::npos);
     CHECK(a.stateHash() == keep.stateHash()); // a refused file leaves the running game alone
 }
@@ -463,6 +836,11 @@ void commands() {
                                cmd(C::SetRecoveryBudget, 0, 0, 0, nan),
                                cmd(C::PrioritiseDamage, 0),
                                cmd(C::ReportPhysicalDamage, 0, 999999, 0, 0.5),
+                               cmd(C::ReportPhysicalDamage, 1, 5, 9999, 0.5),
+                               cmd(C::ReportPhysicalDamage, 1, 5, -2, 0.5),
+                               cmd(C::ReportImpact, 1, 5, 0, nan),
+                               cmd(C::ReportImpact, 1, 5, 0, -4),
+                               cmd(C::ReportImpact, 9, 5, 0, 40),
                                cmd(C::AdviseOfficial, 0, 0, 0, 5),
                                cmd(C::TriggerIncident, 0, 5, 0, 0.5),
                                cmd(C::TriggerIncident, s.typeIndex("misconduct"), 0, 0, 0.5),
@@ -568,6 +946,9 @@ int main(int argc, char** argv) {
                                                                     {"leadership", leadership},
                                                                     {"events", events},
                                                                     {"recovery", recovery},
+                                                                    {"damage", damage},
+                                                                    {"reconstruction", reconstruction},
+                                                                    {"persistence", persistence},
                                                                     {"population", population},
                                                                     {"determinism", determinism},
                                                                     {"save", save},

@@ -149,7 +149,9 @@ const panels = {
       h('h3', {}, `Damage being repaired (${list.length})`),
       list.length ? h('ul', { class: 'list' }, list.slice(0, 60).map(d => h('li', {},
         h('div', { class: 'line' }, h('button', { class: 'link', onclick: () => { selected = { kind: 'damage', id: d.id }; centre(d.x, d.y); } }, d.label), h('span', { class: 'num' }, money(d.cost))),
-        h('div', { class: 'muted' }, [words(map.stages[d.stage]), d.stage === 5 ? pct(d.progress) + ' built' : null, d.contractor || null, d.closes_road ? 'road closed' : null, `day ${d.days}`].filter(Boolean).join(', ')),
+        h('div', { class: 'muted' }, [words(map.stages[d.stage]), d.progress > 0 && d.stage < 6 ? pct(d.progress) + ' built' : null, d.contractor || null, d.closes_road ? 'road closed' : null, d.cordon ? d.cordon + ' closed below' : null, `day ${d.days}`].filter(Boolean).join(', ')),
+        h('div', { class: 'muted' }, [`${words(d.cause)} damage to ${d.parts} ${d.parts === 1 ? 'part' : 'parts'}`, d.setbacks ? `damaged again during repair ${d.setbacks === 1 ? 'once' : d.setbacks + ' times'}` : null].filter(Boolean).join(', ')),
+        d.stall ? h('div', { class: 'stalled' }, { funds: 'Waiting for money', materials: 'Waiting for materials', crews: 'Waiting for a free crew' }[d.stall] + (d.stage < 5 && d.progress > 0 ? '. The contractor has left the site unfinished.' : '')) : null,
         h('div', { class: 'stages', role: 'img', 'aria-label': `Stage ${d.stage + 1} of 8` }, map.stages.map((_, k) => h('i', { class: k <= d.stage ? 'done' : '' }))),
         h('div', { class: 'actions' }, h('button', { onclick: () => order('prioritise_damage', { a: d.id, b: d.priority ? 0 : 1 }) }, d.priority ? 'Remove priority' : 'Give priority'))))) : h('p', { class: 'muted' }, 'Everything is in service.'),
     ];

@@ -1229,6 +1229,543 @@
   "bones": 23
  },
  {
+  "id": "fracture_masonry",
+  "name": "Pre-fractured masonry wall",
+  "category": "fracture",
+  "agency": null,
+  "source": "destruction.json",
+  "generator": "panel",
+  "size_m": [
+   0.28,
+   4.0,
+   3.6
+  ],
+  "lods": [
+   {
+    "triangles": 632,
+    "digest": "1f151d6f6650ffc6"
+   },
+   {
+    "triangles": 336,
+    "digest": "4d0b9c30be759035"
+   },
+   {
+    "triangles": 140,
+    "digest": "2448595f61d2f940"
+   }
+  ],
+  "parts": [
+   "piece_00",
+   "piece_01",
+   "piece_02",
+   "piece_03",
+   "piece_04",
+   "piece_05",
+   "piece_06",
+   "piece_07",
+   "piece_08",
+   "piece_09",
+   "piece_10",
+   "piece_11",
+   "piece_12",
+   "piece_13",
+   "piece_14",
+   "piece_15",
+   "piece_16",
+   "piece_17",
+   "piece_18",
+   "piece_19",
+   "piece_20",
+   "piece_21",
+   "piece_22",
+   "piece_23",
+   "piece_24",
+   "piece_25",
+   "piece_26",
+   "piece_27",
+   "piece_28",
+   "piece_29",
+   "piece_30",
+   "piece_31",
+   "piece_32",
+   "piece_33",
+   "piece_34",
+   "piece_35"
+  ],
+  "sockets": [
+   "face"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "fracture_concrete",
+  "name": "Pre-fractured concrete wall",
+  "category": "fracture",
+  "agency": null,
+  "source": "destruction.json",
+  "generator": "panel",
+  "size_m": [
+   0.28,
+   4.0,
+   3.6
+  ],
+  "lods": [
+   {
+    "triangles": 520,
+    "digest": "5c15bd2d0b0c5328"
+   },
+   {
+    "triangles": 264,
+    "digest": "a28f498cdb5120ce"
+   },
+   {
+    "triangles": 140,
+    "digest": "5214559d79dedcc8"
+   }
+  ],
+  "parts": [
+   "piece_00",
+   "piece_01",
+   "piece_02",
+   "piece_03",
+   "piece_04",
+   "piece_05",
+   "piece_06",
+   "piece_07",
+   "piece_08",
+   "piece_09",
+   "piece_10",
+   "piece_11",
+   "piece_12",
+   "piece_13",
+   "piece_14",
+   "piece_15",
+   "piece_16",
+   "piece_17",
+   "piece_18",
+   "piece_19",
+   "piece_20",
+   "piece_21",
+   "piece_22",
+   "piece_23",
+   "piece_24",
+   "piece_25",
+   "piece_26",
+   "piece_27",
+   "piece_28",
+   "piece_29"
+  ],
+  "sockets": [
+   "face"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "fracture_timber",
+  "name": "Pre-fractured timber wall",
+  "category": "fracture",
+  "agency": null,
+  "source": "destruction.json",
+  "generator": "panel",
+  "size_m": [
+   0.16,
+   4.0,
+   3.6
+  ],
+  "lods": [
+   {
+    "triangles": 580,
+    "digest": "668a1fd3618a9c7b"
+   },
+   {
+    "triangles": 256,
+    "digest": "48c79ce8d1f077a7"
+   },
+   {
+    "triangles": 156,
+    "digest": "55621a04b64807cf"
+   }
+  ],
+  "parts": [
+   "piece_00",
+   "piece_01",
+   "piece_02",
+   "piece_03",
+   "piece_04",
+   "piece_05",
+   "piece_06",
+   "piece_07",
+   "piece_08",
+   "piece_09",
+   "piece_10",
+   "piece_11",
+   "piece_12",
+   "piece_13",
+   "piece_14",
+   "piece_15",
+   "piece_16",
+   "piece_17",
+   "piece_18",
+   "piece_19",
+   "piece_20",
+   "piece_21",
+   "piece_22",
+   "piece_23",
+   "piece_24",
+   "piece_25",
+   "piece_26",
+   "piece_27",
+   "piece_28",
+   "piece_29",
+   "piece_30",
+   "piece_31",
+   "piece_32"
+  ],
+  "sockets": [
+   "face"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "fracture_cladding",
+  "name": "Pre-fractured cladding",
+  "category": "fracture",
+  "agency": null,
+  "source": "destruction.json",
+  "generator": "panel",
+  "size_m": [
+   0.08,
+   4.0,
+   3.6
+  ],
+  "lods": [
+   {
+    "triangles": 264,
+    "digest": "dae567f74e5c1315"
+   },
+   {
+    "triangles": 140,
+    "digest": "8c092af72b6faa9c"
+   },
+   {
+    "triangles": 56,
+    "digest": "4dbaa40c1703f462"
+   }
+  ],
+  "parts": [
+   "piece_00",
+   "piece_01",
+   "piece_02",
+   "piece_03",
+   "piece_04",
+   "piece_05",
+   "piece_06",
+   "piece_07",
+   "piece_08",
+   "piece_09",
+   "piece_10",
+   "piece_11",
+   "piece_12",
+   "piece_13",
+   "piece_14",
+   "piece_15"
+  ],
+  "sockets": [
+   "face"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "fracture_glass",
+  "name": "Pre-fractured window pane",
+  "category": "fracture",
+  "agency": null,
+  "source": "destruction.json",
+  "generator": "panel",
+  "size_m": [
+   0.01,
+   1.4,
+   1.6
+  ],
+  "lods": [
+   {
+    "triangles": 464,
+    "digest": "f5c5b78538b4861f"
+   },
+   {
+    "triangles": 260,
+    "digest": "f123a294882a4040"
+   },
+   {
+    "triangles": 136,
+    "digest": "3b5142488d06b8b6"
+   }
+  ],
+  "parts": [
+   "piece_00",
+   "piece_01",
+   "piece_02",
+   "piece_03",
+   "piece_04",
+   "piece_05",
+   "piece_06",
+   "piece_07",
+   "piece_08",
+   "piece_09",
+   "piece_10",
+   "piece_11",
+   "piece_12",
+   "piece_13",
+   "piece_14",
+   "piece_15",
+   "piece_16",
+   "piece_17",
+   "piece_18",
+   "piece_19",
+   "piece_20",
+   "piece_21",
+   "piece_22",
+   "piece_23",
+   "piece_24",
+   "piece_25",
+   "piece_26",
+   "piece_27"
+  ],
+  "sockets": [
+   "face"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "fracture_asphalt",
+  "name": "Pre-fractured road slab",
+  "category": "fracture",
+  "agency": null,
+  "source": "destruction.json",
+  "generator": "panel",
+  "size_m": [
+   4.0,
+   4.0,
+   0.18
+  ],
+  "lods": [
+   {
+    "triangles": 632,
+    "digest": "e46f8dbef2e43bbd"
+   },
+   {
+    "triangles": 264,
+    "digest": "25ec6f6147a15539"
+   },
+   {
+    "triangles": 140,
+    "digest": "816bf9341b6686bb"
+   }
+  ],
+  "parts": [
+   "piece_00",
+   "piece_01",
+   "piece_02",
+   "piece_03",
+   "piece_04",
+   "piece_05",
+   "piece_06",
+   "piece_07",
+   "piece_08",
+   "piece_09",
+   "piece_10",
+   "piece_11",
+   "piece_12",
+   "piece_13",
+   "piece_14",
+   "piece_15",
+   "piece_16",
+   "piece_17",
+   "piece_18",
+   "piece_19",
+   "piece_20",
+   "piece_21",
+   "piece_22",
+   "piece_23",
+   "piece_24",
+   "piece_25",
+   "piece_26",
+   "piece_27",
+   "piece_28",
+   "piece_29",
+   "piece_30",
+   "piece_31",
+   "piece_32",
+   "piece_33",
+   "piece_34",
+   "piece_35"
+  ],
+  "sockets": [
+   "face"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "bench",
+  "name": "Street bench",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "destruction.json",
+  "generator": "bench",
+  "size_m": [
+   0.62,
+   1.8,
+   0.87
+  ],
+  "lods": [
+   {
+    "triangles": 196,
+    "digest": "49f56cef2d045771"
+   },
+   {
+    "triangles": 108,
+    "digest": "2125bc4300595b0b"
+   },
+   {
+    "triangles": 96,
+    "digest": "99056aa16ece54db"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "bench_broken",
+  "name": "Street bench, broken",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "destruction.json",
+  "generator": "bench_broken",
+  "size_m": [
+   0.99,
+   1.78,
+   1.03
+  ],
+  "lods": [
+   {
+    "triangles": 200,
+    "digest": "4baa50553ea70f34"
+   },
+   {
+    "triangles": 120,
+    "digest": "c3b9178ebdfc03a0"
+   },
+   {
+    "triangles": 96,
+    "digest": "575ec34fc9ab62a2"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "litter_bin",
+  "name": "Litter bin",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "destruction.json",
+  "generator": "litter_bin",
+  "size_m": [
+   0.6,
+   0.6,
+   1.15
+  ],
+  "lods": [
+   {
+    "triangles": 276,
+    "digest": "04f48134ea607839"
+   },
+   {
+    "triangles": 180,
+    "digest": "606f27c00a4b31ed"
+   },
+   {
+    "triangles": 104,
+    "digest": "1464b1e344ede7d8"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "litter_bin_broken",
+  "name": "Litter bin, broken",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "destruction.json",
+  "generator": "litter_bin_broken",
+  "size_m": [
+   1.5,
+   1.43,
+   0.58
+  ],
+  "lods": [
+   {
+    "triangles": 348,
+    "digest": "46a88ab6e203d48a"
+   },
+   {
+    "triangles": 204,
+    "digest": "f90628b1dce1de2e"
+   },
+   {
+    "triangles": 116,
+    "digest": "1ddd2d45f0be2339"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "street_light_broken",
+  "name": "Street light, broken",
+  "category": "infrastructure",
+  "agency": null,
+  "source": "destruction.json",
+  "generator": "street_light_broken",
+  "size_m": [
+   2.39,
+   8.21,
+   0.97
+  ],
+  "lods": [
+   {
+    "triangles": 348,
+    "digest": "22f4c117e263a31d"
+   },
+   {
+    "triangles": 232,
+    "digest": "bfa8b11688ebe964"
+   },
+   {
+    "triangles": 92,
+    "digest": "9871a87f9d22ce97"
+   }
+  ],
+  "parts": [
+   "structure"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
   "id": "road_street",
   "name": "Two-lane street",
   "category": "infrastructure",

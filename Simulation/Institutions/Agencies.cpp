@@ -434,7 +434,7 @@ void Simulation::agencyMonth(Agency& ag) {
     // Routine fleet care, then replacement of worn-out vehicles.
     for (Id id : ag.vehicles) {
         Vehicle& v = at(w.vehicles, id);
-        if (v.status == VehicleStatus::WrittenOff) continue;
+        if (v.status >= VehicleStatus::AwaitingRepair) continue; // damage is mended by Recovery, not by routine care
         v.condition = std::max(0.05, v.condition - 0.012);
         if (v.condition < 0.8 && ag.balance > 0) {
             const double effort = 0.05 * effectOf(ag, Policy::FleetMaintenance);
@@ -530,6 +530,7 @@ void Simulation::vehicleDelivery(Id agency, int kind) {
         const Vehicle& old = at(w.vehicles, d.target);
         if (old.agency != agency || static_cast<int>(old.kind) != kind) continue;
         d.stage = RecoveryStage::Reopened;
+        d.hits.clear();
         d.done = d.labour;
         d.reached[idx(RecoveryStage::Reopened)] = w.now;
         break;

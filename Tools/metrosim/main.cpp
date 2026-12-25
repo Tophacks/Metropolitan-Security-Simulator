@@ -101,6 +101,9 @@ void report(const Simulation& sim) {
     for (int i = 0; i < kRecoveryStageCount; ++i) std::printf(" %s %d", kRecoveryStageNames[i], stages[static_cast<size_t>(i)]);
     std::printf("\nlongest completed recovery %.0f days | recovery funds %.0f | spent %.0f\n", longest, w.recoveryFunds,
                 w.recoverySpent);
+    int setbacks = 0, standDowns = 0, stalled = 0;
+    for (const auto& d : w.damages) setbacks += d.setbacks, standDowns += d.standDowns, stalled += d.stall != StallReason::None;
+    std::printf("repairs standing still %d | set back by new damage %d | left unfinished %d\n", stalled, setbacks, standDowns);
     std::printf("trips: walk %lld, drive %lld, transit %lld | reroutes %lld | detours %lld\n",
                 static_cast<long long>(w.tripsByMode[0]), static_cast<long long>(w.tripsByMode[1]),
                 static_cast<long long>(w.tripsByMode[2]), static_cast<long long>(w.reroutes),
@@ -154,6 +157,8 @@ int serve(Simulation& sim) {
             reply = stateJson(sim);
         else if (op == "detail")
             reply = detailJson(sim, text("kind"), id("id"));
+        else if (op == "sites")
+            reply = sitesJson(sim, number("x", 0), number("y", 0), SiteBudget{});
         else if (op == "advance") {
             const double dt = number("seconds", 0);
             if (!(dt >= 0 && dt <= 366.0 * kDay))

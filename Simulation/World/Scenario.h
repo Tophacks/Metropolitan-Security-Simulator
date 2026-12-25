@@ -2,6 +2,7 @@
 // Scenario description: everything a designer edits. Plain data loaded from Simulation/Data/*.json and stored inside every save.
 #pragma once
 #include "Core/Json.h"
+#include "Physics/DamageModel.h"
 #include "World/Enums.h"
 
 namespace metro {
@@ -41,7 +42,8 @@ struct IncidentTypeDef {
     double detectMinutes = 5;       ///< mean time before somebody reports it
     double casualtyChance = 0;      ///< per potential casualty at severity 1
     double damageChance = 0;
-    std::string damageTarget; ///< "road", "building", "vehicle" or empty
+    std::string damageTarget;           ///< "road", "building", "vehicle" or empty
+    std::string damageCause = "impact"; ///< "impact", "fire", "weather" or "failure"
     double escalationPerHour = 0;
     std::string escalatesTo;
     double escalatesChance = 0;
@@ -69,6 +71,7 @@ template <class A> void io(A& a, IncidentTypeDef& v) {
     a("casualty_chance", v.casualtyChance);
     a("damage_chance", v.damageChance);
     a("damage_target", v.damageTarget);
+    a("damage_cause", v.damageCause);
     a("escalation_per_hour", v.escalationPerHour);
     a("escalates_to", v.escalatesTo);
     a("escalates_chance", v.escalatesChance);
@@ -202,6 +205,61 @@ template <class A> void io(A& a, Tuning& v) {
     a("delivery_vans", v.deliveryVans);
 }
 
+template <class A> void io(A& a, physics::MaterialDef& v) {
+    a("threshold", v.toughness.threshold);
+    a("capacity", v.toughness.capacity);
+    a("shed", v.shed);
+    a("flammability", v.flammability);
+    a("labour", v.labour);
+    a("tonnes", v.tonnes);
+}
+
+/// Tables with one member per name, so that a scenario can change a single entry and leave the rest alone.
+struct MaterialTable {
+    std::array<physics::MaterialDef, static_cast<size_t>(physics::Material::Count)> of = std::to_array(physics::kMaterials);
+};
+template <class A> void io(A& a, MaterialTable& v) {
+    for (size_t i = 0; i < v.of.size(); ++i) a(physics::kMaterialNames[i], v.of[i]);
+}
+struct FacadeTable { ///< building kind -> name of the material of its walls
+    std::array<std::string, kBuildingKindCount> of = {
+        "timber",  "masonry", "masonry",  "concrete", "cladding", "cladding", "masonry", "concrete", "masonry", "concrete",
+        "masonry", "masonry", "concrete", "concrete", "cladding", "concrete", "masonry", "concrete", "cladding"};
+};
+template <class A> void io(A& a, FacadeTable& v) {
+    for (size_t i = 0; i < v.of.size(); ++i) a(kBuildingKindNames[i], v.of[i]);
+}
+
+/// How things break and what that does to the city.
+struct DamageModelDef {
+    MaterialTable materials;
+    FacadeTable facades;
+    double reach = 5;              ///< how many components away the worst damage is still felt
+    double roadClosure = 0.35;     ///< damage above this closes a street; below it one side stays open
+    double structureClosure = 0.2; ///< the same for bridges and tunnels
+    double cordon = 0.6;           ///< building damage above this closes the street in front until the debris is cleared
+    double laneLoss = 0.5;         ///< share of a road's capacity lost while one side is damaged
+    double clearanceShare = 0.25;  ///< first part of the work, in which debris is removed
+    double standDownDays = 5;      ///< idle days after which a contractor leaves an unfinished site
+    double burnHours = 5;          ///< how long the worst fire burns when no incident says otherwise
+    double smoulderHours = 36;     ///< how long the worst fire smokes afterwards
+    int debrisPerSite = 60;        ///< most loose pieces at one site
+};
+template <class A> void io(A& a, DamageModelDef& v) {
+    a("materials", v.materials);
+    a("facades", v.facades);
+    a("reach", v.reach);
+    a("road_closure", v.roadClosure);
+    a("structure_closure", v.structureClosure);
+    a("cordon", v.cordon);
+    a("lane_loss", v.laneLoss);
+    a("clearance_share", v.clearanceShare);
+    a("stand_down_days", v.standDownDays);
+    a("burn_hours", v.burnHours);
+    a("smoulder_hours", v.smoulderHours);
+    a("debris_per_site", v.debrisPerSite);
+}
+
 struct Scenario {
     std::string key, name;
     int civilians = 500;
@@ -212,6 +270,7 @@ struct Scenario {
     std::vector<ContractorDef> contractors;
     std::vector<IncidentTypeDef> incidentTypes;
     Tuning tuning;
+    DamageModelDef damageModel;
 };
 template <class A> void io(A& a, Scenario& v) {
     a("key", v.key);
@@ -224,6 +283,7 @@ template <class A> void io(A& a, Scenario& v) {
     a("contractors", v.contractors);
     a("incident_types", v.incidentTypes);
     a("tuning", v.tuning);
+    a("damage_model", v.damageModel);
 }
 
 /// Checks names and cross references. Returns an empty string when the scenario is usable, otherwise the first problem.

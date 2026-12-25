@@ -53,6 +53,25 @@ def test_validation_catches_broken_geometry():
     assert any("length" in p for p in check(SPECS["sedan"], a))
 
 
+@pytest.mark.parametrize("asset_id", [i for i, s in SPECS.items() if s["category"] == "fracture"])
+def test_pieces_are_convex_and_fit_together(asset_id):
+    """Together with the volume check in validate.py this means that they fill the panel without gaps or overlaps."""
+    for lod in range(3):
+        a = generate(SPECS[asset_id], lod)
+        centres = []
+        for p in a.parts:
+            v = np.array(p.verts)
+            for f in p.faces:
+                q = v[list(f)]
+                n = np.cross(q[1] - q[0], q[2] - q[1])
+                assert ((v - q[0]) @ (n / np.linalg.norm(n))).max() < 1e-6
+            centres.append(v.mean(axis=0))
+        assert len({tuple(np.round(c, 4)) for c in centres}) == len(a.parts)
+    a = generate(SPECS[asset_id], 0)
+    a.parts.pop()
+    assert any("of the panel" in p for p in check(SPECS[asset_id], a))
+
+
 def test_box_volume_and_orientation():
     m = Mesh("m").box((1, 2, 3), (2, 3, 4), "paint").cleaned()
     assert m.signed_volume() == pytest.approx(24)
@@ -95,13 +114,16 @@ def test_browser_clips_match_the_generator():
 
 
 def test_bindings_cover_every_name_the_simulation_uses():
-    text = (ROOT / "Simulation/World/Enums.h").read_text()
+    text = (ROOT / "Simulation/World/Enums.h").read_text() + (ROOT / "Physics/DamageModel.h").read_text()
     names = lambda array: set(re.findall(r'"(\w+)"', re.search(array + r"\[\] = \{(.*?)\};", text, re.S)[1]))
     b = bindings()
     assert set(b["vehicle"]) == names("kVehicleKindNames")
     assert set(b["building"]) == names("kBuildingKindNames")
     assert set(b["road"]) == names("kRoadKindNames") - {"water"}
     assert set(b["mover"]) == names("kMoverKindNames") - {"unit"}
+    assert set(b["material"]) == names("kMaterialNames")
+    slots = set(re.findall(r'\{"(\w+)", 0', (ROOT / "Simulation/World/Street.h").read_text()))
+    assert set(b["furniture"]) == set(b["broken"]) == slots and all(k == v for k, v in b["furniture"].items())
     view = (ROOT / "Simulation/World/View.cpp").read_text()
     body = view[view.index("worksiteProps(const Damage"):view.index("std::string mapJson")]
     assert set(b["prop"]) == set(re.findall(r'"(\w+)"', body))
