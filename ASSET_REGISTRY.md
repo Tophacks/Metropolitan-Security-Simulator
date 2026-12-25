@@ -6,7 +6,7 @@ Every asset here is original work made by this repository's generators. Nothing 
 
 Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0 (see `Licenses/ASSETS.md`).
 
-61 assets, 3 levels of detail each.
+72 assets, 3 levels of detail each.
 
 ## Vehicle
 
@@ -89,6 +89,11 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
+| `bench` | Street bench |  | 0.62 × 1.8 × 0.87 | 196 / 108 / 96 | furniture:bench | `49f56cef2d045771` |
+| `bench_broken` | Street bench, broken |  | 0.99 × 1.78 × 1.03 | 200 / 120 / 96 | broken:bench | `4baa50553ea70f34` |
+| `litter_bin` | Litter bin |  | 0.6 × 0.6 × 1.15 | 276 / 180 / 104 | furniture:litter_bin | `04f48134ea607839` |
+| `litter_bin_broken` | Litter bin, broken |  | 1.5 × 1.43 × 0.58 | 348 / 204 / 116 | broken:litter_bin | `46a88ab6e203d48a` |
+| `street_light_broken` | Street light, broken |  | 2.39 × 8.21 × 0.97 | 348 / 232 / 92 | broken:street_light | `22f4c117e263a31d` |
 | `road_street` | Two-lane street |  | 24 × 11.7 × 0.35 | 108 / 108 / 108 | road:street | `2acb63a6bebe20ce` |
 | `road_arterial` | Four-lane arterial |  | 24 × 19.9 × 0.35 | 180 / 180 / 180 | road:arterial | `430b2f729f45540e` |
 | `road_highway` | Six-lane highway |  | 48 × 24.6 × 0.98 | 684 / 684 / 396 | road:highway | `c6555d0cf878b888` |
@@ -96,5 +101,16 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 | `tunnel` | Road tunnel portal and bore |  | 30 × 20 × 8.9 | 468 / 348 / 156 | road:tunnel | `e9207bd5c418e29b` |
 | `scaffold` | Scaffold bay |  | 10.18 × 1.48 × 9.04 | 1392 / 848 / 576 | prop:scaffold | `f9237c9a9cc5aebe` |
 | `barrier` | Worksite barrier |  | 2.4 × 0.6 × 1.11 | 160 / 160 / 28 | prop:barrier | `e75ad2d55dc3eef7` |
-| `street_light` | Street light |  | 2.29 × 0.32 × 8.55 | 188 / 140 / 104 |  | `4f37e98b58075b0e` |
+| `street_light` | Street light |  | 2.29 × 0.32 × 8.55 | 188 / 140 / 104 | furniture:street_light | `4f37e98b58075b0e` |
 | `traffic_signal` | Traffic signal |  | 4.37 × 0.45 × 5.86 | 512 / 320 / 272 |  | `2a8adde13d176797` |
+
+## Fracture
+
+| Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
+|---|---|---|---|---|---|---|
+| `fracture_masonry` | Pre-fractured masonry wall |  | 0.28 × 4 × 3.6 | 632 / 336 / 140 | material:masonry | `1f151d6f6650ffc6` |
+| `fracture_concrete` | Pre-fractured concrete wall |  | 0.28 × 4 × 3.6 | 520 / 264 / 140 | material:concrete | `5c15bd2d0b0c5328` |
+| `fracture_timber` | Pre-fractured timber wall |  | 0.16 × 4 × 3.6 | 580 / 256 / 156 | material:timber, material:furniture | `668a1fd3618a9c7b` |
+| `fracture_cladding` | Pre-fractured cladding |  | 0.08 × 4 × 3.6 | 264 / 140 / 56 | material:cladding, material:bodywork | `dae567f74e5c1315` |
+| `fracture_glass` | Pre-fractured window pane |  | 0.01 × 1.4 × 1.6 | 464 / 260 / 136 | material:glass | `f5c5b78538b4861f` |
+| `fracture_asphalt` | Pre-fractured road slab |  | 4 × 4 × 0.18 | 632 / 264 / 140 | material:asphalt | `e46f8dbef2e43bbd` |

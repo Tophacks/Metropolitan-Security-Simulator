@@ -6,12 +6,12 @@ import copy
 import json
 from pathlib import Path
 
-from .generators import buildings, characters, craft, infrastructure, vehicles
+from .generators import buildings, characters, craft, destruction, infrastructure, vehicles
 
 ROOT = Path(__file__).parent
 SPECIFICATIONS = ROOT / "Specifications"
 LODS = 3
-GENERATORS = {**vehicles.GENERATORS, **craft.GENERATORS, **buildings.GENERATORS, **infrastructure.GENERATORS, **characters.GENERATORS}
+GENERATORS = {**vehicles.GENERATORS, **craft.GENERATORS, **buildings.GENERATORS, **infrastructure.GENERATORS, **destruction.GENERATORS, **characters.GENERATORS}
 
 
 def merge(base, over):

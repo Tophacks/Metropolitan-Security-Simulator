@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import math
 
-from . import blender
+from . import blender  # bpy first: it is what makes mathutils importable
+import mathutils  # isort: skip
 from .core.skeleton import grounded
 from .registry import generate, specifications
 
@@ -59,6 +60,7 @@ SHEETS = {
     "buildings_security": lambda: (row(SECURITY, 14, 20, 3, 78), dict(camera=(0, -190, 105), target=(0, 26, 10), lens=38)),
     "buildings_civic": lambda: (row(CIVIC, 16, 20, 3, 88), dict(camera=(0, -230, 125), target=(0, 32, 10), lens=36)),
     "buildings_city": lambda: (row(CITY, 12, 20, 4, 62), dict(camera=(0, -190, 85), target=(0, 26, 32), lens=36)),
+    "destruction": lambda: (broken(), dict(camera=(1.6, -19.5, 7.5), target=(1.6, 1.0, 1.5), lens=31)),
     "infrastructure": lambda: (ways(), dict(camera=(30, -118, 44), target=(4, 4, 16), lens=30)),
 }
 
@@ -90,6 +92,40 @@ def ways():
     place(s["sedan"], (10, -13, 0.05), 0)
     place(s["patrol_car"], (22, -6.8, 0.05), 180)
     place(s["city_bus"], (30, -13.5, 0.05), 0)
+
+
+def broken():
+    """Each panel three ways: whole, struck, and struck harder. Lost pieces lie in front of the wall. Below: furniture before and after."""
+    s = specifications()
+    for k, name in enumerate(["masonry", "concrete", "timber", "cladding"]):
+        ob, asset = place(s[f"fracture_{name}"], (-8.7 + 5.0 * k, 4.0, 0), -90)
+        collapse(ob, asset, (0.0, 1.9 - 0.3 * k), 0.9 + 0.12 * k)
+    for k in range(3):
+        ob, asset = place(s["fracture_glass"], (9.3 + 1.8 * k, 3.2, 0.5), -90)
+        collapse(ob, asset, (0, 0.8), 0.42 * k, fall=False)
+    ob, asset = place(s["fracture_asphalt"], (10.8, -1.4, 0.19))
+    collapse(ob, asset, (0.2, 0.2), 1.1, fall=False)
+    for k, name in enumerate(["bench", "litter_bin", "street_light"]):
+        place(s[name], (-8.6 + 6.2 * k, -1.0, 0), -90)
+        place(s[name + "_broken"], (-5.8 + 6.2 * k, -2.0, 0), -90)
+
+
+def collapse(ob, asset, centre, radius, fall=True):
+    for i, (part, child) in enumerate(zip(asset.parts, ob.children)):
+        lo, hi = part.bounds()
+        mid = (lo + hi) / 2
+        flat = asset.id == "fracture_asphalt"
+        away = math.hypot(mid[0 if flat else 1] - centre[0], mid[1 if flat else 2] - centre[1])
+        if away < radius and fall:  # on the ground in front of the wall, lying on its back
+            turn = mathutils.Euler((0, math.radians(-90 + 9 * math.sin(i)), i * 1.3), "XYZ")
+            rest = mathutils.Vector((1.0 + 0.7 * math.sin(i * 2.4), 1.2 * math.sin(i * 5.1), 0.12 + (hi[0] - lo[0]) / 2))
+            child.location = rest - turn.to_matrix() @ mathutils.Vector(mid)
+            child.rotation_euler = turn
+        elif away < radius:
+            child.hide_render = True
+        elif away < radius * 1.35 and radius > 0:
+            child.location = (0, 0, -0.04) if flat else (0.05, 0, 0)
+            child.rotation_euler = (0.03, 0.02, 0)
 
 
 def sheet(name, path, size=(1600, 900), samples=40):

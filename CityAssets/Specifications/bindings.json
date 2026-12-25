@@ -4,5 +4,8 @@
   "mover": {"civilian": "sedan", "bus": "city_bus", "delivery": "delivery_van", "works": "repair_van", "vessel": "cutter_vessel"},
   "building": {"house": "house", "apartment": "apartment", "shop": "shop", "office": "office", "factory": "factory", "warehouse": "warehouse", "school": "school", "hospital": "hospital", "police_station": "police_station", "police_headquarters": "police_headquarters", "fire_station": "fire_station", "government_building": "government_building", "intelligence_headquarters": "intelligence_headquarters", "operations_centre": "operations_centre", "marine_facility": "marine_facility", "airport_terminal": "airport_terminal", "railway_station": "railway_station", "prison": "prison", "maintenance_depot": "maintenance_depot"},
   "road": {"street": "road_street", "arterial": "road_arterial", "highway": "road_highway", "bridge": "bridge", "tunnel": "tunnel"},
-  "prop": {"tow_truck": "tow_truck", "barrier": "barrier", "construction_worker": "construction_worker", "repair_van": "repair_van", "dump_truck": "dump_truck", "scaffold": "scaffold", "excavator": "excavator"}
+  "prop": {"tow_truck": "tow_truck", "barrier": "barrier", "construction_worker": "construction_worker", "repair_van": "repair_van", "dump_truck": "dump_truck", "scaffold": "scaffold", "excavator": "excavator"},
+  "furniture": {"street_light": "street_light", "bench": "bench", "litter_bin": "litter_bin"},
+  "broken": {"street_light": "street_light_broken", "bench": "bench_broken", "litter_bin": "litter_bin_broken"},
+  "material": {"glass": "fracture_glass", "masonry": "fracture_masonry", "concrete": "fracture_concrete", "timber": "fracture_timber", "cladding": "fracture_cladding", "asphalt": "fracture_asphalt", "bodywork": "fracture_cladding", "furniture": "fracture_timber"}
 }
