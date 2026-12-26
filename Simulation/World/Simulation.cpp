@@ -168,9 +168,23 @@ void Simulation::migrate(const Json& root) {
         }
     // Older builds booked outreach, recruitment drives and joint operations as training.
     // The historical total survives separately; it is not safe to invent a breakdown.
-    for (auto& ag : w.agencies) {
-        ag.legacyTrainingLedger += ag.spentTraining;
-        ag.spentTraining = 0;
+    if (from < 6)
+        for (auto& ag : w.agencies) {
+            ag.legacyTrainingLedger += ag.spentTraining;
+            ag.spentTraining = 0;
+        }
+    // Existing movers finish the old interpolated stretch; new stretches get motion plans.
+    // Recover each lane's latest active admission from its reserved release time.
+    if (from < 7) {
+        for (auto& e : w.edges) e.trafficTail = {kNone, kNone};
+        for (Id id = 0; id < sizeOf(w.movers); ++id) {
+            const auto& m = at(w.movers, id);
+            if (!m.active || m.mode != TravelMode::Drive || m.stage != Stage::Network || m.step >= sizeOf(m.path)) continue;
+            Edge& e = at(w.edges, at(m.path, m.step));
+            if (e.kind == RoadKind::Water) continue;
+            Id& tail = e.trafficTail[e.from == m.node ? 0 : 1];
+            if (tail == kNone || at(w.movers, tail).leaves < m.leaves) tail = id;
+        }
     }
     if (!w.migratedFrom) w.migratedFrom = from;
     w.saveVersion = kSaveVersion;

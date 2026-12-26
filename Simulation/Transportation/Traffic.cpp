@@ -3,6 +3,7 @@
 #include "Institutions/Fleet.h"
 #include "World/Simulation.h"
 #include "World/Street.h"
+#include "Transportation/LaneMotion.h"
 
 #include <algorithm>
 #include <cmath>
@@ -320,6 +321,7 @@ void Simulation::proceed(Id mover) {
     Mover& m = at(w.movers, mover);
     m.stage = Stage::Network;
     m.trafficDelay = 0;
+    m.trafficMotion.clear();
     const bool emergency = m.kind == MoverKind::Unit && m.speedFactor > 1;
     if (!m.path.empty() && at(w.edges, at(m.path, m.step)).closures > 0) {
         const std::vector<Id> path =
@@ -355,6 +357,33 @@ void Simulation::enterEdge(Id mover) {
     const SimTime freeRelease = w.now + std::max<SimTime>(1, static_cast<SimTime>(seconds + 0.5));
     m.leaves = m.mode == TravelMode::Drive ? reserveTrafficRelease(w, at(m.path, m.step), m.node, freeRelease) : freeRelease;
     m.trafficDelay = m.leaves - freeRelease;
+    if (m.mode == TravelMode::Drive && e.kind != RoadKind::Water) {
+        const double length = trackOf(m).length();
+        m.trafficMotion = freeTrafficMotion(static_cast<double>(m.entered), static_cast<double>(freeRelease),
+                                            static_cast<double>(m.leaves), length);
+        Id& tail = e.trafficTail[e.from == m.node ? 0 : 1];
+        // Movers are recycled; validate that this is still the predecessor on this directed stretch.
+        if (tail != kNone && tail != mover && tail < sizeOf(w.movers)) {
+            const Mover& lead = at(w.movers, tail);
+            if (lead.active && lead.stage == Stage::Network && lead.mode == TravelMode::Drive &&
+                lead.on == m.on && lead.node == m.node && lead.step < sizeOf(lead.path) &&
+                at(lead.path, lead.step) == m.on && lead.leaves < m.leaves && lead.leaves > w.now) {
+                const auto metres = [&](const Mover& v) {
+                    return v.vehicle == kNone ? 4.7 : vehicleLength(at(w.vehicles, v.vehicle).kind);
+                };
+                const double gap = (metres(m) + metres(lead)) * 0.5 + 2.0;
+                if (lead.trafficMotion.empty()) {
+                    // An active pre-v7 mover keeps its legacy linear trajectory on loading.
+                    const std::vector<TrafficKnot> legacy{{static_cast<double>(lead.entered), 0},
+                                                        {static_cast<double>(lead.leaves), trackOf(lead).length()}};
+                    m.trafficMotion = followTrafficMotion(m.trafficMotion, legacy, gap);
+                } else {
+                    m.trafficMotion = followTrafficMotion(m.trafficMotion, lead.trafficMotion, gap);
+                }
+            }
+        }
+        tail = mover;
+    }
     schedule(m.leaves, EventType::MoverStep, mover, m.generation);
 }
 
@@ -363,6 +392,7 @@ void Simulation::approach(Id mover) {
     Mover& m = at(w.movers, mover);
     m.stage = Stage::Arrive;
     m.trafficDelay = 0;
+    m.trafficMotion.clear();
     if (m.vehicle != kNone) {
         const Vehicle& v = at(w.vehicles, m.vehicle);
         if (m.to.kind == PlaceKind::Space && at(taken_, m.to.id) != kNone) { // somebody was quicker
@@ -424,11 +454,28 @@ void Simulation::stopMover(Id mover) {
     if (mover == kNone) return;
     Mover& m = at(w.movers, mover);
     if (!m.active) return;
+    // An early cancellation can remove the last admission while older cars remain.
+    // Repair that lane's tail only on cancellation, rather than scanning on each entry.
+    if (m.stage == Stage::Network && m.mode == TravelMode::Drive && m.on != kNone && m.leaves > w.now) {
+        Edge& e = at(w.edges, m.on);
+        Id& tail = e.trafficTail[e.from == m.node ? 0 : 1];
+        if (tail == mover) {
+            tail = kNone;
+            for (Id id = 0; id < sizeOf(w.movers); ++id) {
+                const auto& other = at(w.movers, id);
+                if (id == mover || !other.active || other.stage != Stage::Network || other.mode != TravelMode::Drive ||
+                    other.node != m.node || other.on != m.on || other.step >= sizeOf(other.path) ||
+                    at(other.path, other.step) != m.on) continue;
+                if (tail == kNone || other.leaves > at(w.movers, tail).leaves) tail = id;
+            }
+        }
+    }
     carry(m, kNone);
     if (m.vehicle != kNone && m.to.kind == PlaceKind::Space && at(taken_, m.to.id) == m.vehicle) at(taken_, m.to.id) = kNone;
     m.active = false;
     ++m.generation;
     m.path.clear();
+    m.trafficMotion.clear();
     w.freeMovers.push_back(mover);
 }
 
@@ -505,6 +552,7 @@ void Simulation::moverPosition(const Mover& m, double& x, double& y, double& hea
     double left = m.leaves > m.entered
                       ? clamp01(static_cast<double>(w.now - m.entered) / static_cast<double>(m.leaves - m.entered)) * t.length()
                       : t.length();
+    if (!m.trafficMotion.empty()) left = trafficDistance(m.trafficMotion, static_cast<double>(w.now));
     for (int k = 1; k < t.count; ++k) {
         const double dx = t.p[k].x - t.p[k - 1].x, dy = t.p[k].y - t.p[k - 1].y, d = std::hypot(dx, dy);
         if (d < 1e-6) continue;

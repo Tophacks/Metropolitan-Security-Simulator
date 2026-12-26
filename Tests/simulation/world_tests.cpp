@@ -5,6 +5,7 @@
 #include "World/Identity.h"
 #include "World/Simulation.h"
 #include "World/Street.h"
+#include "Transportation/LaneMotion.h"
 #include "World/View.h"
 
 #include <cmath>
@@ -367,6 +368,8 @@ void observers() {
     CHECK(alone.stateHash() == watched.stateHash()); // watching changes nothing
 }
 
+void liveTraffic(int population, uint64_t seed, SimTime sample);
+
 /// Junction releases are deterministic, FIFO on a directed lane and green for that approach.
 void traffic() {
     World tiny;
@@ -392,24 +395,79 @@ void traffic() {
     tiny.edges[1].kind = RoadKind::Water;
     CHECK(reserveTrafficRelease(tiny, 1, 2, 19) == 19);
 
+    // A red approach must actually stop, and a queued follower must not share
+    // the lead's position. Different connector lengths are accounted for.
+    const auto leader = freeTrafficMotion(0, 17, 40, 100);
+    const auto follower = followTrafficMotion(freeTrafficMotion(3, 18, 43, 105), leader, 9);
+    const auto third = followTrafficMotion(freeTrafficMotion(6, 19, 46, 90), follower, 12);
+    CHECK(trafficDistance(leader, 20) == 100 && trafficDistance(leader, 39) == 100);
+    CHECK(trafficDistance(follower, 25) == 96 && trafficDistance(follower, 39) == 96);
+    CHECK(trafficDistance(third, 25) == 69 && trafficDistance(third, 39) == 69);
+    CHECK(trafficDistance(follower, 43) == 105 && trafficDistance(third, 46) == 90);
+    CHECK(trafficDistance(leader, 16.5) - trafficDistance(leader, 16) >
+          trafficDistance(leader, 17.5) - trafficDistance(leader, 17));
+    for (double t = 6; t < 46; t += 0.125) {
+        const double a = trafficDistance(leader, t), b = trafficDistance(follower, t), c = trafficDistance(third, t);
+        if (t < 40 && b > 0) CHECK((105 - b) - (100 - a) >= 9 - 1e-7);
+        if (t < 43 && c > 0) CHECK((90 - c) - (105 - b) >= 12 - 1e-7);
+        CHECK(b >= trafficDistance(follower, t - 0.125) - 1e-7);
+        CHECK(c >= trafficDistance(third, t - 0.125) - 1e-7);
+    }
+    // A free-flow vehicle does not gain a red wait; a long bus in a queue
+    // requires more space than a sedan. Reservation timing stays the same.
+    const auto free = freeTrafficMotion(2, 9, 9, 70);
+    CHECK(free.size() == 2 && trafficDistance(free, 5.5) == 35);
+    const auto bus = followTrafficMotion(freeTrafficMotion(4, 18, 43, 105), leader, 14);
+    CHECK(trafficDistance(bus, 30) == 91 && trafficDistance(bus, 43) == 105);
+    liveTraffic(500, 21, 5);
+}
+
+void trafficStress() { liveTraffic(2000, 43, 1); }
+
+/// Use actual world journeys, not a synthetic convoy alone.
+void liveTraffic(int population, uint64_t seed, SimTime sample) {
     Simulation s, copy;
-    CHECK(s.create(quiet(), 21).empty());
-    int delayed = 0, seen = 0;
+    Scenario sc = quiet();
+    sc.civilians = population;
+    CHECK(s.create(sc, seed).empty());
+    int delayed = 0, seen = 0, stationary = 0, queuePairs = 0, overlaps = 0, entryBlocked = 0;
+    size_t largestPlan = 0;
     bool saved = false;
     s.advanceTo(5 * kHour);
     while (s.w.now < 11 * kHour) {
-        s.advance(5);
+        s.advance(sample);
         std::map<std::pair<Id, Id>, std::set<SimTime>> slots;
+        std::map<std::pair<Id, Id>, std::vector<const Mover*>> lanes;
         for (const auto& m : s.w.movers) {
             if (!m.active || m.stage != Stage::Network || m.step >= sizeOf(m.path)) continue;
             const Id edge = at(m.path, m.step);
             const Edge& e = at(s.w.edges, edge);
             if (m.mode != TravelMode::Drive || e.kind == RoadKind::Water) {
-                CHECK(m.trafficDelay == 0);
+                CHECK(m.trafficDelay == 0 && m.trafficMotion.empty());
                 continue;
             }
             ++seen;
             delayed += m.trafficDelay > 0;
+            CHECK(m.trafficMotion.size() >= 2);
+            if (!m.trafficMotion.empty()) {
+                const auto& p = m.trafficMotion;
+                largestPlan = std::max(largestPlan, p.size());
+                CHECK(p.front().time == m.entered && p.front().metres == 0 && p.back().time == m.leaves);
+                for (size_t i = 1; i < p.size(); ++i)
+                    CHECK(p[i].time > p[i - 1].time && p[i].metres >= p[i - 1].metres - 1e-7);
+                const double now = static_cast<double>(s.w.now);
+                const double pos = trafficDistance(p, now);
+                if (s.w.now + 1 < m.leaves && pos > 0 && std::abs(pos - trafficDistance(p, now + 1)) < 1e-8) {
+                    ++stationary;
+                    double x, y, h, x2, y2, h2;
+                    s.moverPosition(m, x, y, h);
+                    ++s.w.now; // inspect the same immutable stretch a second later, without processing events
+                    s.moverPosition(m, x2, y2, h2);
+                    --s.w.now;
+                    CHECK(std::hypot(x - x2, y - y2) < 1e-7);
+                }
+                lanes[{edge, m.node}].push_back(&m);
+            }
             const Id to = e.from == m.node ? e.to : e.from;
             if ((e.kind == RoadKind::Street || e.kind == RoadKind::Arterial) && signalised(s.w, to)) {
                 const int axis = signalAxis(at(s.w.nodes, m.node), at(s.w.nodes, to));
@@ -421,12 +479,65 @@ void traffic() {
             CHECK(next == lane.begin() || m.leaves - *std::prev(next) >= kTrafficHeadway);
             lane.insert(m.leaves);
         }
-        if (!saved && delayed > 0) {
+        for (auto& [key, lane] : lanes) {
+            const Edge& e = at(s.w.edges, key.first);
+            const double usable = e.length - 2 * std::min(9.0, e.length * 0.3);
+            const auto remaining = [&](const Mover* m) {
+                return m->trafficMotion.back().metres - trafficDistance(m->trafficMotion, static_cast<double>(s.w.now));
+            };
+            const auto length = [&](const Mover* m) {
+                return m->vehicle == kNone ? 4.7 : vehicleLength(at(s.w.vehicles, m->vehicle).kind);
+            };
+            std::sort(lane.begin(), lane.end(), [](const Mover* a, const Mover* b) { return a->leaves < b->leaves; });
+            for (size_t i = 1; i < lane.size(); ++i) {
+                const double lead = remaining(lane[i - 1]), follow = remaining(lane[i]);
+                if (follow >= usable || lead >= usable) { ++entryBlocked; continue; } // connectors/overflow aren't solved
+                ++queuePairs;
+                double x1, y1, h1, x2, y2, h2;
+                s.moverPosition(*lane[i - 1], x1, y1, h1);
+                s.moverPosition(*lane[i], x2, y2, h2);
+                CHECK(std::abs(std::hypot(x2 - x1, y2 - y1) - std::abs(follow - lead)) < 1e-6);
+                overlaps += follow - lead < (length(lane[i - 1]) + length(lane[i])) / 2.0 + 2.0 - 1e-6;
+            }
+        }
+        if (!saved && stationary > 0) {
             CHECK(copy.load(s.save()).empty() && copy.stateHash() == s.stateHash());
+            if (sample == 5) {
+                // A v6-shaped snapshot has no trajectory data; inflight journeys
+                // retain their old position function, and financial history is intact.
+                Simulation v6, migrated;
+                CHECK(v6.load(s.save()).empty());
+                v6.w.saveVersion = 6;
+                for (auto& m : v6.w.movers) m.trafficMotion.clear();
+                for (auto& e : v6.w.edges) e.trafficTail = {kNone, kNone};
+                v6.w.agencies[0].spentTraining = 1234.5;
+                v6.w.agencies[0].legacyTrainingLedger = 4321.5;
+                std::string prior = v6.save();
+                for (const std::string field : {",\"traffic_motion\":[]", ",\"traffic_tail\":[-1,-1]"}) {
+                    size_t pos;
+                    while ((pos = prior.find(field)) != std::string::npos) prior.erase(pos, field.size());
+                }
+                CHECK(migrated.load(prior).empty() && migrated.w.saveVersion == kSaveVersion && migrated.w.migratedFrom == 6);
+                CHECK(migrated.w.agencies[0].spentTraining == 1234.5 && migrated.w.agencies[0].legacyTrainingLedger == 4321.5);
+                for (Id id = 0; id < sizeOf(v6.w.movers); ++id) {
+                    const auto& m = at(v6.w.movers, id);
+                    if (!m.active) continue;
+                    double x, y, h, x2, y2, h2;
+                    v6.moverPosition(m, x, y, h);
+                    migrated.moverPosition(at(migrated.w.movers, id), x2, y2, h2);
+                    CHECK(x == x2 && y == y2 && h == h2);
+                }
+                CHECK(v6.w.edges.size() == migrated.w.edges.size());
+                for (size_t i = 0; i < v6.w.edges.size(); ++i)
+                    CHECK(v6.w.edges[i].trafficNext == migrated.w.edges[i].trafficNext);
+                // A present-format save of the migrated world is stable.
+                Simulation reloaded;
+                CHECK(reloaded.load(migrated.save()).empty() && reloaded.stateHash() == migrated.stateHash());
+            }
             saved = true;
         }
     }
-    CHECK(seen > 100 && delayed > 50 && saved);
+    CHECK(seen > 100 && delayed > 50 && stationary > 50 && queuePairs > 0 && overlaps == 0 && saved);
     const uint64_t beforeView = s.stateHash();
     Json layout, state;
     std::string error;
@@ -446,7 +557,8 @@ void traffic() {
         copy.advanceTo(s.w.now);
         CHECK(copy.stateHash() == s.stateHash());
     }
-    std::printf("  %d delayed observations of %d network driver observations\n", delayed, seen);
+    std::printf("  %d delayed of %d network driver observations; %d stationary; %d in-lane pairs, %d gap violations; %d connector/overflow pairs excluded; max %zu knots\n",
+                delayed, seen, stationary, queuePairs, overlaps, entryBlocked, largestPlan);
     consistent(s);
 }
 
@@ -473,7 +585,7 @@ int main(int argc, char** argv) {
     dataFolder = argv[1];
     const std::map<std::string, void (*)()> groups{
         {"commute", commute},     {"continuity", continuity}, {"shift", shift},         {"persistence", persistence},
-        {"breakdown", breakdown}, {"observers", observers},   {"migration", migration}, {"endurance", endurance}, {"traffic", traffic}};
+        {"breakdown", breakdown}, {"observers", observers},   {"migration", migration}, {"endurance", endurance}, {"traffic", traffic}, {"traffic_stress", trafficStress}};
     const auto g = groups.find(argv[2]);
     if (g == groups.end()) return 2;
     g->second();

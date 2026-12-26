@@ -104,6 +104,7 @@ struct Edge {
     double blocked = 0; ///< share of the capacity lost to damage that leaves the road open
     std::string name;
     std::array<SimTime, 2> trafficNext{}; ///< earliest following release, by direction
+    std::array<Id, 2> trafficTail{kNone, kNone}; ///< last mover admitted in each direction; validated on use
 };
 inline void io(auto& a, Edge& v) {
     a("f", v.from);
@@ -121,6 +122,7 @@ inline void io(auto& a, Edge& v) {
     a("blocked", v.blocked);
     a("name", v.name);
     a("traffic_next", v.trafficNext);
+    a("traffic_tail", v.trafficTail);
 }
 
 struct Building {
@@ -586,6 +588,15 @@ inline void io(auto& a, Civilian& v) {
 /// a street or a plot.
 enum class Stage : int { Depart, Network, Arrive, Direct, Count };
 
+/// A point on an immutable longitudinal trajectory, in simulated seconds and metres from the track start.
+struct TrafficKnot {
+    double time = 0, metres = 0;
+};
+inline void io(auto& a, TrafficKnot& v) {
+    a("t", v.time);
+    a("s", v.metres);
+}
+
 /// A trip in progress. Slots are reused, because a trip is not an entity; `generation` invalidates events of an earlier one.
 struct Mover {
     MoverKind kind = MoverKind::Civilian;
@@ -602,7 +613,8 @@ struct Mover {
     Id vehicle = kNone;           ///< being driven, if any
     Stage stage = Stage::Network; ///< older saves know no other
     Id on = kNone;                ///< edge whose traffic load includes this mover
-    SimTime trafficDelay = 0;      ///< added time on this network stretch, not a physical stop
+    SimTime trafficDelay = 0;      ///< added time on this network stretch
+    std::vector<TrafficKnot> trafficMotion; ///< planned continuous motion for the current land-road network stretch
 };
 inline void io(auto& a, Mover& v) {
     a("k", v.kind);
@@ -623,6 +635,7 @@ inline void io(auto& a, Mover& v) {
     a("stage", v.stage);
     a("ld", v.on);
     a("traffic_delay", v.trafficDelay);
+    a("traffic_motion", v.trafficMotion);
 }
 
 struct ServiceVehicle { ///< the working day of a bus, delivery van, vessel or recovery truck
@@ -976,7 +989,7 @@ inline void io(auto& a, Command& v) {
 
 /// Version 4 gave every person and vehicle a physical place. Version 3 joined the damage, officer, agency and establishment
 /// formats. Older saves are converted when they are loaded.
-constexpr int kOldestSaveVersion = 1, kSaveVersion = 6;
+constexpr int kOldestSaveVersion = 1, kSaveVersion = 7;
 constexpr int kMostFocused = 12; ///< officers who may be advised from outside at the same time
 
 struct World {

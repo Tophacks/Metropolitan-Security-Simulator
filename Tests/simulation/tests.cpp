@@ -1394,7 +1394,17 @@ void careers() {
                 trainees.push_back({p.id, p.statusUntil, employer.probationDays * kDay});
             }
         for (auto& t : trainees) {
+            if (t.done) continue;
             const Person& p = at(s.w.people, t.id);
+            // A trainee may leave voluntarily before graduation. Check that
+            // they never join a unit or acquire probation, then stop following
+            // that departed individual rather than requiring them to remain.
+            if (!t.graduated && s.w.now <= t.ends - kDay && p.status == PersonStatus::Resigned) {
+                CHECK(p.unit == kNone && !p.onDuty && p.probationUntil == 0);
+                t.done = true;
+                std::printf("  recruit %d resigned before graduation on day %lld\n", p.id, static_cast<long long>(s.w.now / kDay));
+                continue;
+            }
             if (s.w.now <= t.ends - kDay) CHECK(p.status == PersonStatus::Training && p.unit == kNone);
             if (!t.graduated && s.w.now >= t.ends + kDay) {
                 t.graduated = true;
