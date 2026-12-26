@@ -289,7 +289,8 @@ void breakdown() {
             if (m.stage != Stage::Network || m.trafficMotion.empty() || m.step >= sizeOf(m.path)) continue;
             const auto& edge = at(s.w.edges, at(m.path, m.step));
             const double usable = edge.length - 2 * std::min(9.0, edge.length * 0.3);
-            const double remaining = m.trafficMotion.back().metres - trafficDistance(m.trafficMotion, static_cast<double>(s.w.now));
+            const double remaining =
+                m.trafficMotion.back().metres - trafficDistance(m.trafficMotion, static_cast<double>(s.w.now));
             if (remaining > 0.1 && remaining < usable - 0.1) out = u.vehicle;
         }
     }
@@ -484,8 +485,7 @@ void liveTraffic(int population, uint64_t seed, SimTime sample) {
                 const auto& p = m.trafficMotion;
                 largestPlan = std::max(largestPlan, p.size());
                 CHECK(p.front().time == m.entered && p.front().metres == 0 && p.back().time == m.leaves);
-                for (size_t i = 1; i < p.size(); ++i)
-                    CHECK(p[i].time > p[i - 1].time && p[i].metres >= p[i - 1].metres - 1e-7);
+                for (size_t i = 1; i < p.size(); ++i) CHECK(p[i].time > p[i - 1].time && p[i].metres >= p[i - 1].metres - 1e-7);
                 const double now = static_cast<double>(s.w.now);
                 const double pos = trafficDistance(p, now);
                 if (s.w.now + 1 < m.leaves && pos > 0 && std::abs(pos - trafficDistance(p, now + 1)) < 1e-8) {
@@ -522,7 +522,10 @@ void liveTraffic(int population, uint64_t seed, SimTime sample) {
             std::sort(lane.begin(), lane.end(), [](const Mover* a, const Mover* b) { return a->leaves < b->leaves; });
             for (size_t i = 1; i < lane.size(); ++i) {
                 const double lead = remaining(lane[i - 1]), follow = remaining(lane[i]);
-                if (follow >= usable || lead >= usable) { ++entryBlocked; continue; } // connectors/overflow aren't solved
+                if (follow >= usable || lead >= usable) {
+                    ++entryBlocked;
+                    continue;
+                } // connectors/overflow aren't solved
                 ++queuePairs;
                 double x1, y1, h1, x2, y2, h2;
                 s.moverPosition(*lane[i - 1], x1, y1, h1);
@@ -580,7 +583,9 @@ void liveTraffic(int population, uint64_t seed, SimTime sample) {
         for (size_t i = 0; i < locations->items.size(); ++i) {
             const Id node = static_cast<Id>(locations->items[i].find("node")->asInt());
             const auto& phase = phases->items[i];
-            const int green = nextSignalGreen(node, 0, s.w.now) == s.w.now ? 0 : nextSignalGreen(node, 1, s.w.now) == s.w.now ? 1 : -1;
+            const int green = nextSignalGreen(node, 0, s.w.now) == s.w.now   ? 0
+                              : nextSignalGreen(node, 1, s.w.now) == s.w.now ? 1
+                                                                             : -1;
             CHECK(phase.find("node")->asInt() == node && phase.find("green_axis")->asInt() == green);
         }
     CHECK(s.stateHash() == beforeView);
@@ -588,7 +593,8 @@ void liveTraffic(int population, uint64_t seed, SimTime sample) {
         copy.advanceTo(s.w.now);
         CHECK(copy.stateHash() == s.stateHash());
     }
-    std::printf("  %d delayed of %d network driver observations; %d stationary; %d in-lane pairs, %d gap violations; %d connector/overflow pairs excluded; max %zu knots\n",
+    std::printf("  %d delayed of %d network driver observations; %d stationary; %d in-lane pairs, %d gap violations; %d "
+                "connector/overflow pairs excluded; max %zu knots\n",
                 delayed, seen, stationary, queuePairs, overlaps, entryBlocked, largestPlan);
     consistent(s);
 }
@@ -609,12 +615,9 @@ void clearance() {
     CHECK(!physics::forecastBraking(-1, 20, 3, 1, 1));
     CHECK(!physics::forecastBraking(10, -1, 3, 1, 1));
     const Footprint car{0, 0, 0, 2.35, 0.95};
-    const auto near = [](const std::optional<double>& hit, double expected) {
-        return hit && std::abs(*hit - expected) < 0.003;
-    };
+    const auto near = [](const std::optional<double>& hit, double expected) { return hit && std::abs(*hit - expected) < 0.003; };
     std::printf("  backend: %s\n", physics::vehicleSweepBackend());
-    if (std::getenv("METRO_EXPECT_JOLT"))
-        CHECK(std::string(physics::vehicleSweepBackend()) == "jolt-native-5.3.0");
+    if (std::getenv("METRO_EXPECT_JOLT")) CHECK(std::string(physics::vehicleSweepBackend()) == "jolt-native-5.3.0");
     CHECK(near(sweepVehicle(car, 20, 0, {10, 0, 0, 2.35, 0.95}), (10 - 4.7) / 20));
     CHECK(!sweepVehicle(car, 20, 0, {10, 4, 0, 2.35, 0.95}));
     CHECK(near(sweepVehicle(car, 20, 0, {10, 0, 1.5707963268, 2.35, 0.95}), (10 - 3.3) / 20));
@@ -640,7 +643,10 @@ void clearance() {
     Id edge = kNone;
     for (Id i = 0; i < sizeOf(base.w.edges); ++i) {
         const auto& e = at(base.w.edges, i);
-        if (e.kind == RoadKind::Street && e.length > 40) { edge = i; break; }
+        if (e.kind == RoadKind::Street && e.length > 40) {
+            edge = i;
+            break;
+        }
     }
     CHECK(edge != kNone);
     if (edge == kNone) return;
@@ -660,8 +666,8 @@ void clearance() {
         const double t = ids.empty() ? e.length * 0.35 : e.length * 0.65;
         const double lateral = ids.empty() ? offset : 0;
         // Second car is across both lanes, not assigned to either lane centre.
-        v.place = {PlaceKind::Point, t < e.length / 2 ? e.from : e.to, a.x + ux * t - uy * lateral,
-                   a.y + uy * t + ux * lateral, h + (ids.empty() ? 0 : 1.5707963267948966)};
+        v.place = {PlaceKind::Point, t < e.length / 2 ? e.from : e.to, a.x + ux * t - uy * lateral, a.y + uy * t + ux * lateral,
+                   h + (ids.empty() ? 0 : 1.5707963267948966)};
         ids.push_back(v.id);
     }
     CHECK(ids.size() == 2);
@@ -731,8 +737,9 @@ void obstructions() {
     std::vector<Id> alternate;
     for (Id id = 0; id < sizeOf(base.w.edges); ++id) {
         const auto& e = at(base.w.edges, id);
-        if (e.kind > RoadKind::Arterial || e.length < 65 ||
-            base.stationaryObstructions(id, e.from) || base.stationaryObstructions(id, e.to)) continue;
+        if (e.kind > RoadKind::Arterial || e.length < 65 || base.stationaryObstructions(id, e.from) ||
+            base.stationaryObstructions(id, e.to))
+            continue;
         if (base.findPath(e.from, e.to, false, false, true) != std::vector<Id>{id}) continue;
         base.closeEdge(id);
         auto alt = base.findPath(e.from, e.to, false, false, true);
@@ -758,8 +765,8 @@ void obstructions() {
         if (placed == 6) break;
         if (!isPrivate(v.kind) || v.place.kind != PlaceKind::Space || v.mover != kNone) continue;
         const double t = 12 + (e.length - 24) * placed / 5.0;
-        v.place = {PlaceKind::Point, t < e.length / 2 ? from : to,
-                   a.x + ux * t - uy * off, a.y + uy * t + ux * off, std::atan2(uy, ux)};
+        v.place = {PlaceKind::Point, t < e.length / 2 ? from : to, a.x + ux * t - uy * off, a.y + uy * t + ux * off,
+                   std::atan2(uy, ux)};
         v.status = VehicleStatus::AwaitingRepair;
         stopped.push_back(v.id);
         ++placed;
@@ -865,9 +872,18 @@ void endurance() {
 int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
-    const std::map<std::string, void (*)()> groups{
-        {"commute", commute},     {"continuity", continuity}, {"shift", shift},         {"persistence", persistence},
-        {"breakdown", breakdown}, {"observers", observers},   {"migration", migration}, {"endurance", endurance}, {"traffic", traffic}, {"traffic_stress", trafficStress}, {"obstructions", obstructions}, {"clearance", clearance}};
+    const std::map<std::string, void (*)()> groups{{"commute", commute},
+                                                   {"continuity", continuity},
+                                                   {"shift", shift},
+                                                   {"persistence", persistence},
+                                                   {"breakdown", breakdown},
+                                                   {"observers", observers},
+                                                   {"migration", migration},
+                                                   {"endurance", endurance},
+                                                   {"traffic", traffic},
+                                                   {"traffic_stress", trafficStress},
+                                                   {"obstructions", obstructions},
+                                                   {"clearance", clearance}};
     const auto g = groups.find(argv[2]);
     if (g == groups.end()) return 2;
     g->second();

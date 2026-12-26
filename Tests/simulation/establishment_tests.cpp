@@ -240,8 +240,7 @@ void recruitment() {
     CHECK(appointment);
     if (appointment && appointment->to >= 0 && s.w.now - appointment->to >= 8 * kDay) {
         bool renewed = false;
-        for (const auto& search : e.searches)
-            renewed |= search.agency == 1 && search.opened >= appointment->to;
+        for (const auto& search : e.searches) renewed |= search.agency == 1 && search.opened >= appointment->to;
         CHECK(renewed);
         std::printf("  chief appointed on day %lld; subsequent departure: %s on day %lld\n",
                     static_cast<long long>(appointment->from / kDay), appointment->why.c_str(),

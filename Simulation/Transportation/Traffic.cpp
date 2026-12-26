@@ -260,8 +260,7 @@ Id Simulation::startMover(MoverKind kind, Id owner, const Place& from, const Pla
     m.vehicle = vehicle;
     m.distancePrepaid = false;
     // The departing car no longer obstructs its own proposed route.
-    if (vehicle != kNone && at(w.vehicles, vehicle).place.kind == PlaceKind::Point)
-        removeStanding(at(w.vehicles, vehicle));
+    if (vehicle != kNone && at(w.vehicles, vehicle).place.kind == PlaceKind::Point) removeStanding(at(w.vehicles, vehicle));
 
     const Access a = accessOf(from), b = accessOf(to);
     const bool wheels = mode == TravelMode::Drive;
@@ -285,7 +284,8 @@ Id Simulation::startMover(MoverKind kind, Id owner, const Place& from, const Pla
         if (samePlot) m.step = -1; // straight across the plot
         if (vehicle != kNone && to.kind == PlaceKind::Space) at(taken_, to.id) = vehicle;
     } else {
-        std::vector<Id> path = findPath(m.node, m.target, vehicle != kNone && isVessel(at(w.vehicles, vehicle).kind), emergency, wheels);
+        std::vector<Id> path =
+            findPath(m.node, m.target, vehicle != kNone && isVessel(at(w.vehicles, vehicle).kind), emergency, wheels);
         at(w.movers, id).path = std::move(path);
         m.stage = Stage::Depart;
         if (!m.path.empty()) carry(m, m.path[0]);
@@ -324,22 +324,19 @@ void Simulation::proceed(Id mover) {
     m.trafficMotion.clear();
     const bool emergency = m.kind == MoverKind::Unit && m.speedFactor > 1;
     if (!m.path.empty() && at(w.edges, at(m.path, m.step)).closures > 0) {
-        const std::vector<Id> path =
-            findPath(m.node, m.target, at(w.edges, at(m.path, m.step)).kind == RoadKind::Water, emergency,
-                     m.mode == TravelMode::Drive);
+        const std::vector<Id> path = findPath(m.node, m.target, at(w.edges, at(m.path, m.step)).kind == RoadKind::Water,
+                                              emergency, m.mode == TravelMode::Drive);
         if (path.empty())
             m.path.clear(), m.step = 0;
         else
             m.path.resize(static_cast<size_t>(m.step)), m.path.insert(m.path.end(), path.begin(), path.end());
         ++w.reroutes;
     }
-    if (!m.path.empty() && m.mode == TravelMode::Drive &&
-        stationaryObstructions(at(m.path, m.step), m.node) > 0) {
+    if (!m.path.empty() && m.mode == TravelMode::Drive && stationaryObstructions(at(m.path, m.step), m.node) > 0) {
         const auto path = findPath(m.node, m.target, false, emergency, true);
         // Only replace if the route actually differs. If the best route still
         // uses this stretch, its admission takes the obstruction delay.
-        if (!path.empty() && !std::equal(path.begin(), path.end(),
-                                         m.path.begin() + m.step, m.path.end())) {
+        if (!path.empty() && !std::equal(path.begin(), path.end(), m.path.begin() + m.step, m.path.end())) {
             m.path.resize(static_cast<size_t>(m.step));
             m.path.insert(m.path.end(), path.begin(), path.end());
             ++w.reroutes;
@@ -367,8 +364,8 @@ void Simulation::enterEdge(Id mover) {
     carry(m, at(m.path, m.step));
     if (m.mode == TravelMode::Drive) e.dayVolume += 1;
     m.entered = w.now;
-    m.obstructionDelay = m.mode == TravelMode::Drive && e.kind != RoadKind::Water
-                             ? obstructionDelay(at(m.path, m.step), m.node) : 0;
+    m.obstructionDelay =
+        m.mode == TravelMode::Drive && e.kind != RoadKind::Water ? obstructionDelay(at(m.path, m.step), m.node) : 0;
     const SimTime freeRelease = w.now + std::max<SimTime>(1, static_cast<SimTime>(seconds + 0.5)) + m.obstructionDelay;
     m.leaves = m.mode == TravelMode::Drive ? reserveTrafficRelease(w, at(m.path, m.step), m.node, freeRelease) : freeRelease;
     m.trafficDelay = m.leaves - freeRelease;
@@ -380,9 +377,9 @@ void Simulation::enterEdge(Id mover) {
         // Movers are recycled; validate that this is still the predecessor on this directed stretch.
         if (tail != kNone && tail != mover && tail < sizeOf(w.movers)) {
             const Mover& lead = at(w.movers, tail);
-            if (lead.active && lead.stage == Stage::Network && lead.mode == TravelMode::Drive &&
-                lead.on == m.on && lead.node == m.node && lead.step < sizeOf(lead.path) &&
-                at(lead.path, lead.step) == m.on && lead.leaves < m.leaves && lead.leaves > w.now) {
+            if (lead.active && lead.stage == Stage::Network && lead.mode == TravelMode::Drive && lead.on == m.on &&
+                lead.node == m.node && lead.step < sizeOf(lead.path) && at(lead.path, lead.step) == m.on &&
+                lead.leaves < m.leaves && lead.leaves > w.now) {
                 const auto metres = [&](const Mover& v) {
                     return v.vehicle == kNone ? 4.7 : vehicleLength(at(w.vehicles, v.vehicle).kind);
                 };
@@ -390,7 +387,7 @@ void Simulation::enterEdge(Id mover) {
                 if (lead.trafficMotion.empty()) {
                     // An active pre-v7 mover keeps its legacy linear trajectory on loading.
                     const std::vector<TrafficKnot> legacy{{static_cast<double>(lead.entered), 0},
-                                                        {static_cast<double>(lead.leaves), trackOf(lead).length()}};
+                                                          {static_cast<double>(lead.leaves), trackOf(lead).length()}};
                     m.trafficMotion = followTrafficMotion(m.trafficMotion, legacy, gap);
                 } else {
                     m.trafficMotion = followTrafficMotion(m.trafficMotion, lead.trafficMotion, gap);
@@ -484,7 +481,8 @@ void Simulation::stopMover(Id mover) {
                 const auto& other = at(w.movers, id);
                 if (id == mover || !other.active || other.stage != Stage::Network || other.mode != TravelMode::Drive ||
                     other.node != m.node || other.on != m.on || other.step >= sizeOf(other.path) ||
-                    at(other.path, other.step) != m.on) continue;
+                    at(other.path, other.step) != m.on)
+                    continue;
                 if (tail == kNone || other.leaves > at(w.movers, tail).leaves) tail = id;
             }
         }
@@ -566,8 +564,7 @@ void Simulation::moverArrived(Id mover) {
 // The same authoritative distance drives position and the odometer. Stationary
 // waits add no distance, and a cancelled trip pays only for its elapsed travel.
 double Simulation::distanceAlong(const Mover& m, double length) const {
-    if (!m.trafficMotion.empty())
-        return std::clamp(trafficDistance(m.trafficMotion, static_cast<double>(w.now)), 0.0, length);
+    if (!m.trafficMotion.empty()) return std::clamp(trafficDistance(m.trafficMotion, static_cast<double>(w.now)), 0.0, length);
     return m.leaves > m.entered
                ? clamp01(static_cast<double>(w.now - m.entered) / static_cast<double>(m.leaves - m.entered)) * length
                : length;

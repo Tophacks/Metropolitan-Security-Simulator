@@ -22,8 +22,8 @@ struct Axis {
 double project(Axis a, Axis b) { return a.x * b.x + a.y * b.y; }
 
 bool validBox(const Footprint& b) {
-    return std::isfinite(b.x) && std::isfinite(b.y) && std::isfinite(b.heading) &&
-           std::isfinite(b.halfLength) && std::isfinite(b.halfWidth) && b.halfLength > 0 && b.halfWidth > 0;
+    return std::isfinite(b.x) && std::isfinite(b.y) && std::isfinite(b.heading) && std::isfinite(b.halfLength) &&
+           std::isfinite(b.halfWidth) && b.halfLength > 0 && b.halfWidth > 0;
 }
 double radiusAlong(const Footprint& b, Axis a, Axis forward, Axis right) {
     return std::abs(project(a, forward)) * b.halfLength + std::abs(project(a, right)) * b.halfWidth;
@@ -87,10 +87,9 @@ std::optional<double> sweepVehicle(const Footprint& mover, double dx, double dy,
     const auto rotation = [](double h) { return Quat::sRotation(Vec3::sAxisY(), float(-h)); };
     // Rebase to the moving box centre for float precision. World +y is Jolt +z.
     const Mat44 start = Mat44::sRotation(rotation(mover.heading));
-    const Mat44 target = Mat44::sRotationTranslation(
-        rotation(obstacle.heading), Vec3(float(obstacle.x - mover.x), 0, float(obstacle.y - mover.y)));
-    const ShapeCast cast = ShapeCast::sFromWorldTransform(&moving, Vec3::sReplicate(1), start,
-                                                          Vec3(float(dx), 0, float(dy)));
+    const Mat44 target = Mat44::sRotationTranslation(rotation(obstacle.heading),
+                                                     Vec3(float(obstacle.x - mover.x), 0, float(obstacle.y - mover.y)));
+    const ShapeCast cast = ShapeCast::sFromWorldTransform(&moving, Vec3::sReplicate(1), start, Vec3(float(dx), 0, float(dy)));
     ShapeCastSettings settings;
     settings.SetBackFaceMode(EBackFaceMode::CollideWithBackFaces);
     ClosestHitCollisionCollector<CastShapeCollector> hit;

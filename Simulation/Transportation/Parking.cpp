@@ -236,8 +236,8 @@ namespace {
 std::optional<double> sweepLane(const World& w, Id edge, Id from, VehicleKind kind, const Vehicle& v) {
     const auto& e = at(w.edges, edge);
     const auto& p = v.place;
-    if (p.kind != PlaceKind::Point || (p.id != e.from && p.id != e.to) || isVessel(v.kind) ||
-        e.kind == RoadKind::Water || e.length <= 0)
+    if (p.kind != PlaceKind::Point || (p.id != e.from && p.id != e.to) || isVessel(v.kind) || e.kind == RoadKind::Water ||
+        e.length <= 0)
         return {};
     const auto& a = at(w.nodes, from);
     const auto& b = at(w.nodes, from == e.from ? e.to : e.from);
@@ -255,8 +255,8 @@ std::optional<double> sweepLane(const World& w, Id edge, Id from, VehicleKind ki
     const double across = std::abs(-(p.x - a.x) * uy + (p.y - a.y) * ux - offset) - probeHalfWidth;
     if (across > 0 && across * across > obstacleHalfLength * obstacleHalfLength + obstacleHalfWidth * obstacleHalfWidth)
         return {};
-    const physics::Footprint mover{a.x + ux * cut - uy * offset, a.y + uy * cut + ux * offset,
-                                   std::atan2(uy, ux), vehicleLength(kind) / 2, probeHalfWidth};
+    const physics::Footprint mover{a.x + ux * cut - uy * offset, a.y + uy * cut + ux * offset, std::atan2(uy, ux),
+                                   vehicleLength(kind) / 2, probeHalfWidth};
     const physics::Footprint obstacle{p.x, p.y, p.heading, obstacleHalfLength, obstacleHalfWidth};
     const auto hit = physics::sweepVehicle(mover, ux * length, uy * length, obstacle);
     return hit ? std::optional<double>{*hit * length} : std::nullopt;
@@ -301,8 +301,7 @@ int Simulation::stationaryObstructions(Id edge, Id from) const {
 // different-sized vehicle. This snapshot does not move vehicles or change schedules.
 Simulation::RoadClearance Simulation::roadClearance(Id edge, Id from, VehicleKind kind, Id ignoreVehicle) const {
     RoadClearance result;
-    if (edge < 0 || edge >= sizeOf(w.edges) || kind < VehicleKind::PatrolCar ||
-        kind >= VehicleKind::Count || isVessel(kind))
+    if (edge < 0 || edge >= sizeOf(w.edges) || kind < VehicleKind::PatrolCar || kind >= VehicleKind::Count || isVessel(kind))
         return result;
     const auto& e = at(w.edges, edge);
     if (e.kind == RoadKind::Water || e.length <= 0 || (from != e.from && from != e.to)) return result;
@@ -322,9 +321,7 @@ Simulation::RoadClearance Simulation::roadClearance(Id edge, Id from, VehicleKin
 
 // Fictional delay for manoeuvring around a stationary obstruction, capped per
 // stretch. It is neither a real-world traffic calibration nor a full closure.
-SimTime Simulation::obstructionDelay(Id edge, Id from) const {
-    return 20 * std::min(6, stationaryObstructions(edge, from));
-}
+SimTime Simulation::obstructionDelay(Id edge, Id from) const { return 20 * std::min(6, stationaryObstructions(edge, from)); }
 
 void Simulation::putVehicle(Vehicle& v, const Place& place) {
     if (v.place.kind == PlaceKind::Space && at(taken_, v.place.id) == v.id) at(taken_, v.place.id) = kNone;

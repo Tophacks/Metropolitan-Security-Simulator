@@ -821,7 +821,8 @@ void save() {
     Simulation keep = a;
     CHECK(!a.load("").empty() && !a.load("{}").empty() && !a.load(text.substr(0, text.size() / 2)).empty());
     std::string newer = text;
-    newer.replace(newer.find("\"save_version\":" + std::to_string(kSaveVersion)), 16, "\"save_version\":" + std::to_string(kSaveVersion + 1));
+    newer.replace(newer.find("\"save_version\":" + std::to_string(kSaveVersion)), 16,
+                  "\"save_version\":" + std::to_string(kSaveVersion + 1));
     CHECK(a.load(newer).find("version " + std::to_string(kSaveVersion + 1)) != std::string::npos);
     CHECK(a.stateHash() == keep.stateHash()); // a refused file leaves the running game alone
 }
@@ -1403,7 +1404,8 @@ void careers() {
             if (!t.graduated && s.w.now <= t.ends - kDay && p.status == PersonStatus::Resigned) {
                 CHECK(p.unit == kNone && !p.onDuty && p.probationUntil == 0);
                 t.done = true;
-                std::printf("  recruit %d resigned before graduation on day %lld\n", p.id, static_cast<long long>(s.w.now / kDay));
+                std::printf("  recruit %d resigned before graduation on day %lld\n", p.id,
+                            static_cast<long long>(s.w.now / kDay));
                 continue;
             }
             if (s.w.now <= t.ends - kDay) CHECK(p.status == PersonStatus::Training && p.unit == kNone);
@@ -1589,7 +1591,7 @@ void migration() {
 /// The same city twice: on day 10 the same person becomes chief of police, able in one city and unable in the other. The chief
 /// then chooses the deputies and commanders. Everything else is equal, so any difference comes from that one appointment.
 struct Effect {
-    AgencyMeasures good, bad; ///< totals count from the day of the appointment
+    AgencyMeasures good, bad;         ///< totals count from the day of the appointment
     double goodCash = 0, badCash = 0; ///< change in unrestricted and earmarked cash combined
 };
 std::vector<Effect> changeLeaders(int days, int seeds) {

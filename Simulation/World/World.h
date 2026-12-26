@@ -103,7 +103,7 @@ struct Edge {
     int closures = 0;   ///< count of independent reasons for closure; open when 0
     double blocked = 0; ///< share of the capacity lost to damage that leaves the road open
     std::string name;
-    std::array<SimTime, 2> trafficNext{}; ///< earliest following release, by direction
+    std::array<SimTime, 2> trafficNext{};        ///< earliest following release, by direction
     std::array<Id, 2> trafficTail{kNone, kNone}; ///< last mover admitted in each direction; validated on use
 };
 inline void io(auto& a, Edge& v) {
@@ -610,13 +610,13 @@ struct Mover {
     Id node = kNone, target = kNone; ///< node the current edge started at, and the destination
     SimTime entered = 0, leaves = 0;
     Place from, to;
-    Id vehicle = kNone;           ///< being driven, if any
-    Stage stage = Stage::Network; ///< older saves know no other
-    Id on = kNone;                ///< edge whose traffic load includes this mover
-    SimTime trafficDelay = 0;      ///< signal/headway delay on this network stretch
-    SimTime obstructionDelay = 0;  ///< additional travel time assigned at admission for stationary obstructions
+    Id vehicle = kNone;                     ///< being driven, if any
+    Stage stage = Stage::Network;           ///< older saves know no other
+    Id on = kNone;                          ///< edge whose traffic load includes this mover
+    SimTime trafficDelay = 0;               ///< signal/headway delay on this network stretch
+    SimTime obstructionDelay = 0;           ///< additional travel time assigned at admission for stationary obstructions
     std::vector<TrafficKnot> trafficMotion; ///< planned continuous motion for the current land-road network stretch
-    bool distancePrepaid = true; ///< old saves charged the planned route at departure; do not charge those trips again
+    bool distancePrepaid = true;            ///< old saves charged the planned route at departure; do not charge those trips again
 };
 inline void io(auto& a, Mover& v) {
     a("k", v.kind);
