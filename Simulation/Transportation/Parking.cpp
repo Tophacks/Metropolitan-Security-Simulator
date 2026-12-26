@@ -247,13 +247,17 @@ std::optional<double> sweepLane(const World& w, Id edge, Id from, VehicleKind ki
     if (centre < cut - 1e-6 || centre > e.length - cut + 1e-6) return {};
     const double offset = laneOffset(e.kind);
     const double length = e.length - 2 * cut;
+    const double obstacleHalfLength = vehicleLength(v.kind) / 2, obstacleHalfWidth = vehicleWidth(v.kind) / 2;
+    const double probeHalfWidth = vehicleWidth(kind) / 2;
+    // Conservative lateral broad phase: the moving box has its longitudinal
+    // axis aligned with the road, so only its half-width adds to the obstacle's
+    // circumscribed radius. Avoid sqrt and trig for distant kerb stops.
+    const double across = std::abs(-(p.x - a.x) * uy + (p.y - a.y) * ux - offset) - probeHalfWidth;
+    if (across > 0 && across * across > obstacleHalfLength * obstacleHalfLength + obstacleHalfWidth * obstacleHalfWidth)
+        return {};
     const physics::Footprint mover{a.x + ux * cut - uy * offset, a.y + uy * cut + ux * offset,
-                                   std::atan2(uy, ux), vehicleLength(kind) / 2, vehicleWidth(kind) / 2};
-    const double across = -(p.x - mover.x) * uy + (p.y - mover.y) * ux;
-    const double reach = std::hypot(vehicleLength(v.kind), vehicleWidth(v.kind)) / 2 +
-                         std::hypot(mover.halfLength, mover.halfWidth);
-    if (std::abs(across) > reach) return {};
-    const physics::Footprint obstacle{p.x, p.y, p.heading, vehicleLength(v.kind) / 2, vehicleWidth(v.kind) / 2};
+                                   std::atan2(uy, ux), vehicleLength(kind) / 2, probeHalfWidth};
+    const physics::Footprint obstacle{p.x, p.y, p.heading, obstacleHalfLength, obstacleHalfWidth};
     const auto hit = physics::sweepVehicle(mover, ux * length, uy * length, obstacle);
     return hit ? std::optional<double>{*hit * length} : std::nullopt;
 }

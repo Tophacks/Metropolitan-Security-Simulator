@@ -156,9 +156,22 @@ another renderer or vehicle world:
 
 - Local GCC 14.2 reference backend: all 12 world groups passed, including
   478 clearance checks. The live snapshot recorded 12 directed contact
-  observations. All 42 Node tests and the HTTP clearance smoke passed.
-  Native Linux/Windows execution is pending CI; local reference tests do not
-  establish a native Jolt pass.
+  observations. All 42 Node tests, the engine-free Unreal bridge and the HTTP
+  clearance smoke passed. Seven of eight selected institutional/core groups
+  passed; the unchanged `simulation.effects_365` still fails the same two
+  unrestricted-budget assertions as the parent. This is not a full regression
+  run. On the first native
+  [CI](https://github.com/Tophacks/Metropolitan-Security-Simulator/actions/runs/51961721605)
+  revision, Linux passed all four groups including 479 native clearance checks;
+  Windows failed at link-time due to a /MT versus /MD runtime mismatch. The
+  follow-up makes Jolt inherit the project's runtime selection, and uses a
+  tighter conservative lateral broad phase to skip distant stops. Retesting
+  this revision is required before declaring Windows support.
+- The first reference-backend revision was compared with its parent using five
+  alternating 14-day runs at each city size (seed 43, shared CPU). Median
+  throughput was about 2.3% lower at 500 residents and 18% lower at 2,000, with
+  identical event counts and median peak memory in both versions. The
+  timings are noisy, and these are not native Jolt or GPU results.
 
 See `Documentation/NATIVE_PHYSICS.md` for build and acceptance steps and
 `Benchmarks/results/native-jolt-clearance.json` for the recorded results.

@@ -34,6 +34,11 @@ endif()
 if(METRO_NATIVE_JOLT)
   include(FetchContent)
   set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "Keep the parent's build flags" FORCE)
+  # Jolt otherwise selects /MT even when the parent uses /MD. Inherit the
+  # project's runtime, including explicit /MT for the packaged executable.
+  if(MSVC)
+    set(USE_STATIC_MSVC_RUNTIME_LIBRARY OFF CACHE BOOL "Inherit parent MSVC runtime selection" FORCE)
+  endif()
   set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "Disable cross-target Jolt LTO" FORCE)
   set(CROSS_PLATFORM_DETERMINISTIC ON CACHE BOOL "Request deterministic Jolt maths" FORCE)
   set(ENABLE_ALL_WARNINGS OFF CACHE BOOL "Do not treat dependency warnings as errors" FORCE)
