@@ -1,0 +1,31 @@
+name: Experimental native physics
+on:
+  push:
+    branches: ['codex/native-jolt-*']
+  pull_request:
+    paths: ['Physics/**', 'Simulation/Transportation/**', 'CMakeLists.txt', '.github/workflows/native-physics.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  clearance:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: jrouwe/JoltPhysics
+          ref: 0373ec0dd762e4bc2f6acdb08371ee84fa23c6db
+          path: build-deps/jolt
+          persist-credentials: false
+      - name: Configure pinned native backend
+        run: cmake -S . -B build-native -DMETRO_NATIVE_JOLT=ON -DCMAKE_BUILD_TYPE=Release "-DFETCHCONTENT_SOURCE_DIR_JOLT=${{ github.workspace }}/build-deps/jolt"
+      - name: Build native targets
+        run: cmake --build build-native --config Release --target metrosim_world_tests metrosim metrosim_bridge_tests --parallel 4
+      - name: Verify native geometry, city and dependency-free bridge
+        run: ctest --test-dir build-native -C Release -R "world\.(clearance|breakdown|obstructions)|unreal.bridge" --output-on-failure --verbose

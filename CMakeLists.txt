@@ -9,6 +9,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 option(METRO_SANITIZE "Build with address and undefined-behaviour sanitizers" OFF)
+option(METRO_NATIVE_JOLT "Use native Jolt for vehicle contact geometry (experimental)" OFF)
 
 # The simulation core has no dependencies. The same sources are compiled into the Unreal plugin through
 # Game/Plugins/MetroSim/Source/MetroSim/Private/MetroSimCore.cpp, so keep the two lists in step (a test checks this).
@@ -26,6 +27,31 @@ endif()
 if(METRO_SANITIZE)
   target_compile_options(metrosim_core PUBLIC -fsanitize=address,undefined -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS)
   target_link_options(metrosim_core PUBLIC -fsanitize=address,undefined)
+endif()
+
+# Standalone native physics is optional; offline/default and Unreal builds
+# retain the reference swept-box backend. Pin upstream rather than tracking main.
+if(METRO_NATIVE_JOLT)
+  include(FetchContent)
+  set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "Keep the parent's build flags" FORCE)
+  set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "Disable cross-target Jolt LTO" FORCE)
+  set(CROSS_PLATFORM_DETERMINISTIC ON CACHE BOOL "Request deterministic Jolt maths" FORCE)
+  set(ENABLE_ALL_WARNINGS OFF CACHE BOOL "Do not treat dependency warnings as errors" FORCE)
+  set(GENERATE_DEBUG_SYMBOLS OFF CACHE BOOL "Jolt debug symbols")
+  set(ENABLE_INSTALL OFF CACHE BOOL "Do not install dependency targets" FORCE)
+  set(DEBUG_RENDERER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "No Jolt renderer in the headless core" FORCE)
+  set(PROFILER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "No Jolt profiler in the headless core" FORCE)
+  # Portable CPU defaults; callers can enable particular instruction sets.
+  foreach(feature SSE4_1 SSE4_2 AVX AVX2 LZCNT TZCNT F16C FMADD)
+    set(USE_${feature} OFF CACHE BOOL "Enable ${feature} in Jolt")
+  endforeach()
+  FetchContent_Declare(Jolt
+    GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git
+    GIT_TAG 0373ec0dd762e4bc2f6acdb08371ee84fa23c6db
+    SOURCE_SUBDIR Build)
+  FetchContent_MakeAvailable(Jolt)
+  target_link_libraries(metrosim_core PRIVATE Jolt)
+  target_compile_definitions(metrosim_core PRIVATE METRO_NATIVE_JOLT=1)
 endif()
 
 add_executable(metrosim Tools/metrosim/main.cpp)
@@ -53,9 +79,12 @@ endforeach()
 # The persistent physical world and the acceptance tests that go with it.
 add_executable(metrosim_world_tests Tests/simulation/world_tests.cpp)
 target_link_libraries(metrosim_world_tests PRIVATE metrosim_core)
-foreach(group commute continuity shift persistence breakdown observers migration endurance traffic traffic_stress obstructions)
+foreach(group commute continuity shift persistence breakdown observers migration endurance traffic traffic_stress obstructions clearance)
   add_test(NAME world.${group} COMMAND metrosim_world_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
+if(METRO_NATIVE_JOLT)
+  set_tests_properties(world.clearance PROPERTIES ENVIRONMENT "METRO_EXPECT_JOLT=1")
+endif()
 
 add_executable(metrosim_establishment_tests Tests/simulation/establishment_tests.cpp)
 find_package(Threads REQUIRED)

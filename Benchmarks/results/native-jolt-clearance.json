@@ -1,0 +1,86 @@
+{
+  "parent_commit": "a85e5c4d4ece4dbd3eae0f8f8f3e5aed18dd09b6",
+  "reference_backend": "reference-swept-obb",
+  "compiler": "GCC 14.2.0 Linux C++20 -O2 -ffp-contract=off",
+  "native_jolt": {
+    "version": "5.3.0",
+    "commit": "0373ec0dd762e4bc2f6acdb08371ee84fa23c6db",
+    "native_build": "pending CI; upstream source not available in local execution environment"
+  },
+  "world_groups": [
+    {
+      "group": "breakdown",
+      "checks": 27,
+      "failures": 0
+    },
+    {
+      "group": "clearance",
+      "checks": 478,
+      "failures": 0
+    },
+    {
+      "group": "commute",
+      "checks": 187,
+      "failures": 0
+    },
+    {
+      "group": "continuity",
+      "checks": 8,
+      "failures": 0
+    },
+    {
+      "group": "endurance",
+      "checks": 55,
+      "failures": 0
+    },
+    {
+      "group": "migration",
+      "checks": 90,
+      "failures": 0
+    },
+    {
+      "group": "observers",
+      "checks": 6,
+      "failures": 0
+    },
+    {
+      "group": "obstructions",
+      "checks": 17784,
+      "failures": 0
+    },
+    {
+      "group": "persistence",
+      "checks": 6823,
+      "failures": 0
+    },
+    {
+      "group": "shift",
+      "checks": 42,
+      "failures": 0
+    },
+    {
+      "group": "traffic",
+      "checks": 115116,
+      "failures": 0
+    },
+    {
+      "group": "traffic_stress",
+      "checks": 890807,
+      "failures": 0
+    }
+  ],
+  "world_passed": 12,
+  "new_clearance_checks": 478,
+  "live_snapshot_contact_observations": 12,
+  "node_tests": {
+    "passed": 42,
+    "failed": 0
+  },
+  "http_clearance_smoke": "passed",
+  "engine_free_bridge": "pending final rebuild",
+  "notes": [
+    "Geometry affects routing through the stationary-lane index. The legacy fictional delay rule remains unchanged. No actual collision response or braking is implemented.",
+    "The geometry test compares native casts against a portable reference when built with METRO_NATIVE_JOLT. Local reference checks do not establish native pass.",
+    "Historical leadership budget acceptance gate is unresolved; branch experimental."
+  ]
+}

@@ -121,6 +121,48 @@ What the architectural overhaul asks for, what exists, and what shows it. "Done"
 
 - Regression snapshot: 43 of 49 C++ groups passed, 1 failed, 5 pending at this recording. The unchanged `simulation.effects_365` group fails two assertions: positive unrestricted-balance difference in every seed and mean improvement above 100,000. The latter is an additional failing assertion versus v8. No threshold was weakened; this branch must stay unmerged. See `Benchmarks/results/obstruction-v9.json` for per-group evidence.
 
+## Milestone C — native Jolt contact geometry (experimental)
+
+The existing browser training yard already uses Jolt WebAssembly. This work
+connects native shape casts to the authoritative C++ city rather than adding
+another renderer or vehicle world:
+
+- A continuous swept footprint finds the first time of contact with each
+  unparked stationary land vehicle on a directed road interior. Contacts include
+  permanent vehicle IDs and distances in metres. Long vehicles and rotated
+  vehicles use their actual orientation and an approximate class-sized box; a
+  vehicle across a centreline can intersect both directions.
+- The default dependency-free swept oriented-box calculation uses continuous
+  separating axes. The optional native backend uses Jolt 5.3.0 shape casts,
+  rebased to the moving vehicle for float precision, and checks against that
+  independent reference. The geometry also replaces nearest-centre assignment
+  in the stationary-lane index: a rotated vehicle can affect both directions,
+  including the subsequent routing and admission cost. The existing 20-second
+  per-contact (120-second maximum) approximation is unchanged; no collision
+  damage or vehicle motion occurs from the query itself. Save schema 9 remains
+  readable; future routes and replay outcomes can differ from v9 due to changed
+  occupancy decisions.
+- The live command-centre detail API exposes both directions and labels the
+  selected backend. Click a road midpoint in the traffic overlay to inspect its
+  sedan-width sweep. A sweep is a straight, upright approximation, not a
+  vehicle driving model. Parked spaces, moving vehicles, water and connectors
+  are not covered. No customer hardware cap or Kinora integration was added.
+- The default build and Unreal bridge remain offline-capable. The native
+  experimental target pins the upstream MIT-licensed version and retains its
+  notice. Validation on native Linux/Windows is recorded independently;
+  the native build selects Jolt for the actual index updates and inspection,
+  while the offline build uses the reference. The v9 leadership budget
+  regression is still a merge blocker.
+
+- Local GCC 14.2 reference backend: all 12 world groups passed, including
+  478 clearance checks. The live snapshot recorded 12 directed contact
+  observations. All 42 Node tests and the HTTP clearance smoke passed.
+  Native Linux/Windows execution is pending CI; local reference tests do not
+  establish a native Jolt pass.
+
+See `Documentation/NATIVE_PHYSICS.md` for build and acceptance steps and
+`Benchmarks/results/native-jolt-clearance.json` for the recorded results.
+
 ## How to check
 
 ```bash

@@ -47,6 +47,19 @@ class Simulation {
     /// Stopped vehicles occupying the directed lane, excluding designated parking spaces.
     int stationaryObstructions(Id edge, Id from) const;
     SimTime obstructionDelay(Id edge, Id from) const;
+    // Geometric, read-only sweep along a directed road's interior. Contacts
+    // are sorted by first contact distance, then permanent vehicle identity.
+    struct ClearanceContact {
+        Id vehicle = kNone;
+        double distance = 0;
+    };
+    struct RoadClearance {
+        bool valid = false;
+        double length = 0;
+        std::vector<ClearanceContact> contacts;
+    };
+    RoadClearance roadClearance(Id edge, Id from, VehicleKind kind = VehicleKind::Sedan,
+                                Id ignoreVehicle = kNone) const;
     double pathSeconds(const std::vector<Id>& path, bool emergency) const;
     double edgeSeconds(const Edge& e) const;
     void closeEdge(Id edge);
@@ -156,7 +169,7 @@ class Simulation {
     void indexVehicles();
     void addStanding(const Vehicle& v);
     void removeStanding(const Vehicle& v);
-    std::pair<Id, int> stationaryLane(const Vehicle& v) const;
+    std::vector<std::pair<Id, int>> stationaryLanes(const Vehicle& v) const;
     void putVehicle(Vehicle& v, const Place& place);
     void assignBay(Vehicle& v);
     Id findSpace(const Vehicle& v, Id building, Id node, bool works) const;

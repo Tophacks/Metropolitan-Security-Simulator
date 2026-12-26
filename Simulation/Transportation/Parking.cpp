@@ -2,6 +2,7 @@
 // Parking spaces, and vehicles that stand still. Where the spaces are follows from the map alone; who stands in them is a fact
 // about each vehicle.
 #include "Institutions/Fleet.h"
+#include "Physics/VehicleSweep.h"
 #include "World/Simulation.h"
 #include "World/Street.h"
 
@@ -228,46 +229,60 @@ void Simulation::indexVehicles() {
     }
 }
 
-// Assign a stationary, unparked land vehicle to the nearest directed lane centre.
-// This is intentionally a coarse occupancy model: connectors and sideways
-// footprints at junctions need a separate intersection/collision solver.
-std::pair<Id, int> Simulation::stationaryLane(const Vehicle& v) const {
+namespace {
+// Both the routing index and inspection use the same geometry. Only a vehicle
+// associated with a road's endpoint and standing within its interior is tested;
+// intersection connectors require their own collision graph.
+std::optional<double> sweepLane(const World& w, Id edge, Id from, VehicleKind kind, const Vehicle& v) {
+    const auto& e = at(w.edges, edge);
+    const auto& p = v.place;
+    if (p.kind != PlaceKind::Point || (p.id != e.from && p.id != e.to) || isVessel(v.kind) ||
+        e.kind == RoadKind::Water || e.length <= 0)
+        return {};
+    const auto& a = at(w.nodes, from);
+    const auto& b = at(w.nodes, from == e.from ? e.to : e.from);
+    const double ux = (b.x - a.x) / e.length, uy = (b.y - a.y) / e.length;
+    const double cut = std::min(9.0, e.length * 0.3);
+    const double centre = (p.x - a.x) * ux + (p.y - a.y) * uy;
+    if (centre < cut - 1e-6 || centre > e.length - cut + 1e-6) return {};
+    const double offset = laneOffset(e.kind);
+    const double length = e.length - 2 * cut;
+    const physics::Footprint mover{a.x + ux * cut - uy * offset, a.y + uy * cut + ux * offset,
+                                   std::atan2(uy, ux), vehicleLength(kind) / 2, vehicleWidth(kind) / 2};
+    const double across = -(p.x - mover.x) * uy + (p.y - mover.y) * ux;
+    const double reach = std::hypot(vehicleLength(v.kind), vehicleWidth(v.kind)) / 2 +
+                         std::hypot(mover.halfLength, mover.halfWidth);
+    if (std::abs(across) > reach) return {};
+    const physics::Footprint obstacle{p.x, p.y, p.heading, vehicleLength(v.kind) / 2, vehicleWidth(v.kind) / 2};
+    const auto hit = physics::sweepVehicle(mover, ux * length, uy * length, obstacle);
+    return hit ? std::optional<double>{*hit * length} : std::nullopt;
+}
+} // namespace
+
+// Unlike a nearest-centre test, a sideways vehicle can occupy two lanes.
+// A sedan footprint is the common proxy for the coarse routing cost.
+std::vector<std::pair<Id, int>> Simulation::stationaryLanes(const Vehicle& v) const {
     const Place& p = v.place;
-    if (p.kind != PlaceKind::Point || p.id < 0 || p.id >= sizeOf(w.nodes) || isVessel(v.kind))
-        return {kNone, 0};
-    double best = 1.4; // metres from the lane centre
-    std::pair<Id, int> result{kNone, 0};
+    std::vector<std::pair<Id, int>> result;
+    if (p.kind != PlaceKind::Point || p.id < 0 || p.id >= sizeOf(w.nodes) || isVessel(v.kind)) return result;
     for (Id id : at(w.nodes, p.id).edges) {
         const auto& e = at(w.edges, id);
-        if (e.kind == RoadKind::Water || e.length <= 0) continue;
-        const auto& a = at(w.nodes, e.from);
-        const auto& b = at(w.nodes, e.to);
-        const double ux = (b.x - a.x) / e.length, uy = (b.y - a.y) / e.length;
-        const double along = (p.x - a.x) * ux + (p.y - a.y) * uy;
-        const double cut = std::min(9.0, e.length * 0.3);
-        if (along < cut - 1e-6 || along > e.length - cut + 1e-6) continue;
-        const double lateral = -(p.x - a.x) * uy + (p.y - a.y) * ux;
-        for (int dir = 0; dir < 2; ++dir) {
-            const double away = std::abs(lateral - (dir == 0 ? 1.0 : -1.0) * laneOffset(e.kind));
-            if (away < best) best = away, result = {id, dir};
-        }
+        for (int dir = 0; dir < 2; ++dir)
+            if (sweepLane(w, id, dir == 0 ? e.from : e.to, VehicleKind::Sedan, v)) result.emplace_back(id, dir);
     }
     return result;
 }
 
 void Simulation::addStanding(const Vehicle& v) {
     standing_.push_back(v.id);
-    const auto [edge, dir] = stationaryLane(v);
-    if (edge != kNone) ++at(stationaryLanes_, edge)[static_cast<size_t>(dir)];
+    for (const auto& [edge, dir] : stationaryLanes(v)) ++at(stationaryLanes_, edge)[static_cast<size_t>(dir)];
 }
 
 void Simulation::removeStanding(const Vehicle& v) {
     const auto i = std::find(standing_.begin(), standing_.end(), v.id);
-    // A vehicle's place still holds the old point while it is travelling;
-    // remove the derived count only if it was actually standing.
+    // Only remove a count if this vehicle was actually standing.
     if (i == standing_.end()) return;
-    const auto [edge, dir] = stationaryLane(v);
-    if (edge != kNone) --at(stationaryLanes_, edge)[static_cast<size_t>(dir)];
+    for (const auto& [edge, dir] : stationaryLanes(v)) --at(stationaryLanes_, edge)[static_cast<size_t>(dir)];
     standing_.erase(i);
 }
 
@@ -276,6 +291,29 @@ int Simulation::stationaryObstructions(Id edge, Id from) const {
     const auto& e = at(w.edges, edge);
     if (from != e.from && from != e.to) return 0;
     return at(stationaryLanes_, edge)[e.from == from ? 0 : 1];
+}
+
+// Inspect the same footprint geometry used by routing, optionally with a
+// different-sized vehicle. This snapshot does not move vehicles or change schedules.
+Simulation::RoadClearance Simulation::roadClearance(Id edge, Id from, VehicleKind kind, Id ignoreVehicle) const {
+    RoadClearance result;
+    if (edge < 0 || edge >= sizeOf(w.edges) || kind < VehicleKind::PatrolCar ||
+        kind >= VehicleKind::Count || isVessel(kind))
+        return result;
+    const auto& e = at(w.edges, edge);
+    if (e.kind == RoadKind::Water || e.length <= 0 || (from != e.from && from != e.to)) return result;
+    result.length = e.length - 2 * std::min(9.0, e.length * 0.3);
+    result.valid = true;
+    for (Id id : standing_) {
+        if (id == ignoreVehicle) continue;
+        const auto& v = at(w.vehicles, id);
+        if (v.mover != kNone) continue;
+        if (const auto hit = sweepLane(w, edge, from, kind, v)) result.contacts.push_back({id, *hit});
+    }
+    std::sort(result.contacts.begin(), result.contacts.end(), [](const ClearanceContact& lhs, const ClearanceContact& rhs) {
+        return lhs.distance != rhs.distance ? lhs.distance < rhs.distance : lhs.vehicle < rhs.vehicle;
+    });
+    return result;
 }
 
 // Fictional delay for manoeuvring around a stationary obstruction, capped per

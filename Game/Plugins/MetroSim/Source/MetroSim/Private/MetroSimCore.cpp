@@ -7,6 +7,7 @@
 #include "Intelligence/OfficerScenes.cpp"
 #include "Intelligence/Officials.cpp"
 #include "Physics/Fracture.cpp"
+#include "Physics/VehicleSweep.cpp"
 #include "Simulation/Core/Json.cpp"
 #include "Simulation/Economy/Economy.cpp"
 #include "Simulation/Establishment/Catalogue.cpp"

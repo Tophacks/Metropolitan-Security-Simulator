@@ -11,6 +11,7 @@
 
 | Component | Licence | Used for |
 |---|---|---|
+| Jolt Physics (optional native C++ build, 5.3.0, commit `0373ec0dd762e4bc2f6acdb08371ee84fa23c6db`) | MIT | vehicle sweep checks; upstream fetched only when enabled, licence in `Licenses/Jolt-native-MIT.txt` |
 | NumPy | BSD-3-Clause | geometry generation |
 | Blender as a Python module (`bpy`) | GPL-3.0-or-later | exporting and rendering assets. It runs as a separate development tool and no part of it ships with the game |
 | pytest | MIT | tests |

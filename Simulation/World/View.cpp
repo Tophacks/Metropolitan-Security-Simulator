@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "World/Identity.h"
+#include "Physics/VehicleSweep.h"
 #include "World/View.h"
 #include "Establishment/View.h"
 #include "Institutions/Duties.h"
@@ -873,7 +874,26 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
     {
         Obj j(out);
         const auto valid = [&](const auto& v) { return id >= 0 && id < sizeOf(v); };
-        if (kind == "official" && valid(w.officials)) {
+        if (kind == "road_clearance" && valid(w.edges)) {
+            const auto& e = at(w.edges, id);
+            j.str("backend", physics::vehicleSweepBackend());
+            j.integer("now", w.now);
+            j.integer("edge", id);
+            const std::array<Id, 2> directions{e.from, e.to};
+            list(j.key("directions"), directions, [&](Id from) {
+                Obj lane(out);
+                const auto scan = sim.roadClearance(id, from);
+                lane.integer("from", from);
+                lane.flag("valid", scan.valid);
+                lane.num("length", scan.length, 2);
+                lane.integer("indexed", sim.stationaryObstructions(id, from));
+                list(lane.key("contacts"), scan.contacts, [&](const Simulation::ClearanceContact& hit) {
+                    Obj c(out);
+                    c.integer("vehicle", hit.vehicle);
+                    c.num("distance", hit.distance, 2);
+                });
+            });
+        } else if (kind == "official" && valid(w.officials)) {
             const Official& o = at(w.officials, id);
             officialSummary(sim, o, j.key("official"));
             est::dossier(sim, id, j, out);

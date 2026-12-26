@@ -40,6 +40,21 @@ constexpr double vehicleLength(VehicleKind k) {
         return 4.7;
     }
 }
+/// Approximate upright body width used for road-clearance queries (not a mesh).
+constexpr double vehicleWidth(VehicleKind k) {
+    switch (k) {
+    case VehicleKind::FireEngine:
+    case VehicleKind::CityBus:
+    case VehicleKind::RecoveryTruck:
+    case VehicleKind::ArmouredResponse:
+        return 2.6;
+    case VehicleKind::Ambulance:
+    case VehicleKind::DeliveryVan:
+        return 2.2;
+    default:
+        return 1.9;
+    }
+}
 constexpr bool patrols(VehicleKind k) {
     return k == VehicleKind::PatrolCar || k == VehicleKind::Suv || k == VehicleKind::UnmarkedCar ||
            k == VehicleKind::PatrolBoat || k == VehicleKind::CutterVessel;

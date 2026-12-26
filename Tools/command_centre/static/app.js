@@ -344,6 +344,22 @@ function draw() {
     if (obstructed && !r[2]) g.strokeStyle = c.warnFill;
     g.setLineDash(obstructed ? [10, 5] : e.kind === 'tunnel' && pass ? [14, 8] : []);
     g.beginPath(); g.moveTo(e.x1, e.y1); g.lineTo(e.x2, e.y2); g.stroke();
+    if (pass && overlay === 'load' && !water) {
+      const [x, y] = toScreen((e.x1 + e.x2) / 2, (e.y1 + e.y2) / 2);
+      hits.push([x, y, 9, () => ({ title: 'Road clearance', detail: 'Click to inspect physical vehicle obstructions.' }),
+        async () => {
+          try {
+            const d = await get('/api/detail?kind=road_clearance&id=' + i);
+            if (d.error || !d.directions) return say('Road clearance unavailable.');
+            const lanes = d.directions.map((p, n) => {
+              const name = n ? 'Reverse' : 'Forward';
+              if (!p.valid) return name + ': unavailable';
+              return name + ': ' + (p.contacts.length ? p.contacts.length + ' contact(s), first at ' + p.contacts[0].distance + ' m' : 'clear');
+            });
+            say('Sedan footprint • ' + lanes.join(' • ') + ' (' + d.backend + ')');
+          } catch { say('Road clearance unavailable.'); }
+        }]);
+    }
   });
   g.setLineDash([]);
   const damaged = new Map(S.damaged_buildings);

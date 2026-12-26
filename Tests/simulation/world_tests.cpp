@@ -2,6 +2,7 @@
 // The persistent physical world: every person and vehicle is somewhere, keeps its identity, and gets from place to place by
 // moving.
 #include "Institutions/Fleet.h"
+#include "Physics/VehicleSweep.h"
 #include "World/Identity.h"
 #include "World/Simulation.h"
 #include "World/Street.h"
@@ -9,6 +10,7 @@
 #include "World/View.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -592,6 +594,117 @@ void liveTraffic(int population, uint64_t seed, SimTime sample) {
 
 // A directional obstruction affects land vehicles without closing the road,
 // touching the opposite lane, walk routing, or depending on observer state.
+// Geometry is verified separately from the legacy directional delay costs.
+void clearance() {
+    using physics::Footprint;
+    using physics::sweepVehicle;
+    const Footprint car{0, 0, 0, 2.35, 0.95};
+    const auto near = [](const std::optional<double>& hit, double expected) {
+        return hit && std::abs(*hit - expected) < 0.003;
+    };
+    std::printf("  backend: %s\n", physics::vehicleSweepBackend());
+    if (std::getenv("METRO_EXPECT_JOLT"))
+        CHECK(std::string(physics::vehicleSweepBackend()) == "jolt-native-5.3.0");
+    CHECK(near(sweepVehicle(car, 20, 0, {10, 0, 0, 2.35, 0.95}), (10 - 4.7) / 20));
+    CHECK(!sweepVehicle(car, 20, 0, {10, 4, 0, 2.35, 0.95}));
+    CHECK(near(sweepVehicle(car, 20, 0, {10, 0, 1.5707963268, 2.35, 0.95}), (10 - 3.3) / 20));
+    CHECK(!sweepVehicle(car, 4, 0, {10, 0, 0, 2.35, 0.95}));
+    CHECK(near(sweepVehicle(car, -10, 0, {1, 0, 0, 2.35, 0.95}), 0));
+    CHECK(!sweepVehicle(car, 0, 0, {10, 0, 0, 2.35, 0.95}));
+    CHECK(!sweepVehicle(car, 20, 0, {10, 0, 0, -1, 0.95}));
+    // Independent analytical swept separating axes vs native narrow phase:
+    // rotated original boxes, hit/miss and large world coordinates.
+    for (int k = 0; k < 128; ++k) {
+        const double heading = k * 0.11;
+        const Footprint a{50000, -60000, heading, 2.35, 0.95};
+        const double ux = std::cos(heading), uy = std::sin(heading), side = k % 2 ? 0.1 : 8;
+        const Footprint b{a.x + ux * 12 - uy * side, a.y + uy * 12 + ux * side, heading + k * 0.37, 3.1, 1.2};
+        const auto ref = physics::sweepReference(a, ux * 30, uy * 30, b);
+        const auto hit = sweepVehicle(a, ux * 30, uy * 30, b);
+        CHECK(bool(ref) == bool(hit));
+        if (ref && hit) CHECK(std::abs(*ref - *hit) < 0.003);
+    }
+
+    Simulation base, s, copy;
+    CHECK(base.create(quiet(), 21).empty());
+    Id edge = kNone;
+    for (Id i = 0; i < sizeOf(base.w.edges); ++i) {
+        const auto& e = at(base.w.edges, i);
+        if (e.kind == RoadKind::Street && e.length > 40) { edge = i; break; }
+    }
+    CHECK(edge != kNone);
+    if (edge == kNone) return;
+    const auto& e = at(base.w.edges, edge);
+    const auto& a = at(base.w.nodes, e.from);
+    const auto& b = at(base.w.nodes, e.to);
+    const double ux = (b.x - a.x) / e.length, uy = (b.y - a.y) / e.length;
+    const double offset = laneOffset(e.kind), h = std::atan2(uy, ux);
+    // Remove unrelated unparked test fixtures and place two real private
+    // vehicle identities at distinct positions in the authoritative save.
+    for (auto& v : base.w.vehicles)
+        if (v.place.kind == PlaceKind::Point && v.mover == kNone) v.place = {PlaceKind::Node, v.place.id};
+    std::vector<Id> ids;
+    for (auto& v : base.w.vehicles) {
+        if (ids.size() == 2) break;
+        if (v.kind != VehicleKind::Sedan || v.mover != kNone || v.place.kind != PlaceKind::Space) continue;
+        const double t = ids.empty() ? e.length * 0.35 : e.length * 0.65;
+        const double lateral = ids.empty() ? offset : 0;
+        // Second car is across both lanes, not assigned to either lane centre.
+        v.place = {PlaceKind::Point, t < e.length / 2 ? e.from : e.to, a.x + ux * t - uy * lateral,
+                   a.y + uy * t + ux * lateral, h + (ids.empty() ? 0 : 1.5707963267948966)};
+        ids.push_back(v.id);
+    }
+    CHECK(ids.size() == 2);
+    if (ids.size() != 2) return;
+    CHECK(s.load(base.save()).empty());
+    const auto before = s.stateHash();
+    auto forward = s.roadClearance(edge, e.from);
+    auto reverse = s.roadClearance(edge, e.to);
+    CHECK(forward.valid && reverse.valid);
+    CHECK(forward.contacts.size() == 2 && reverse.contacts.size() == 1);
+    CHECK(s.stationaryObstructions(edge, e.from) == 2 && s.stationaryObstructions(edge, e.to) == 1);
+    CHECK(s.obstructionDelay(edge, e.from) == 40 && s.obstructionDelay(edge, e.to) == 20);
+    if (forward.contacts.size() == 2 && reverse.contacts.size() == 1) {
+        CHECK(forward.contacts[0].vehicle == ids[0] && forward.contacts[1].vehicle == ids[1]);
+        CHECK(forward.contacts[0].distance < forward.contacts[1].distance);
+        CHECK(reverse.contacts[0].vehicle == ids[1]);
+        CHECK(forward.contacts[0].distance >= 0 && forward.contacts[1].distance <= forward.length);
+    }
+    auto excluded = s.roadClearance(edge, e.from, VehicleKind::Sedan, ids[0]);
+    CHECK(excluded.contacts.size() == 1 && excluded.contacts[0].vehicle == ids[1]);
+    CHECK(!s.roadClearance(-1, e.from).valid && !s.roadClearance(edge, -1).valid);
+    CHECK(!s.roadClearance(edge, e.from, VehicleKind::PatrolBoat).valid);
+    Json view;
+    std::string error;
+    CHECK(parseJson(detailJson(s, "road_clearance", edge), view, error));
+    const auto* directions = view.find("directions");
+    CHECK(directions && directions->items.size() == 2);
+    CHECK(view.find("backend") && view.find("backend")->asString() == physics::vehicleSweepBackend());
+    CHECK(s.stateHash() == before);
+    CHECK(copy.load(s.save()).empty() && copy.stateHash() == before);
+    CHECK(detailJson(copy, "road_clearance", edge) == detailJson(s, "road_clearance", edge));
+    // A live city is read without mutating or advancing the clock.
+    copy.advanceTo(8 * kHour);
+    const auto liveHash = copy.stateHash();
+    int hits = 0;
+    for (Id i = 0; i < sizeOf(copy.w.edges); ++i) {
+        const auto& road = at(copy.w.edges, i);
+        for (Id from : {road.from, road.to}) {
+            const auto scan = copy.roadClearance(i, from);
+            if (road.kind == RoadKind::Water) CHECK(!scan.valid);
+            CHECK(static_cast<int>(scan.contacts.size()) == copy.stationaryObstructions(i, from));
+            for (const auto& hit : scan.contacts) {
+                ++hits;
+                CHECK(hit.distance >= 0 && hit.distance <= scan.length);
+                CHECK(at(copy.w.vehicles, hit.vehicle).mover == kNone);
+                CHECK(at(copy.w.vehicles, hit.vehicle).place.kind == PlaceKind::Point);
+            }
+        }
+    }
+    CHECK(copy.stateHash() == liveHash);
+    std::printf("  live snapshot: %d contact observations across directed roads\n", hits);
+}
+
 void obstructions() {
     Simulation base;
     CHECK(base.create(quiet(), 21).empty());
@@ -736,7 +849,7 @@ int main(int argc, char** argv) {
     dataFolder = argv[1];
     const std::map<std::string, void (*)()> groups{
         {"commute", commute},     {"continuity", continuity}, {"shift", shift},         {"persistence", persistence},
-        {"breakdown", breakdown}, {"observers", observers},   {"migration", migration}, {"endurance", endurance}, {"traffic", traffic}, {"traffic_stress", trafficStress}, {"obstructions", obstructions}};
+        {"breakdown", breakdown}, {"observers", observers},   {"migration", migration}, {"endurance", endurance}, {"traffic", traffic}, {"traffic_stress", trafficStress}, {"obstructions", obstructions}, {"clearance", clearance}};
     const auto g = groups.find(argv[2]);
     if (g == groups.end()) return 2;
     g->second();
