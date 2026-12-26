@@ -5,9 +5,9 @@
   "native_jolt": {
     "version": "5.3.0",
     "commit": "0373ec0dd762e4bc2f6acdb08371ee84fa23c6db",
-    "native_build": "Linux passed on first revision; second revision inherits MSVC runtime to repair Windows; revalidation pending",
-    "workflow_run": "https://github.com/Tophacks/Metropolitan-Security-Simulator/actions/runs/51961721605",
-    "tested_commit": "5d82ddecae893989e62b4efeb2735aae84c7d35f",
+    "native_build": "Verified native Linux and Windows targeted CI on cfef64d3aa54799669cf94cd88d05c3507454c2c; four groups passed on each",
+    "workflow_run": "https://github.com/Tophacks/Metropolitan-Security-Simulator/actions/runs/51962272896",
+    "tested_commit": "cfef64d3aa54799669cf94cd88d05c3507454c2c",
     "first_run": {
       "commit": "5d82ddecae893989e62b4efeb2735aae84c7d35f",
       "run_id": 51961721605,
@@ -21,6 +21,24 @@
       "windows": {
         "conclusion": "failure",
         "reason": "MSVC LNK2038 static MT vs dynamic MD runtime library mismatch"
+      }
+    },
+    "second_run": {
+      "commit": "cfef64d3aa54799669cf94cd88d05c3507454c2c",
+      "run_id": 51962272896,
+      "linux": {
+        "conclusion": "success",
+        "clearance_checks": 479,
+        "world_obstructions_checks": 17784,
+        "world_breakdown_checks": 27,
+        "engine_free_bridge": "passed"
+      },
+      "windows": {
+        "conclusion": "success",
+        "clearance_checks": 479,
+        "world_obstructions_checks": 17784,
+        "world_breakdown_checks": 27,
+        "engine_free_bridge": "passed"
       }
     }
   },
@@ -490,5 +508,443 @@
         "peak_mib": 40.0
       }
     ]
-  }
+  },
+  "optimized_reference_cpu_benchmark": {
+    "method": "30 simulated days, seed 43, five alternating repetitions per size, Linux shared CPU; not a native Jolt or GPU benchmark",
+    "summary": [
+      {
+        "residents": 500,
+        "median_events_per_second": {
+          "parent": 979926,
+          "optimized_reference": 925539
+        },
+        "difference_pct": -5.550112967713893
+      },
+      {
+        "residents": 2000,
+        "median_events_per_second": {
+          "parent": 985891,
+          "optimized_reference": 865741
+        },
+        "difference_pct": -12.18694561569179
+      }
+    ],
+    "runs": [
+      {
+        "repeat": 1,
+        "backend": "parent",
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 0.801,
+        "events": 928497,
+        "events_per_second": 1159568,
+        "times_real_time": 3237061,
+        "save_mib": 1.15,
+        "save_seconds": 0.007,
+        "load_seconds": 0.075,
+        "peak_mib": 26.5
+      },
+      {
+        "repeat": 1,
+        "backend": "optimized_reference",
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.003,
+        "events": 928497,
+        "events_per_second": 925539,
+        "times_real_time": 2583743,
+        "save_mib": 1.15,
+        "save_seconds": 0.01,
+        "load_seconds": 0.088,
+        "peak_mib": 26.5
+      },
+      {
+        "repeat": 2,
+        "backend": "optimized_reference",
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 0.999,
+        "events": 928497,
+        "events_per_second": 929083,
+        "times_real_time": 2593636,
+        "save_mib": 1.15,
+        "save_seconds": 0.007,
+        "load_seconds": 0.074,
+        "peak_mib": 26.5
+      },
+      {
+        "repeat": 2,
+        "backend": "parent",
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 0.948,
+        "events": 928497,
+        "events_per_second": 979926,
+        "times_real_time": 2735570,
+        "save_mib": 1.15,
+        "save_seconds": 0.007,
+        "load_seconds": 0.034,
+        "peak_mib": 26.5
+      },
+      {
+        "repeat": 3,
+        "backend": "parent",
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 0.913,
+        "events": 928497,
+        "events_per_second": 1017036,
+        "times_real_time": 2839167,
+        "save_mib": 1.15,
+        "save_seconds": 0.008,
+        "load_seconds": 0.024,
+        "peak_mib": 26.5
+      },
+      {
+        "repeat": 3,
+        "backend": "optimized_reference",
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.884,
+        "events": 928497,
+        "events_per_second": 492715,
+        "times_real_time": 1375467,
+        "save_mib": 1.15,
+        "save_seconds": 0.012,
+        "load_seconds": 0.062,
+        "peak_mib": 26.4
+      },
+      {
+        "repeat": 4,
+        "backend": "optimized_reference",
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 0.929,
+        "events": 928497,
+        "events_per_second": 999137,
+        "times_real_time": 2789200,
+        "save_mib": 1.15,
+        "save_seconds": 0.007,
+        "load_seconds": 0.027,
+        "peak_mib": 26.5
+      },
+      {
+        "repeat": 4,
+        "backend": "parent",
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.875,
+        "events": 928497,
+        "events_per_second": 495121,
+        "times_real_time": 1382183,
+        "save_mib": 1.15,
+        "save_seconds": 0.016,
+        "load_seconds": 0.071,
+        "peak_mib": 26.5
+      },
+      {
+        "repeat": 5,
+        "backend": "parent",
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.221,
+        "events": 928497,
+        "events_per_second": 760577,
+        "times_real_time": 2123232,
+        "save_mib": 1.15,
+        "save_seconds": 0.01,
+        "load_seconds": 0.032,
+        "peak_mib": 26.5
+      },
+      {
+        "repeat": 5,
+        "backend": "optimized_reference",
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.946,
+        "events": 928497,
+        "events_per_second": 477042,
+        "times_real_time": 1331713,
+        "save_mib": 1.15,
+        "save_seconds": 0.025,
+        "load_seconds": 0.077,
+        "peak_mib": 26.4
+      },
+      {
+        "repeat": 1,
+        "backend": "parent",
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.701,
+        "events": 1677361,
+        "events_per_second": 985891,
+        "times_real_time": 1523482,
+        "save_mib": 1.9,
+        "save_seconds": 0.02,
+        "load_seconds": 0.132,
+        "peak_mib": 43.3
+      },
+      {
+        "repeat": 1,
+        "backend": "optimized_reference",
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 3.058,
+        "events": 1677361,
+        "events_per_second": 548501,
+        "times_real_time": 847590,
+        "save_mib": 1.9,
+        "save_seconds": 0.019,
+        "load_seconds": 0.062,
+        "peak_mib": 43.3
+      },
+      {
+        "repeat": 2,
+        "backend": "optimized_reference",
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 2.0,
+        "events": 1677361,
+        "events_per_second": 838749,
+        "times_real_time": 1296107,
+        "save_mib": 1.9,
+        "save_seconds": 0.032,
+        "load_seconds": 0.172,
+        "peak_mib": 43.3
+      },
+      {
+        "repeat": 2,
+        "backend": "parent",
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.883,
+        "events": 1677361,
+        "events_per_second": 890907,
+        "times_real_time": 1376705,
+        "save_mib": 1.9,
+        "save_seconds": 0.013,
+        "load_seconds": 0.063,
+        "peak_mib": 43.2
+      },
+      {
+        "repeat": 3,
+        "backend": "parent",
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.54,
+        "events": 1677361,
+        "events_per_second": 1089154,
+        "times_real_time": 1683052,
+        "save_mib": 1.9,
+        "save_seconds": 0.018,
+        "load_seconds": 0.139,
+        "peak_mib": 43.2
+      },
+      {
+        "repeat": 3,
+        "backend": "optimized_reference",
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.9,
+        "events": 1677361,
+        "events_per_second": 882858,
+        "times_real_time": 1364267,
+        "save_mib": 1.9,
+        "save_seconds": 0.014,
+        "load_seconds": 0.056,
+        "peak_mib": 43.3
+      },
+      {
+        "repeat": 4,
+        "backend": "optimized_reference",
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.835,
+        "events": 1677361,
+        "events_per_second": 914296,
+        "times_real_time": 1412847,
+        "save_mib": 1.9,
+        "save_seconds": 0.027,
+        "load_seconds": 0.146,
+        "peak_mib": 43.3
+      },
+      {
+        "repeat": 4,
+        "backend": "parent",
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 2.254,
+        "events": 1677361,
+        "events_per_second": 744026,
+        "times_real_time": 1149731,
+        "save_mib": 1.9,
+        "save_seconds": 0.028,
+        "load_seconds": 0.128,
+        "peak_mib": 43.3
+      },
+      {
+        "repeat": 5,
+        "backend": "parent",
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.641,
+        "events": 1677361,
+        "events_per_second": 1021889,
+        "times_real_time": 1579109,
+        "save_mib": 1.9,
+        "save_seconds": 0.014,
+        "load_seconds": 0.069,
+        "peak_mib": 43.2
+      },
+      {
+        "repeat": 5,
+        "backend": "optimized_reference",
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 111,
+        "days": 30,
+        "seconds": 1.937,
+        "events": 1677361,
+        "events_per_second": 865741,
+        "times_real_time": 1337816,
+        "save_mib": 1.9,
+        "save_seconds": 0.019,
+        "load_seconds": 0.092,
+        "peak_mib": 43.3
+      }
+    ]
+  },
+  "optimized_world_groups": [
+    {
+      "group": "breakdown",
+      "checks": 27,
+      "failures": 0
+    },
+    {
+      "group": "clearance",
+      "checks": 478,
+      "failures": 0
+    },
+    {
+      "group": "commute",
+      "checks": 187,
+      "failures": 0
+    },
+    {
+      "group": "continuity",
+      "checks": 8,
+      "failures": 0
+    },
+    {
+      "group": "endurance",
+      "checks": 55,
+      "failures": 0
+    },
+    {
+      "group": "migration",
+      "checks": 90,
+      "failures": 0
+    },
+    {
+      "group": "observers",
+      "checks": 6,
+      "failures": 0
+    },
+    {
+      "group": "obstructions",
+      "checks": 17784,
+      "failures": 0
+    },
+    {
+      "group": "persistence",
+      "checks": 6823,
+      "failures": 0
+    },
+    {
+      "group": "shift",
+      "checks": 42,
+      "failures": 0
+    },
+    {
+      "group": "traffic",
+      "checks": 115116,
+      "failures": 0
+    },
+    {
+      "group": "traffic_stress",
+      "checks": 890807,
+      "failures": 0
+    }
+  ],
+  "http_all_roads": 110,
+  "optimized_simulation_groups": [
+    {
+      "group": "core",
+      "checks": 2017,
+      "failures": 0
+    },
+    {
+      "group": "determinism",
+      "checks": 4,
+      "failures": 0
+    },
+    {
+      "group": "effects_365",
+      "checks": 64,
+      "failures": 2,
+      "failed_assertions": [
+        "FAILED Tests/simulation/tests.cpp:1628: d > 0",
+        "FAILED Tests/simulation/tests.cpp:1660: advantage(e, [](const auto& m) { return m.balance; }, true) > 100000"
+      ]
+    },
+    {
+      "group": "migration",
+      "checks": 36,
+      "failures": 0
+    },
+    {
+      "group": "save",
+      "checks": 8,
+      "failures": 0
+    }
+  ],
+  "http_all_roads_test": "all 110 road edges compared via real command-centre HTTP while paused; pytest was not installed, equivalent test exercised directly"
 }

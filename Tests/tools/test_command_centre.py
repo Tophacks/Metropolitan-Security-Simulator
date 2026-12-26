@@ -195,6 +195,23 @@ def test_every_screen_of_an_agency_has_data(url):
     assert "error" in detail(url, "officer", 999999)
 
 
+def test_road_clearance_matches_routing_index_without_advancing_city(url):
+    assert call(url + "/api/speed", {"speed": 0})[0] == 200
+    before = state(url)["state"]
+    for i, counts in enumerate(before["road_obstructions"]):
+        code, reply = call(url + f"/api/detail?kind=road_clearance&id={i}")
+        assert code == 200
+        scan = json.loads(reply)
+        assert scan["backend"] in ("reference-swept-obb", "jolt-native-5.3.0")
+        assert scan["edge"] == i and scan["now"] == before["now"]
+        assert len(scan["directions"]) == 2
+        for direction, expected in zip(scan["directions"], counts):
+            assert direction["indexed"] == len(direction["contacts"]) == expected
+            assert all(0 <= hit["distance"] <= direction["length"] and hit["vehicle"] >= 0
+                       for hit in direction["contacts"])
+    assert state(url)["state"]["now"] == before["now"]
+
+
 def test_entities_are_individuals_that_can_be_looked_up(url):
     """Every person and vehicle that a viewer draws is one the simulation knows by the same number, in the same place."""
     call(url + "/api/speed", {"speed": 0})

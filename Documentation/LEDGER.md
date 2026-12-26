@@ -165,13 +165,29 @@ another renderer or vehicle world:
   revision, Linux passed all four groups including 479 native clearance checks;
   Windows failed at link-time due to a /MT versus /MD runtime mismatch. The
   follow-up makes Jolt inherit the project's runtime selection, and uses a
-  tighter conservative lateral broad phase to skip distant stops. Retesting
-  this revision is required before declaring Windows support.
+  tighter conservative lateral broad phase to skip distant stops. The
+  [second CI run](https://github.com/Tophacks/Metropolitan-Security-Simulator/actions/runs/51962272896)
+  passed the targeted suite on both Linux and Windows at commit
+  `cfef64d3aa54799669cf94cd88d05c3507454c2c`: native Jolt reported 479
+  clearance checks, 17,784 obstruction checks, 27 breakdown checks and a
+  passing engine-free Unreal bridge on each runner. The full game and GPU
+  renderer were not exercised on Windows.
 - The first reference-backend revision was compared with its parent using five
   alternating 14-day runs at each city size (seed 43, shared CPU). Median
   throughput was about 2.3% lower at 500 residents and 18% lower at 2,000, with
   identical event counts and median peak memory in both versions. The
   timings are noisy, and these are not native Jolt or GPU results.
+- The optimized reference revision again passed all 12 world groups and the
+  API comparison for all 110 edges in a paused district. The API regression
+  test is included for future pytest runs; its equivalent was exercised
+  directly in this container. Rechecking core, save, migration, determinism and
+  the unchanged year-long budget test found four passing groups and the same
+  two existing budget failures. Five longer paired
+  30-day runs measured 925,539 vs 979,926 events/s at 500 residents and
+  865,741 vs 985,891 at 2,000 (optimized vs parent), with identical event
+  counts and about 26.5/43 MiB peak resident memory. The 5.6% and 12.2%
+  throughput reductions are costs, not speedup claims. Native and GPU
+  throughput remain unmeasured.
 
 See `Documentation/NATIVE_PHYSICS.md` for build and acceptance steps and
 `Benchmarks/results/native-jolt-clearance.json` for the recorded results.

@@ -41,6 +41,17 @@ boxes, actual persistent vehicle IDs, a car across both lanes, self-exclusion,
 the API, a save/reload and a city snapshot. On a native build the test must
 report `jolt-native-5.3.0`; a fallback is not accepted.
 
+## Validation
+
+The targeted CI run at commit `cfef64d3aa54799669cf94cd88d05c3507454c2c`
+passed on both Ubuntu and Windows:
+[run 51962272896](https://github.com/Tophacks/Metropolitan-Security-Simulator/actions/runs/51962272896).
+Each runner reported the native backend, 479 clearance checks, 17,784
+obstruction checks, 27 breakdown checks and a passing engine-free bridge.
+The first Windows run had a static/dynamic MSVC runtime mismatch; the fix
+inherits the project runtime. This does not establish a full Windows desktop
+release, GPU performance or full regression readiness.
+
 ## Scope and next stage
 
 The new query is not a rigid-body response solver. Both backends inspect
