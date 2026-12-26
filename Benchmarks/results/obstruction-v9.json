@@ -1,0 +1,386 @@
+{
+  "parent_commit": "136440c74590b2e1a3ac879702cf715a7de68e7e",
+  "compiler": "GCC 14.2.0, Linux, C++20 -O2 -ffp-contract=off -fno-exceptions -fno-rtti (core)",
+  "regression_status_at_recording": {
+    "passed": 43,
+    "failed": 1,
+    "pending": 5
+  },
+  "test_groups": [
+    {
+      "suite": "bridge",
+      "group": "bridge",
+      "status": "passed",
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "simulation",
+      "group": "core",
+      "status": "passed",
+      "checks": 2017,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "map",
+      "status": "passed",
+      "checks": 199,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "institutions",
+      "status": "passed",
+      "checks": 94,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "leadership",
+      "status": "passed",
+      "checks": 54,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "events",
+      "status": "passed",
+      "checks": 11753,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "recovery",
+      "status": "passed",
+      "checks": 172,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "damage",
+      "status": "passed",
+      "checks": 2181,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "reconstruction",
+      "status": "passed",
+      "checks": 575,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "persistence",
+      "status": "passed",
+      "checks": 3504,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "population",
+      "status": "passed",
+      "checks": 48198,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "determinism",
+      "status": "passed",
+      "checks": 4,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "save",
+      "status": "passed",
+      "checks": 8,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "commands",
+      "status": "passed",
+      "checks": 61,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "officers",
+      "status": "passed",
+      "checks": 167,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "conduct",
+      "status": "passed",
+      "checks": 5088,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "important",
+      "status": "passed",
+      "checks": 1507,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "region",
+      "status": "passed",
+      "checks": 30,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "organisation",
+      "status": "passed",
+      "checks": 294,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "operations",
+      "status": "passed",
+      "checks": 47,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "careers",
+      "status": "pending",
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "simulation",
+      "group": "cooperation",
+      "status": "passed",
+      "checks": 446,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "migration",
+      "status": "passed",
+      "checks": 36,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "effects_30",
+      "status": "passed",
+      "checks": 45,
+      "failures": 0
+    },
+    {
+      "suite": "simulation",
+      "group": "effects_90",
+      "status": "pending",
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "simulation",
+      "group": "effects_365",
+      "status": "failed",
+      "checks": 64,
+      "failures": 2,
+      "log": "  FAILED Tests/simulation/tests.cpp:1628: d > 0\n  FAILED Tests/simulation/tests.cpp:1660: advantage(e, [](const auto& m) { return m.balance; }, true) > 100000\neffects_365    FAILED\n64 checks, 2 failures\n"
+    },
+    {
+      "suite": "world",
+      "group": "commute",
+      "status": "passed",
+      "checks": 187,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "continuity",
+      "status": "passed",
+      "checks": 8,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "shift",
+      "status": "passed",
+      "checks": 42,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "persistence",
+      "status": "passed",
+      "checks": 6823,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "breakdown",
+      "status": "passed",
+      "checks": 27,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "observers",
+      "status": "passed",
+      "checks": 6,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "migration",
+      "status": "passed",
+      "checks": 90,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "endurance",
+      "status": "passed",
+      "checks": 55,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "traffic",
+      "status": "passed",
+      "checks": 115116,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "traffic_stress",
+      "status": "passed",
+      "checks": 890807,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "obstructions",
+      "status": "passed",
+      "checks": 17784,
+      "failures": 0
+    },
+    {
+      "suite": "establishment",
+      "group": "officials",
+      "status": "passed",
+      "checks": 320,
+      "failures": 0
+    },
+    {
+      "suite": "establishment",
+      "group": "recruitment",
+      "status": "passed",
+      "checks": 3038,
+      "failures": 0
+    },
+    {
+      "suite": "establishment",
+      "group": "divisions",
+      "status": "passed",
+      "checks": 39271,
+      "failures": 0
+    },
+    {
+      "suite": "establishment",
+      "group": "equipment",
+      "status": "passed",
+      "checks": 3245,
+      "failures": 0
+    },
+    {
+      "suite": "establishment",
+      "group": "contacts",
+      "status": "passed",
+      "checks": 113,
+      "failures": 0
+    },
+    {
+      "suite": "establishment",
+      "group": "dissent",
+      "status": "pending",
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "establishment",
+      "group": "character",
+      "status": "pending",
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "establishment",
+      "group": "autonomy",
+      "status": "passed",
+      "checks": 2959,
+      "failures": 0
+    },
+    {
+      "suite": "establishment",
+      "group": "migration",
+      "status": "passed",
+      "checks": 2797,
+      "failures": 0
+    },
+    {
+      "suite": "establishment",
+      "group": "recovery",
+      "status": "passed",
+      "checks": 23952,
+      "failures": 0
+    },
+    {
+      "suite": "establishment",
+      "group": "procurement",
+      "status": "passed",
+      "checks": 10649,
+      "failures": 0
+    },
+    {
+      "suite": "establishment",
+      "group": "restructuring",
+      "status": "pending",
+      "checks": null,
+      "failures": null
+    }
+  ],
+  "node_tests": {
+    "passed": 42,
+    "failed": 0
+  },
+  "http_smoke": "passed",
+  "javascript_syntax": "passed",
+  "scenario": {
+    "residents": 500,
+    "seed": 21,
+    "start_hour": 5,
+    "end_hour": 11,
+    "sample_seconds": 5,
+    "land_driver_observations": 12017,
+    "delayed_observations": 226,
+    "indexed_stops_across_snapshots": 81,
+    "checks": 17784,
+    "failures": 0
+  },
+  "not_verified": [
+    "Windows",
+    "browser GPU rendering",
+    "full Unreal",
+    "pytest",
+    "throughput regression"
+  ],
+  "notes": [
+    "Observations are repeated samples rather than unique vehicles.",
+    "Routing cost and admission delay are approximations, not collision handling.",
+    "The previous branch failed the unrestricted-balance gate in effects_365. No acceptance thresholds changed. Pending tests are not counted as passes.",
+    "The v9 effects_365 test failed both the per-seed positive unrestricted-balance assertion and the mean advantage >100000 assertion. The latter is an additional regression versus v8. Not approved for merge."
+  ]
+}

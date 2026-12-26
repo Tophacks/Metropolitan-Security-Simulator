@@ -14,6 +14,13 @@ constexpr size_t kLogKept = 600;
 std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool officers) {
     if (std::string problem = validate(scenario); !problem.empty()) return problem;
     w = World{};
+    // A new world must never inherit the previous city's derived parking or
+    // lane occupancy, particularly while vehicles are being created.
+    parking_ = std::make_shared<Parking>();
+    taken_.clear();
+    reserved_.clear();
+    standing_.clear();
+    stationaryLanes_.clear();
     w.individualOfficers = officers;
     w.scenario = scenario;
     w.seed = seed;
@@ -190,6 +197,10 @@ void Simulation::migrate(const Json& root) {
     // odometers and let existing trips finish without charging their distance twice.
     if (from < 8)
         for (auto& m : w.movers) m.distancePrepaid = true;
+    // Older journeys retain their scheduled completion and motion. A v9
+    // obstruction delay is assigned only on a newly admitted stretch.
+    if (from < 9)
+        for (auto& m : w.movers) m.obstructionDelay = 0;
     if (!w.migratedFrom) w.migratedFrom = from;
     w.saveVersion = kSaveVersion;
 }

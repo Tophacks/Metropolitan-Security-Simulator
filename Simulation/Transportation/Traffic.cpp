@@ -26,7 +26,7 @@ double Simulation::edgeSeconds(const Edge& e) const {
     return t;
 }
 
-std::vector<Id> Simulation::findPath(Id from, Id to, bool water, bool emergency) const {
+std::vector<Id> Simulation::findPath(Id from, Id to, bool water, bool emergency, bool landDriver) const {
     std::vector<Id> path;
     if (from == to || from == kNone || to == kNone) return path;
     if (stamp_.size() != w.nodes.size()) {
@@ -61,7 +61,8 @@ std::vector<Id> Simulation::findPath(Id from, Id to, bool water, bool emergency)
             const Edge& e = at(w.edges, id);
             if (e.closures > 0 || (e.kind == RoadKind::Water) != water) continue;
             const Id next = e.from == n ? e.to : e.from;
-            const double c = base + (emergency ? e.length / e.speed * 0.55 : edgeSeconds(e));
+            const double c = base + (emergency ? e.length / e.speed * 0.55 : edgeSeconds(e)) +
+                             (landDriver && !water ? obstructionDelay(id, n) : 0);
             const bool known = at(stamp_, next) == round_;
             if (known && c >= at(cost_, next)) continue;
             at(stamp_, next) = round_;
@@ -258,6 +259,9 @@ Id Simulation::startMover(MoverKind kind, Id owner, const Place& from, const Pla
     m.to = to;
     m.vehicle = vehicle;
     m.distancePrepaid = false;
+    // The departing car no longer obstructs its own proposed route.
+    if (vehicle != kNone && at(w.vehicles, vehicle).place.kind == PlaceKind::Point)
+        removeStanding(at(w.vehicles, vehicle));
 
     const Access a = accessOf(from), b = accessOf(to);
     const bool wheels = mode == TravelMode::Drive;
@@ -281,15 +285,13 @@ Id Simulation::startMover(MoverKind kind, Id owner, const Place& from, const Pla
         if (samePlot) m.step = -1; // straight across the plot
         if (vehicle != kNone && to.kind == PlaceKind::Space) at(taken_, to.id) = vehicle;
     } else {
-        std::vector<Id> path = findPath(m.node, m.target, vehicle != kNone && isVessel(at(w.vehicles, vehicle).kind), emergency);
+        std::vector<Id> path = findPath(m.node, m.target, vehicle != kNone && isVessel(at(w.vehicles, vehicle).kind), emergency, wheels);
         at(w.movers, id).path = std::move(path);
         m.stage = Stage::Depart;
         if (!m.path.empty()) carry(m, m.path[0]);
     }
     if (vehicle != kNone) {
         Vehicle& v = at(w.vehicles, vehicle);
-        if (v.place.kind == PlaceKind::Point)
-            standing_.erase(std::remove(standing_.begin(), standing_.end(), vehicle), standing_.end());
         v.mover = id;
         ++v.trips;
     }
@@ -318,16 +320,30 @@ void Simulation::proceed(Id mover) {
     Mover& m = at(w.movers, mover);
     m.stage = Stage::Network;
     m.trafficDelay = 0;
+    m.obstructionDelay = 0;
     m.trafficMotion.clear();
     const bool emergency = m.kind == MoverKind::Unit && m.speedFactor > 1;
     if (!m.path.empty() && at(w.edges, at(m.path, m.step)).closures > 0) {
         const std::vector<Id> path =
-            findPath(m.node, m.target, at(w.edges, at(m.path, m.step)).kind == RoadKind::Water, emergency);
+            findPath(m.node, m.target, at(w.edges, at(m.path, m.step)).kind == RoadKind::Water, emergency,
+                     m.mode == TravelMode::Drive);
         if (path.empty())
             m.path.clear(), m.step = 0;
         else
             m.path.resize(static_cast<size_t>(m.step)), m.path.insert(m.path.end(), path.begin(), path.end());
         ++w.reroutes;
+    }
+    if (!m.path.empty() && m.mode == TravelMode::Drive &&
+        stationaryObstructions(at(m.path, m.step), m.node) > 0) {
+        const auto path = findPath(m.node, m.target, false, emergency, true);
+        // Only replace if the route actually differs. If the best route still
+        // uses this stretch, its admission takes the obstruction delay.
+        if (!path.empty() && !std::equal(path.begin(), path.end(),
+                                         m.path.begin() + m.step, m.path.end())) {
+            m.path.resize(static_cast<size_t>(m.step));
+            m.path.insert(m.path.end(), path.begin(), path.end());
+            ++w.reroutes;
+        }
     }
     if (m.path.empty()) { // cut off: a detour outside the modelled network
         ++w.strandedTrips;
@@ -351,7 +367,9 @@ void Simulation::enterEdge(Id mover) {
     carry(m, at(m.path, m.step));
     if (m.mode == TravelMode::Drive) e.dayVolume += 1;
     m.entered = w.now;
-    const SimTime freeRelease = w.now + std::max<SimTime>(1, static_cast<SimTime>(seconds + 0.5));
+    m.obstructionDelay = m.mode == TravelMode::Drive && e.kind != RoadKind::Water
+                             ? obstructionDelay(at(m.path, m.step), m.node) : 0;
+    const SimTime freeRelease = w.now + std::max<SimTime>(1, static_cast<SimTime>(seconds + 0.5)) + m.obstructionDelay;
     m.leaves = m.mode == TravelMode::Drive ? reserveTrafficRelease(w, at(m.path, m.step), m.node, freeRelease) : freeRelease;
     m.trafficDelay = m.leaves - freeRelease;
     if (m.mode == TravelMode::Drive && e.kind != RoadKind::Water) {
@@ -389,6 +407,7 @@ void Simulation::approach(Id mover) {
     Mover& m = at(w.movers, mover);
     m.stage = Stage::Arrive;
     m.trafficDelay = 0;
+    m.obstructionDelay = 0;
     m.trafficMotion.clear();
     if (m.vehicle != kNone) {
         const Vehicle& v = at(w.vehicles, m.vehicle);
@@ -405,7 +424,7 @@ void Simulation::approach(Id mover) {
                 const Edge& e = at(w.edges, s.edge);
                 const Id target = s.side > 0 ? e.from : s.side < 0 ? e.to : s.node;
                 if (target != m.node) {
-                    const std::vector<Id> path = findPath(m.node, target, false, false);
+                    const std::vector<Id> path = findPath(m.node, target, false, false, m.mode == TravelMode::Drive);
                     if (!path.empty()) {
                         m.target = target;
                         m.path.insert(m.path.end(), path.begin(), path.end());

@@ -212,6 +212,7 @@ void Simulation::indexVehicles() {
     taken_.assign(parking_->spaces.size(), kNone);
     reserved_.assign(parking_->spaces.size(), kNone);
     standing_.clear();
+    stationaryLanes_.assign(w.edges.size(), {0, 0});
     for (const auto& v : w.vehicles) {
         if (v.bay != kNone && v.place.kind != PlaceKind::None) at(reserved_, v.bay) = v.id;
         if (v.mover != kNone) { // a space is held until the vehicle is out of it, and from when it turns in
@@ -223,17 +224,73 @@ void Simulation::indexVehicles() {
             continue;
         }
         if (v.place.kind == PlaceKind::Space) at(taken_, v.place.id) = v.id;
-        if (v.place.kind == PlaceKind::Point) standing_.push_back(v.id);
+        if (v.place.kind == PlaceKind::Point) addStanding(v);
     }
+}
+
+// Assign a stationary, unparked land vehicle to the nearest directed lane centre.
+// This is intentionally a coarse occupancy model: connectors and sideways
+// footprints at junctions need a separate intersection/collision solver.
+std::pair<Id, int> Simulation::stationaryLane(const Vehicle& v) const {
+    const Place& p = v.place;
+    if (p.kind != PlaceKind::Point || p.id < 0 || p.id >= sizeOf(w.nodes) || isVessel(v.kind))
+        return {kNone, 0};
+    double best = 1.4; // metres from the lane centre
+    std::pair<Id, int> result{kNone, 0};
+    for (Id id : at(w.nodes, p.id).edges) {
+        const auto& e = at(w.edges, id);
+        if (e.kind == RoadKind::Water || e.length <= 0) continue;
+        const auto& a = at(w.nodes, e.from);
+        const auto& b = at(w.nodes, e.to);
+        const double ux = (b.x - a.x) / e.length, uy = (b.y - a.y) / e.length;
+        const double along = (p.x - a.x) * ux + (p.y - a.y) * uy;
+        const double cut = std::min(9.0, e.length * 0.3);
+        if (along < cut - 1e-6 || along > e.length - cut + 1e-6) continue;
+        const double lateral = -(p.x - a.x) * uy + (p.y - a.y) * ux;
+        for (int dir = 0; dir < 2; ++dir) {
+            const double away = std::abs(lateral - (dir == 0 ? 1.0 : -1.0) * laneOffset(e.kind));
+            if (away < best) best = away, result = {id, dir};
+        }
+    }
+    return result;
+}
+
+void Simulation::addStanding(const Vehicle& v) {
+    standing_.push_back(v.id);
+    const auto [edge, dir] = stationaryLane(v);
+    if (edge != kNone) ++at(stationaryLanes_, edge)[static_cast<size_t>(dir)];
+}
+
+void Simulation::removeStanding(const Vehicle& v) {
+    const auto i = std::find(standing_.begin(), standing_.end(), v.id);
+    // A vehicle's place still holds the old point while it is travelling;
+    // remove the derived count only if it was actually standing.
+    if (i == standing_.end()) return;
+    const auto [edge, dir] = stationaryLane(v);
+    if (edge != kNone) --at(stationaryLanes_, edge)[static_cast<size_t>(dir)];
+    standing_.erase(i);
+}
+
+int Simulation::stationaryObstructions(Id edge, Id from) const {
+    if (edge < 0 || edge >= sizeOf(stationaryLanes_)) return 0;
+    const auto& e = at(w.edges, edge);
+    if (from != e.from && from != e.to) return 0;
+    return at(stationaryLanes_, edge)[e.from == from ? 0 : 1];
+}
+
+// Fictional delay for manoeuvring around a stationary obstruction, capped per
+// stretch. It is neither a real-world traffic calibration nor a full closure.
+SimTime Simulation::obstructionDelay(Id edge, Id from) const {
+    return 20 * std::min(6, stationaryObstructions(edge, from));
 }
 
 void Simulation::putVehicle(Vehicle& v, const Place& place) {
     if (v.place.kind == PlaceKind::Space && at(taken_, v.place.id) == v.id) at(taken_, v.place.id) = kNone;
-    if (v.place.kind == PlaceKind::Point) standing_.erase(std::remove(standing_.begin(), standing_.end(), v.id), standing_.end());
+    if (v.place.kind == PlaceKind::Point) removeStanding(v);
     v.place = place;
     v.stood = w.now;
     if (place.kind == PlaceKind::Space) at(taken_, place.id) = v.id;
-    if (place.kind == PlaceKind::Point) standing_.push_back(v.id);
+    if (place.kind == PlaceKind::Point) addStanding(v);
 }
 
 /// Gives a vehicle a space of its own at its home building. Later vehicles share the open spaces when there is none left.

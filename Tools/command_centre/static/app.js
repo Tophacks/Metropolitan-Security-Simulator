@@ -340,7 +340,9 @@ function draw() {
     if (!pass) g.strokeStyle = water ? 'transparent' : c.edge;
     else if (water) g.strokeStyle = c.water;
     else g.strokeStyle = overlay === 'load' ? ramp(r[0] / 150) : overlay === 'condition' ? ramp(1 - r[1] / 100) : c.road;
-    g.setLineDash(e.kind === 'tunnel' && pass ? [14, 8] : []);
+    const obstructed = overlay === 'load' && pass && (S.road_obstructions?.[i]?.some(n => n > 0));
+    if (obstructed && !r[2]) g.strokeStyle = c.warnFill;
+    g.setLineDash(obstructed ? [10, 5] : e.kind === 'tunnel' && pass ? [14, 8] : []);
     g.beginPath(); g.moveTo(e.x1, e.y1); g.lineTo(e.x2, e.y2); g.stroke();
   });
   g.setLineDash([]);
@@ -400,7 +402,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', colours);
 function legend() {
   const o = $('overlay').value, f = +$('agencyFilter').value, row = (style, t) => h('div', { class: 'row' }, h('i', { style }), t);
   const scale = (title, a, b) => [h('b', {}, title), h('div', { class: 'ramp', style: `background:linear-gradient(90deg,${RAMP.join(',')})` }), h('div', { class: 'ends' }, h('span', {}, a), h('span', {}, b))];
-  $('legend').replaceChildren(...(o === 'load' ? scale('Traffic load', 'Free', 'Over capacity') : o === 'condition' ? scale('Road wear', 'Sound', 'Failed') : o === 'confidence' ? scale('Public confidence', '0%', '100%')
+  $('legend').replaceChildren(...(o === 'load' ? [...scale('Traffic load', 'Free', 'Over capacity'), row(`background:${C.warnFill}`, 'Stopped vehicle obstruction')] : o === 'condition' ? scale('Road wear', 'Sound', 'Failed') : o === 'confidence' ? scale('Public confidence', '0%', '100%')
     : o === 'jurisdiction' ? (f < 0 ? [h('span', {}, 'Choose an agency to see its mandate.')] : [h('b', {}, S.agencies[f].name), row(`background:${RAMP[3]}`, 'Primary mandate'), row(`background:${RAMP[0]}`, 'Supporting, or some roads only'), h('div', { class: 'muted' }, 'Covers ' + map.jurisdiction[f].incidents.map(k => (map.incident_types.find(t => t.key === k) || { label: k }).label.toLowerCase()).join(', ') + '.')])
       : [row(`background:${C.critical};clip-path:polygon(50% 0,100% 100%,0 100%)`, 'Incident'), row(`background:${C.series};clip-path:polygon(50% 0,100% 100%,0 100%)`, 'Lawful assembly'), row(`background:${C.warnFill};clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)`, 'Damage under repair'), row(`border:2px solid ${C.ink}`, 'Agency unit; dark edge when responding')]));
 }

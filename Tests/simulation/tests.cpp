@@ -820,8 +820,8 @@ void save() {
     Simulation keep = a;
     CHECK(!a.load("").empty() && !a.load("{}").empty() && !a.load(text.substr(0, text.size() / 2)).empty());
     std::string newer = text;
-    newer.replace(newer.find("\"save_version\":" + std::to_string(kSaveVersion)), 16, "\"save_version\":9");
-    CHECK(a.load(newer).find("version 9") != std::string::npos);
+    newer.replace(newer.find("\"save_version\":" + std::to_string(kSaveVersion)), 16, "\"save_version\":" + std::to_string(kSaveVersion + 1));
+    CHECK(a.load(newer).find("version " + std::to_string(kSaveVersion + 1)) != std::string::npos);
     CHECK(a.stateHash() == keep.stateHash()); // a refused file leaves the running game alone
 }
 

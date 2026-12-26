@@ -43,7 +43,10 @@ class Simulation {
     std::string apply(Command c);
 
     // --- Transportation/ ----------------------------------------------------------------------------------------------------
-    std::vector<Id> findPath(Id from, Id to, bool water, bool emergency) const;
+    std::vector<Id> findPath(Id from, Id to, bool water, bool emergency, bool landDriver = false) const;
+    /// Stopped vehicles occupying the directed lane, excluding designated parking spaces.
+    int stationaryObstructions(Id edge, Id from) const;
+    SimTime obstructionDelay(Id edge, Id from) const;
     double pathSeconds(const std::vector<Id>& path, bool emergency) const;
     double edgeSeconds(const Edge& e) const;
     void closeEdge(Id edge);
@@ -151,6 +154,9 @@ class Simulation {
     void scrap(Id vehicle);
     void layoutParking();
     void indexVehicles();
+    void addStanding(const Vehicle& v);
+    void removeStanding(const Vehicle& v);
+    std::pair<Id, int> stationaryLane(const Vehicle& v) const;
     void putVehicle(Vehicle& v, const Place& place);
     void assignBay(Vehicle& v);
     Id findSpace(const Vehicle& v, Id building, Id node, bool works) const;
@@ -362,6 +368,7 @@ class Simulation {
     std::shared_ptr<const Parking> parking_ = std::make_shared<Parking>();
     std::vector<Id> taken_, reserved_; ///< by space: the vehicle in it, and the vehicle it belongs to
     std::vector<Id> standing_;         ///< vehicles that stand in the street
+    std::vector<std::array<int, 2>> stationaryLanes_; ///< derived directional occupancy, indexed by edge
     mutable std::vector<Id> prevEdge_;
     mutable std::vector<double> cost_, ahead_;
     mutable std::vector<uint32_t> stamp_;

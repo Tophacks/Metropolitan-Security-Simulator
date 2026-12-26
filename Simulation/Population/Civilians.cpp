@@ -236,7 +236,7 @@ void Simulation::reactToIncident(Incident& inc) {
                 if (m.path[k] != inc.edge) continue;
                 ++at(w.edges, inc.edge).closures;
                 const Edge& e = at(w.edges, at(m.path, m.step));
-                std::vector<Id> detour = findPath(e.from == m.node ? e.to : e.from, m.target, false, false);
+                std::vector<Id> detour = findPath(e.from == m.node ? e.to : e.from, m.target, false, false, m.mode == TravelMode::Drive);
                 --at(w.edges, inc.edge).closures;
                 if (!detour.empty()) {
                     m.path.resize(static_cast<size_t>(m.step) + 1);

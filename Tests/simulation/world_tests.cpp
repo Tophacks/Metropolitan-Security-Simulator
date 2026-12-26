@@ -280,9 +280,15 @@ void breakdown() {
     Id out = kNone;
     while (out == kNone && s.w.now < 13 * kHour) {
         s.advance(kMinute);
-        for (const auto& u : s.w.units)
-            if (u.status == UnitStatus::Patrolling && u.mover != kNone && at(s.w.movers, u.mover).stage == Stage::Network)
-                out = u.vehicle;
+        for (const auto& u : s.w.units) {
+            if (u.status != UnitStatus::Patrolling || u.mover == kNone) continue;
+            const auto& m = at(s.w.movers, u.mover);
+            if (m.stage != Stage::Network || m.trafficMotion.empty() || m.step >= sizeOf(m.path)) continue;
+            const auto& edge = at(s.w.edges, at(m.path, m.step));
+            const double usable = edge.length - 2 * std::min(9.0, edge.length * 0.3);
+            const double remaining = m.trafficMotion.back().metres - trafficDistance(m.trafficMotion, static_cast<double>(s.w.now));
+            if (remaining > 0.1 && remaining < usable - 0.1) out = u.vehicle;
+        }
     }
     CHECK(out != kNone);
     if (out == kNone) return;
@@ -293,6 +299,8 @@ void breakdown() {
     CHECK(!travelling.distancePrepaid && !travelling.trafficMotion.empty());
     const double travelled = trafficDistance(travelling.trafficMotion, static_cast<double>(s.w.now));
     const double previousMetres = at(s.w.vehicles, out).metres;
+    const Id edge = at(travelling.path, travelling.step), from = travelling.node;
+    const int beforeObstructions = s.stationaryObstructions(edge, from);
     CHECK(travelled >= 0 && travelled <= travelling.trafficMotion.back().metres);
     Simulation restored, legacy;
     CHECK(restored.load(s.save()).empty());
@@ -303,6 +311,7 @@ void breakdown() {
     CHECK(s.apply(cmd(CommandType::ReportPhysicalDamage, static_cast<Id>(TargetKind::Vehicle), out, kNone, 0.6)).empty());
     const Vehicle& v = at(s.w.vehicles, out);
     CHECK(std::abs(v.metres - previousMetres - travelled) < 1e-7);
+    CHECK(s.stationaryObstructions(edge, from) == beforeObstructions + 1);
     CHECK(legacy.apply(cmd(CommandType::ReportPhysicalDamage, static_cast<Id>(TargetKind::Vehicle), out, kNone, 0.6)).empty());
     CHECK(at(legacy.w.vehicles, out).metres == previousMetres);
     CHECK(v.mover == kNone && v.place.kind == PlaceKind::Point && v.status == VehicleStatus::AwaitingRepair && v.unit == kNone);
@@ -314,6 +323,9 @@ void breakdown() {
     bool carried = false;
     for (int k = 0; k < 24 * 60 && !s.atBase(v); ++k) s.advance(kMinute), carried |= v.place.kind == PlaceKind::Vehicle;
     CHECK(carried && s.atBase(v));
+    Simulation indexed;
+    CHECK(indexed.load(s.save()).empty());
+    CHECK(s.stationaryObstructions(edge, from) == indexed.stationaryObstructions(edge, from));
     CHECK(v.status == VehicleStatus::AwaitingRepair && v.condition < 0.5);
     s.advance(40 * kDay);
     CHECK(v.status != VehicleStatus::AwaitingRepair && v.condition > 0.5);
@@ -578,6 +590,129 @@ void liveTraffic(int population, uint64_t seed, SimTime sample) {
     consistent(s);
 }
 
+// A directional obstruction affects land vehicles without closing the road,
+// touching the opposite lane, walk routing, or depending on observer state.
+void obstructions() {
+    Simulation base;
+    CHECK(base.create(quiet(), 21).empty());
+    const auto initialHash = base.stateHash();
+    Id selected = kNone;
+    std::vector<Id> alternate;
+    for (Id id = 0; id < sizeOf(base.w.edges); ++id) {
+        const auto& e = at(base.w.edges, id);
+        if (e.kind > RoadKind::Arterial || e.length < 65 ||
+            base.stationaryObstructions(id, e.from) || base.stationaryObstructions(id, e.to)) continue;
+        if (base.findPath(e.from, e.to, false, false, true) != std::vector<Id>{id}) continue;
+        base.closeEdge(id);
+        auto alt = base.findPath(e.from, e.to, false, false, true);
+        base.openEdge(id);
+        if (!alt.empty() && base.pathSeconds(alt, false) < base.edgeSeconds(e) + 80) {
+            selected = id;
+            alternate = std::move(alt);
+            break;
+        }
+    }
+    CHECK(selected != kNone);
+    if (selected == kNone) return;
+    const auto& e = at(base.w.edges, selected);
+    const Id from = e.from, to = e.to;
+    const auto& a = at(base.w.nodes, from);
+    const auto& b = at(base.w.nodes, to);
+    const double ux = (b.x - a.x) / e.length, uy = (b.y - a.y) / e.length, off = laneOffset(e.kind);
+    const auto walk = base.findPath(from, to, false, false);
+    const auto reverse = base.findPath(to, from, false, false, true);
+    int placed = 0;
+    std::vector<Id> stopped;
+    for (auto& v : base.w.vehicles) {
+        if (placed == 6) break;
+        if (!isPrivate(v.kind) || v.place.kind != PlaceKind::Space || v.mover != kNone) continue;
+        const double t = 12 + (e.length - 24) * placed / 5.0;
+        v.place = {PlaceKind::Point, t < e.length / 2 ? from : to,
+                   a.x + ux * t - uy * off, a.y + uy * t + ux * off, std::atan2(uy, ux)};
+        v.status = VehicleStatus::AwaitingRepair;
+        stopped.push_back(v.id);
+        ++placed;
+    }
+    CHECK(placed == 6);
+    Simulation blocked;
+    CHECK(blocked.load(base.save()).empty());
+    CHECK(blocked.stationaryObstructions(selected, from) == placed);
+    CHECK(blocked.stationaryObstructions(selected, to) == 0);
+    CHECK(blocked.obstructionDelay(selected, from) == 120 && blocked.obstructionDelay(selected, to) == 0);
+    CHECK(blocked.findPath(from, to, false, false, true) == alternate);
+    CHECK(blocked.findPath(from, to, false, false) == walk);
+    CHECK(blocked.findPath(to, from, false, false, true) == reverse);
+    CHECK(at(blocked.w.edges, selected).closures == 0);
+    Json state;
+    std::string error;
+    const auto hash = blocked.stateHash();
+    CHECK(parseJson(stateJson(blocked), state, error));
+    const auto* roads = state.find("road_obstructions");
+    CHECK(roads && roads->items.size() == blocked.w.edges.size());
+    if (roads && roads->items.size() == blocked.w.edges.size()) {
+        const auto& lane = at(roads->items, selected);
+        CHECK(lane.items.size() == 2 && lane.items[0].asInt() == 6 && lane.items[1].asInt() == 0);
+    }
+    CHECK(blocked.stateHash() == hash);
+    // Earlier saves regenerate exactly the same derived road occupancy.
+    base.w.saveVersion = 8;
+    Simulation migrated;
+    CHECK(migrated.load(base.save()).empty() && migrated.w.migratedFrom == 8);
+    CHECK(migrated.stationaryObstructions(selected, from) == placed);
+    // Test a removal using the same load path as the normal save round trip.
+    for (Id v : stopped) at(base.w.vehicles, v).place = {PlaceKind::Node, from};
+    Simulation clear;
+    CHECK(clear.load(base.save()).empty() && clear.stationaryObstructions(selected, from) == 0);
+    CHECK(clear.findPath(from, to, false, false, true) == std::vector<Id>{selected});
+    CHECK(blocked.create(quiet(), 21).empty() && blocked.stateHash() == initialHash);
+
+    // Also exercise the live city: ordinary service stops and departures
+    // update the index. The saved world is an independent index rebuild.
+    Simulation live, copy;
+    CHECK(live.create(quiet(), 43).empty());
+    live.advanceTo(5 * kHour);
+    int delayed = 0, moving = 0, indexed = 0;
+    bool saved = false;
+    while (live.w.now < 11 * kHour) {
+        live.advance(5);
+        for (const auto& m : live.w.movers) {
+            if (!m.active || m.stage != Stage::Network || m.step >= sizeOf(m.path)) continue;
+            if (m.mode != TravelMode::Drive || at(live.w.edges, at(m.path, m.step)).kind == RoadKind::Water) {
+                CHECK(m.obstructionDelay == 0);
+                continue;
+            }
+            ++moving;
+            if (!m.obstructionDelay) continue;
+            ++delayed;
+            CHECK(m.obstructionDelay > 0 && m.obstructionDelay <= 120 && m.obstructionDelay % 20 == 0);
+            CHECK(m.leaves - m.entered > m.obstructionDelay);
+            if (!saved) {
+                CHECK(copy.load(live.save()).empty() && copy.stateHash() == live.stateHash());
+                saved = true;
+            }
+        }
+        if (live.w.now % (30 * kMinute) == 0) {
+            Simulation rebuilt;
+            CHECK(rebuilt.load(live.save()).empty());
+            for (Id id = 0; id < sizeOf(live.w.edges); ++id) {
+                const auto& e = at(live.w.edges, id);
+                for (Id from : {e.from, e.to}) {
+                    const int n = live.stationaryObstructions(id, from);
+                    CHECK(n >= 0 && n == rebuilt.stationaryObstructions(id, from));
+                    indexed += n;
+                }
+            }
+        }
+    }
+    CHECK(saved && moving > 100 && delayed > 0 && indexed > 0);
+    if (saved) {
+        copy.advanceTo(live.w.now);
+        CHECK(copy.stateHash() == live.stateHash());
+    }
+    std::printf("  %d delayed of %d land-driver observations; %d indexed stops across snapshots\n", delayed, moving, indexed);
+    consistent(live);
+}
+
 /// Months of ordinary life leave nothing lost, doubled or stuck.
 void endurance() {
     Simulation s;
@@ -601,7 +736,7 @@ int main(int argc, char** argv) {
     dataFolder = argv[1];
     const std::map<std::string, void (*)()> groups{
         {"commute", commute},     {"continuity", continuity}, {"shift", shift},         {"persistence", persistence},
-        {"breakdown", breakdown}, {"observers", observers},   {"migration", migration}, {"endurance", endurance}, {"traffic", traffic}, {"traffic_stress", trafficStress}};
+        {"breakdown", breakdown}, {"observers", observers},   {"migration", migration}, {"endurance", endurance}, {"traffic", traffic}, {"traffic_stress", trafficStress}, {"obstructions", obstructions}};
     const auto g = groups.find(argv[2]);
     if (g == groups.end()) return 2;
     g->second();

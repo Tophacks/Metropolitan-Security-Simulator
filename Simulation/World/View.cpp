@@ -736,6 +736,12 @@ std::string stateJson(const Simulation& sim) {
             out += '[' + std::to_string(std::lround(100 * std::min(3.0, e.load / e.capacity))) + ',' +
                    std::to_string(std::lround(100 * e.condition)) + ',' + (e.closures ? "1" : "0") + ']';
         });
+        // Same stable edge ordering as roads; forward and reverse lane counts.
+        list(j.key("road_obstructions"), w.edges, [&](const Edge& e) {
+            const Id id = static_cast<Id>(&e - w.edges.data());
+            out += '[' + std::to_string(sim.stationaryObstructions(id, e.from)) + ',' +
+                   std::to_string(sim.stationaryObstructions(id, e.to)) + ']';
+        });
         list(j.key("damaged_buildings"), w.buildings, [&](const Building& b) {
             if (b.condition >= 0.7) return;
             out += '[' + std::to_string(b.id) + ',' + std::to_string(std::lround(100 * b.condition)) + ']';

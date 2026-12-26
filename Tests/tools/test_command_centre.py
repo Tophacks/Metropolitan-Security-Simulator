@@ -76,7 +76,7 @@ def test_a_save_from_version_1_still_loads(tmp_path):
     subprocess.run([BINARY, "run", "--load", tmp_path / "old.json", "--days", "0", "--save", tmp_path / "new.json"], check=True, capture_output=True)
     new = json.loads((tmp_path / "new.json").read_text())
     before, after = old["damages"], new["damages"]
-    assert new["save_version"] == 8 and new["migrated_from"] == 1 and len(before) == len(after) > 30
+    assert new["save_version"] == 9 and new["migrated_from"] == 1 and len(before) == len(after) > 30
     for a, b in zip(before, after):
         assert (a["st"], a["tgt"], a["sev"], a["done"]) == (b["st"], b["tgt"], b["sev"], b["done"])
         assert bool(b["hits"]) == (b["st"] != 7)  # 7 is reopened, the last stage
@@ -183,6 +183,9 @@ def test_every_screen_of_an_agency_has_data(url):
         assert detail(url, kind, 0)[key], kind
     finance = detail(url, "finance", 0)
     assert abs(finance["total_cash"] - finance["balance"] - finance["earmarked_funds"]) <= 1
+    current = state(url)["state"]
+    assert len(current["road_obstructions"]) == len(current["roads"])
+    assert all(len(lanes) == 2 and all(n >= 0 for n in lanes) for lanes in current["road_obstructions"])
     assert "cases" in detail(url, "complaints", 0)
     d = detail(url, "division", detail(url, "organisation", 0)["divisions"][0]["id"])
     officer = detail(url, "officer", d["staff"][0]["id"])

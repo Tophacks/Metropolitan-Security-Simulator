@@ -116,3 +116,19 @@ for seed in 1 2 3 4; do build/leadership_budget_probe Simulation/Data "$seed"; d
 ```
 
 The probe uses the same intervention as `simulation.effects_365`. It records both the general balance and cash allocated to internal accounts, plus costs and fleet distance. The [summary](results/leadership-budget-v8.json) and [monthly observations](results/leadership-budget-v8.csv) separate the former from combined cash; these remain fictional simulation outcomes. The original general balance acceptance condition still fails in two cases. The odometer migration and reporting changes do not modify that test.
+
+
+### Stationary road-obstruction trial (v9)
+
+Build the core and world tests, then run:
+
+```bash
+build/metrosim_world_tests Simulation/Data obstructions
+build/metrosim_world_tests Simulation/Data breakdown
+```
+
+The first group checks directed routing costs, live admissions, persistence,
+migration and the independently rebuilt index; the second checks actual
+breakdown and recovery. The live measurements are repeated simulation
+observations, not a calibration or a collision/avoidance benchmark.
+See [the recorded results](results/obstruction-v9.json).
