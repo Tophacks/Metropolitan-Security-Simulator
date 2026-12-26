@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Simulation tests. Usage: metrosim_tests <data folder> [group]. No framework: CHECK records a failure and carries on.
 #include "Institutions/Fleet.h"
+#include "Establishment/Establishment.h"
 #include "Intelligence/Cognition.h"
 #include "Physics/DamageModel.h"
 #include "World/Street.h"
@@ -1589,6 +1590,7 @@ void migration() {
 /// then chooses the deputies and commanders. Everything else is equal, so any difference comes from that one appointment.
 struct Effect {
     AgencyMeasures good, bad; ///< totals count from the day of the appointment
+    double goodCash = 0, badCash = 0; ///< change in unrestricted and earmarked cash combined
 };
 std::vector<Effect> changeLeaders(int days, int seeds) {
     std::vector<Effect> all;
@@ -1610,9 +1612,18 @@ std::vector<Effect> changeLeaders(int days, int seeds) {
             at(s.w.people, o.person).ageYears = 45; // not about to retire
             CHECK(s.apply(cmd(CommandType::AppointLeader, 0, 0, successor)).empty());
             const AgencyMeasures from = measure(s, 0);
+            const auto earmarked = [&]() {
+                double total = 0;
+                for (double funds : s.w.establishment.agencies[0].funds) total += funds;
+                return total;
+            };
+            const double initialFunds = earmarked();
             s.advance(days * kDay);
             AgencyMeasures m = measure(s, 0);
-            m.left -= from.left, m.responses -= from.responses, m.resolved -= from.resolved, m.balance -= from.balance;
+            m.left -= from.left, m.responses -= from.responses, m.resolved -= from.resolved;
+            m.balance -= from.balance;
+            // Track total cash separately from the unrestricted balance.
+            (able ? e.goodCash : e.badCash) = m.balance + earmarked() - initialFunds;
             m.responseMinutes -= from.responseMinutes, m.closingMinutes -= from.closingMinutes;
             (able ? e.good : e.bad) = m;
         }
@@ -1649,6 +1660,27 @@ void effects90() {                        // a season: morale, standing and the 
     CHECK(advantage(e, closing, true) > 5);
     CHECK(advantage(e, [](const auto& m) { return m.confidence; }) > 0);
 }
+// Isolate financial control from discretionary spending, staffing and procurement.
+// Cash balances alone do not measure waste: a solvent agency may spend more on
+// services or transfer money to earmarked accounts.
+void financialControl() {
+    Simulation base;
+    CHECK(base.create(quiet(), 21).empty());
+    const Id chief = base.w.agencies[0].positions[0].holder;
+    CHECK(chief != kNone);
+    if (chief == kNone) return;
+    Simulation low = base, high = base;
+    at(low.w.establishment.profiles, chief).finance = 0.1;
+    at(high.w.establishment.profiles, chief).finance = 0.9;
+    const double month = base.w.securityEnvelope * base.w.agencies[0].budgetShare / 12 * base.w.economyIndex;
+    const double before = base.w.establishment.agencies[0].losses;
+    est::Establishment(low).month(low.w.agencies[0]);
+    est::Establishment(high).month(high.w.agencies[0]);
+    const double avoided = low.w.establishment.agencies[0].losses - high.w.establishment.agencies[0].losses;
+    CHECK(std::abs(avoided - month * 0.07 * (0.55 - 0.1)) < 1e-6 * std::max(1.0, month));
+    CHECK(high.w.establishment.agencies[0].losses >= before);
+}
+
 void effects365() { // a year: staffing, skill, public confidence and the budget as well
     const auto e = changeLeaders(365, 4);
     CHECK(advantage(e, [](const auto& m) { return m.morale; }, true) > 0.2);
@@ -1657,7 +1689,21 @@ void effects365() { // a year: staffing, skill, public confidence and the budget
     CHECK(advantage(e, [](const auto& m) { return m.confidence; }, true) > 0.05);
     CHECK(advantage(e, [](const auto& m) { return static_cast<double>(-m.left); }) > 2);
     CHECK(advantage(e, closing, true) > 8);
+    // Total cash includes earmarked funds. Spending restrictions still apply.
+    // Preserve the original unrestricted-balance acceptance gate. Total cash
+    // is diagnostic because earmarked funds cannot necessarily pay operating bills.
+    double totalCashAdvantage = 0;
+    int totalCashWins = 0;
+    for (const auto& pair : e) {
+        const double delta = pair.goodCash - pair.badCash;
+        totalCashAdvantage += delta;
+        totalCashWins += delta > 0;
+        std::printf("  total-cash advantage: %.2f\n", delta);
+    }
+    totalCashAdvantage /= std::max<size_t>(1, e.size());
+    std::printf("  total-cash mean: %.2f (%d/%zu positive)\n", totalCashAdvantage, totalCashWins, e.size());
     CHECK(advantage(e, [](const auto& m) { return m.balance; }, true) > 100000);
+    financialControl();
     CHECK(advantage(e, [](const auto& m) { return -m.backlog; }) > 100);
 }
 

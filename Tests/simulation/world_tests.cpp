@@ -3,6 +3,7 @@
 // moving.
 #include "Institutions/Fleet.h"
 #include "Physics/VehicleSweep.h"
+#include "Physics/Braking.h"
 #include "World/Identity.h"
 #include "World/Simulation.h"
 #include "World/Street.h"
@@ -598,6 +599,15 @@ void liveTraffic(int population, uint64_t seed, SimTime sample) {
 void clearance() {
     using physics::Footprint;
     using physics::sweepVehicle;
+    const auto stop = physics::forecastBraking(12, 40, 3, 1, 1);
+    CHECK(stop && stop->canStop && stop->stoppingDistance == 36 && stop->stoppingSeconds == 5);
+    const auto close = physics::forecastBraking(12, 30, 3, 1, 1);
+    CHECK(close && !close->canStop);
+    const auto overlap = physics::forecastBraking(0, 0, 3, 0, 1);
+    CHECK(overlap && !overlap->canStop);
+    CHECK(!physics::forecastBraking(10, 20, 0, 1, 1));
+    CHECK(!physics::forecastBraking(-1, 20, 3, 1, 1));
+    CHECK(!physics::forecastBraking(10, -1, 3, 1, 1));
     const Footprint car{0, 0, 0, 2.35, 0.95};
     const auto near = [](const std::optional<double>& hit, double expected) {
         return hit && std::abs(*hit - expected) < 0.003;
@@ -679,6 +689,14 @@ void clearance() {
     CHECK(parseJson(detailJson(s, "road_clearance", edge), view, error));
     const auto* directions = view.find("directions");
     CHECK(directions && directions->items.size() == 2);
+    if (directions && !directions->items.empty()) {
+        const Json* contacts = directions->items[0].find("contacts");
+        CHECK(contacts && !contacts->items.empty());
+        if (contacts && !contacts->items.empty()) {
+            const Json* forecast = contacts->items[0].find("braking_forecast");
+            CHECK(forecast && forecast->find("can_stop") && forecast->find("stopping_distance_m"));
+        }
+    }
     CHECK(view.find("backend") && view.find("backend")->asString() == physics::vehicleSweepBackend());
     CHECK(s.stateHash() == before);
     CHECK(copy.load(s.save()).empty() && copy.stateHash() == before);

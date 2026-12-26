@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "World/Identity.h"
 #include "Physics/VehicleSweep.h"
+#include "Physics/Braking.h"
 #include "World/View.h"
 #include "Establishment/View.h"
 #include "Institutions/Duties.h"
@@ -891,6 +892,19 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
                     Obj c(out);
                     c.integer("vehicle", hit.vehicle);
                     c.num("distance", hit.distance, 2);
+                    // Illustrative assumptions. This forecast does not change motion.
+                    constexpr double deceleration = 3.0, reaction = 1.0, gap = 1.0;
+                    if (const auto f = physics::forecastBraking(e.speed, hit.distance, deceleration, reaction, gap)) {
+                        Obj b(c.key("braking_forecast"));
+                        b.num("speed_mps", e.speed, 2);
+                        b.num("deceleration_mps2", deceleration, 2);
+                        b.num("reaction_seconds", reaction, 2);
+                        b.num("safety_gap_m", gap, 2);
+                        b.num("stopping_distance_m", f->stoppingDistance, 2);
+                        b.num("stopping_seconds", f->stoppingSeconds, 2);
+                        b.num("available_distance_m", f->availableDistance, 2);
+                        b.flag("can_stop", f->canStop);
+                    }
                 });
             });
         } else if (kind == "official" && valid(w.officials)) {
