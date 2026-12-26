@@ -27,6 +27,14 @@ jobs:
       - run: ctest --test-dir build -j4 --output-on-failure
       - if: matrix.name != 'sanitizers'
         run: pip install --break-system-packages pytest && python3 -m pytest -q Tests/tools Tests/simulation
+      - if: matrix.name == 'gcc'
+        uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - if: matrix.name == 'gcc'
+        run: node --test Tests/command_centre/briefing.test.mjs
+      - if: matrix.name == 'gcc'
+        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && node Tests/command_centre/browser.mjs
+        env: {METROSIM: "${{ github.workspace }}/build/metrosim"}
   windows:
     name: simulation (msvc)
     runs-on: windows-2022

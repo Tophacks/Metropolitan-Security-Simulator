@@ -8,7 +8,7 @@ Free and open source. The code is Apache-2.0 and the original assets are CC BY 4
 
 ## Status
 
-This is an early prototype.
+This is an early prototype. The single-district public alpha candidate is described in [the acceptance checklist](Documentation/ALPHA.md). The command centre opens on the minister’s briefing, with a first-week review based on actual simulation records.
 
 | Part | State |
 |---|---|
