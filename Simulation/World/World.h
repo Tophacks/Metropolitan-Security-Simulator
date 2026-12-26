@@ -615,6 +615,7 @@ struct Mover {
     Id on = kNone;                ///< edge whose traffic load includes this mover
     SimTime trafficDelay = 0;      ///< added time on this network stretch
     std::vector<TrafficKnot> trafficMotion; ///< planned continuous motion for the current land-road network stretch
+    bool distancePrepaid = true; ///< old saves charged the planned route at departure; do not charge those trips again
 };
 inline void io(auto& a, Mover& v) {
     a("k", v.kind);
@@ -636,6 +637,7 @@ inline void io(auto& a, Mover& v) {
     a("ld", v.on);
     a("traffic_delay", v.trafficDelay);
     a("traffic_motion", v.trafficMotion);
+    a("distance_prepaid", v.distancePrepaid);
 }
 
 struct ServiceVehicle { ///< the working day of a bus, delivery van, vessel or recovery truck
@@ -989,7 +991,7 @@ inline void io(auto& a, Command& v) {
 
 /// Version 4 gave every person and vehicle a physical place. Version 3 joined the damage, officer, agency and establishment
 /// formats. Older saves are converted when they are loaded.
-constexpr int kOldestSaveVersion = 1, kSaveVersion = 7;
+constexpr int kOldestSaveVersion = 1, kSaveVersion = 8;
 constexpr int kMostFocused = 12; ///< officers who may be advised from outside at the same time
 
 struct World {

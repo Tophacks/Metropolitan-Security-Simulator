@@ -123,7 +123,7 @@ export function institution({ h, get, order, open, words, money, pct, chart, say
     }],
     finance: ['Finances', async a => {
       const d = await detail('finance', a), s = d.spent;
-      return [facts({ 'Monthly income': money(d.income), 'Balance': money(d.balance) }), h('h3', {}, 'Internal accounts'), table(['Account', ['Share'], ['Available'], ['Spent in total']], d.accounts.map(x => row(words(x.name), [pct(x.share)], [money(x.available)], [money(x.spent)]))),
+      return [facts({ 'Monthly income': money(d.income), 'General balance': money(d.balance), 'Earmarked accounts': money(d.earmarked_funds), 'Total cash': money(d.total_cash) }), h('h3', {}, 'Internal accounts'), table(['Account', ['Share'], ['Available'], ['Spent in total']], d.accounts.map(x => row(words(x.name), [pct(x.share)], [money(x.available)], [money(x.spent)]))),
         h('h3', {}, 'Other spending since the start'), table(['Purpose', ['Amount']], Object.entries(s).map(([k, v]) => row(words(k), [money(v)]))), h('p', { class: 'muted' }, 'You set the agency’s share of the envelope. The chief divides it.')];
     }],
     complaints: ['Complaints', async a => {

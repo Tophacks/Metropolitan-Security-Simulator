@@ -104,3 +104,15 @@ for seed in $(seq 15 22); do build/traffic_policy_probe Simulation/Data "$seed";
 Use the same probe against the previous commit's build for comparison. The raw
 observations for this trial are in `results/traffic-career-policy-trial.json`.
 These are outcome measurements, not throughput or a claim of statistical significance.
+
+
+### Leadership budget diagnostic (v7/v8)
+
+Build the C++ core, then run the same probe against either version:
+
+```bash
+g++ -std=c++20 -O2 -ffp-contract=off -I Simulation -I . Benchmarks/leadership_budget_probe.cpp build/libmetrosim_core.a -o build/leadership_budget_probe
+for seed in 1 2 3 4; do build/leadership_budget_probe Simulation/Data "$seed"; done
+```
+
+The probe uses the same intervention as `simulation.effects_365`. It records both the general balance and cash allocated to internal accounts, plus costs and fleet distance. The [summary](results/leadership-budget-v8.json) and [monthly observations](results/leadership-budget-v8.csv) separate the former from combined cash; these remain fictional simulation outcomes. The original general balance acceptance condition still fails in two cases. The odometer migration and reporting changes do not modify that test.

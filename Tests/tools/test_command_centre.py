@@ -76,7 +76,7 @@ def test_a_save_from_version_1_still_loads(tmp_path):
     subprocess.run([BINARY, "run", "--load", tmp_path / "old.json", "--days", "0", "--save", tmp_path / "new.json"], check=True, capture_output=True)
     new = json.loads((tmp_path / "new.json").read_text())
     before, after = old["damages"], new["damages"]
-    assert new["save_version"] == 7 and new["migrated_from"] == 1 and len(before) == len(after) > 30
+    assert new["save_version"] == 8 and new["migrated_from"] == 1 and len(before) == len(after) > 30
     for a, b in zip(before, after):
         assert (a["st"], a["tgt"], a["sev"], a["done"]) == (b["st"], b["tgt"], b["sev"], b["done"])
         assert bool(b["hits"]) == (b["st"] != 7)  # 7 is reopened, the last stage
@@ -181,6 +181,8 @@ def test_the_director_searches_for_a_chief_and_appoints_one(url):
 def test_every_screen_of_an_agency_has_data(url):
     for kind, key in {"organisation": "divisions", "results": "measures", "procurement": "suppliers", "inventory": "categories", "finance": "accounts"}.items():
         assert detail(url, kind, 0)[key], kind
+    finance = detail(url, "finance", 0)
+    assert abs(finance["total_cash"] - finance["balance"] - finance["earmarked_funds"]) <= 1
     assert "cases" in detail(url, "complaints", 0)
     d = detail(url, "division", detail(url, "organisation", 0)["divisions"][0]["id"])
     officer = detail(url, "officer", d["staff"][0]["id"])

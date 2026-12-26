@@ -132,6 +132,8 @@ class Simulation {
     };
     Access accessOf(const Place& p) const;
     Track trackOf(const Mover& m) const;
+    double distanceAlong(const Mover& m, double trackLength) const;
+    void recordTravel(const Mover& m);
     Id startMover(MoverKind kind, Id owner, const Place& from, const Place& to, TravelMode mode, double speedFactor,
                   bool emergency, SimTime delay = 0, Id vehicle = kNone);
     SimTime strollSeconds(const Mover& m) const;

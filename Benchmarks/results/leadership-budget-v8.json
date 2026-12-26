@@ -1,0 +1,68 @@
+{
+  "description": "Paired leader change after day 10, 365 days, 30 residents, default prototype incidents, no changes to original effects_365 conditions. General balance excludes funds reserved in internal accounts. Monetary units are fictional simulation currency. Odometers include travel at completed stages or interruption in v8; v7 precharges planned network distance at departure.",
+  "compiler": "GCC 14.2.0 C++20 -O2 -ffp-contract=off (core -fno-exceptions -fno-rtti)",
+  "baseline_remote": "eac30bc05313cd4afb05687210d47cf984e6b9c1",
+  "runs": {
+    "7": [
+      {
+        "seed": 1,
+        "general_balance_advantage": -18132.38,
+        "earmarked_advantage": 66802.35,
+        "total_cash_advantage": 48669.97,
+        "fleet_spend_advantage": 284504.82
+      },
+      {
+        "seed": 2,
+        "general_balance_advantage": -8916.68,
+        "earmarked_advantage": 153200.78,
+        "total_cash_advantage": 144284.1,
+        "fleet_spend_advantage": -82831.78
+      },
+      {
+        "seed": 3,
+        "general_balance_advantage": 106367.77,
+        "earmarked_advantage": 117567.71,
+        "total_cash_advantage": 223935.48,
+        "fleet_spend_advantage": -255166.94
+      },
+      {
+        "seed": 4,
+        "general_balance_advantage": 324217.33,
+        "earmarked_advantage": 28123.57,
+        "total_cash_advantage": 352340.9,
+        "fleet_spend_advantage": -232113.97
+      }
+    ],
+    "8": [
+      {
+        "seed": 1,
+        "general_balance_advantage": -18132.38,
+        "earmarked_advantage": 66802.35,
+        "total_cash_advantage": 48669.97,
+        "fleet_spend_advantage": 284504.82
+      },
+      {
+        "seed": 2,
+        "general_balance_advantage": -8916.68,
+        "earmarked_advantage": 153200.78,
+        "total_cash_advantage": 144284.1,
+        "fleet_spend_advantage": -82831.78
+      },
+      {
+        "seed": 3,
+        "general_balance_advantage": 106367.77,
+        "earmarked_advantage": 117567.71,
+        "total_cash_advantage": 223935.48,
+        "fleet_spend_advantage": -255166.94
+      },
+      {
+        "seed": 4,
+        "general_balance_advantage": 324217.33,
+        "earmarked_advantage": 28123.57,
+        "total_cash_advantage": 352340.9,
+        "fleet_spend_advantage": -232113.97
+      }
+    ]
+  },
+  "raw_data": "leadership-budget-v8.csv"
+}

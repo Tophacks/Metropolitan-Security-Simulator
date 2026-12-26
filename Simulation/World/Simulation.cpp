@@ -186,6 +186,10 @@ void Simulation::migrate(const Json& root) {
             if (tail == kNone || at(w.movers, tail).leaves < m.leaves) tail = id;
         }
     }
+    // Older versions booked the entire planned route at departure. Preserve historical
+    // odometers and let existing trips finish without charging their distance twice.
+    if (from < 8)
+        for (auto& m : w.movers) m.distancePrepaid = true;
     if (!w.migratedFrom) w.migratedFrom = from;
     w.saveVersion = kSaveVersion;
 }

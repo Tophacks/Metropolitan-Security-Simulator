@@ -287,14 +287,30 @@ void breakdown() {
     CHECK(out != kNone);
     if (out == kNone) return;
     const Spot before = where(s, at(s.w.vehicles, out));
+    // An interrupted route charges exactly the part already travelled, not its
+    // remaining network edges. Restored current and older trips must not double charge.
+    const auto& travelling = at(s.w.movers, at(s.w.vehicles, out).mover);
+    CHECK(!travelling.distancePrepaid && !travelling.trafficMotion.empty());
+    const double travelled = trafficDistance(travelling.trafficMotion, static_cast<double>(s.w.now));
+    const double previousMetres = at(s.w.vehicles, out).metres;
+    CHECK(travelled >= 0 && travelled <= travelling.trafficMotion.back().metres);
+    Simulation restored, legacy;
+    CHECK(restored.load(s.save()).empty());
+    restored.w.saveVersion = 7;
+    CHECK(legacy.load(restored.save()).empty() && legacy.w.migratedFrom == 7);
+    CHECK(at(legacy.w.movers, at(legacy.w.vehicles, out).mover).distancePrepaid);
     const std::vector<Id> crew = at(s.w.units, at(s.w.vehicles, out).unit).crew;
     CHECK(s.apply(cmd(CommandType::ReportPhysicalDamage, static_cast<Id>(TargetKind::Vehicle), out, kNone, 0.6)).empty());
     const Vehicle& v = at(s.w.vehicles, out);
+    CHECK(std::abs(v.metres - previousMetres - travelled) < 1e-7);
+    CHECK(legacy.apply(cmd(CommandType::ReportPhysicalDamage, static_cast<Id>(TargetKind::Vehicle), out, kNone, 0.6)).empty());
+    CHECK(at(legacy.w.vehicles, out).metres == previousMetres);
     CHECK(v.mover == kNone && v.place.kind == PlaceKind::Point && v.status == VehicleStatus::AwaitingRepair && v.unit == kNone);
     CHECK(apart(before, where(s, v)) < 1);
     for (Id p : crew) CHECK(apart(before, where(s, at(s.w.people, p).body)) < 6);
+    const double stoppedMetres = v.metres;
     s.advance(3 * kMinute);
-    CHECK(apart(before, where(s, v)) < 1);
+    CHECK(apart(before, where(s, v)) < 1 && v.metres == stoppedMetres);
     bool carried = false;
     for (int k = 0; k < 24 * 60 && !s.atBase(v); ++k) s.advance(kMinute), carried |= v.place.kind == PlaceKind::Vehicle;
     CHECK(carried && s.atBase(v));

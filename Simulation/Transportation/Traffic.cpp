@@ -257,6 +257,7 @@ Id Simulation::startMover(MoverKind kind, Id owner, const Place& from, const Pla
     m.from = from;
     m.to = to;
     m.vehicle = vehicle;
+    m.distancePrepaid = false;
 
     const Access a = accessOf(from), b = accessOf(to);
     const bool wheels = mode == TravelMode::Drive;
@@ -291,10 +292,6 @@ Id Simulation::startMover(MoverKind kind, Id owner, const Place& from, const Pla
             standing_.erase(std::remove(standing_.begin(), standing_.end(), vehicle), standing_.end());
         v.mover = id;
         ++v.trips;
-        double metres = 0;
-        for (Id e : m.path) metres += at(w.edges, e).length;
-        v.metres += metres;
-        v.condition = std::max(0.05, v.condition - metres * 2e-8);
     }
     m.entered = w.now + delay;
     m.leaves = m.entered + strollSeconds(m);
@@ -431,7 +428,9 @@ void Simulation::approach(Id mover) {
 void Simulation::moverStep(Id mover, int generation) {
     Mover& m = at(w.movers, mover);
     if (!m.active || m.generation != generation) return;
+    // Terminal stretches are recorded by stopMover, so no stage is counted twice.
     if (m.stage == Stage::Direct || m.stage == Stage::Arrive) return moverArrived(mover);
+    recordTravel(m);
     if (m.stage == Stage::Depart) {
         if (m.vehicle != kNone && m.from.kind == PlaceKind::Space && at(taken_, m.from.id) == m.vehicle)
             at(taken_, m.from.id) = kNone;
@@ -454,6 +453,7 @@ void Simulation::stopMover(Id mover) {
     if (mover == kNone) return;
     Mover& m = at(w.movers, mover);
     if (!m.active) return;
+    recordTravel(m);
     // An early cancellation can remove the last admission while older cars remain.
     // Repair that lane's tail only on cancellation, rather than scanning on each entry.
     if (m.stage == Stage::Network && m.mode == TravelMode::Drive && m.on != kNone && m.leaves > w.now) {
@@ -544,15 +544,30 @@ void Simulation::moverArrived(Id mover) {
     }
 }
 
+// The same authoritative distance drives position and the odometer. Stationary
+// waits add no distance, and a cancelled trip pays only for its elapsed travel.
+double Simulation::distanceAlong(const Mover& m, double length) const {
+    if (!m.trafficMotion.empty())
+        return std::clamp(trafficDistance(m.trafficMotion, static_cast<double>(w.now)), 0.0, length);
+    return m.leaves > m.entered
+               ? clamp01(static_cast<double>(w.now - m.entered) / static_cast<double>(m.leaves - m.entered)) * length
+               : length;
+}
+
+void Simulation::recordTravel(const Mover& m) {
+    if (m.vehicle == kNone || m.distancePrepaid) return;
+    const double metres = distanceAlong(m, trackOf(m).length());
+    Vehicle& v = at(w.vehicles, m.vehicle);
+    v.metres += metres;
+    v.condition = std::max(0.05, v.condition - metres * 2e-8);
+}
+
 void Simulation::moverPosition(const Mover& m, double& x, double& y, double& heading) const {
     const Track t = trackOf(m);
     x = t.p[0].x;
     y = t.p[0].y;
     heading = 0;
-    double left = m.leaves > m.entered
-                      ? clamp01(static_cast<double>(w.now - m.entered) / static_cast<double>(m.leaves - m.entered)) * t.length()
-                      : t.length();
-    if (!m.trafficMotion.empty()) left = trafficDistance(m.trafficMotion, static_cast<double>(w.now));
+    double left = distanceAlong(m, t.length());
     for (int k = 1; k < t.count; ++k) {
         const double dx = t.p[k].x - t.p[k - 1].x, dy = t.p[k].y - t.p[k - 1].y, d = std::hypot(dx, dy);
         if (d < 1e-6) continue;

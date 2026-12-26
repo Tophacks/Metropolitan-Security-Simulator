@@ -127,6 +127,21 @@ void officials() {
               !p.aspiration.empty());
     }
     CHECK(schools.size() == kPhilosophies);
+    // A transfer from general funds into an agency account is not expenditure.
+    s.w.agencies[0].balance = -100;
+    auto& funds = s.w.establishment.agencies[0].funds;
+    funds.fill(0);
+    funds[0] = 500;
+    funds[1] = 200;
+    const auto hash = s.stateHash();
+    Json finance;
+    std::string error;
+    CHECK(parseJson(detailJson(s, "finance", 0), finance, error));
+    const auto* cash = finance.find("total_cash");
+    const auto* earmarked = finance.find("earmarked_funds");
+    const auto* balance = finance.find("balance");
+    CHECK(cash && earmarked && balance && cash->asDouble() == 600 && earmarked->asDouble() == 700 && balance->asDouble() == -100);
+    CHECK(s.stateHash() == hash);
 }
 
 void recruitment() {

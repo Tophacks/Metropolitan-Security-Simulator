@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <numeric>
 
 namespace metro::est {
 
@@ -519,6 +520,11 @@ bool detail(const Simulation& sim, const std::string& kind, Id id, Obj& j, std::
         const Institution& i = at(e.agencies, id);
         j.num("income", w.securityEnvelope * ag.budgetShare / 12 * w.economyIndex, 0);
         j.num("balance", ag.balance, 0);
+        // Internal account allocations are still agency money, but are not
+        // available for general spending. Report both without changing budget rules.
+        const double earmarked = std::accumulate(i.funds.begin(), i.funds.end(), 0.0);
+        j.num("earmarked_funds", earmarked, 0);
+        j.num("total_cash", ag.balance + earmarked, 0);
         list(j.key("accounts"), kAccountNames, [&](const char* const& name) {
             const Id k = static_cast<Id>(&name - kAccountNames);
             Obj o(out);
