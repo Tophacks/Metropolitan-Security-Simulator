@@ -54,14 +54,12 @@ inline bool signalised(const World& w, Id node) {
     }
     return streets >= 3 && arterial;
 }
-inline int signalAxis(const Node& a, const Node& b) {
-    return std::abs(a.x - b.x) >= std::abs(a.y - b.y) ? 0 : 1;
-}
+inline int signalAxis(const Node& a, const Node& b) { return std::abs(a.x - b.x) >= std::abs(a.y - b.y) ? 0 : 1; }
 constexpr SimTime kSignalCycle = 40, kSignalGreen = 17, kTrafficHeadway = 3;
 /// Node offsets are fixed and deterministic. Three seconds of clearance separate both green phases.
 inline SimTime nextSignalGreen(Id node, int axis, SimTime ready) {
-    const SimTime phase = (ready + (static_cast<SimTime>(node) * 7) % kSignalCycle +
-                           (axis ? kSignalCycle / 2 : 0)) % kSignalCycle;
+    const SimTime phase =
+        (ready + (static_cast<SimTime>(node) * 7) % kSignalCycle + (axis ? kSignalCycle / 2 : 0)) % kSignalCycle;
     return phase < kSignalGreen ? ready : ready + kSignalCycle - phase;
 }
 

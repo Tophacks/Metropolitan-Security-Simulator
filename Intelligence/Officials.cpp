@@ -325,8 +325,7 @@ void Simulation::commanderDecision(Agency& ag) {
     const double courseCost = 900.0 * people;
     u[idx(Option::TrainingProgramme)] =
         people > 0 && ag.balance >= courseCost
-            ? (1 - skill) * (0.5 + 0.6 * T[Conscientiousness]) * (1 - poverty) *
-                  (0.5 + effectOf(ag, Policy::TrainingInvestment))
+            ? (1 - skill) * (0.5 + 0.6 * T[Conscientiousness]) * (1 - poverty) * (0.5 + effectOf(ag, Policy::TrainingInvestment))
             : 0;
     u[idx(Option::CommunityOutreach)] = (1 - confidence) * (0.4 + 0.5 * T[Agreeableness] + 0.3 * o->communication);
     u[idx(Option::PatrolSurge)] = (0.6 * lateness + 0.5 * lost) * (0.6 + 0.5 * T[Extraversion]);

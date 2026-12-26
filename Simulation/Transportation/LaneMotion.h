@@ -11,8 +11,8 @@ namespace metro {
 
 inline double trafficDistance(const std::vector<TrafficKnot>& points, double now) {
     if (points.empty()) return 0;
-    const auto it = std::upper_bound(points.begin(), points.end(), now,
-                                     [](double t, const TrafficKnot& p) { return t < p.time; });
+    const auto it =
+        std::upper_bound(points.begin(), points.end(), now, [](double t, const TrafficKnot& p) { return t < p.time; });
     if (it == points.begin()) return it->metres;
     if (it == points.end()) return points.back().metres;
     const auto& a = *std::prev(it);
@@ -46,8 +46,8 @@ inline std::vector<TrafficKnot> freeTrafficMotion(double entered, double ready, 
 /// After the lead crosses the stop line its virtual clearance extends for the
 /// release headway. Connectors and the intersection itself are NOT modelled
 /// as collision-free; a backed-up queue can exceed the finite road segment.
-inline std::vector<TrafficKnot> followTrafficMotion(const std::vector<TrafficKnot>& free,
-                                                    const std::vector<TrafficKnot>& lead, double gap) {
+inline std::vector<TrafficKnot> followTrafficMotion(const std::vector<TrafficKnot>& free, const std::vector<TrafficKnot>& lead,
+                                                    double gap) {
     if (free.size() < 2 || lead.size() < 2 || gap <= 0) return free;
     const double start = free.front().time, end = free.back().time, length = free.back().metres;
     const double leadEnd = lead.back().time, leadLength = lead.back().metres;

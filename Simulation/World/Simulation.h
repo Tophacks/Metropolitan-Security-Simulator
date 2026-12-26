@@ -58,8 +58,7 @@ class Simulation {
         double length = 0;
         std::vector<ClearanceContact> contacts;
     };
-    RoadClearance roadClearance(Id edge, Id from, VehicleKind kind = VehicleKind::Sedan,
-                                Id ignoreVehicle = kNone) const;
+    RoadClearance roadClearance(Id edge, Id from, VehicleKind kind = VehicleKind::Sedan, Id ignoreVehicle = kNone) const;
     double pathSeconds(const std::vector<Id>& path, bool emergency) const;
     double edgeSeconds(const Edge& e) const;
     void closeEdge(Id edge);
@@ -379,8 +378,8 @@ class Simulation {
 
     // Worked out from the world, never saved.
     std::shared_ptr<const Parking> parking_ = std::make_shared<Parking>();
-    std::vector<Id> taken_, reserved_; ///< by space: the vehicle in it, and the vehicle it belongs to
-    std::vector<Id> standing_;         ///< vehicles that stand in the street
+    std::vector<Id> taken_, reserved_;                ///< by space: the vehicle in it, and the vehicle it belongs to
+    std::vector<Id> standing_;                        ///< vehicles that stand in the street
     std::vector<std::array<int, 2>> stationaryLanes_; ///< derived directional occupancy, indexed by edge
     mutable std::vector<Id> prevEdge_;
     mutable std::vector<double> cost_, ahead_;
