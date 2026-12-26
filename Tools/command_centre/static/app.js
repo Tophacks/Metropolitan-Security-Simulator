@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Strategic dashboard. All state lives in the simulation; this page draws it and sends the Director's decisions as commands.
 import { institution } from './institution.js';
+import { briefing } from './briefing.js';
 const $ = id => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -25,9 +26,17 @@ function say(text) {
   clearTimeout(notice); notice = setTimeout(() => { $('notice').hidden = true; }, 4500);
 }
 async function post(url, body) {
-  const r = await (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
-  if (r.error) say('Not done: ' + r.error);
-  return r;
+  try {
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await response.json();
+    if (!response.ok && !r.error) r.error = 'The server rejected the request.';
+    if (r.error) say('Not done: ' + r.error);
+    return r;
+  } catch {
+    const error = 'The server did not confirm the request. Check the current city state before retrying.';
+    say(error);
+    return { error };
+  }
 }
 async function order(type, fields, done) {
   const r = await post('/api/command', { type, ...fields });
@@ -36,8 +45,8 @@ async function order(type, fields, done) {
   return !r.error;
 }
 
-let map, S, previous, received = 0, interval = 500, tab = 'incidents', agency = null, selected = null;
-const TABS = { incidents: 'Incidents', agencies: 'Agencies', decisions: 'Decisions', recovery: 'Recovery', history: 'History' };
+let map, S, previous, received = 0, interval = 500, tab = 'briefing', agency = null, selected = null;
+const TABS = { briefing: 'Briefing', incidents: 'Incidents', agencies: 'Agencies', decisions: 'Decisions', recovery: 'Recovery', history: 'History' };
 
 // --- header ---------------------------------------------------------------------------------------------------------------------------
 const speedNames = [[0, 'Pause', 'Stop the clock'], [1, 'Real time', 'One second per second'], [60, '1×', 'One hour per minute'], [300, '5×', 'Five hours per minute'], [1200, '20×', 'One day in 72 seconds'], [6000, '100×', 'One day in 15 seconds']];
@@ -76,9 +85,70 @@ const inst = institution({ h, get, order, open, words, money, pct, chart, say, s
 // --- panels ---------------------------------------------------------------------------------------------------------------------------
 const severity = v => v > 0.6 ? ['high', 'Severe'] : v > 0.3 ? ['mid', 'Serious'] : ['low', 'Minor'];
 const key = a => h('span', { class: 'key', style: `background:${/^#[0-9a-f]{6}$/i.test(a.colour) ? a.colour : '#888'}` });
-const openAgency = id => { agency = id; tab = 'agencies'; render(); };
+function goTab(k) {
+  tab = k;
+  if (k === 'agencies') agency = null;
+  $('panel').scrollTop = 0;
+  render();
+}
+const openAgency = id => { agency = id; tab = 'agencies'; $('panel').scrollTop = 0; render(); };
 
+// Do not score the minister on a single number or represent correlation as a
+// proven effect of an order. Trust, welfare, safety and stewardship matter together.
+function weeklyReview(w) {
+  const delta = (v, percent = false) => {
+    if (v === null) return '—';
+    const n = percent ? Math.round(v * 1000) / 10 : Math.round(v);
+    return (n > 0 ? '+' : '') + String(n) + (percent ? ' pp' : '');
+  };
+  const stat = (label, value, change = null) => h('div', {}, h('dt', {}, label), h('dd', {}, value), change !== null && h('small', {}, change));
+  if (!w.recorded) return [h('h3', {}, 'First daily review'), h('p', { class: 'muted' }, 'Advance one full day to receive the first results. No performance is claimed before the simulation has run.')];
+  return [
+    h('h3', {}, 'Review of completed days'),
+    h('p', { class: 'muted' }, `Days ${w.from}–${w.to} · ${w.recorded} of ${w.expected} daily records available. Changes compare the first and last available daily snapshots.`),
+    h('dl', { class: 'brief-metrics' },
+      stat('Public confidence', pct(w.confidence), delta(w.confidenceChange, true)),
+      stat('Staff morale', pct(w.morale), delta(w.moraleChange, true)),
+      stat('New incidents', w.incidents === null ? 'Not available' : String(w.incidents)),
+      stat('Latest daily response', w.latestResponse === null ? 'Not recorded' : w.latestResponse.toFixed(1) + ' min'),
+      stat('Open damage records', String(w.damage), delta(w.damageChange))),
+    !w.complete && h('p', { class: 'muted' }, 'Older history is sampled. Incident totals are withheld rather than estimated.'),
+    h('p', { class: 'muted' }, 'Changes are observed outcomes, not proof of any individual policy’s effect.'),
+    h('button', { onclick: () => goTab('history') }, 'Full history'),
+  ];
+}
 const panels = {
+  briefing() {
+    const b = briefing(S), pending = b.requests + b.conduct + b.refusedAdvice + b.concerns;
+    const item = (label, value) => h('div', { class: 'line' }, h('span', {}, label), h('b', {}, String(value)));
+    return [
+      h('h2', { class: 'brief-title' }, 'Security minister’s briefing'),
+      h('p', {}, 'Your duty is public safety, trust and accountable institutions. Choose leaders, set direction and resources, and review their results. Chiefs and officers control operations.'),
+      h('p', { class: 'muted brief-start' }, 'Start by reviewing the agencies and their chiefs. Use Skip a day at the top to advance time, then return here to review outcomes.'),
+      h('h3', {}, 'Decisions requiring attention'),
+      h('div', { class: 'brief-section' },
+        item('Agency requests', b.requests), item('Conduct findings awaiting publication', b.conduct),
+        item('Refused oversight advice', b.refusedAdvice), item('Chiefs’ concerns', b.concerns),
+        item('Vacant or acting chiefs', b.vacancies.length), item('Agencies with negative general balances', b.negativeBalances.length),
+        h('div', { class: 'actions' },
+          h('button', { class: pending ? 'main' : '', onclick: () => goTab('decisions') }, 'Review decisions'),
+          h('button', { onclick: () => goTab('agencies') }, 'Review agencies'))),
+      h('h3', {}, 'Your agencies'),
+      h('ul', { class: 'list brief-agencies' }, S.agencies.map(a => h('li', {},
+        h('div', { class: 'line' }, h('button', { class: 'link', onclick: () => openAgency(a.id) }, a.name), h('span', { class: a.balance < 0 ? 'sev high num' : 'num' }, money(a.balance))),
+        h('p', { class: 'muted' }, `${a.positions[0]?.holder?.name || 'Vacant chief'}${a.positions[0]?.acting ? ' (acting)' : ''} · Standing ${pct(a.reputation)} · ${a.on_duty} on duty`),
+        h('p', { class: 'muted' }, `${a.resolved} resolved, ${a.expired} expired since start · ${a.injured} injured staff`)))),
+      ...weeklyReview(b.week),
+      h('h3', {}, 'Your first week'),
+      h('ol', { class: 'brief-guide' },
+        h('li', {}, 'Review the chiefs and their records; interview candidates if you choose to make a change.'),
+        h('li', {}, 'Choose policy direction and distribute the security budget. Chiefs manage their own staffing and purchases.'),
+        h('li', {}, 'Check incidents and independent oversight. Lawful assembly must be protected.'),
+        h('li', {}, 'Advance time one day at a time, review outcomes, and save at the end of the week.')),
+      h('div', { class: 'actions' }, h('button', { onclick: () => goTab('incidents') }, 'Review incidents'), h('button', { onclick: () => goTab('recovery') }, 'Review recovery'),
+        h('button', { onclick: () => files(true) }, 'Save city')),
+    ];
+  },
   incidents() {
     const list = [...S.incidents].sort((a, b) => b.severity - a.severity || a.id - b.id);
     if (!list.length) return [h('p', { class: 'muted' }, 'Nothing is reported at the moment. Agencies continue their routine work.')];
@@ -265,7 +335,7 @@ async function record(a) {
 function render() {
   const waiting = S.requests.length + S.investigations.filter(v => v.accountability && !v.open && !v.reviewed).length + S.oversight.recommendations.filter(r => r.status === 'rejected').length + S.establishment.concerns.filter(c => c.open).length;
   const counts = { incidents: S.incidents.length, decisions: waiting, recovery: S.damages.length };
-  $('tabs').replaceChildren(...Object.entries(TABS).map(([k, label]) => h('button', { role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; if (k === 'agencies') agency = null; $('panel').scrollTop = 0; render(); } }, label, counts[k] ? h('b', {}, String(counts[k])) : null)));
+  $('tabs').replaceChildren(...Object.entries(TABS).map(([k, label]) => h('button', { role: 'tab', 'aria-selected': String(k === tab), onclick: () => goTab(k) }, label, counts[k] ? h('b', {}, String(counts[k])) : null)));
   $('panel').replaceChildren(...panels[tab]().flat().filter(Boolean));
 }
 function feed() {
@@ -441,7 +511,7 @@ async function poll(force) {
   } catch { say('The simulation server does not answer. Is it still running?'); } finally { busy = false; }
 }
 async function start() {
-  map = await get('/api/map'); selected = null; agency = null; lastPos.clear(); nextPos.clear();
+  map = await get('/api/map'); selected = null; agency = null; tab = 'briefing'; lastPos.clear(); nextPos.clear();
   await poll(true);
   const f = $('agencyFilter'); f.replaceChildren(h('option', { value: '-1' }, 'All'), ...S.agencies.map(a => h('option', { value: String(a.id) }, a.short)));
   const topics = ['incident', 'agency', 'leadership', 'recovery', 'accountability', 'population', 'economy', 'director', 'system'];
