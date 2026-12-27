@@ -359,7 +359,8 @@ void Establishment::procure(Agency& ag) {
         const bool big = cost > income(ag) * 0.03;
         o.approver = big ? chief : quartermaster;
         // For what officers cannot work without, a chief may draw on the general balance.
-        if (const double gapMoney = cost + committed - fund; gapMoney > 0 && priority <= 4 && ag.balance - gapMoney > 0.25 * income(ag)) {
+        const double gapMoney = cost + committed - fund;
+        if (gapMoney > 0 && priority <= 4 && ag.balance - gapMoney > 0.25 * income(ag)) {
             ag.balance -= gapMoney;
             fund += gapMoney;
         }

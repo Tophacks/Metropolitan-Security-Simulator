@@ -20,12 +20,12 @@ enum class Directive : int {
     EvaluateChief,        ///< a agency, x rating 0..1
     CommissionReview,     ///< a agency: an extraordinary independent review
     ReportImpact,         ///< a person, b kind (0 fall, 1 collision, 2 debris), x 0..1: from a physics client
-    AttendBoard,           ///< a search: occupy the minister for two simulated hours
+    AttendBoard,          ///< a search: occupy the minister for two simulated hours
     End
 };
-constexpr const char* kDirectiveNames[] = {"open_search",           "interview_candidate",   "check_references",
-                                           "commission_assessment", "answer_concern",        "evaluate_chief",
-                                           "commission_review",     "report_physical_impact", "attend_board"};
+constexpr const char* kDirectiveNames[] = {
+    "open_search", "interview_candidate", "check_references", "commission_assessment", "answer_concern",
+    "evaluate_chief", "commission_review", "report_physical_impact", "attend_board"};
 
 /// Command names of the core and the establishment together. Returns CommandType::Count for an unknown name.
 CommandType commandByName(std::string_view name);
@@ -34,8 +34,8 @@ const char* commandName(CommandType type);
 /// Regional police appointments are ministry business. Federal, fire/EMS,
 /// border and other independent authorities retain their own leadership.
 inline bool ministerManaged(const Agency& agency) {
-    return agency.tier == AgencyTier::Municipal || agency.tier == AgencyTier::Provincial ||
-           agency.key == "marine_police" || agency.key == "transit_police";
+    const bool regional = agency.tier == AgencyTier::Municipal || agency.tier == AgencyTier::Provincial;
+    return regional || agency.key == "marine_police" || agency.key == "transit_police";
 }
 
 /// The command journal is already saved and replayed. Derive the calendar

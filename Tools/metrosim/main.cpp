@@ -234,8 +234,7 @@ std::string ministerAuthority(const World& w, const Command& c) {
         return agency >= 0 && agency < sizeOf(w.agencies) && est::ministerManaged(at(w.agencies, agency));
     };
     const auto boardManaged = [&](Id board) {
-        return board >= 0 && board < sizeOf(w.establishment.searches) &&
-               managed(at(w.establishment.searches, board).agency);
+        return board >= 0 && board < sizeOf(w.establishment.searches) && managed(at(w.establishment.searches, board).agency);
     };
     const int type = static_cast<int>(c.type);
     if (type >= 64) {
@@ -250,14 +249,16 @@ std::string ministerAuthority(const World& w, const Command& c) {
         case est::Directive::CommissionAssessment:
             if (boardManaged(c.a)) return {};
             break;
-        case est::Directive::AnswerConcern:
-            if (c.a >= 0 && c.a < sizeOf(w.establishment.concerns) &&
-                managed(at(w.establishment.concerns, c.a).agency)) return {};
+        case est::Directive::AnswerConcern: {
+            const bool valid = c.a >= 0 && c.a < sizeOf(w.establishment.concerns);
+            if (valid && managed(at(w.establishment.concerns, c.a).agency)) return {};
             break;
+        }
         case est::Directive::CommissionReview: // independent oversight, not orders to staff
-        case est::Directive::ReportImpact: // physical observation
+        case est::Directive::ReportImpact:      // physical observation
             return {};
-        default: break;
+        default:
+            break;
         }
     } else {
         switch (c.type) {
@@ -275,7 +276,8 @@ std::string ministerAuthority(const World& w, const Command& c) {
         case CommandType::ReportPhysicalDamage:
         case CommandType::ReportImpact:
             return {};
-        default: break;
+        default:
+            break;
         }
     }
     return "outside the security minister's authority";

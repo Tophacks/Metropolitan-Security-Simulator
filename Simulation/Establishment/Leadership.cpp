@@ -603,8 +603,11 @@ std::string Establishment::apply(const Command& c) {
         if (c.a < 0 || c.a >= sizeOf(e.searches) || !at(e.searches, c.a).open) return "unknown or closed appointment board";
         if (activeBoard(w)) return "the minister is already attending a board";
         const Search& q = at(e.searches, c.a);
-        s.log(LogCategory::Director, 1, "The minister attends the appointment board of the " +
-              at(w.agencies, q.agency).shortName + " for two hours; the vice-minister handles other routine business.", q.agency);
+        const std::string office = at(w.agencies, q.agency).shortName;
+        s.log(LogCategory::Director, 1,
+              "The minister attends the appointment board of the " + office +
+                  " for two hours; the vice-minister handles other routine business.",
+              q.agency);
         return {};
     }
     case Directive::OpenSearch: {

@@ -59,6 +59,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install --break-system-packages clang-format==18.1.8 && find Simulation Intelligence Physics Tests Tools -name "*.h" -o -name "*.cpp" | xargs clang-format --dry-run --Werror
+      - name: Show exact formatting patch on failure
+        if: failure()
+        run: |
+          find Simulation Intelligence Physics Tests Tools -name "*.h" -o -name "*.cpp" | xargs clang-format -i
+          git diff --
   physical:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

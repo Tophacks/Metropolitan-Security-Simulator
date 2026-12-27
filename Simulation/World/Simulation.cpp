@@ -382,13 +382,15 @@ std::string Simulation::apply(Command c) {
     // executive decisions, but can examine evidence and appoint for that board.
     if (const Command* board = est::activeBoard(w)) {
         const auto directive = static_cast<est::Directive>(static_cast<int>(c.type));
-        const bool sameBoard = c.a == board->a && (directive == est::Directive::Interview ||
-            directive == est::Directive::CheckReferences || directive == est::Directive::CommissionAssessment);
-        const bool boardAppointment = c.type == CommandType::AppointLeader &&
-            board->a >= 0 && board->a < sizeOf(w.establishment.searches) &&
-            c.a == at(w.establishment.searches, board->a).agency;
-        const bool worldInput = c.type == CommandType::ReportPhysicalDamage || c.type == CommandType::ReportImpact ||
-            c.type == CommandType::TriggerIncident || c.type == CommandType::FocusOfficer || directive == est::Directive::ReportImpact;
+        const bool evidence = directive == est::Directive::Interview || directive == est::Directive::CheckReferences ||
+                              directive == est::Directive::CommissionAssessment;
+        const bool sameBoard = c.a == board->a && evidence;
+        const bool validBoard = board->a >= 0 && board->a < sizeOf(w.establishment.searches);
+        const bool boardAppointment =
+            c.type == CommandType::AppointLeader && validBoard && c.a == at(w.establishment.searches, board->a).agency;
+        const bool physics = c.type == CommandType::ReportPhysicalDamage || c.type == CommandType::ReportImpact ||
+                             directive == est::Directive::ReportImpact;
+        const bool worldInput = physics || c.type == CommandType::TriggerIncident || c.type == CommandType::FocusOfficer;
         if (!sameBoard && !boardAppointment && !worldInput)
             return "the minister is attending an appointment board; wait until the scheduled two hours have elapsed";
     }
