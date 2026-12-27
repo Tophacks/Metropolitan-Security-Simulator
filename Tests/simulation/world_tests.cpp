@@ -904,12 +904,12 @@ void regionalLife() {
         assembly.advance(10 * kMinute);
         CHECK(at(assembly.w.incidents, incident).type == protest);
         CHECK(std::count_if(assembly.w.incidents.begin(), assembly.w.incidents.end(), [&](const Incident& i) {
-            return i.parent == incident && i.type == assembly.typeIndex("civil_disturbance");
-        }) == 1);
+                  return i.parent == incident && i.type == assembly.typeIndex("civil_disturbance");
+              }) == 1);
         assembly.advance(20 * kMinute);
         CHECK(std::count_if(assembly.w.incidents.begin(), assembly.w.incidents.end(), [&](const Incident& i) {
-            return i.parent == incident && i.type == assembly.typeIndex("civil_disturbance");
-        }) == 1);
+                  return i.parent == incident && i.type == assembly.typeIndex("civil_disturbance");
+              }) == 1);
     }
 }
 

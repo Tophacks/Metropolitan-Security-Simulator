@@ -57,7 +57,7 @@ actual C++ simulation.
   The four other regional-dependent groups were rerun successfully on that
   correction. The district legacy selection rules did not change.
 - New regional persistence and disorder group: 286 checks, zero failures.
-  Total across the 50 groups: 1,213,209 checks, zero remaining failures.
+  Total across the 50 groups, using the final regional-dependent rerun counts: 1,212,976 checks, zero remaining failures.
 - The separately compiled dependency-free Unreal bridge passed before the
   leadership-only correction. Unreal Editor itself was not run.
 - Original 365-day financial test: 69 checks, zero failures, positive total-cash
