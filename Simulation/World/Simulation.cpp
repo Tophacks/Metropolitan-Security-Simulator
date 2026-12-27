@@ -377,6 +377,21 @@ std::string Simulation::apply(Command c) {
     c.t = w.now;
     const auto agencyOk = [&](Id i) { return i >= 0 && i < sizeOf(w.agencies); };
     const auto unit = [&] { return c.x >= 0 && c.x <= 1; }; // false for NaN as well
+    // Observations, physics reports and internal appointments remain independent.
+    // While personally attending a board the minister cannot make unrelated
+    // executive decisions, but can examine evidence and appoint for that board.
+    if (const Command* board = est::activeBoard(w)) {
+        const auto directive = static_cast<est::Directive>(static_cast<int>(c.type));
+        const bool sameBoard = c.a == board->a && (directive == est::Directive::Interview ||
+            directive == est::Directive::CheckReferences || directive == est::Directive::CommissionAssessment);
+        const bool boardAppointment = c.type == CommandType::AppointLeader &&
+            board->a >= 0 && board->a < sizeOf(w.establishment.searches) &&
+            c.a == at(w.establishment.searches, board->a).agency;
+        const bool worldInput = c.type == CommandType::ReportPhysicalDamage || c.type == CommandType::ReportImpact ||
+            c.type == CommandType::TriggerIncident || c.type == CommandType::FocusOfficer || directive == est::Directive::ReportImpact;
+        if (!sameBoard && !boardAppointment && !worldInput)
+            return "the minister is attending an appointment board; wait until the scheduled two hours have elapsed";
+    }
     if (est::Establishment establishment(*this); establishment.owns(c.type)) {
         if (std::string problem = establishment.apply(c); !problem.empty()) return problem;
         w.commands.push_back(c);

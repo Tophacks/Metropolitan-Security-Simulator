@@ -31,7 +31,11 @@ class City:
     def __init__(self, binary, arguments):
         self.process = subprocess.Popen([str(binary), "serve", *arguments], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
         self.lock = threading.Lock()
+        # A clock tick and a player action must be ordered as a whole, not
+        # merely as separate protocol writes. Especially pause/load and saves.
+        self.control = threading.RLock()
         self.speed = 0
+        self.clock_generation = 0
         self.load_factor = 0.0  # share of real time spent simulating
         self.map = self.ask({"op": "map"}, raw=True)
         if not self.map:
@@ -48,19 +52,33 @@ class City:
                 reply = ""
         return reply if raw else json.loads(reply or '{"error": "the simulation has stopped"}')
 
+    def set_speed(self, speed):
+        # Caller may already hold control (the successful load path does).
+        with self.control:
+            if speed != self.speed:
+                self.speed = speed
+                self.clock_generation += 1
+
     def clock(self):
-        last, owed = time.monotonic(), 0.0
+        last, owed, generation = time.monotonic(), 0.0, self.clock_generation
         while self.process.poll() is None:
             time.sleep(0.05)
-            now = time.monotonic()
-            owed += (now - last) * self.speed
-            last = now
-            if owed >= 1:
-                step = min(int(owed), 1800)
-                self.ask({"op": "advance", "seconds": step})
-                # When the machine cannot keep up, time slows down instead of piling up.
-                owed = min(owed - step, 1800)
-                self.load_factor = 0.9 * self.load_factor + 0.1 * (time.monotonic() - now) / 0.05
+            with self.control:
+                now = time.monotonic()
+                if generation != self.clock_generation:
+                    # No debt carried across a pause, speed change or restored
+                    # save. A suspended clock must not advance a restored city.
+                    generation = self.clock_generation
+                    owed, last = 0.0, now
+                    continue
+                owed += (now - last) * self.speed
+                last = now
+                if self.speed and owed >= 1:
+                    step = min(int(owed), 1800)
+                    self.ask({"op": "advance", "seconds": step})
+                    # When the machine cannot keep up, time slows down instead of piling up.
+                    owed = min(owed - step, 1800)
+                    self.load_factor = 0.9 * self.load_factor + 0.1 * (time.monotonic() - now) / 0.05
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -101,8 +119,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/map":
             return self.send(city.map)
         if url.path == "/api/state":
-            state = city.ask({"op": "state"}, raw=True).strip()
-            return self.send('{"speed":%d,"load":%.2f,"assets":%s,"state":%s}' % (city.speed, city.load_factor, "true" if EXPORTS.is_dir() else "false", state or "null"), status=200 if state else 503)
+            with city.control:
+                state = city.ask({"op": "state"}, raw=True).strip()
+                snapshot = '{"speed":%d,"load":%.2f,"assets":%s,"state":%s}' % (city.speed, city.load_factor, "true" if EXPORTS.is_dir() else "false", state or "null")
+            return self.send(snapshot, status=200 if state else 503)
         if url.path == "/api/detail":
             return self.send(city.ask({"op": "detail", "kind": q.get("kind", ""), "id": int(q["id"]) if re.fullmatch(r"\d{1,9}", q.get("id", "")) else -1}))
         if url.path in ("/api/sites", "/api/entities"):
@@ -134,7 +154,8 @@ class Handler(BaseHTTPRequestHandler):
             assert isinstance(q, dict)
         except (ValueError, AssertionError):
             return self.send({"error": "expected a JSON object"}, status=400)
-        reply = self.act(urlparse(self.path).path, q)
+        with self.city.control:
+            reply = self.act(urlparse(self.path).path, q)
         self.send(reply, status=400 if "error" in reply else 200)
 
     def act(self, path, q):
@@ -142,7 +163,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/speed":
             if q.get("speed") not in SPEEDS:
                 return {"error": f"speed must be one of {SPEEDS}"}
-            city.speed = q["speed"]
+            city.set_speed(q["speed"])
             return {"ok": True}
         if path == "/api/skip":
             hours = q.get("hours")
@@ -150,7 +171,7 @@ class Handler(BaseHTTPRequestHandler):
                 return {"error": "can skip between 0 and 744 hours"}
             return city.ask({"op": "advance", "seconds": int(hours * 3600)})
         if path == "/api/command":
-            return city.ask({"op": "command", **{k: q[k] for k in ("type", "a", "b", "c", "x") if k in q}})
+            return city.ask({"op": "minister_command", **{k: q[k] for k in ("type", "a", "b", "c", "x") if k in q}})
         if path in ("/api/save", "/api/load"):
             name = q.get("name")
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,39}", name):
@@ -166,7 +187,9 @@ class Handler(BaseHTTPRequestHandler):
                 return {"error": "no such save"}
             reply = city.ask({"op": "load", "text": file.read_text(encoding="utf-8")})
             if "error" not in reply:
-                city.map, city.speed = city.ask({"op": "map"}, raw=True), 0
+                city.map = city.ask({"op": "map"}, raw=True)
+                city.set_speed(0)
+                city.clock_generation += 1
             return reply
         return {"error": "unknown action"}
 
@@ -180,7 +203,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8710)
     ap.add_argument("--binary", type=Path, default=find_binary())
-    ap.add_argument("--scenario", default=str(ROOT / "Simulation/Data/prototype_district.json"))
+    scenario = ap.add_mutually_exclusive_group()
+    scenario.add_argument("--scenario", help="load a specific scenario file")
+    scenario.add_argument("--region", action="store_true", help="play Greater Harrowgate (six districts, fourteen agencies)")
     ap.add_argument("--seed", default="7")
     ap.add_argument("--civilians")
     ap.add_argument("--yard", action="store_true", help="serve only the training yard, which needs no simulation core")
@@ -189,7 +214,8 @@ def main():
     a = ap.parse_args()
     if not a.binary and not a.yard:
         sys.exit("metrosim is not built yet: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build")
-    arguments = ["--scenario", a.scenario, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else [])
+    scenario_file = a.scenario or str(ROOT / "Simulation/Data" / ("metropolitan_region.json" if a.region else "prototype_district.json"))
+    arguments = ["--scenario", scenario_file, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else [])
     if not a.yard:
         Handler.city = City(a.binary, arguments)
     Handler.saves = a.saves

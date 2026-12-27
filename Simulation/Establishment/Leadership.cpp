@@ -599,6 +599,14 @@ std::string Establishment::apply(const Command& c) {
     };
     const auto agencyOk = [&] { return c.a >= 0 && c.a < sizeOf(w.agencies); };
     switch (static_cast<Directive>(static_cast<int>(c.type))) {
+    case Directive::AttendBoard: {
+        if (c.a < 0 || c.a >= sizeOf(e.searches) || !at(e.searches, c.a).open) return "unknown or closed appointment board";
+        if (activeBoard(w)) return "the minister is already attending a board";
+        const Search& q = at(e.searches, c.a);
+        s.log(LogCategory::Director, 1, "The minister attends the appointment board of the " +
+              at(w.agencies, q.agency).shortName + " for two hours; the vice-minister handles other routine business.", q.agency);
+        return {};
+    }
     case Directive::OpenSearch: {
         if (!agencyOk()) return "unknown agency";
         for (const auto& q : e.searches)

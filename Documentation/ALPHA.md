@@ -1,0 +1,109 @@
+# Metropolitan regional alpha candidate
+
+## Launch
+
+Build the existing dependency-free C++20 core and launch the six-district city:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel 4
+python Tools/command_centre/server.py --region --seed 9
+```
+
+Open http://127.0.0.1:8710. The original one-district prototype remains
+available without `--region`. The installed Windows preview launches the
+regional city by default. Use the pinned Jolt workflow documented in
+[NATIVE_PHYSICS.md](NATIVE_PHYSICS.md) for the optional native backend.
+
+## A first week in office
+
+Greater Harrowgate has six districts, fourteen agencies, 420,000 represented
+residents and 3,000 individually simulated residents. Seed 9 is a reproducible
+natural week; no test commands manufacture incidents. Leave it running or
+advance a day at a time. In the tested unattended run there were peaceful
+demonstrations, separate public disorder, property and violent crime, fires,
+medical events, collisions, investigations and repair records. Your decisions
+may change the sequence, as may a future simulation version.
+
+1. Begin with the minister's briefing. Review reported rather than hypothetical
+   incidents, regional risk, confidence and the vice-minister's daily review.
+2. Review regional police leadership. Municipal, provincial, regional marine
+   police and transit police are eligible for ministerial appointments. Federal,
+   emergency and other independent leadership is informational only. They retain
+   autonomous mandates, deployments and staffing.
+3. Review an appointment search without committing time. Choose **Attend
+   personally (2 hours)** to occupy the minister; the city keeps running,
+   candidate evidence and appointments for that board remain available, and
+   unrelated executive decisions wait. A vacancy is normally filled by the
+   delegated office if the minister makes no appointment within 60 days.
+4. Allocate the security envelope, review oversight, and observe how chiefs
+   translate broad police policy into practice. There are no per-unit dispatch
+   or firefighting controls in the minister interface. The playable HTTP
+   commands enforce this authority; the separate headless developer protocol
+   retains unrestricted fixtures and experiments.
+5. Advance through seven days and inspect the daily review. Save and restore.
+   The natural-week test compares the entire persisted world byte for byte
+   between seven daily skips and one 168-hour skip.
+
+## Accounting correction
+
+An open or delayed order reserves its unpaid invoice before new buying or
+cost reduction. Excess uncommitted funds are returned to the general account,
+retaining one month's planned discretionary allocation and signed commitments.
+Overtime payments now appear in payroll. No leadership bonuses, seeds, or
+acceptance thresholds were changed. The original four-seed 365-day test passed
+69 checks (zero failures), with total-cash advantages of 230,466; 303,460;
+146,618; and 528,705 (mean 302,312).
+
+## What is still not the complete game
+
+- Jolt supplies a real native static-contact/clearance query and portable
+  equivalent. Full authoritative moving-body contact, collision injury
+  feedback and response, building interiors, firefighting/smoke and pedestrian
+  crowd formation remain incomplete. A read-only forecast is not a solver.
+- Organized crime divisions and individual investigations exist, but persistent
+  criminal networks, economic fraud, differentiated protest crowds and expanded
+  external-threat information require further implementation.
+- The minister receives incomplete incident reports and aggregated briefings,
+  but a full per-institution knowledge graph and explicit vice-minister
+  character/schedule are not yet modeled. Board attendance is a calendar
+  commitment on an existing appointment search, not a full regional council.
+- A reproducible headless alpha week does not prove Windows installation,
+  interactive graphics performance, or production readiness. Courts are
+  intentionally deferred. No Kinora dependency or artificial hardware ceiling
+  has been added.
+
+## Release gates
+
+- [ ] All C++ groups, including the original leadership tests, pass in
+  GCC, Clang, MSVC and sanitizers on this candidate.
+- [ ] Command centre API tests and briefing unit tests pass.
+- [ ] A real Chromium playthrough completes appointment, policy, budget,
+  oversight, seven days, save and exact reload; browser exceptions absent.
+- [ ] Packaged Windows installer passes smoke test including that first
+  week, simulated clock running and pausing on load, and every model
+  served. The installer workflow must run on the candidate, not just a
+  historical base.
+- [ ] A contributor runs the installed application interactively on actual
+  Windows hardware, including the observer and training yard and records
+  performance and any visual or input problems.
+
+The first four software gates are CI-verifiable; the final gate requires real
+Windows testing. A working simulator or a successful headless installer
+test alone is not evidence of graphics performance.
+
+## Local checks
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build --output-on-failure
+python -m pytest -q Tests/tools Tests/simulation
+node --test Tests/command_centre/briefing.test.mjs
+npm install --no-save playwright@1.63.0
+npx playwright install chromium
+node Tests/command_centre/browser.mjs
+```
+
+The HTTP playthrough can also run without pytest:
+`METROSIM=/absolute/path/to/metrosim python Tests/tools/test_alpha_playthrough.py`.

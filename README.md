@@ -8,7 +8,7 @@ Free and open source. The code is Apache-2.0 and the original assets are CC BY 4
 
 ## Status
 
-This is an early prototype.
+This is an early prototype. The integrated regional alpha candidate is described in [the acceptance checklist](Documentation/ALPHA.md). The command centre opens on the minister’s briefing, with a first-week review based on actual simulation records.
 
 | Part | State |
 |---|---|
@@ -30,7 +30,7 @@ cmake -S . -B build && cmake --build build --config Release
 ```
 
 ```bash
-python3 Tools/command_centre/server.py
+python3 Tools/command_centre/server.py --region --seed 9
 ```
 
 Open http://127.0.0.1:8710. For the 3D view, build the models once and then choose "3D observer" in the dashboard:

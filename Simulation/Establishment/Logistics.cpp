@@ -348,7 +348,8 @@ void Establishment::procure(Agency& ag) {
         o.unitPrice = at(e.models, model).cost * at(e.suppliers, supplier).price;
         const int gap = at(wanted, c) - at(have, c) - at(coming, c);
         // Large orders for people who like growth, small ones for careful buyers; never more than fits in the store.
-        const int affordable = static_cast<int>(fund / o.unitPrice);
+        const double committed = equipmentCommitments(e, ag.id);
+        const int affordable = static_cast<int>(std::max(0.0, fund - committed) / o.unitPrice);
         o.quantity = std::min({gap, std::max(1, affordable), std::max(1, room)});
         o.proposed = w.now;
         o.reason = at(have, c) + at(spare, c) < at(wanted, c)
@@ -358,11 +359,11 @@ void Establishment::procure(Agency& ag) {
         const bool big = cost > income(ag) * 0.03;
         o.approver = big ? chief : quartermaster;
         // For what officers cannot work without, a chief may draw on the general balance.
-        if (const double gapMoney = cost - fund; gapMoney > 0 && priority <= 4 && ag.balance - gapMoney > 0.25 * income(ag)) {
+        if (const double gapMoney = cost + committed - fund; gapMoney > 0 && priority <= 4 && ag.balance - gapMoney > 0.25 * income(ag)) {
             ag.balance -= gapMoney;
             fund += gapMoney;
         }
-        if (fund < cost) {
+        if (fund - committed + 1e-6 < cost) {
             // Not affordable now: note the refusal once, so that the shortage leaves a trace, and try again when there is money.
             bool noted = false;
             for (size_t k = e.orders.size(); k-- > 0 && w.now - e.orders[k].proposed < 60 * kDay;)
@@ -372,7 +373,7 @@ void Establishment::procure(Agency& ag) {
                 o.id = sizeOf(e.orders);
                 o.status = OrderStatus::Refused;
                 o.closed = w.now;
-                o.note = "no money in the equipment account";
+                o.note = "insufficient uncommitted money in the equipment account";
                 e.orders.push_back(std::move(o));
             }
             continue;

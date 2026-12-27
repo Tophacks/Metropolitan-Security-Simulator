@@ -4,6 +4,7 @@
 #include "Physics/Braking.h"
 #include "World/View.h"
 #include "Establishment/View.h"
+#include "Establishment/Establishment.h"
 #include "Institutions/Duties.h"
 #include "Intelligence/Cognition.h"
 #include "World/JsonView.h"
@@ -630,6 +631,7 @@ std::string stateJson(const Simulation& sim) {
                 out_ += at(w.vehicles, v).status == VehicleStatus::AwaitingRepair ||
                         at(w.vehicles, v).status == VehicleStatus::InRepair;
             o.str("tier", nameOf(kAgencyTierNames, ag.tier));
+            o.flag("minister_managed", est::ministerManaged(ag));
             double morale = 0;
             int leave = 0, probation = 0, servicing = 0;
             std::array<int, kBranchCount> members{};

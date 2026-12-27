@@ -245,6 +245,9 @@ void stateSection(const Simulation& sim, Obj& root, std::string& out) {
     const World& w = sim.w;
     const State& e = w.establishment;
     Obj j(root.key("establishment"));
+    const Command* board = activeBoard(w);
+    j.integer("minister_board", board ? board->a : kNo);
+    j.integer("minister_busy_until", board ? board->t + kBoardDuration : 0);
     list(j.key("agencies"), e.agencies, [&](const Institution& i) {
         const Id id = static_cast<Id>(&i - e.agencies.data());
         Obj o(out);

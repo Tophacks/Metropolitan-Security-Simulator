@@ -92,7 +92,12 @@ void Simulation::shiftChange() {
         const bool due = rostered(p, w.now);
         const bool overtime = !due && p.fatigue < 0.35 && r.chance(0.12 * effectOf(ag, Policy::OvertimeUse));
         if ((!due && !overtime) || !willing(p, overtime)) continue;
-        if (overtime) at(w.agencies, p.agency).balance -= w.scenario.tuning.monthlyWage / 20 * 1.5;
+        if (overtime) {
+            Agency& payer = at(w.agencies, p.agency);
+            const double cost = w.scenario.tuning.monthlyWage / 20 * 1.5;
+            payer.balance -= cost;
+            payer.spentPayroll += cost;
+        }
         p.fatigue = std::min(1.0, p.fatigue + (overtime ? 0.24 : 0.16) * (reformed(ag, Reform::ShiftModernisation) ? 0.75 : 1));
         p.onDuty = true;
         at(ready, p.agency).push_back(p.id);
@@ -270,7 +275,9 @@ void Simulation::callBack(Agency& ag, std::vector<Id>& crew) {
         if (!best) return;
         best->onDuty = true;
         best->fatigue = std::min(1.0, best->fatigue + 0.24);
-        ag.balance -= w.scenario.tuning.monthlyWage / 20 * 1.5;
+        const double cost = w.scenario.tuning.monthlyWage / 20 * 1.5;
+        ag.balance -= cost;
+        ag.spentPayroll += cost;
         ++ag.ops.callBacks;
         crew.push_back(best->id);
     }

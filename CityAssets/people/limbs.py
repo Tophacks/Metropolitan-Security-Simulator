@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Hands with five jointed fingers, bare arms and legs, and footwear."""
+"""Bare arms and legs, and footwear."""
 from __future__ import annotations
 
 import math
@@ -7,104 +7,7 @@ import math
 import numpy as np
 
 from ..core.field import cast, cone, ellipsoid, settle, smin, smooth
-from ..core.skeleton import FINGERS
-from .cloth import Wear, limb_grid, panel, patch, wrap
-
-
-def _weights(table, n):
-    from .anatomy import pack
-    return pack(table, n)
-
-
-def hands(m, bd, lod, role="skin", nail="nail", grow=0.0):
-    """`grow` thickens the hand for gloves."""
-    sk, L = bd.skeleton, 0.108 * bd.h
-    lean = 0.94 + 0.10 * bd.p["frame"] + 0.25 * max(0.0, bd.fat - 0.25)
-    n = (10, 7, 5)[lod]
-    for side, y in (("l", 1), ("r", -1)):
-        w = np.array(sk.head[f"hand_{side}"])
-        d = np.array(sk.tail[f"hand_{side}"]) - w
-        d /= np.linalg.norm(d)
-        x = np.array((1.0, 0, 0))
-        palm = np.cross(x, d) * y
-        P = lambda along, across, out=0.0: w + (d * along + x * across + palm * out) * L
-        r = lambda f: f * L * lean + grow
-        fingers = list(FINGERS) if lod < 2 else ["index", "middle", "ring", "pinky"]
-        parts = [(P(-0.10, 0.0), P(0.16, 0.02), 0.100, 0.115), (P(0.12, 0.10, 0.02), P(0.47, 0.115), 0.078, 0.064), (P(0.10, 0.02), P(0.49, 0.02), 0.080, 0.066), (P(0.10, -0.06), P(0.47, -0.08), 0.082, 0.062), (P(0.10, -0.10, 0.02), P(0.42, -0.165), 0.076, 0.058),
-                 (P(0.10, 0.10, 0.06), P(0.30, 0.200, 0.10), 0.080, 0.060)]
-        flat = np.stack((x, d, palm))
-
-        def field(p):
-            q = None
-            for a, b, ra, rb in parts:
-                # Squash along the palm's normal: hands are flatter than they are wide.
-                e = lambda z: (z - w) @ flat.T * np.array((1, 1, 1.18))
-                c = cone(e(p), e(a), e(b), r(ra), r(rb))
-                q = c if q is None else smin(q, c, 0.10 * L)
-            return smin(q, bd.arm(p) - grow, 0.14 * L)
-
-        rows = (11, 7, 4)[lod]
-        cols = (18, 12, 6)[lod]
-        a = 2 * np.pi * np.arange(cols) / cols
-        around = np.cos(a)[:, None] * x + np.sin(a)[:, None] * np.cross(d, x)
-        O, D = [], []
-        for i in range(rows):
-            t = i / (rows - 1)
-            O.append(np.broadcast_to(P(-0.20 + 0.64 * t, 0.015), (cols, 3)))
-            D.append(around)
-        for t in ((0.35, 0.75, 1.15) if lod == 0 else (0.6, 1.1)) if lod < 2 else ():
-            O.append(np.broadcast_to(P(0.44, 0.0), (cols, 3)))
-            D.append(around * math.cos(t) + d * math.sin(t))
-        O, D = np.stack(O), np.stack(D)
-        G = O + D * cast(field, O.reshape(-1, 3), D.reshape(-1, 3), 0.075 + grow, samples=14, steps=10).reshape(len(O), cols, 1)
-        wrap(m, G, role, lambda p: bd.weights(p, "arm"), inward=0)
-        for name in fingers + ["thumb"]:
-            thumb = name == "thumb"
-            b = [np.array(sk.head[f"{name}_0{i}_{side}"]) for i in (1, 2, 3)] + [np.array(sk.tail[f"{name}_03_{side}"])]
-            base = {"index": 0.0475, "middle": 0.0490, "ring": 0.0465, "pinky": 0.0405, "thumb": 0.0580}[name]
-            start = b[0] - (b[1] - b[0]) * (0.45 if not thumb else 0.25)
-            # (segment, position, radius) with fuller knuckles and pads
-            table = [(-1, 0, 0.95), (0, 0.10, 1.06), (0, 0.55, 0.97), (0, 0.88, 1.02), (1, 0.05, 1.05), (1, 0.30, 0.94), (1, 0.75, 0.92), (2, 0.0, 0.97), (2, 0.35, 0.90), (2, 0.70, 0.84), (2, 0.92, 0.62), (2, 1.03, 0.26)]
-            if lod == 1:
-                table = [table[i] for i in (0, 1, 3, 4, 7, 9, 10, 11)]
-            elif lod == 2:
-                table = [table[i] for i in (0, 4, 9, 11)]
-            rings, weights = [], []
-            for seg, t, rad in table:
-                c = start if seg < 0 else b[seg] + (b[seg + 1] - b[seg]) * t
-                along = b[max(seg, 0) + 1] - b[max(seg, 0)]
-                along = along / np.linalg.norm(along)
-                u = x - along * (x @ along)
-                u /= np.linalg.norm(u)
-                v = np.cross(along, u)
-                q = 2 * np.pi * np.arange(n) / n
-                s = r(base) * rad
-                pad = 1 + 0.10 * np.maximum(0, np.sin(q) * np.sign(v @ palm))
-                rings.append([tuple(c + s * (math.cos(j) * u * 1.02 + math.sin(j) * v * 0.93 * f)) for j, f in zip(q, pad)])
-                pos = max(seg, 0) + t
-                near = lambda j: float(smooth(j - 0.18, j + 0.18, pos))
-                a1, a2, a3 = near(0.0), near(1.0), near(2.0)
-                if seg < 0:
-                    a1 = 0.0
-                weights += _weights({f"hand_{side}": np.array([1 - a1]), f"{name}_01_{side}": np.array([a1 - a2 if a1 > a2 else 0.0]), f"{name}_02_{side}": np.array([a2 - a3]), f"{name}_03_{side}": np.array([a3])}, 1) * n
-            m.loft(rings, role, True, bone=weights)
-            if nail and lod == 0:
-                along = b[3] - b[2]
-                size = np.linalg.norm(along)
-                along /= size
-                back = -palm if not thumb else np.cross(along, np.cross(-palm * 0.8 + x * 0.55, along))
-                back = back - along * (back @ along)
-                back /= np.linalg.norm(back)
-                over = np.cross(along, back)
-                rr = r(base)
-                S, T = np.meshgrid(np.linspace(-1, 1, 5), np.linspace(0, 1, 4), indexing="ij")
-                half = rr * 0.68 * (1 - 0.28 * np.maximum(0, T - 0.7) / 0.3)
-                ang = S * 0.80 * half / (rr * 0.68)
-                c = b[2] + along * size * (0.42 + 0.60 * T)[..., None]
-                rad = rr * (0.875 - 0.17 * T ** 2)[..., None]
-                Q = c + rad * (np.sin(ang)[..., None] * over + np.cos(ang)[..., None] * back * 0.95)
-                N = np.sin(ang)[..., None] * over + np.cos(ang)[..., None] * back
-                patch(m, Q, N, 0.0006, nail, f"{name}_03_{side}" and (lambda p, f=f"{name}_03_{side}": [((f, 1.0),)] * len(p)), depth=0.001)
+from .cloth import Wear, limb_grid, panel, wrap
 
 
 def bare_arms(m, bd, lod, t0, t1=1.92):

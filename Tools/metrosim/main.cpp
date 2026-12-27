@@ -227,6 +227,60 @@ std::string readCommands(const std::string& path, std::vector<Command>& out) {
 }
 
 /// Line protocol for the command centre: one JSON request per line, one JSON reply per line.
+// The unrestricted line-protocol command is retained for experiments and
+// deterministic test fixtures. The playable HTTP client uses this role instead.
+std::string ministerAuthority(const World& w, const Command& c) {
+    const auto managed = [&](Id agency) {
+        return agency >= 0 && agency < sizeOf(w.agencies) && est::ministerManaged(at(w.agencies, agency));
+    };
+    const auto boardManaged = [&](Id board) {
+        return board >= 0 && board < sizeOf(w.establishment.searches) &&
+               managed(at(w.establishment.searches, board).agency);
+    };
+    const int type = static_cast<int>(c.type);
+    if (type >= 64) {
+        switch (static_cast<est::Directive>(type)) {
+        case est::Directive::OpenSearch:
+        case est::Directive::EvaluateChief:
+            if (managed(c.a)) return {};
+            break;
+        case est::Directive::AttendBoard:
+        case est::Directive::Interview:
+        case est::Directive::CheckReferences:
+        case est::Directive::CommissionAssessment:
+            if (boardManaged(c.a)) return {};
+            break;
+        case est::Directive::AnswerConcern:
+            if (c.a >= 0 && c.a < sizeOf(w.establishment.concerns) &&
+                managed(at(w.establishment.concerns, c.a).agency)) return {};
+            break;
+        case est::Directive::CommissionReview: // independent oversight, not orders to staff
+        case est::Directive::ReportImpact: // physical observation
+            return {};
+        default: break;
+        }
+    } else {
+        switch (c.type) {
+        case CommandType::AppointLeader:
+        case CommandType::DismissLeader:
+        case CommandType::SetPolicy:
+            if (managed(c.a)) return {};
+            break;
+        case CommandType::SetBudgetShare:
+        case CommandType::SetOversightFunding:
+        case CommandType::DecideRequest:
+        case CommandType::ReviewInvestigation:
+        case CommandType::AnswerRecommendation:
+        case CommandType::FocusOfficer:
+        case CommandType::ReportPhysicalDamage:
+        case CommandType::ReportImpact:
+            return {};
+        default: break;
+        }
+    }
+    return "outside the security minister's authority";
+}
+
 int serve(Simulation& sim) {
     std::string line, error;
     while (std::getline(std::cin, line)) {
@@ -261,11 +315,12 @@ int serve(Simulation& sim) {
                 problem("can advance by at most one year at a time");
             else
                 sim.advance(static_cast<SimTime>(dt)), reply = "{\"now\":" + std::to_string(sim.w.now) + "}";
-        } else if (op == "command") {
+        } else if (op == "command" || op == "minister_command") {
             Command c;
             c.type = est::commandByName(text("type"));
             c.a = id("a"), c.b = id("b"), c.c = id("c"), c.x = number("x", 0);
-            const std::string refused = sim.apply(c);
+            std::string refused = op == "minister_command" ? ministerAuthority(sim.w, c) : std::string{};
+            if (refused.empty()) refused = sim.apply(c);
             if (refused.empty())
                 reply = "{\"ok\":true}";
             else

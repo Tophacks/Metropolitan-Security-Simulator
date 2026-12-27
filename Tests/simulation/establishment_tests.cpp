@@ -577,6 +577,27 @@ void restructuring() {
 
 /// Unreliable suppliers: orders fail, deposits are lost, the officials who approved them remember, and equipment suffers.
 void procurement() {
+    // Only outstanding signed invoices count, not proposed, refused or paid orders.
+    State ledger;
+    Order invoice;
+    invoice.agency = 0;
+    invoice.quantity = 4;
+    invoice.unitPrice = 100;
+    invoice.paid = 160;
+    invoice.status = OrderStatus::Ordered;
+    ledger.orders.push_back(invoice);
+    invoice.status = OrderStatus::Delayed;
+    ledger.orders.push_back(invoice);
+    invoice.status = OrderStatus::Delivered;
+    ledger.orders.push_back(invoice);
+    invoice.status = OrderStatus::Refused;
+    ledger.orders.push_back(invoice);
+    invoice.status = OrderStatus::Ordered;
+    invoice.agency = 1;
+    ledger.orders.push_back(invoice);
+    CHECK(equipmentCommitments(ledger, 0) == 480);
+    CHECK(equipmentCommitments(ledger, 1) == 240);
+    CHECK(equipmentCommitments(ledger, 2) == 0);
     Scenario sc = scenario();
     Simulation probe;
     CHECK(probe.create(sc, 4).empty());

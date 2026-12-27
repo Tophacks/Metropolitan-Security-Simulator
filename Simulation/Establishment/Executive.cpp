@@ -90,9 +90,18 @@ void Establishment::allot(Agency& ag) {
     ag.balance -= release;
     for (int a = 0; a < kAccounts; ++a) at(i.funds, a) += release * at(i.split, a);
 
-    // Money an account cannot use goes back to the general balance at the end of the month.
-    for (double& x : i.funds)
-        if (const double most = 0.12 * month; x > most) ag.balance += x - most, x = most;
+    // Retain one month's planned discretionary funding plus signed invoices.
+    // The old per-account limit could tie up nearly half a month's income in
+    // idle accounts and release cash already promised to a supplier.
+    const double planned = std::max(0.0, month * (0.14 - 0.03 * finance) - s.policySpending(ag));
+    const double policyEquipment = 0.5 * s.policyCosts(ag).equipment;
+    for (int a = 0; a < kAccounts; ++a) {
+        double most = planned * at(i.split, a);
+        if (a == static_cast<int>(Account::Equipment)) most += equipmentCommitments(e, ag.id) + policyEquipment;
+        if (a == static_cast<int>(Account::Maintenance)) most += policyEquipment;
+        double& fund = at(i.funds, a);
+        if (fund > most) ag.balance += fund - most, fund = most;
+    }
 
     // Welfare money is spent as it arrives.
     double& welfare = i.funds[static_cast<size_t>(Account::Welfare)];
@@ -593,9 +602,11 @@ void Establishment::carryOut(Agency& ag, Plan plan, int detail, const std::strin
         shift(Account::Welfare, 0.08);
         break;
     case Plan::CutCosts:
-        for (double& f : i.funds) {
-            const double back = std::max(0.0, f) * 0.4;
-            f -= back;
+        for (int a = 0; a < kAccounts; ++a) {
+            double& fund = at(i.funds, a);
+            const double committed = a == static_cast<int>(Account::Equipment) ? equipmentCommitments(e, ag.id) : 0;
+            const double back = std::max(0.0, fund - committed) * 0.4;
+            fund -= back;
             ag.balance += back;
         }
         i.trainingStandard = std::max(0.1, i.trainingStandard - 0.05);

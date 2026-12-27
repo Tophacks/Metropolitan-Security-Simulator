@@ -132,3 +132,16 @@ dialog::backdrop { background: #0007; }
   body { height: auto; min-height: 100%; } main { display: flex; flex-direction: column; } .map { height: 60vh; } aside { border-left: 0; } #panel { overflow: visible; } .feed { height: 260px; }
   #headline { margin-left: 0; flex-wrap: wrap; } #headline div { text-align: left; }
 }
+
+/* Minister's briefing uses the same layout as the other agency panels. */
+.brief-title { font-size: 18px; margin-bottom: 7px; }
+.brief-start { margin-top: 6px; }
+.brief-section { padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; }
+.brief-section > .line { margin: 4px 0; }
+.brief-agencies li p { margin-top: 3px; }
+.brief-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
+.brief-metrics > div { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.brief-metrics dt, .brief-metrics small { color: var(--soft); font-size: 12px; }
+.brief-metrics dd { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.brief-guide { margin-left: 20px; }
+.brief-guide li { margin: 5px 0; }

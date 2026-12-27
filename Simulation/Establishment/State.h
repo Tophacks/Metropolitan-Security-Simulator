@@ -675,6 +675,14 @@ struct State {
     std::vector<Case> cases;
     int64_t encounterSeq = 0;
 };
+/// Existing invoices must be reserved before releasing cash or approving additional orders.
+inline double equipmentCommitments(const State& state, Id agency) {
+    double total = 0;
+    for (const auto& order : state.orders)
+        if (order.agency == agency && (order.status == OrderStatus::Ordered || order.status == OrderStatus::Delayed))
+            total += std::max(0.0, order.unitPrice * order.quantity - order.paid);
+    return total;
+}
 inline void io(auto& a, State& v) {
     a("schema", v.schema);
     a("rng_people", v.people.state);

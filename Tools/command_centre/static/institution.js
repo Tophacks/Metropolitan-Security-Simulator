@@ -17,14 +17,24 @@ export function institution({ h, get, order, open, words, money, pct, chart, say
 
   // --- searching for a chief ----------------------------------------------------------------------------------------------------------
   const searchFor = a => S().establishment.searches.find(q => q.agency === a);
-  async function startSearch(a) { if (searchFor(a) || await order('open_search', { a }, 'The search is open.')) search(searchFor(a).id); }
+  async function startSearch(a) {
+    if (!searchFor(a) && !await order('open_search', { a }, 'The search is open.')) return;
+    const q = searchFor(a);
+    if (q) await search(q.id);
+    else say('The appointment process is no longer open. Review the current chief.');
+  }
   async function search(id, chosen) {
     const q = await detail('search', id);
     if (q.error) return say('That search no longer exists.');
     const again = pick => search(id, pick), c = q.candidates.find(c => c.official === chosen);
     if (c) return candidate(q, c, again);
-    open(`Chief of the ${agencyName(q.agency)}: candidates`,
-      h('p', { class: 'muted' }, q.open ? `If you have not chosen within ${q.days_left} days, the deputy director’s office fills a vacant post on its own judgement. Strong outside candidates may withdraw earlier.` : 'This search is closed.'),
+    open(`Chief of the ${agencyName(q.agency)}: appointment board`,
+      h('p', { class: 'muted' }, q.open ? `If you have not chosen within ${q.days_left} days, the vice-minister’s office fills a vacant post on its own judgement. Strong outside candidates may withdraw earlier.` : 'This search is closed.'),
+      q.open && S().agencies[q.agency].minister_managed && h('div', { class: 'actions' },
+        h('button', { disabled: S().establishment.minister_busy_until > S().now, onclick: async () => {
+          if (await order('attend_board', { a: id }, 'Attendance recorded. Other executive decisions wait for two simulated hours.')) await search(id);
+        } }, 'Attend personally (2 hours)'),
+        S().establishment.minister_board === id && h('span', { class: 'muted' }, 'You are attending this board.')),
       table(['Candidate', ['Years'], ['Expects'], 'Evidence so far'], q.candidates.map(c => h('tr', { class: c.withdrawn ? 'muted' : '' },
         h('td', {}, link(c.name, () => again(c.official)), h('div', { class: 'muted' }, words(c.source) + (c.withdrawn ? ', withdrawn' : ''))), h('td', { class: 'r' }, String(c.experience)), h('td', { class: 'r' }, money(c.salary)),
         h('td', {}, ['interview', 'reference', 'assessment'].map(k => [k, c.evidence.filter(e => e.kind === k).length]).filter(x => x[1]).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ') || 'Public record only')))));
@@ -40,12 +50,12 @@ export function institution({ h, get, order, open, words, money, pct, chart, say
       h('h3', {}, 'Proposal for the agency'), h('blockquote', {}, c.proposal), h('p', { class: 'muted' }, 'Hopes ' + c.aspiration + '.'),
       h('h3', {}, 'What you have learned'),
       h('ul', { class: 'list evidence' }, c.evidence.map(e => h('li', {}, h('div', { class: 'line' }, h('span', {}, h('b', {}, words(e.topic)), h('span', { class: 'muted' }, ` ${words(e.kind).toLowerCase()}${e.source && !e.source.includes(e.kind) ? ', ' + e.source : ''}`)), h('span', { class: 'muted' }, words(e.weight))), h('div', {}, e.text)))),
-      live && h('div', { class: 'actions' }, topic, h('button', { disabled: asked >= 3, onclick: () => act('interview_candidate', { c: +topic.value }) }, asked >= 3 ? 'Three interviews held' : 'Interview'),
+      live && S().agencies[q.agency].minister_managed && h('div', { class: 'actions' }, topic, h('button', { disabled: asked >= 3, onclick: () => act('interview_candidate', { c: +topic.value }) }, asked >= 3 ? 'Three interviews held' : 'Interview'),
         h('button', { disabled: has('reference'), onclick: () => act('check_references', {}) }, 'Check references'),
         h('button', { disabled: has('assessment'), onclick: () => act('commission_assessment', {}) }, 'Commission assessment, $18k')),
       live && h('p', { class: 'muted' }, 'People present themselves favourably in interviews and referees are chosen by the candidate. Tested results are the most reliable and still not certain.'),
       ...section('Employment', c.employment), ...section('Education', c.education), ...section('Career in this city', c.career),
-      live && h('div', { class: 'actions' }, h('button', { class: 'main', onclick: async () => { if (await order('appoint_leader', { a: q.agency, b: 0, c: c.official }, `${c.name} leads the ${agencyName(q.agency)}.`)) close(); } }, `Appoint ${c.name}`)));
+      live && S().agencies[q.agency].minister_managed && h('div', { class: 'actions' }, h('button', { class: 'main', onclick: async () => { if (await order('appoint_leader', { a: q.agency, b: 0, c: c.official }, `${c.name} leads the ${agencyName(q.agency)}.`)) close(); } }, `Appoint ${c.name}`)));
   }
   function dismiss(a, p) {
     open(`Dismiss ${p.holder.name}?`, h('p', {}, `The agency pays half a year’s salary (${money(p.holder.salary / 2)}), projects pause and staff lose a steady hand for months. A deputy acts while a search for a successor opens.`),
@@ -85,7 +95,7 @@ export function institution({ h, get, order, open, words, money, pct, chart, say
       const d = await detail('organisation', a), live = d.divisions.filter(x => x.status !== 'dissolved'), gone = d.divisions.filter(x => x.status === 'dissolved');
       const box = (title, name, open, extra) => h('div', { class: 'post' }, h('small', {}, title), open ? link(name, open) : h('span', {}, name || 'Vacant'), extra ? h('small', {}, extra) : null);
       const [chief, ...deputies] = d.positions, person = p => box(p.title + (p.acting ? ', acting' : ''), p.name, p.official >= 0 && (() => official(p.official)));
-      return [h('div', { class: 'chartrow' }, box('Director of Metropolitan Security', 'You')), h('div', { class: 'chartrow' }, person(chief)), h('div', { class: 'chartrow' }, deputies.map(person)),
+      return [h('div', { class: 'chartrow' }, box('Security minister', 'You')), h('div', { class: 'chartrow' }, person(chief)), h('div', { class: 'chartrow' }, deputies.map(person)),
         h('div', { class: 'chartrow wrap' }, live.map(x => box(x.name, x.commander_name, x.commander >= 0 && (() => official(x.commander)), `${x.members} staff${x.members < x.posts ? ` of ${x.posts}` : ''}, ready ${pct(x.readiness)}`))),
         h('p', { class: 'muted' }, `Way of working: ${d.culture.toLowerCase()}. Training standard ${pct(d.training_standard)}.${d.recruitment_focus ? ` Recruiting for ${words(d.recruitment_focus).toLowerCase()}.` : ''}`),
         ...(gone.length ? [h('h3', {}, 'Dissolved'), list(gone.map(x => `${x.name}, ${day(x.dissolved).toLowerCase()}`))] : [])];
@@ -102,8 +112,8 @@ export function institution({ h, get, order, open, words, money, pct, chart, say
         ...(past ? [h('h3', {}, 'Change ' + (d.months.length > 12 ? 'in a year' : 'since the start')), h('p', {}, d.measures.map((n, k) => [n, d.scores[k] - past[k]]).filter(x => Math.abs(x[1]) >= 0.03).sort((x, y) => y[1] - x[1]).map(([n, v]) => `${words(n)} ${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`).join(', ') || 'Hardly any.')] : []),
         h('h3', {}, 'Reviews by the oversight commission'), d.reviews.length ? list([...d.reviews].reverse().map(r => [h('div', { class: 'line' }, h('b', {}, r.chief), h('span', { class: 'muted' }, r.clock)), h('div', {}, r.finding)]).map(x => h('div', {}, x))) : h('p', { class: 'muted' }, 'The commission reports once a year.'),
         h('div', { class: 'actions' }, h('button', { onclick: () => order('commission_review', { a }, 'The review is published.').then(ok => ok && file(a, 'results')) }, 'Commission a review now, $30k')),
-        h('h3', {}, 'Your evaluation of the chief'), h('p', { class: 'muted' }, 'It is recorded and remembered. Praise builds trust; an unfair verdict costs it.'),
-        h('div', { class: 'actions' }, [['Strong', 0.9], ['Satisfactory', 0.6], ['Below expectations', 0.2]].map(([t, x]) => h('button', { onclick: () => order('evaluate_chief', { a, x }, 'Your evaluation is on file.') }, t)))];
+        S().agencies[a].minister_managed && h('h3', {}, 'Your evaluation of the chief'), S().agencies[a].minister_managed && h('p', { class: 'muted' }, 'It is recorded and remembered. Praise builds trust; an unfair verdict costs it.'),
+        S().agencies[a].minister_managed && h('div', { class: 'actions' }, [['Strong', 0.9], ['Satisfactory', 0.6], ['Below expectations', 0.2]].map(([t, x]) => h('button', { onclick: () => order('evaluate_chief', { a, x }, 'Your evaluation is on file.') }, t)))];
     }],
     decisions: ['Decisions', async a => { const d = await detail('organisation', a); return [d.decisions.length ? decisions(d.decisions) : h('p', { class: 'muted' }, 'The chief plans once a month. No plan has been made yet.')]; }],
     policy: ['Policy outcomes', async a => {
@@ -152,20 +162,31 @@ export function institution({ h, get, order, open, words, money, pct, chart, say
     const v = S().establishment.concerns, live = v.filter(c => c.open), past = v.filter(c => !c.open);
     return [h('h3', {}, 'Concerns and advice from chiefs'),
       live.length ? h('ul', { class: 'list' }, live.map(c => h('li', {}, h('div', { class: 'line' }, h('b', {}, agencyName(c.agency)), h('span', { class: 'muted' }, words(c.kind))), h('div', {}, c.text),
-        h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('answer_concern', { a: c.id, b: 1 }, 'Accepted.') }, c.policy >= 0 && c.suggested > 0 ? `Accept, set ${pct(c.suggested)}` : 'Accept'), c.kind !== 'legal_objection' && h('button', { onclick: () => order('answer_concern', { a: c.id, b: 0 }, 'Your reasons are on file.') }, 'Decline'))))) : h('p', { class: 'muted' }, 'No chief has raised a concern.'),
+        S().agencies[c.agency].minister_managed && h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('answer_concern', { a: c.id, b: 1 }, 'Accepted.') }, c.policy >= 0 && c.suggested > 0 ? `Accept, set ${pct(c.suggested)}` : 'Accept'), c.kind !== 'legal_objection' && h('button', { onclick: () => order('answer_concern', { a: c.id, b: 0 }, 'Your reasons are on file.') }, 'Decline'))))) : h('p', { class: 'muted' }, 'No chief has raised a concern.'),
       past.length > 0 && h('details', {}, h('summary', {}, `Answered recently (${past.length})`), list(past.map(c => `${agencyName(c.agency)}: ${c.text} ${words(c.outcome)}.`)))];
+  }
+  /** Active searches are existing simulation state, not manufactured meetings.
+   * Attendance is optional: the delegated office fills vacancies if no choice
+   * is made. Viewing a board does not change the state or postpone its deadline.
+   */
+  function boards() {
+    const active = S().establishment.searches.filter(q => S().agencies[q.agency].minister_managed).sort((a, b) => a.days_left - b.days_left || a.agency - b.agency);
+    return [h('h3', {}, 'Appointment boards'),
+      h('p', { class: 'muted' }, 'Routine searches are delegated to the vice-minister’s office. Review a search at any time. Personal attendance takes two simulated hours; otherwise vacant posts are filled without you.'),
+      S().establishment.minister_busy_until > S().now && h('p', { class: 'muted' }, `Minister attending a board · ${Math.ceil((S().establishment.minister_busy_until - S().now) / 60)} minutes remaining.`),
+      active.length ? h('ul', { class: 'list' }, active.map(q => h('li', {},
+        h('div', { class: 'line' }, h('b', {}, agencyName(q.agency)), h('span', { class: 'muted' }, `${q.days_left} days left`)),
+        h('div', { class: 'line' }, h('span', {}, `${q.candidates} available candidates`),
+          h('button', { onclick: () => search(q.id), 'aria-label': `Review appointment board: ${S().agencies[q.agency].name}` }, 'Review board'))))) : h('p', { class: 'muted' }, 'No active appointment boards.')];
   }
   /** Leadership part of the agency panel. */
   function leadership(a) {
-    const [chief, ...rest] = a.positions, q = searchFor(a.id), e = S().establishment.agencies[a.id];
+    const [chief] = a.positions, q = searchFor(a.id), e = S().establishment.agencies[a.id];
     const line = (p, action) => h('li', {}, h('div', { class: 'line' }, h('span', {}, p.holder ? link(p.holder.name, () => official(p.holder.id)) : h('span', { class: 'sev high' }, 'Vacant'), h('span', { class: 'muted' }, ` ${p.title}${p.acting ? ', acting' : ''}`)), action || null), p.holder && p.holder.reason ? h('div', { class: 'muted' }, 'Last decision: ' + words(p.holder.reason) + '.') : null);
     return [h('h3', {}, 'Leadership'),
-      h('ul', { class: 'list' }, line(chief, chief.holder && !chief.acting && h('button', { onclick: () => dismiss(a.id, chief) }, 'Dismiss')), rest.filter(p => p.role === 'deputy').map(p => line(p))),
-      ...[['Divisions', 'division_commander'], ['Districts', 'district_commander']].map(([name, role]) => [name, rest.filter(p => p.role === role)]).filter(x => x[1].length).flatMap(([name, posts]) => [h('h4', {}, name), h('ul', { class: 'list' }, posts.map(p => line(p)))]),
-      h('div', { class: 'actions' }, h('button', { class: q ? 'main' : '', onclick: () => startSearch(a.id) }, q ? `Candidates for chief (${q.candidates})` : 'Look for a new chief')),
-      h('p', { class: 'muted' }, 'You appoint the chief. The chief appoints deputies and commanders.' + (e.successor ? ` ${e.successor} is being prepared as successor.` : '')),
-      h('h3', {}, 'Performance'), ...map().measures.map((n, k) => measure(n, e.scores[k])),
-      h('h3', {}, 'Agency file'), h('div', { class: 'actions' }, Object.entries(PAGES).map(([k, [name]]) => h('button', { onclick: () => file(a.id, k) }, name)))];
+      h('ul', { class: 'list' }, line(chief, a.minister_managed && chief.holder && !chief.acting && h('button', { onclick: () => dismiss(a.id, chief) }, 'Dismiss'))),
+      a.minister_managed && h('div', { class: 'actions' }, h('button', { class: q ? 'main' : '', onclick: () => startSearch(a.id) }, q ? `Candidates for chief (${q.candidates})` : 'Look for a new chief')),
+      h('p', { class: 'muted' }, (a.minister_managed ? 'You appoint the chief. The chief appoints deputies and commanders.' : 'An independent authority appoints this leadership. You may review its results.') + (e.successor ? ` ${e.successor} is being prepared as successor.` : ''))];
   }
-  return { concerns, leadership, official, officer, division, file, search };
+  return { concerns, boards, leadership, official, officer, division, file, search };
 }

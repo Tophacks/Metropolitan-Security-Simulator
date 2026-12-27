@@ -10,7 +10,8 @@ import math
 import numpy as np
 
 from ..core.field import cast
-from ..core.skeleton import ANIMATIONS, grounded
+from ..core.skeleton import ANIMATIONS, FINGERS, grounded, hand_pose
+from .hands import NAMES, RADIUS, Hand
 from .head import GENES, Head
 
 #: measure -> (low, high). Lengths as fractions of stature sit around Drillis and Contini (1966); girths in metres cover roughly the 1st to 99th percentile
@@ -183,6 +184,31 @@ def deformation(asset, parts=("top", "arms", "bottom", "shoes", "head"), clips=t
                 worst["stretch99"], worst["collapsed"] = max(worst["stretch99"], float(s)), max(worst["collapsed"], crushed)
         out[part.name] = worst
     return out
+
+
+def _between(a, b, c, d):
+    """Shortest distance between two line pieces, sampled finely."""
+    t = np.linspace(0, 1, 25)[:, None]
+    return float(np.linalg.norm((a + (b - a) * t)[:, None] - (c + (d - c) * t)[None], axis=2).min())
+
+
+def hand_contact(bd, pose):
+    """How far the thumb and fingers of the left hand sink into each other and into the palm in a pose from HANDS, in millimetres.
+    Skin gives way by a few millimetres where fingers rest on each other; more than that would be seen as one passing through the other."""
+    hand, sk = Hand(bd), bd.skeleton
+    mats = sk.matrices(hand_pose(pose, "l") if pose else {})
+    bones = {}
+    for n in NAMES:
+        for i in (1, 2, 3):
+            b = f"{n}_0{i}_l"
+            r = RADIUS[n] * hand.lean * (1.0, 0.94, 0.90)[i - 1]
+            head, tail = (hand.local((mats[b] @ np.append(p, 1))[:3]) for p in (sk.head[b], sk.tail[b]))
+            bones[n, i] = (head, tail - (tail - head) / np.linalg.norm(tail - head) * r * (i == 3), r)
+    thumb = max(bones["thumb", i][2] + bones[f, j][2] - _between(*bones["thumb", i][:2], *bones[f, j][:2]) for i in (2, 3) for f in FINGERS for j in (1, 2, 3))
+    beside = max(bones[a, i][2] + bones[b, j][2] - _between(*bones[a, i][:2], *bones[b, j][:2]) for a, b in zip(FINGERS, tuple(FINGERS)[1:]) for i in (2, 3) for j in (2, 3))
+    tips = np.stack([bones[n, 3][1] for n in FINGERS])
+    palm = float((np.array([bones[n, 3][2] for n in FINGERS]) - hand.palm(tips)).max())
+    return {k: max(0.0, v) * hand.L * 1000 for k, v in (("thumb", thumb), ("beside", beside), ("palm", palm))}
 
 
 def defects(asset):
