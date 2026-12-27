@@ -10,6 +10,7 @@
 #include "Transportation/LaneMotion.h"
 #include "World/View.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
@@ -881,6 +882,34 @@ void regionalLife() {
             CHECK(member.agitation >= 0 && member.agitation <= 1);
             if (gathering.closed) CHECK(member.departed);
         }
+    }
+
+    // An isolated, lawful gathering is not reclassified by time or by the mere presence of different intentions.
+    // Inject one observed individual disorder event as a test fixture, and require a separate incident.
+    Scenario quietRegion = scenario("metropolitan_region.json");
+    quietRegion.tuning.incidentRate = 0;
+    Simulation assembly;
+    CHECK(assembly.create(quietRegion, 9).empty());
+    const Id protest = assembly.typeIndex("peaceful_demonstration");
+    const Id incident = assembly.createIncident(protest, 0, 0.5);
+    assembly.advance(30 * kMinute);
+    CHECK(assembly.w.incidents.size() == 1);
+    auto& crowd = assembly.w.regional.gatherings.front();
+    const auto participant = std::find_if(crowd.members.begin(), crowd.members.end(), [&](const CrowdMember& m) {
+        return !m.departed && at(assembly.w.civilians, m.civilian).state == CivilianState::Gathering;
+    });
+    CHECK(participant != crowd.members.end());
+    if (participant != crowd.members.end()) {
+        participant->disorder = true;
+        assembly.advance(10 * kMinute);
+        CHECK(at(assembly.w.incidents, incident).type == protest);
+        CHECK(std::count_if(assembly.w.incidents.begin(), assembly.w.incidents.end(), [&](const Incident& i) {
+            return i.parent == incident && i.type == assembly.typeIndex("civil_disturbance");
+        }) == 1);
+        assembly.advance(20 * kMinute);
+        CHECK(std::count_if(assembly.w.incidents.begin(), assembly.w.incidents.end(), [&](const Incident& i) {
+            return i.parent == incident && i.type == assembly.typeIndex("civil_disturbance");
+        }) == 1);
     }
 }
 

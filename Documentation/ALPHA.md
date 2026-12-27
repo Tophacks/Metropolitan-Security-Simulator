@@ -57,6 +57,8 @@ acceptance thresholds were changed. The original four-seed 365-day test passed
 
 ## Regional life (save version 10)
 
+Actual results and limitations are recorded in [REGIONAL_VALIDATION.md](REGIONAL_VALIDATION.md).
+
 - Persistent networks use stable civilian membership, influence and linked
   property/financial-crime cases. Only supported completed investigations affect
   network influence and appear in the ministry aggregate. This is a strategic

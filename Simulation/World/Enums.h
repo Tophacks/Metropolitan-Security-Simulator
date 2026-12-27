@@ -171,7 +171,8 @@ enum class IncidentStatus : int { Undetected, Reported, OnScene, Resolved, Expir
 constexpr const char* kIncidentStatusNames[] = {"undetected", "reported", "on_scene", "resolved", "expired", "administrative"};
 
 enum class CivilianState : int { Home, Travelling, Working, Leisure, Hospital, Gathering, AwaitingCare, Count };
-constexpr const char* kCivilianStateNames[] = {"home", "travelling", "working", "leisure", "hospital", "gathering", "awaiting_care"};
+constexpr const char* kCivilianStateNames[] = {"home",     "travelling", "working",      "leisure",
+                                               "hospital", "gathering",  "awaiting_care"};
 
 enum class TravelMode : int { Walk, Drive, Transit, Count };
 constexpr const char* kTravelModeNames[] = {"walk", "drive", "transit"};

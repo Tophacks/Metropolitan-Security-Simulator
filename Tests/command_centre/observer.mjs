@@ -57,7 +57,7 @@ try {
       let last = start;
       let calls = 0, triangles = 0;
       for (let i = 0; i < 32; i++) {
-        await new Promise(requestAnimationFrame);
+        await new Promise(resolve => requestAnimationFrame(resolve));
         const now = performance.now();
         if (i > 1) times.push(now - last);
         last = now;

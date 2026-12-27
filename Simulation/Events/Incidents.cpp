@@ -560,9 +560,7 @@ void Simulation::regionalDay() {
         }
         group.influence = clamp01(group.influence + 0.006 * (1 - district.confidence));
         const double activity = group.influence * available / std::max(1, sizeOf(group.members));
-        if (financial == kNone ||
-            !region.rng.chance(0.48 * activity * std::clamp(2 - w.economyIndex, 0.5, 1.5)))
-            continue;
+        if (financial == kNone || !region.rng.chance(0.48 * activity * std::clamp(2 - w.economyIndex, 0.5, 1.5))) continue;
         const Id incident = createIncident(financial, group.district, region.rng.range(0.2, 0.65));
         region.links.push_back({incident, id});
     }
@@ -595,9 +593,9 @@ void Simulation::regionalIncident(Incident& inc) {
             CrowdMember m;
             m.civilian = c.id;
             const double interest = r.uniform();
-            m.intent = interest < 0.08 + 0.12 * (1 - c.trust)
-                           ? CrowdIntent::Disrupt
-                           : interest < 0.4 ? CrowdIntent::Observe : CrowdIntent::Participate;
+            m.intent = interest < 0.08 + 0.12 * (1 - c.trust) ? CrowdIntent::Disrupt
+                       : interest < 0.4                       ? CrowdIntent::Observe
+                                                              : CrowdIntent::Participate;
             m.agitation = clamp01(r.range(0.02, 0.25) + (m.intent == CrowdIntent::Disrupt ? 0.35 : 0));
             gathering.members.push_back(m);
             // Attendees leave their previous activities and reach the gathering through an ordinary walk.
@@ -619,8 +617,8 @@ void Simulation::regionalIncident(Incident& inc) {
     // Otherwise record the background-population call without fabricating an individual victim.
     std::vector<Id> drivers;
     for (const auto& m : w.movers)
-        if (m.active && m.kind == MoverKind::Civilian && m.mode == TravelMode::Drive && m.on == inc.edge &&
-            m.vehicle != kNone && at(w.vehicles, m.vehicle).status == VehicleStatus::Available)
+        if (m.active && m.kind == MoverKind::Civilian && m.mode == TravelMode::Drive && m.on == inc.edge && m.vehicle != kNone &&
+            at(w.vehicles, m.vehicle).status == VehicleStatus::Available)
             drivers.push_back(m.owner);
     if (drivers.empty()) return;
     Civilian& c = at(w.civilians, at(drivers, r.index(sizeOf(drivers))));
@@ -669,10 +667,10 @@ bool Simulation::regionalCrowd(Incident& inc, bool ending) {
             const double calming = (dialogue ? 0.07 : 0.015) * (0.5 + c.empathy);
             member.agitation = clamp01(member.agitation + friction - calming);
             if (member.intent == CrowdIntent::Disrupt && member.agitation > 0.76 &&
-                region.rng.chance(0.12 * (member.agitation - 0.65))) member.disorder = true;
+                region.rng.chance(0.12 * (member.agitation - 0.65)))
+                member.disorder = true;
             disorder |= member.disorder;
-            if (!region.rng.chance(0.012 + tension * (1 - c.bravery) * 0.035 + (dialogue ? 0.012 : 0)))
-                continue;
+            if (!region.rng.chance(0.012 + tension * (1 - c.bravery) * 0.035 + (dialogue ? 0.012 : 0))) continue;
         }
         member.departed = true;
         if (present || (c.state == CivilianState::Travelling && c.destinationState == CivilianState::Gathering)) {
@@ -749,7 +747,8 @@ void Simulation::regionalHour() {
             AgencyReport* lead = nullptr;
             for (auto& report : region.reports) {
                 if (report.incident != inc.id) continue;
-                if (report.agency == inc.lead) lead = &report;
+                if (report.agency == inc.lead)
+                    lead = &report;
                 else if (report.observed && w.now - report.received >= 30 * kMinute &&
                          at(at(w.agencies, report.agency).cooperation, inc.lead) >= 0.3)
                     evidence = &report;
@@ -766,8 +765,8 @@ void Simulation::regionalHour() {
     brief.at = w.now;
     for (const auto& report : region.reports) {
         const Incident& inc = at(w.incidents, report.incident);
-        if (report.agency != inc.lead || w.now - report.received < 30 * kMinute ||
-            (inc.closed && w.now - inc.closed > kDay)) continue;
+        if (report.agency != inc.lead || w.now - report.received < 30 * kMinute || (inc.closed && w.now - inc.closed > kDay))
+            continue;
         ++brief.reported;
         brief.serious += report.severity >= 0.6;
         brief.uncertain += report.certainty < 0.8;

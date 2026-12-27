@@ -567,7 +567,10 @@ Id Establishment::chooseHolder(const Agency& ag, int position) {
     const Position& post = at(ag.positions, position);
     const Id chief = ag.positions[0].holder;
     // A chief sees colleagues through judgement, loyalty and shared ideas. Weak integrity or nerves put loyalty before ability.
-    const double fog = 0.2 * (1 - profile(chief).strategy);
+    // Regional succession models the chief's ability to assess management competence, not just loyalty or shared outlook.
+    // Legacy cities retain their earlier selection rule.
+    const double merit = w.regional.enabled ? official(chief).leadership * official(chief).integrity : 0;
+    const double fog = 0.2 * (1 - profile(chief).strategy) * (1 - 0.7 * merit);
     const double loyal = 0.5 * (1 - official(chief).integrity) + 0.35 * (1 - profile(chief).stability);
     const bool field = post.branches >> static_cast<int>(Branch::Patrol) & 1;
     Id best = kNo;
@@ -581,7 +584,7 @@ Id Establishment::chooseHolder(const Agency& ag, int position) {
         for (const auto& m : o.memories) removed |= m.kind == "left_office";
         if (busy) continue;
         const double job = field ? 0.5 * profile(id).operational + 0.5 * o.crisis : 0.6 * profile(id).finance + 0.4 * o.integrity;
-        const double x = 0.5 * job + 0.5 * o.leadership + e.plans.normal(0, 0.03 + fog) +
+        const double x = 0.5 * job + (0.5 + 0.9 * merit) * o.leadership + e.plans.normal(0, 0.03 + fog) +
                          loyal * (0.6 * o.loyalty + 0.6 * trust(chief, id)) +
                          (profile(id).philosophy == profile(chief).philosophy ? 0.08 : 0) - (removed ? 5 : 0);
         if (x > score) score = x, best = id;

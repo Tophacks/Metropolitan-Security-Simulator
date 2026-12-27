@@ -127,7 +127,8 @@ void Simulation::planCivilian(Id id, SimTime delay) {
 void Simulation::civilianNext(Id id, int chain) {
     Civilian& c = at(w.civilians, id);
     if (c.chain != chain || c.state == CivilianState::Hospital || c.state == CivilianState::AwaitingCare ||
-        c.state == CivilianState::Gathering || c.state == CivilianState::Travelling) return;
+        c.state == CivilianState::Gathering || c.state == CivilianState::Travelling)
+        return;
     Rng& r = rng(Stream::Population);
     if (c.state != CivilianState::Home) {
         // After work some people go out first; everybody else goes home.
