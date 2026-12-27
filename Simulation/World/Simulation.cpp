@@ -47,6 +47,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     createServices();
     est::Establishment(*this).found();
     settle();
+    regionalFound();
     w.today.day = 0;
 
     schedule(0, EventType::HourTick);
@@ -295,6 +296,7 @@ void Simulation::log(LogCategory c, int level, std::string text, Id agency, Id i
 void Simulation::hourTick() {
     incidentsHour();
     accountabilityHour();
+    regionalHour();
     schedule(w.now + kHour, EventType::HourTick);
 }
 
@@ -325,6 +327,7 @@ void Simulation::dayTick() {
     officialsDay();
     est::Establishment(*this).day();
     investigationsDay();
+    regionalDay();
     trafficDay();
     recoveryDay();
     economyDay();

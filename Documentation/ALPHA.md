@@ -55,19 +55,45 @@ acceptance thresholds were changed. The original four-seed 365-day test passed
 69 checks (zero failures), with total-cash advantages of 230,466; 303,460;
 146,618; and 528,705 (mean 302,312).
 
+## Regional life (save version 10)
+
+- Persistent networks use stable civilian membership, influence and linked
+  property/financial-crime cases. Only supported completed investigations affect
+  network influence and appear in the ministry aggregate. This is a strategic
+  crime model; it has no detailed criminal tactics or court procedure.
+- A lawful gathering has actual residents with distinct intentions, agitation
+  and journeys to and from the scene. Dialogue and perceived conditions influence
+  individual behaviour; a separate disorder event requires observed disorder.
+  Independent public disorder remains possible. The assembly is never relabelled.
+- Statistically generated road collisions can damage persistent cars actually
+  travelling on the affected road. An injured driver waits for medical responders;
+  treatment and recovery depend on the response time. The existing tow,
+  obstruction, component damage and repair systems handle the car. If no
+  individually simulated driver is there, the incident represents the background
+  population, without attaching arbitrary injuries to other people.
+- Agency assessments record first receipt, initial classification, corrections,
+  confidence and on-scene verification. Sharing is delayed and cooperation
+  matters. The vice-minister report is an hourly summary of received assessments
+  and outstanding investigations, not a dump of hidden network membership.
+- Save version 10 persists these records and their independent RNG. Older
+  regional saves continue with legacy rules; start a new regional city to
+  enable the new systems. The district prototype keeps its legacy event rules.
+
 ## What is still not the complete game
 
 - Jolt supplies a real native static-contact/clearance query and portable
-  equivalent. Full authoritative moving-body contact, collision injury
-  feedback and response, building interiors, firefighting/smoke and pedestrian
-  crowd formation remain incomplete. A read-only forecast is not a solver.
-- Organized crime divisions and individual investigations exist, but persistent
-  criminal networks, economic fraud, differentiated protest crowds and expanded
-  external-threat information require further implementation.
-- The minister receives incomplete incident reports and aggregated briefings,
-  but a full per-institution knowledge graph and explicit vice-minister
-  character/schedule are not yet modeled. Board attendance is a calendar
-  commitment on an existing appointment search, not a full regional council.
+  equivalent. Full authoritative continuous moving-body contact and collision
+  avoidance are not implemented; road collisions are statistical events tied to
+  real moving vehicles, not engine-detected rigid-body impacts. Hospital
+  transfer is event-based, not an ambulance passenger journey. Full crowd
+  dynamics, building interiors and firefighting/smoke remain incomplete.
+- The crime model is strategic and does not reproduce a detailed criminal
+  economy or individual investigative evidence graph.
+- Agency reports are scoped incident assessments rather than a complete
+  per-institution knowledge graph. The vice-minister is represented by
+  reporting and board delegation, not an independently animated character with
+  a daily schedule. Board attendance is a calendar commitment on an existing
+  appointment search, not a full regional council.
 - A reproducible headless alpha week does not prove Windows installation,
   interactive graphics performance, or production readiness. Courts are
   intentionally deferred. No Kinora dependency or artificial hardware ceiling
@@ -107,3 +133,21 @@ node Tests/command_centre/browser.mjs
 
 The HTTP playthrough can also run without pytest:
 `METROSIM=/absolute/path/to/metrosim python Tests/tools/test_alpha_playthrough.py`.
+
+## Installed observer performance
+
+The Windows installer job records 30 measured animation-frame intervals each
+in aerial and on-foot mode, draw calls, triangles and the WebGL renderer
+at 640 × 360 using software rendering. The output is compatibility evidence,
+not RTX performance. For an actual GPU test on your Windows computer, install
+the candidate, install Node and Playwright in a source checkout, then run:
+
+```powershell
+$env:METRO_INSTALLED_HOME = "$env:LOCALAPPDATA\Programs\MetropolitanSecurityPreview"
+$env:METRO_GPU = "1"
+node Tests/command_centre/observer.mjs
+```
+
+This requests the default browser GPU path, at 1440 × 900 with the default
+observer detail. Confirm the reported WebGL renderer actually names the GPU
+before interpreting the results. No artificial hardware limit is imposed.

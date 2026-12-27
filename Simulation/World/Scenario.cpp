@@ -163,6 +163,11 @@ std::string loadScenario(const std::string& scenarioText, const std::string& inc
     types("incident_types", out.incidentTypes);
     JsonReader reader(root);
     reader.read(root, out);
+    if (out.key == "metropolitan_region") {
+        std::vector<IncidentTypeDef> regional;
+        types("regional_incident_types", regional);
+        out.incidentTypes.insert(out.incidentTypes.end(), regional.begin(), regional.end());
+    }
     if (!types.ok()) return "incident catalogue: " + types.error;
     if (!reader.ok()) return "scenario: " + reader.error;
     return validate(out);

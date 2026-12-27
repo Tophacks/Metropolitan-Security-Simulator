@@ -466,6 +466,7 @@ def sit(t):
     p = {"spine_01": (0, -3, 0), "spine_02": (0, 2 - 0.8 * b, 0), "spine_03": (0, 2 - 0.8 * b, 0), "head": (0, 1 + b, 9 * math.sin(2 * math.pi * t + 0.6))}
     legs(p, -86, 84)
     arms(p, -30, -30, 48, 48)
+    hand_pose("relaxed", pose=p)
     return p
 
 
@@ -474,6 +475,7 @@ def drive(t):
     p = {"pelvis": (0, -14, 0), "spine_01": (0, -4, 0), "spine_03": (0, 4 - 0.5 * b, 0), "head": (0, 10, 5 * b)}
     legs(p, -62, 58, 4)
     arms(p, -52, -52, 40, 40, REST_ARM - 4)
+    hand_pose("loose_fist", pose=p)
     return p
 
 
@@ -482,12 +484,14 @@ def lie(t):
     b = math.sin(2 * math.pi * t)
     p = {"pelvis": (0, -90, 0), "spine_03": (0, -1.5 * b, 0), "head": (0, -6, 14), "thigh_l": (5, -4, 0), "calf_l": (0, 8, 0), "thigh_r": (-5, -22, 0), "calf_r": (0, 40, 0), "foot_l": (0, 24, 0), "foot_r": (0, 10, 0)}
     arms(p, 0, -6, 14, 30, REST_ARM - 24)
+    hand_pose("relaxed", pose=p)
     return p
 
 
 def prone(t):
     p = {"pelvis": (0, 90, 0), "spine_03": (0, -2, 0), "head": (0, -14, 30), "thigh_l": (6, 0, 0), "calf_l": (0, 6, 0), "thigh_r": (-6, 0, 0), "calf_r": (0, 14, 0), "foot_l": (0, 50, 0), "foot_r": (0, 46, 0)}
     arms(p, -28, -20, 60, 52, REST_ARM - 40)
+    hand_pose("relaxed", pose=p)
     return p
 
 
@@ -643,7 +647,7 @@ def clip_library(height=1.75, rate=15):
     """Every clip as plain numbers for the browser's animation system: Y-up axes (x, z, -y), rotations relative to the parent in
     character space, and the pelvis offset. It needs no Blender, and one library drives every character because they share a skeleton."""
     sk = Skeleton.human(height)
-    moved = [n for n in sk.parent if not any(f in n for f in (*FINGERS, "thumb"))]  # no clip bends a finger, so they stay as the model was built
+    moved = [n for n in sk.parent if not any(f in n for f in (*FINGERS, "thumb"))]  # the compact browser rig retains the mesh’s rest fingers
     ends = {**sk.tail, **{f"hand_{s}": sk.tail[f"middle_03_{s}"] for s in "lr"}}
     turn = lambda v: [round(float(v[0]), 4) + 0.0, round(float(v[2]), 4) + 0.0, round(float(-v[1]), 4) + 0.0]
     clips = {}

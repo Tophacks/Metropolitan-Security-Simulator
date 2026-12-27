@@ -993,8 +993,124 @@ inline void io(auto& a, Command& v) {
 
 /// Version 4 gave every person and vehicle a physical place. Version 3 joined the damage, officer, agency and establishment
 /// formats. Older saves are converted when they are loaded.
-constexpr int kOldestSaveVersion = 1, kSaveVersion = 9;
+constexpr int kOldestSaveVersion = 1, kSaveVersion = 10;
 constexpr int kMostFocused = 12; ///< officers who may be advised from outside at the same time
+
+/// Regional extensions: true world facts are not automatically institutional knowledge.
+struct CrimeNetwork {
+    Id district = kNone;
+    std::vector<Id> members;
+    double influence = 0.5;
+    int findings = 0;
+};
+inline void io(auto& a, CrimeNetwork& v) {
+    a("district", v.district);
+    a("members", v.members);
+    a("influence", v.influence);
+    a("findings", v.findings);
+}
+struct CrimeLink {
+    Id incident = kNone, network = kNone;
+    bool reviewed = false, supported = false;
+};
+inline void io(auto& a, CrimeLink& v) {
+    a("incident", v.incident);
+    a("network", v.network);
+    a("reviewed", v.reviewed);
+    a("supported", v.supported);
+}
+enum class CrowdIntent : int { Participate, Observe, Disrupt };
+struct CrowdMember {
+    Id civilian = kNone;
+    CrowdIntent intent = CrowdIntent::Participate;
+    double agitation = 0;
+    bool departed = false, disorder = false;
+};
+inline void io(auto& a, CrowdMember& v) {
+    a("civilian", v.civilian);
+    a("intent", v.intent);
+    a("agitation", v.agitation);
+    a("departed", v.departed);
+    a("disorder", v.disorder);
+}
+struct Gathering {
+    Id incident = kNone;
+    std::vector<CrowdMember> members;
+    bool closed = false, disorderReported = false;
+};
+inline void io(auto& a, Gathering& v) {
+    a("incident", v.incident);
+    a("members", v.members);
+    a("closed", v.closed);
+    a("disorder_reported", v.disorderReported);
+}
+struct CollisionRecord {
+    Id incident = kNone, vehicle = kNone, driver = kNone;
+    SimTime treated = 0;
+    bool injured = false, admitted = false, medicalResponse = false;
+};
+inline void io(auto& a, CollisionRecord& v) {
+    a("incident", v.incident);
+    a("vehicle", v.vehicle);
+    a("driver", v.driver);
+    a("treated", v.treated);
+    a("injured", v.injured);
+    a("admitted", v.admitted);
+    a("medical_response", v.medicalResponse);
+}
+struct AgencyReport {
+    Id incident = kNone, agency = kNone, type = kNone;
+    SimTime received = 0, updated = 0;
+    double severity = 0, certainty = 0;
+    bool observed = false;
+    Id initialType = kNone;
+    double initialSeverity = 0, initialCertainty = 0;
+};
+inline void io(auto& a, AgencyReport& v) {
+    a("incident", v.incident);
+    a("agency", v.agency);
+    a("type", v.type);
+    a("received", v.received);
+    a("updated", v.updated);
+    a("severity", v.severity);
+    a("certainty", v.certainty);
+    a("observed", v.observed);
+    a("initial_type", v.initialType);
+    a("initial_severity", v.initialSeverity);
+    a("initial_certainty", v.initialCertainty);
+}
+struct RegionalBrief {
+    SimTime at = 0;
+    int reported = 0, serious = 0, uncertain = 0, inquiries = 0, linkedFindings = 0;
+};
+inline void io(auto& a, RegionalBrief& v) {
+    a("at", v.at);
+    a("reported", v.reported);
+    a("serious", v.serious);
+    a("uncertain", v.uncertain);
+    a("inquiries", v.inquiries);
+    a("linked_findings", v.linkedFindings);
+}
+struct RegionalLife {
+    bool enabled = false;
+    Rng rng;
+    std::vector<CrimeNetwork> networks;
+    std::vector<CrimeLink> links;
+    std::vector<Gathering> gatherings;
+    std::vector<CollisionRecord> collisions;
+    std::vector<AgencyReport> reports;
+    RegionalBrief brief;
+};
+inline void io(auto& a, RegionalLife& v) {
+    a("enabled", v.enabled);
+    a("rng", v.rng);
+    a("networks", v.networks);
+    a("links", v.links);
+    a("gatherings", v.gatherings);
+    a("collisions", v.collisions);
+    a("reports", v.reports);
+    a("brief", v.brief);
+}
 
 struct World {
     int saveVersion = kSaveVersion;
@@ -1055,6 +1171,7 @@ struct World {
     std::vector<Message> messages; ///< most recent only
     OfficerModel officerModel;
     OfficerStats officerStats;
+    RegionalLife regional;
     est::State establishment; ///< officials' profiles, divisions, equipment and accountability; see Establishment/
 };
 inline void io(auto& a, World& v) {
@@ -1122,6 +1239,7 @@ inline void io(auto& a, World& v) {
     a("officer_model", v.officerModel);
     a("officer_stats", v.officerStats);
     a("establishment", v.establishment);
+    a("regional", v.regional);
 }
 
 } // namespace metro

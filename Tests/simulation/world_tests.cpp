@@ -851,6 +851,39 @@ void obstructions() {
     consistent(live);
 }
 
+/// A natural regional week must preserve the same physical identities and state across accelerated advances.
+void regionalLife() {
+    Simulation live, restored;
+    CHECK(live.create(scenario("metropolitan_region.json"), 9).empty());
+    CHECK(live.w.regional.enabled && live.w.regional.networks.size() >= 2);
+    for (int day = 0; day < 7; ++day) {
+        live.advance(kDay);
+        consistent(live);
+        if (day == 2) CHECK(restored.load(live.save()).empty());
+    }
+    restored.advance(4 * kDay);
+    CHECK(live.save() == restored.save());
+    CHECK(!live.w.regional.gatherings.empty());
+    CHECK(!live.w.regional.collisions.empty());
+    CHECK(!live.w.regional.reports.empty());
+    CHECK(live.w.regional.brief.at == live.w.now);
+    for (const auto& collision : live.w.regional.collisions) {
+        CHECK(at(live.w.vehicles, collision.vehicle).owner == collision.driver);
+        CHECK(collision.incident >= 0 && collision.incident < sizeOf(live.w.incidents));
+        if (collision.injured) CHECK(at(live.w.civilians, collision.driver).injuries > 0);
+        if (collision.admitted) CHECK(collision.treated >= at(live.w.incidents, collision.incident).created);
+    }
+    for (const auto& gathering : live.w.regional.gatherings) {
+        CHECK(at(live.w.scenario.incidentTypes, at(live.w.incidents, gathering.incident).type).lawful);
+        std::set<Id> unique;
+        for (const auto& member : gathering.members) {
+            CHECK(unique.insert(member.civilian).second);
+            CHECK(member.agitation >= 0 && member.agitation <= 1);
+            if (gathering.closed) CHECK(member.departed);
+        }
+    }
+}
+
 /// Months of ordinary life leave nothing lost, doubled or stuck.
 void endurance() {
     Simulation s;
@@ -883,7 +916,8 @@ int main(int argc, char** argv) {
                                                    {"traffic", traffic},
                                                    {"traffic_stress", trafficStress},
                                                    {"obstructions", obstructions},
-                                                   {"clearance", clearance}};
+                                                   {"clearance", clearance},
+                                                   {"regional_life", regionalLife}};
     const auto g = groups.find(argv[2]);
     if (g == groups.end()) return 2;
     g->second();

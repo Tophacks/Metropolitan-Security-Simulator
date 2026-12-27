@@ -475,5 +475,45 @@
       "needs": [],
       "hazard": {}
     }
+  ],
+  "regional_incident_types": [
+    {
+      "key": "financial_crime",
+      "label": "financial crime allegation",
+      "rate_per_day": 0,
+      "severity_min": 0.2,
+      "severity_max": 0.85,
+      "scene_minutes": 20,
+      "detect_minutes": 25,
+      "report_noise": 0.18,
+      "confidence_cost": 0.009,
+      "investigation_chance": 1,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 0
+        }
+      ]
+    },
+    {
+      "key": "false_alarm",
+      "label": "false alarm",
+      "rate_per_day": 0.45,
+      "severity_min": 0.05,
+      "severity_max": 0.15,
+      "scene_minutes": 5,
+      "detect_minutes": 4,
+      "report_noise": 0.25,
+      "mistaken_for": "medical_emergency",
+      "mistaken_chance": 1,
+      "needs": [
+        {
+          "capability": "medical",
+          "base": 1,
+          "per_severity": 0
+        }
+      ]
+    }
   ]
 }

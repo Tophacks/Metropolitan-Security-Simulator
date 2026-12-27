@@ -34,9 +34,11 @@ Nothing is known until somebody notices: a colleague who speaks up, a supervisor
 
 ## Important characters
 
-Follow an officer in the dashboard (Agencies, an agency, Officers) and an outside program may advise them. At most twelve can be followed. Leaders are officials and take advice as such.
+Follow an officer in the dashboard (Agencies, an agency, Officers) to observe them. The experimental developer adviser is disabled in ordinary play. A developer may start the command centre with `--experimental-adviser` to permit bounded advice to followed officers through the dedicated endpoint. At most twelve can be followed. Leaders are officials and take advice as such.
 
 ```bash
+python3 Tools/command_centre/server.py --experimental-adviser
+# In a separate terminal:
 python3 Tools/officer_adviser/adviser.py
 ```
 

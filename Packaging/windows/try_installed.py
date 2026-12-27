@@ -43,6 +43,9 @@ def main(home):
             after = json.loads(get("api/state"))["state"]
             assert after["now"] == before["state"]["now"] + 7 * 86400
             assert len(after["history"]) == 7 and sum(r[3] for r in after["history"]) > 0
+            assert after["regional_brief"]["at"] == after["now"]
+            assert after["regional_brief"]["reported"] > 0
+            assert "regional" not in after  # hidden network membership must not appear in the minister's state
             assert after["agencies"][0]["positions"][0]["holder"]["id"] == candidate["official"]
             assert after["agencies"][0]["directive"][1] == 0.8
             post("api/speed", {"speed": 300})

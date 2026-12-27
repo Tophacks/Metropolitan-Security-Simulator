@@ -90,6 +90,7 @@ void Simulation::civilianArrived(Id id) {
     Civilian& c = at(w.civilians, id);
     Rng& r = rng(Stream::Population);
     c.state = c.destinationState;
+    if (c.state == CivilianState::Gathering) return;
     civilianEnter(c, c.destination);
     SimTime stay;
     switch (c.state) {
@@ -125,7 +126,8 @@ void Simulation::planCivilian(Id id, SimTime delay) {
 
 void Simulation::civilianNext(Id id, int chain) {
     Civilian& c = at(w.civilians, id);
-    if (c.chain != chain || c.state == CivilianState::Hospital || c.state == CivilianState::Travelling) return;
+    if (c.chain != chain || c.state == CivilianState::Hospital || c.state == CivilianState::AwaitingCare ||
+        c.state == CivilianState::Gathering || c.state == CivilianState::Travelling) return;
     Rng& r = rng(Stream::Population);
     if (c.state != CivilianState::Home) {
         // After work some people go out first; everybody else goes home.
@@ -158,7 +160,7 @@ void Simulation::injureCivilians(Incident& inc, int count) {
     const Node& n = at(w.nodes, inc.node);
     std::vector<std::pair<double, Id>> near;
     for (const auto& c : w.civilians) {
-        if (c.state == CivilianState::Hospital) continue;
+        if (c.state == CivilianState::Hospital || c.state == CivilianState::AwaitingCare) continue;
         double x, y, heading;
         bodyPosition(c.body, x, y, heading);
         const double d = std::hypot(x - n.x, y - n.y);
@@ -181,13 +183,14 @@ void Simulation::injureCivilians(Incident& inc, int count) {
         const double days = shortest + r.uniform() * inc.severity * 12;
         schedule(w.now + static_cast<SimTime>(days * kDay), EventType::CivilianRecovered, c.id);
     }
-    inc.casualties += count;
-    w.today.casualties += count;
+    inc.casualties += static_cast<int>(k);
+    w.today.casualties += static_cast<int>(k);
 }
 
 void Simulation::civilianRecovered(Id id) {
     Civilian& c = at(w.civilians, id);
     if (c.state != CivilianState::Hospital) return;
+    c.body.health = 1;
     civilianTravel(c, c.home, CivilianState::Home);
 }
 

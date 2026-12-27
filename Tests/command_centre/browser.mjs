@@ -63,6 +63,8 @@ try {
   assert.equal((await get('api/map')).districts.length, region ? 6 : 1);
   assert.equal(Object.values(initial.civilians).reduce((sum, n) => sum + n, 0), region ? 3000 : 500);
   if (region) {
+    await heading('Vice-minister’s regional report').waitFor();
+    assert.ok(initial.regional_brief);
     const federal = initial.agencies.find(a => a.tier === 'federal');
     assert.ok(federal);
     await button(federal.name).click();

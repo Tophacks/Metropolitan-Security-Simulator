@@ -213,6 +213,7 @@ class NaturalRegionalWeek(CityTestCase):
                 self.assertIn("authority", refused["error"])
         for cmd in ("set_staffing", "set_strength", "advise_officer", "trigger_incident"):
             self.assertIn("authority", self.call("api/command", {"type": cmd, "a": 0, "b": 0, "x": 1})["error"])
+        self.assertIn("error", self.call("api/adviser", {"type": "advise_officer", "a": 0, "b": 0, "x": 1}))
         self.assertEqual(start, self.state())
 
         # A fixed natural seed, without commands that create incidents.
@@ -235,6 +236,33 @@ class NaturalRegionalWeek(CityTestCase):
         self.assertTrue(world["damages"])
         self.assertTrue(any(types[i["ty"]]["blocks_road"] and i["sev"] > 0.25 for i in incidents))
         self.assertEqual(len(world["civilians"]), 3000)
+        regional = world["regional"]
+        self.assertTrue(regional["enabled"])
+        self.assertTrue({"financial_crime", "false_alarm"} <= kinds)
+        self.assertGreaterEqual(len(regional["networks"]), 2)
+        members = [m for group in regional["networks"] for m in group["members"]]
+        self.assertEqual(len(members), len(set(members)))
+        self.assertTrue(all(0 <= m < len(world["civilians"]) for m in members))
+        self.assertGreater(len(regional["links"]), len(regional["networks"]))
+        self.assertTrue(any(types[incidents[link["incident"]]["ty"]]["key"] == "financial_crime"
+                            for link in regional["links"]))
+        self.assertTrue(all(len({m["intent"] for m in g["members"]}) >= 2 for g in regional["gatherings"]))
+        self.assertTrue(any(g["closed"] and all(m["departed"] for m in g["members"]) for g in regional["gatherings"]))
+        self.assertTrue(any(c["injured"] and c["admitted"] and c["treated"] > incidents[c["incident"]]["t0"]
+                            for c in regional["collisions"]))
+        for c in regional["collisions"]:
+            self.assertEqual(world["vehicles"][c["vehicle"]]["own"], c["driver"])
+            self.assertTrue(any(d["k"] == 2 and d["tgt"] == c["vehicle"] and d["inc"] == c["incident"] for d in world["damages"]))
+        self.assertTrue(any(r["initial_type"] != r["type"] for r in regional["reports"]))
+        self.assertTrue(all(incidents[r["incident"]]["tr"] <= r["received"] <= r["updated"] <= world["now"]
+                            for r in regional["reports"]))
+        self.assertEqual(week["regional_brief"], regional["brief"])
+        self.assertNotIn("networks", week)
+        self.assertNotIn("regional", week)
+        reported = next(i for i in incidents if types[i["ty"]]["key"] == "false_alarm")
+        brief = self.call(f"api/detail?kind=incident_brief&id={reported['id']}")
+        self.assertTrue(any(r["initial_type"] == "medical emergency" and r["type"] == "false alarm"
+                            for r in brief["reports"]))
         self.assertEqual(self.call("api/load", {"name": "day zero"}), {"ok": True})
         self.assertNotIn("error", self.call("api/skip", {"hours": 168}))
         self.assertEqual(self.state(), week)

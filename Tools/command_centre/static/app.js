@@ -144,6 +144,14 @@ const panels = {
           return h('tr', {}, h('td', {}, h('button', { class: 'link', onclick: () => { selected = null; centre(location.x + location.w / 2, location.y + location.h / 2, 0.6); } }, location.name)),
             h('td', { class: 'r' }, pct(d.confidence)), h('td', { class: 'r' }, String(S.incidents.filter(i => i.district === d.id).length)));
         }))),
+      S.regional_brief && h('h3', {}, 'Vice-minister’s regional report'),
+      S.regional_brief && h('div', { class: 'brief-section' },
+        h('p', { class: 'muted' }, `Agency assessments received by day ${Math.floor(S.regional_brief.at / 86400) + 1}, hour ${Math.floor(S.regional_brief.at / 3600) % 24}. Reports may be incomplete.`),
+        item('Reported incidents (recent or active)', S.regional_brief.reported),
+        item('Significant assessments', S.regional_brief.serious),
+        item('Unconfirmed assessments', S.regional_brief.uncertain),
+        item('Open property and financial inquiries', S.regional_brief.inquiries),
+        item('Supported linked findings', S.regional_brief.linked_findings)),
       ...inst.boards(),
       h('h3', {}, 'Your agencies'),
       h('ul', { class: 'list brief-agencies' }, S.agencies.map(a => h('li', {},
@@ -169,7 +177,8 @@ const panels = {
       return h('li', {},
         h('div', { class: 'line' }, h('button', { class: 'link', onclick: () => { selected = { kind: 'incident', id: i.id }; centre(i.x, i.y); } }, i.type), h('span', { class: 'sev ' + c }, label)),
         h('div', { class: 'muted' }, `${map.districts[i.district].name}, ${S.agencies[i.lead].short} leads, ${i.units} ${i.units === 1 ? 'unit' : 'units'}, ${i.minutes} min`),
-        h('div', { class: 'muted' }, [words(i.status), i.certainty < 1 ? 'details unconfirmed' : null, i.disputed ? 'jurisdiction disputed' : null, i.lawful ? 'lawful, to be protected' : null].filter(Boolean).join(', ')));
+        h('div', { class: 'muted' }, [words(i.status), i.certainty < 1 ? 'details unconfirmed' : null, i.disputed ? 'jurisdiction disputed' : null, i.lawful ? 'lawful, to be protected' : null].filter(Boolean).join(', ')),
+        i.assessment_sources !== undefined && h('button', { class: 'link', onclick: () => incidentBrief(i.id) }, `Agency assessments (${i.assessment_sources})`));
     }))];
   },
 
@@ -286,6 +295,16 @@ const RANKS = ['Officer', 'Senior officer', 'Supervisor', 'Commander'];
 const BY = { thanked: 'Thanked by', rebuffed: 'Rebuffed by', supported_by: 'Supported by', let_down_by: 'Let down by' };
 const recalls = m => BY[m.kind] ? `${BY[m.kind]} ${m.who || 'colleagues'}` : words(m.kind) + (m.who ? `, with ${m.who}` : '');
 const doing = o => o.leads ? 'leading the agency' : words(o.status !== 'active' ? o.status : o.mode === 'off_duty' ? 'off_duty' : o.activity).toLowerCase();
+async function incidentBrief(id) {
+  const d = await get('/api/detail?kind=incident_brief&id=' + id);
+  if (!d.reports) return say('This incident has not been reported.');
+  open('Institutional assessments', h('p', { class: 'muted' }, 'Information received from responding agencies, not ground truth. An assessment may be corrected as evidence arrives.'),
+    h('ul', { class: 'list' }, d.reports.map(r => h('li', {},
+      h('div', { class: 'line' }, h('b', {}, S.agencies[r.agency].short), h('span', { class: 'muted' }, r.observed ? 'On-scene assessment' : 'Relayed report')),
+      h('p', {}, `${r.type} · ${severity(r.severity)[1]} · ${pct(r.certainty)} confidence`),
+      r.initial_type !== r.type && h('p', { class: 'muted' }, `Initially reported as ${r.initial_type} (${pct(r.initial_certainty)} confidence).`),
+      h('p', { class: 'muted' }, `Updated day ${Math.floor(r.updated / 86400) + 1}, hour ${Math.floor(r.updated / 3600) % 24}`)))));
+}
 async function roster(a) {
   const { officers } = await get('/api/detail?kind=roster&id=' + a.id);
   officers.sort((x, y) => (y.mode !== 'off_duty') - (x.mode !== 'off_duty') || y.leads - x.leads || y.rank - x.rank || x.id - y.id);

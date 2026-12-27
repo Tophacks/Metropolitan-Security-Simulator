@@ -28,4 +28,4 @@ jobs:
       - name: Build native targets
         run: cmake --build build-native --config Release --target metrosim_world_tests metrosim metrosim_bridge_tests --parallel 4
       - name: Verify native geometry, city and dependency-free bridge
-        run: ctest --test-dir build-native -C Release -R "world\.(clearance|breakdown|obstructions|traffic|traffic_stress)|unreal.bridge" --output-on-failure --verbose
+        run: ctest --test-dir build-native -C Release -R "world\.(clearance|breakdown|obstructions|traffic|traffic_stress|regional_life)|unreal.bridge" --output-on-failure --verbose

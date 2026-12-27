@@ -97,7 +97,7 @@ def round_of_advice(centre, adviser, last, every, report=print):
             continue
         if command is None:
             continue
-        reply = centre.call("/api/command", command)
+        reply = centre.call("/api/adviser", command)
         if "error" in reply:
             report(f"{officer['name']}: refused ({reply['error']})")
             continue

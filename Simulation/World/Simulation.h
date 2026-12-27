@@ -337,6 +337,14 @@ class Simulation {
     void ruleCheck(Rule r, bool kept);
 
     // Events
+    // Autonomous regional systems, independent from the minister's commands.
+    void regionalFound();
+    void regionalDay();
+    void regionalHour();
+    void regionalIncident(Incident& inc);
+    bool regionalCrowd(Incident& inc, bool ending = false);
+    void regionalReport(const Incident& inc, Id agency, bool observed);
+    void regionalCare(Incident& inc, bool ending = false);
     void incidentsHour();
     int unitsNeeded(const NeedDef& n, double severity) const;
     void incidentReport(Id incident);

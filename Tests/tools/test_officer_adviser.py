@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(not BINARY, reason="metrosim is not built")
 
 @pytest.fixture
 def city():
-    p = subprocess.Popen([sys.executable, ROOT / "Tools/command_centre/server.py", "--port", "0", "--seed", "5"], stdout=subprocess.PIPE, text=True)
+    p = subprocess.Popen([sys.executable, ROOT / "Tools/command_centre/server.py", "--port", "0", "--seed", "5", "--experimental-adviser"], stdout=subprocess.PIPE, text=True)
     yield adviser.Centre(p.stdout.readline().split()[2])
     p.terminate()
 

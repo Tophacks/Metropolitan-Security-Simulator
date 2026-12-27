@@ -602,7 +602,7 @@ std::string stateJson(const Simulation& sim) {
         list(j.key("priorities"), w.priorities, [&](double v) { appendNumber(out, v); });
         list(j.key("trips"), w.tripsByMode, [&](int64_t v) { out += std::to_string(v); });
 
-        std::array<int, 5> states{};
+        std::array<int, idx(CivilianState::Count)> states{};
         for (const auto& c : w.civilians) ++states[idx(c.state)];
         {
             Obj c(j.key("civilians"));
@@ -689,17 +689,37 @@ std::string stateJson(const Simulation& sim) {
                     officialSummary(sim, at(w.officials, p.holder), out);
             });
         });
+        if (w.regional.enabled) {
+            const RegionalBrief& b = w.regional.brief;
+            Obj r(j.key("regional_brief"));
+            r.integer("at", b.at);
+            r.integer("reported", b.reported);
+            r.integer("serious", b.serious);
+            r.integer("uncertain", b.uncertain);
+            r.integer("inquiries", b.inquiries);
+            r.integer("linked_findings", b.linkedFindings);
+        }
         list(j.key("incidents"), w.activeIncidents, [&](Id id) {
             const Incident& i = at(w.incidents, id);
             if (i.status == IncidentStatus::Undetected) return; // nobody has told the Director yet
             const Node& n = at(w.nodes, i.node);
             Obj o(out);
             o.integer("id", i.id);
-            o.str("type", at(w.scenario.incidentTypes, i.reportedType).label);
-            o.flag("lawful", at(w.scenario.incidentTypes, i.reportedType).lawful);
+            const auto report = std::find_if(w.regional.reports.begin(), w.regional.reports.end(),
+                                             [&](const AgencyReport& r) { return r.incident == id && r.agency == i.lead; });
+            const bool hasReport = report != w.regional.reports.end();
+            const Id knownType = hasReport ? report->type : i.reportedType;
+            o.str("type", at(w.scenario.incidentTypes, knownType).label);
+            o.flag("lawful", at(w.scenario.incidentTypes, knownType).lawful);
             o.str("status", nameOf(kIncidentStatusNames, i.status));
-            o.num("severity", i.certainty >= 1 ? i.severity : i.reportedSeverity, 2);
-            o.num("certainty", i.certainty, 2);
+            o.num("severity", hasReport ? report->severity : i.certainty >= 1 ? i.severity : i.reportedSeverity, 2);
+            o.num("certainty", hasReport ? report->certainty : i.certainty, 2);
+            if (hasReport) {
+                o.integer("assessment_updated", report->updated);
+                int sources = 0;
+                for (const auto& r : w.regional.reports) sources += r.incident == id;
+                o.integer("assessment_sources", sources);
+            }
             o.integer("lead", i.lead);
             o.integer("district", i.district);
             o.integer("units", sizeOf(i.units));
@@ -877,7 +897,23 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
     {
         Obj j(out);
         const auto valid = [&](const auto& v) { return id >= 0 && id < sizeOf(v); };
-        if (kind == "road_clearance" && valid(w.edges)) {
+        if (kind == "incident_brief" && w.regional.enabled && valid(w.incidents) &&
+            at(w.incidents, id).status != IncidentStatus::Undetected) {
+            j.integer("incident", id);
+            list(j.key("reports"), w.regional.reports, [&](const AgencyReport& report) {
+                if (report.incident != id) return;
+                Obj r(out);
+                r.integer("agency", report.agency);
+                r.str("type", at(w.scenario.incidentTypes, report.type).label);
+                r.integer("received", report.received);
+                r.integer("updated", report.updated);
+                r.num("severity", report.severity, 2);
+                r.num("certainty", report.certainty, 2);
+                r.flag("observed", report.observed);
+                r.str("initial_type", at(w.scenario.incidentTypes, report.initialType).label);
+                r.num("initial_certainty", report.initialCertainty, 2);
+            });
+        } else if (kind == "road_clearance" && valid(w.edges)) {
             const auto& e = at(w.edges, id);
             j.str("backend", physics::vehicleSweepBackend());
             j.integer("now", w.now);

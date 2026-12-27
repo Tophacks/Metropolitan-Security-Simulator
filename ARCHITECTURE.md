@@ -80,3 +80,14 @@ All agents are simulated all the time at network level. `visibleAgents` ranks th
 Saves are JSON with a version number. `Simulation::load` converts older saves and refuses a version it does not know. A converted city carries on under the present rules but cannot be replayed from its command log, because its past ran under other ones; `metrosim replay` says so. If you change the format, raise the version, extend `Simulation::migrate` and keep a stored save of the old version as a test.
 
 Reasons for the larger choices are in [Documentation/decisions](Documentation/decisions/README.md).
+
+
+## Regional life
+
+New regional cities store persistent crime networks, gatherings, vehicle
+collision records, institutional incident assessments and a vice-minister
+briefing in the authoritative world (save version 10). The regional RNG is
+saved separately. Existing incident, journey, investigation, dispatch and
+recovery systems own the consequences; the GUI reads scoped reports. A legacy
+save does not fabricate a history of networks or gatherings. See
+[ALPHA.md](Documentation/ALPHA.md) for implementation limits and acceptance tests.

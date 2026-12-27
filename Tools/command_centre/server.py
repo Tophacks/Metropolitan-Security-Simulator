@@ -82,6 +82,7 @@ class City:
 
 
 class Handler(BaseHTTPRequestHandler):
+    experimental_adviser = False
     city: City | None = None  # None when only the training yard is served
     saves = SAVES
     protocol_version = "HTTP/1.1"
@@ -172,6 +173,10 @@ class Handler(BaseHTTPRequestHandler):
             return city.ask({"op": "advance", "seconds": int(hours * 3600)})
         if path == "/api/command":
             return city.ask({"op": "minister_command", **{k: q[k] for k in ("type", "a", "b", "c", "x") if k in q}})
+        if path == "/api/adviser":
+            if not self.experimental_adviser or q.get("type") != "advise_officer":
+                return {"error": "experimental adviser is not enabled or command is not advice"}
+            return city.ask({"op": "command", **{k: q[k] for k in ("type", "a", "b", "c", "x") if k in q}})
         if path in ("/api/save", "/api/load"):
             name = q.get("name")
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,39}", name):
@@ -211,7 +216,9 @@ def main():
     ap.add_argument("--yard", action="store_true", help="serve only the training yard, which needs no simulation core")
     ap.add_argument("--saves", type=Path, default=SAVES, help="folder for saved cities")
     ap.add_argument("--open", action="store_true", help="show the page in the default browser once the city runs")
+    ap.add_argument("--experimental-adviser", action="store_true", help="enable developer-only officer advice endpoint")
     a = ap.parse_args()
+    Handler.experimental_adviser = a.experimental_adviser
     if not a.binary and not a.yard:
         sys.exit("metrosim is not built yet: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build")
     scenario_file = a.scenario or str(ROOT / "Simulation/Data" / ("metropolitan_region.json" if a.region else "prototype_district.json"))
