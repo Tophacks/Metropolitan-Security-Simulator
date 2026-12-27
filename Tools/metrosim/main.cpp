@@ -255,7 +255,7 @@ std::string ministerAuthority(const World& w, const Command& c) {
             break;
         }
         case est::Directive::CommissionReview: // independent oversight, not orders to staff
-        case est::Directive::ReportImpact:      // physical observation
+        case est::Directive::ReportImpact:     // physical observation
             return {};
         default:
             break;

@@ -70,3 +70,30 @@ source is made from the local tests. Those remain CI or hands-on release gates.
 See the [integration pull request](https://github.com/Tophacks/Metropolitan-Security-Simulator/pull/7)
 for current CI status. The separate browser-training demonstrations do not
 establish authoritative physical collision response in the living city.
+
+### Additional verified evidence
+
+- The twelve reference hashes were recomputed in a second independent run and
+  matched exactly. Local Python also passed draw-order, Unreal source/asset
+  consistency, and historical v1 migration/continuation checks.
+- The target-specific [native CI run 52064918782](https://github.com/Tophacks/Metropolitan-Security-Simulator/actions/runs/52064918782)
+  succeeded on Ubuntu and Windows for the integrated gameplay commit
+  `92ddca03f26b0a104ec7788a314b385e539cb933`. Each platform reported
+  `jolt-native-5.3.0`, 487 clearance checks, 17,784 obstruction checks,
+  115,116 traffic checks, 890,807 traffic-stress checks, 27 breakdown checks
+  and the engine-free Unreal bridge (six groups, no failures). The subsequent
+  changes to those sources are formatting only; the latest tree still
+  requires the rerun. This is not an installed Windows game or full dynamic
+  collision acceptance.
+- The portable engine-free Unreal bridge passed locally. The initially
+  unsuccessful local browser launch was a missing Chromium executable, not
+  evidence that the UI succeeded or failed. The browser, Windows installer
+  and full sanitizer gates remain unverified on the latest commit.
+- Completed all 49 portable simulation/world/establishment groups, plus the
+  engine-free bridge: **50/50 groups passed**. The 49 groups reported
+  1,212,935 checks and zero failures. The six-city 900-day restructuring
+  comparison retained its original conditions and passed 17,221 checks.
+- An additional final-source targeted run of the natural week and personal
+  board HTTP tests passed both tests. The 47 JavaScript tests and five initial
+  HTTP tests passed; the full pytest suite and real browser playthrough still
+  require CI.

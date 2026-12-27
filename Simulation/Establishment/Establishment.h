@@ -23,9 +23,9 @@ enum class Directive : int {
     AttendBoard,          ///< a search: occupy the minister for two simulated hours
     End
 };
-constexpr const char* kDirectiveNames[] = {
-    "open_search", "interview_candidate", "check_references", "commission_assessment", "answer_concern",
-    "evaluate_chief", "commission_review", "report_physical_impact", "attend_board"};
+constexpr const char* kDirectiveNames[] = {"open_search",           "interview_candidate",    "check_references",
+                                           "commission_assessment", "answer_concern",         "evaluate_chief",
+                                           "commission_review",     "report_physical_impact", "attend_board"};
 
 /// Command names of the core and the establishment together. Returns CommandType::Count for an unknown name.
 CommandType commandByName(std::string_view name);
