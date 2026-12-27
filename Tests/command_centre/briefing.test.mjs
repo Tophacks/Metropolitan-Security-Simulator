@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { briefing } from '../../Tools/command_centre/static/briefing.js';
+import { briefing, ministerPolicies } from '../../Tools/command_centre/static/briefing.js';
 
 const state = history => ({
   history,
@@ -59,4 +59,12 @@ test('a sampled history cannot masquerade as a complete weekly incident total', 
   assert.equal(w.incidents, null);
   assert.equal(w.from, 5);
   assert.equal(w.to, 10);
+});
+
+test('only strategic police policy controls are exposed, retaining the engine indices', () => {
+  const names = ['visible_patrol', 'community_engagement', 'investigation_focus', 'force_restraint', 'prevention', 'overtime_use', 'fleet_maintenance', 'transparency', 'mutual_aid', 'preparedness', 'training_investment', 'staff_welfare', 'recruitment_standards'];
+  const expected = [1, 3, 4, 7, 9].map(index => ({ name: names[index], index }));
+  for (const tier of ['municipal', 'provincial']) assert.deepEqual(ministerPolicies(tier, names), expected);
+  for (const tier of ['emergency', 'federal', 'marine', 'specialist', 'unknown', undefined]) assert.deepEqual(ministerPolicies(tier, names), []);
+  assert.deepEqual(ministerPolicies('municipal', ['new_policy', 'transparency', 'prevention']), [{ name: 'transparency', index: 1 }, { name: 'prevention', index: 2 }]);
 });

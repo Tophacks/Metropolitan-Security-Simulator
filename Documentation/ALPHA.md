@@ -22,9 +22,13 @@ individual criminal organisations are not asserted to be implemented.
    decisions, agency leadership, general balances and outcomes.
 2. Select an agency. Inspect the chief, or open a search and interview
    candidates before appointing a replacement.
-3. Set policy and the agency budget share. Review independent oversight
-   funding and findings in Decisions. Agencies choose their own purchases,
-   staffing and operational actions.
+3. Allocate agency budget shares. For municipal and provincial policing,
+   set broad strategic directives. Review independent oversight funding
+   and findings in Decisions. Agencies choose their own purchases, staffing,
+   deployment and operational actions. Fire/EMS and other agencies expose
+   leadership and budget controls on the agency screen, not policy or staffing
+   sliders. Recovery and inter-agency agreements are reports, not direct orders.
+   Detailed records remain available in agency files.
 4. Advance a day at a time. Briefing displays the latest available daily
    public confidence, morale, incident totals and response times. Historical
    totals are withheld if daily records have been sampled. Changes are
@@ -32,12 +36,27 @@ individual criminal organisations are not asserted to be implemented.
 5. Review the first week, then save and load the city. Continue for another
    week or use the 3D observer to inspect the living district.
 
+This is a gameplay-interface change, not API-level authorization. The
+existing developer command interface, chief concerns, agency requests and
+independent oversight decisions are retained. Vice-minister delegation and
+optional board participation require a separate governance design; they
+are not claimed implemented.
+
+## Previous candidate evidence
+
+The first-week candidate passed GCC, Clang, MSVC, the real Chromium
+playthrough, physical and asset checks. Its sanitizer job passed 45 of 46
+test groups then reached the 60-minute workflow timeout during the last
+group; the installer job was skipped. The new CI matrix splits all 46
+groups into two disjoint sanitizer jobs (26 and 20), without dropping
+assertions. The release gates below must pass on the updated candidate.
+
 ## Release gates
 
 - [ ] All C++ groups, including the original leadership tests, pass in
   GCC, Clang, MSVC and sanitizers on this candidate.
 - [ ] Command centre API tests and briefing unit tests pass.
-- [ ] A real Chromium playthrough completes appointment, policy, budget,
+- [ ] A real Chromium playthrough verifies minister control scope and completes appointment, policy, budget,
   oversight, seven days, save and exact reload; browser exceptions absent.
 - [ ] Packaged Windows installer passes smoke test including that first
   week, simulated clock running and pausing on load, and every model

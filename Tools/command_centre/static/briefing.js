@@ -35,3 +35,12 @@ export function briefing(state) {
     },
   };
 }
+
+// Conservative gameplay scope: only strategic police directives are exposed.
+const POLICE_TIERS = new Set(['municipal', 'provincial']);
+const STRATEGIC_POLICIES = new Set(['community_engagement', 'force_restraint', 'prevention', 'transparency', 'preparedness']);
+export function ministerPolicies(tier, names) {
+  return POLICE_TIERS.has(tier)
+    ? names.flatMap((name, index) => STRATEGIC_POLICIES.has(name) ? [{ name, index }] : [])
+    : [];
+}

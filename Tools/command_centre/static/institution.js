@@ -85,7 +85,7 @@ export function institution({ h, get, order, open, words, money, pct, chart, say
       const d = await detail('organisation', a), live = d.divisions.filter(x => x.status !== 'dissolved'), gone = d.divisions.filter(x => x.status === 'dissolved');
       const box = (title, name, open, extra) => h('div', { class: 'post' }, h('small', {}, title), open ? link(name, open) : h('span', {}, name || 'Vacant'), extra ? h('small', {}, extra) : null);
       const [chief, ...deputies] = d.positions, person = p => box(p.title + (p.acting ? ', acting' : ''), p.name, p.official >= 0 && (() => official(p.official)));
-      return [h('div', { class: 'chartrow' }, box('Director of Metropolitan Security', 'You')), h('div', { class: 'chartrow' }, person(chief)), h('div', { class: 'chartrow' }, deputies.map(person)),
+      return [h('div', { class: 'chartrow' }, box('Security minister', 'You')), h('div', { class: 'chartrow' }, person(chief)), h('div', { class: 'chartrow' }, deputies.map(person)),
         h('div', { class: 'chartrow wrap' }, live.map(x => box(x.name, x.commander_name, x.commander >= 0 && (() => official(x.commander)), `${x.members} staff${x.members < x.posts ? ` of ${x.posts}` : ''}, ready ${pct(x.readiness)}`))),
         h('p', { class: 'muted' }, `Way of working: ${d.culture.toLowerCase()}. Training standard ${pct(d.training_standard)}.${d.recruitment_focus ? ` Recruiting for ${words(d.recruitment_focus).toLowerCase()}.` : ''}`),
         ...(gone.length ? [h('h3', {}, 'Dissolved'), list(gone.map(x => `${x.name}, ${day(x.dissolved).toLowerCase()}`))] : [])];
@@ -157,15 +157,12 @@ export function institution({ h, get, order, open, words, money, pct, chart, say
   }
   /** Leadership part of the agency panel. */
   function leadership(a) {
-    const [chief, ...rest] = a.positions, q = searchFor(a.id), e = S().establishment.agencies[a.id];
+    const [chief] = a.positions, q = searchFor(a.id), e = S().establishment.agencies[a.id];
     const line = (p, action) => h('li', {}, h('div', { class: 'line' }, h('span', {}, p.holder ? link(p.holder.name, () => official(p.holder.id)) : h('span', { class: 'sev high' }, 'Vacant'), h('span', { class: 'muted' }, ` ${p.title}${p.acting ? ', acting' : ''}`)), action || null), p.holder && p.holder.reason ? h('div', { class: 'muted' }, 'Last decision: ' + words(p.holder.reason) + '.') : null);
     return [h('h3', {}, 'Leadership'),
-      h('ul', { class: 'list' }, line(chief, chief.holder && !chief.acting && h('button', { onclick: () => dismiss(a.id, chief) }, 'Dismiss')), rest.filter(p => p.role === 'deputy').map(p => line(p))),
-      ...[['Divisions', 'division_commander'], ['Districts', 'district_commander']].map(([name, role]) => [name, rest.filter(p => p.role === role)]).filter(x => x[1].length).flatMap(([name, posts]) => [h('h4', {}, name), h('ul', { class: 'list' }, posts.map(p => line(p)))]),
+      h('ul', { class: 'list' }, line(chief, chief.holder && !chief.acting && h('button', { onclick: () => dismiss(a.id, chief) }, 'Dismiss'))),
       h('div', { class: 'actions' }, h('button', { class: q ? 'main' : '', onclick: () => startSearch(a.id) }, q ? `Candidates for chief (${q.candidates})` : 'Look for a new chief')),
-      h('p', { class: 'muted' }, 'You appoint the chief. The chief appoints deputies and commanders.' + (e.successor ? ` ${e.successor} is being prepared as successor.` : '')),
-      h('h3', {}, 'Performance'), ...map().measures.map((n, k) => measure(n, e.scores[k])),
-      h('h3', {}, 'Agency file'), h('div', { class: 'actions' }, Object.entries(PAGES).map(([k, [name]]) => h('button', { onclick: () => file(a.id, k) }, name)))];
+      h('p', { class: 'muted' }, 'You appoint the chief. The chief appoints deputies and commanders.' + (e.successor ? ` ${e.successor} is being prepared as successor.` : ''))];
   }
   return { concerns, leadership, official, officer, division, file, search };
 }

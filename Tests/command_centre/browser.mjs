@@ -58,9 +58,22 @@ try {
   const initial = await state();
   assert.equal(initial.now, 0);
   assert.equal(initial.agencies.length, 3);
+  const emergency = initial.agencies.find(a => a.tier === 'emergency');
+  assert.ok(emergency, 'the district has an autonomous emergency agency');
+  await button(emergency.name).click();
+  await heading('Leadership').waitFor();
+  assert.equal(await page.getByRole('slider').count(), 1, 'emergency service exposes only its budget share');
+  assert.equal(await page.getByRole('slider', { name: 'Share of the envelope', exact: true }).count(), 1);
+  await button('Agency file').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Performance', exact: true }).waitFor();
+  await button('Close').click();
+  await button('All agencies').click();
   const agency = initial.agencies[0], previous = agency.positions[0].holder.id;
   await button(agency.name).click();
   await heading('Leadership').waitFor();
+  assert.equal(await page.getByRole('slider').count(), 6, 'police have a budget share and five strategic directives');
+  assert.equal(await page.getByLabel('Authorised strength', { exact: true }).count(), 0);
+  assert.equal(await heading('Departments').count(), 0);
   await action('api/command', () => button('Look for a new chief').click(), 'open_search');
   const search = (await state()).establishment.searches[0];
   await page.getByRole('dialog').waitFor();
@@ -85,6 +98,9 @@ try {
   assert.equal(policy.agencies[0].directive[1], 0.8);
   assert.equal(policy.agencies[0].share, 0.4);
   assert.equal(policy.oversight.funding, 0.65);
+  await tab('Recovery').click();
+  assert.equal(await page.getByLabel('Yearly recovery budget in millions').count(), 0);
+  assert.equal(await page.getByRole('button', { name: /^(Give|Remove) priority$/ }).count(), 0);
   await tab('Briefing').click();
 
   for (let i = 0; i < 7; i++) await action('api/skip', () => button('Skip a day').click());
@@ -105,7 +121,7 @@ try {
   await page.getByText('Days 1–7 · 7 of 7 daily records available.', { exact: false }).waitFor();
   assert.deepEqual(await state(), week);
   assert.deepEqual(errors, []);
-  console.log('ok: actual minister UI, candidate interview/appointment, policies, budget, oversight, seven days and exact save/load');
+  console.log('ok: actual minister UI, minister control scope, candidate interview/appointment, policies, budget, oversight, seven days and exact save/load');
 } finally {
   await browser?.close();
   server.kill();
