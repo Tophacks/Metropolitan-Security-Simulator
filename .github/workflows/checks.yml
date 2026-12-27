@@ -36,7 +36,7 @@ jobs:
       - if: matrix.name == 'gcc'
         run: node --test Tests/command_centre/briefing.test.mjs
       - if: matrix.name == 'gcc'
-        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && node Tests/command_centre/browser.mjs
+        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && node Tests/command_centre/browser.mjs && METRO_REGION=1 node Tests/command_centre/browser.mjs
         env: {METROSIM: "${{ github.workspace }}/build/metrosim"}
   windows:
     name: simulation (msvc)
@@ -119,12 +119,25 @@ jobs:
           & $nsis /V2 "/DSTAGE=$PWD\dist\preview" "/DOUT=$PWD\dist\MetropolitanSecurityPreview-Setup.exe" /DVERSION=0.1.0 Packaging\windows\installer.nsi
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-FileHash dist\*.exe | Format-List
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Prepare Chromium for the installed 3D test
+        run: npm install --no-save playwright@1.63.0 && npx playwright install chromium
       - name: Install, use and uninstall it
         shell: pwsh
         run: |
           Start-Process dist\MetropolitanSecurityPreview-Setup.exe /S -Wait
           $home_ = "$env:LOCALAPPDATA\Programs\MetropolitanSecurityPreview"
           python Packaging/windows/try_installed.py $home_
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $wshell = New-Object -ComObject WScript.Shell
+          $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Metropolitan Security Simulator Preview"
+          $main = $wshell.CreateShortcut((Join-Path $menu "Command centre.lnk"))
+          $district = $wshell.CreateShortcut((Join-Path $menu "First district.lnk"))
+          if ($main.Arguments -notmatch '--region' -or $district.Arguments -match '--region') { throw 'Incorrect scenario shortcuts' }
+          if ($main.Arguments -notmatch 'region-saves' -or $district.Arguments -notmatch 'MetropolitanSecurity\\saves') { throw 'Incorrect save locations' }
+          $env:METRO_INSTALLED_HOME = $home_
+          node Tests/command_centre/observer.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Start-Process "$home_\uninstall.exe" "/S _?=$home_" -Wait
           if (Test-Path "$home_\build") { throw 'the uninstaller left files behind' }

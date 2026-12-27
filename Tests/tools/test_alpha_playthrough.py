@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Run the actual single district through a minister's first week over HTTP.
+"""Run the actual district and region through a minister's first week over HTTP.
 
 The standalone form is also useful when pytest is unavailable:
 METROSIM=/absolute/path/to/metrosim python Tests/tools/test_alpha_playthrough.py
@@ -22,13 +22,15 @@ BINARY = next((p for p in [Path(os.environ["METROSIM"])] if p.is_file()), None) 
 
 
 @unittest.skipUnless(BINARY, "build metrosim first")
-class AlphaPlaythrough(unittest.TestCase):
+class CityTestCase(unittest.TestCase):
+    scenario_args = []
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.server = subprocess.Popen(
             [sys.executable, str(ROOT / "Tools/command_centre/server.py"), "--binary", str(BINARY),
-             "--port", "0", "--seed", "7", "--saves", self.temp.name],
+             "--port", "0", "--seed", "7", "--saves", self.temp.name, *self.scenario_args],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )
         self.addCleanup(self.stop_server)
@@ -50,6 +52,8 @@ class AlphaPlaythrough(unittest.TestCase):
     def state(self):
         return self.call("api/state")["state"]
 
+
+class AlphaPlaythrough(CityTestCase):
     def test_first_week(self):
         before = self.state()
         self.assertEqual(before["now"], 0)
@@ -115,6 +119,55 @@ class AlphaPlaythrough(unittest.TestCase):
         self.assertEqual(self.call("api/load", {"name": "checkpoint"}), {"ok": True})
         self.assertEqual(self.state(), paused)
         self.assertEqual(len(list(Path(self.temp.name).glob("*.partial"))), 0)
+
+
+class RegionalAlphaPlaythrough(CityTestCase):
+    scenario_args = ["--region"]
+
+    def test_regional_government(self):
+        initial = self.state()
+        world = self.call("api/map")
+        self.assertEqual(world["name"], "Greater Harrowgate")
+        self.assertEqual(len(world["districts"]), 6)
+        self.assertEqual(len(initial["agencies"]), 14)
+        self.assertEqual(sum(initial["civilians"].values()), 3000)
+        self.assertIn("federal", {a["tier"] for a in initial["agencies"]})
+        self.assertIn("emergency", {a["tier"] for a in initial["agencies"]})
+        self.assertAlmostEqual(sum(a["share"] for a in initial["agencies"]), 1, places=2)
+
+        # An unfilled vacancy is advertised and resolved by the delegated
+        # office. No minister interview or appointment command is submitted.
+        self.command("dismiss_leader", a=1, b=0)
+        for _ in range(7):
+            self.assertNotIn("error", self.call("api/skip", {"hours": 24}))
+        week = self.state()
+        self.assertEqual(week["now"], 7 * 86400)
+        self.assertEqual(len(week["history"]), 7)
+        self.assertGreater(sum(r[3] for r in week["history"]), 0)
+        self.assertGreater(sum(a["resolved"] for a in week["agencies"]), 0)
+        self.assertTrue(week["agencies"][1]["positions"][0]["acting"])
+        board = next(q for q in week["establishment"]["searches"] if q["agency"] == 1)
+        detail = self.call(f"api/detail?kind=search&id={board['id']}")
+        self.assertTrue(detail["open"])
+        self.assertTrue(detail["candidates"])
+
+        self.assertEqual(self.call("api/save", {"name": "region week"}), {"ok": True})
+        self.assertNotIn("error", self.call("api/skip", {"hours": 24}))
+        self.assertEqual(self.call("api/load", {"name": "region week"}), {"ok": True})
+        self.assertEqual(self.state(), week)
+        self.assertEqual(self.call("api/map"), world)
+
+        # Continue past the existing 60-day delegation deadline.
+        for days in (31, 31, 7):
+            self.assertNotIn("error", self.call("api/skip", {"hours": days * 24}))
+        later = self.state()
+        self.assertEqual(later["now"], 76 * 86400)
+        self.assertFalse(later["agencies"][1]["positions"][0]["acting"])
+        self.assertIsNotNone(later["agencies"][1]["positions"][0]["holder"])
+        self.assertFalse(self.call(f"api/detail?kind=search&id={board['id']}")["open"])
+        print(f"REGION: 6 districts, 14 agencies, day 76; first week "
+              f"{sum(r[3] for r in week['history'])} incidents, "
+              f"{sum(a['resolved'] for a in week['agencies'])} resolved; exact reload and delegated appointment")
 
 
 if __name__ == "__main__":

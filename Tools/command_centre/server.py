@@ -203,7 +203,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8710)
     ap.add_argument("--binary", type=Path, default=find_binary())
-    ap.add_argument("--scenario", default=str(ROOT / "Simulation/Data/prototype_district.json"))
+    scenario = ap.add_mutually_exclusive_group()
+    scenario.add_argument("--scenario", help="load a specific scenario file")
+    scenario.add_argument("--region", action="store_true", help="play Greater Harrowgate (six districts, fourteen agencies)")
     ap.add_argument("--seed", default="7")
     ap.add_argument("--civilians")
     ap.add_argument("--yard", action="store_true", help="serve only the training yard, which needs no simulation core")
@@ -212,7 +214,8 @@ def main():
     a = ap.parse_args()
     if not a.binary and not a.yard:
         sys.exit("metrosim is not built yet: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build")
-    arguments = ["--scenario", a.scenario, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else [])
+    scenario_file = a.scenario or str(ROOT / "Simulation/Data" / ("metropolitan_region.json" if a.region else "prototype_district.json"))
+    arguments = ["--scenario", scenario_file, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else [])
     if not a.yard:
         Handler.city = City(a.binary, arguments)
     Handler.saves = a.saves

@@ -326,7 +326,7 @@ function daylight() {
 // --- cameras --------------------------------------------------------------------------------------------------------------------------
 const MODES = { free: 'Free', street: 'Street', vehicle: 'Vehicle', person: 'Person', headquarters: 'Headquarters', worksite: 'Worksite', aerial: 'Aerial', foot: 'On foot', officer: 'Officer', commander: 'Commander', incident: 'Incident' };
 let mode = 'aerial', followed = null, following = null, pick = 0, yaw = 0.6, pitch = -0.5, spin = 0;
-const keys = new Set(), centreOf = () => { const d = map.districts[0]; return [d.x + d.w / 2, d.y + d.h / 2]; };
+const keys = new Set(), aerialDistrict = () => map.districts[pick % map.districts.length];
 for (const [k, name] of Object.entries(MODES)) $('cameras').append(Object.assign(document.createElement('button'), { textContent: name, onclick: () => setMode(k) }));
 const press = () => [...$('cameras').children].forEach((b, i) => b.setAttribute('aria-pressed', String(Object.keys(MODES)[i] === mode)));
 function setMode(m) {
@@ -382,6 +382,7 @@ function next(step = 1) {
     const all = [...actors].filter(([, a]) => mode === 'person' ? a.person : !a.person && a.p?.moving).sort(([, x], [, y]) => (mode === 'vehicle' ? +(y.p?.unit !== undefined) - +(x.p?.unit !== undefined) : 0) || (y.v || 0) - (x.v || 0));
     if (all.length) { const [k, a] = all[pick % all.length]; following = k; text = a.p?.callsign || a.id.replaceAll('_', ' '); if (a.person) { text = a.p?.officer ? 'Officer on foot' : 'Resident on foot'; const kind = a.p.officer ? 'member' : 'civilian', id = a.p.id; get(`/api/detail?kind=${kind}&id=${id}`).then(d => { if (following === k && d.name) $('target').textContent = kind === 'member' ? d.name : `${d.name}, ${d.age}${d.destination ? ', to ' + d.destination : ''}`; }).catch(() => {}); } } else text = mode === 'person' ? 'Nobody is out walking right now' : 'No vehicle is moving right now';
   }
+  if (mode === 'aerial') text = aerialDistrict().name;
   if (mode === 'headquarters') { const a = S.agencies[pick % S.agencies.length]; text = a.name; }
   if (mode === 'worksite') { const d = sites()[pick % sites().length]; text = d ? `${d.label}, ${map.stages[d.stage].replaceAll('_', ' ')}` : 'Nothing is damaged'; }
   $('target').textContent = text;
@@ -406,7 +407,7 @@ function steer(dt) {
     look(camera.position.x + Math.cos(yaw) * Math.cos(pitch), camera.position.y + Math.sin(pitch), camera.position.z + Math.sin(yaw) * Math.cos(pitch));
   } else if (mode === 'aerial') {
     if (!dragging) spin += dt * 0.02;
-    const [x, z] = centreOf(), d = map.districts[0], r = Math.max(d.w, d.h) * 0.62;
+    const d = aerialDistrict(), x = d.x + d.w / 2, z = d.y + d.h / 2, r = Math.max(d.w, d.h) * 0.62;
     camera.position.set(x + Math.cos(yaw + spin) * r, r * 0.42 * (1 - pitch), z + Math.sin(yaw + spin) * r); look(x, 0, z);
   } else if (mode === 'headquarters') {
     const id = S.agencies[pick % S.agencies.length].id, b = map.buildings.filter(b => b.agency === id).sort((p, q) => /headquarters/.test(q.kind) - /headquarters/.test(p.kind))[0];

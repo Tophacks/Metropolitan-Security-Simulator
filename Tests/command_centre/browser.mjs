@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const saves = await mkdtemp(join(tmpdir(), 'metro-alpha-'));
 const args = [fileURLToPath(new URL('../../Tools/command_centre/server.py', import.meta.url)), '--port', '0', '--seed', '7', '--saves', saves];
+const region = process.env.METRO_REGION === '1';
+if (region) args.push('--region');
 if (process.env.METROSIM) args.push('--binary', process.env.METROSIM);
 const server = spawn(process.env.PYTHON || 'python3', args, { stdio: ['ignore', 'pipe', 'inherit'] });
 let browser;
@@ -57,7 +59,17 @@ try {
   await heading('First daily review').waitFor();
   const initial = await state();
   assert.equal(initial.now, 0);
-  assert.equal(initial.agencies.length, 3);
+  assert.equal(initial.agencies.length, region ? 14 : 3);
+  assert.equal((await get('api/map')).districts.length, region ? 6 : 1);
+  assert.equal(Object.values(initial.civilians).reduce((sum, n) => sum + n, 0), region ? 3000 : 500);
+  if (region) {
+    const federal = initial.agencies.find(a => a.tier === 'federal');
+    assert.ok(federal);
+    await button(federal.name).click();
+    await heading('Leadership').waitFor();
+    assert.equal(await page.getByRole('slider').count(), 1, 'federal service is not micromanaged');
+    await button('All agencies').click();
+  }
   const emergency = initial.agencies.find(a => a.tier === 'emergency');
   assert.ok(emergency, 'the district has an autonomous emergency agency');
   await button(emergency.name).click();
@@ -77,6 +89,15 @@ try {
   await action('api/command', () => button('Look for a new chief').click(), 'open_search');
   const search = (await state()).establishment.searches[0];
   await page.getByRole('dialog').waitFor();
+  // Leave the board, ensure it remains open, and return voluntarily from the
+  // briefing. Simply viewing it must not mutate simulation state.
+  await button('Close').click();
+  await tab('Briefing').click();
+  await heading('Appointment boards').waitFor();
+  const beforeBoard = await state();
+  await button('Join appointment board: ' + agency.name).click();
+  await page.getByRole('dialog').waitFor();
+  assert.deepEqual(await state(), beforeBoard);
   const detail = await get(`api/detail?kind=search&id=${search.id}`);
   const candidate = detail.candidates.find(c => !c.withdrawn && c.official !== previous);
   assert.ok(candidate);
@@ -89,6 +110,8 @@ try {
   await action('api/command', () => button('Appoint ' + candidate.name).click(), 'appoint_leader');
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   assert.equal((await state()).agencies[0].positions[0].holder.id, candidate.official);
+  await button(agency.name).click();
+  await heading('Leadership').waitFor();
 
   await slider('Community engagement', 80, 'set_policy');
   await slider('Share of the envelope', 40, 'set_budget_share');

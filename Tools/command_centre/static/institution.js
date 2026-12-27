@@ -17,14 +17,19 @@ export function institution({ h, get, order, open, words, money, pct, chart, say
 
   // --- searching for a chief ----------------------------------------------------------------------------------------------------------
   const searchFor = a => S().establishment.searches.find(q => q.agency === a);
-  async function startSearch(a) { if (searchFor(a) || await order('open_search', { a }, 'The search is open.')) search(searchFor(a).id); }
+  async function startSearch(a) {
+    if (!searchFor(a) && !await order('open_search', { a }, 'The search is open.')) return;
+    const q = searchFor(a);
+    if (q) await search(q.id);
+    else say('The appointment process is no longer open. Review the current chief.');
+  }
   async function search(id, chosen) {
     const q = await detail('search', id);
     if (q.error) return say('That search no longer exists.');
     const again = pick => search(id, pick), c = q.candidates.find(c => c.official === chosen);
     if (c) return candidate(q, c, again);
-    open(`Chief of the ${agencyName(q.agency)}: candidates`,
-      h('p', { class: 'muted' }, q.open ? `If you have not chosen within ${q.days_left} days, the deputy director’s office fills a vacant post on its own judgement. Strong outside candidates may withdraw earlier.` : 'This search is closed.'),
+    open(`Chief of the ${agencyName(q.agency)}: appointment board`,
+      h('p', { class: 'muted' }, q.open ? `If you have not chosen within ${q.days_left} days, the vice-minister’s office fills a vacant post on its own judgement. Strong outside candidates may withdraw earlier.` : 'This search is closed.'),
       table(['Candidate', ['Years'], ['Expects'], 'Evidence so far'], q.candidates.map(c => h('tr', { class: c.withdrawn ? 'muted' : '' },
         h('td', {}, link(c.name, () => again(c.official)), h('div', { class: 'muted' }, words(c.source) + (c.withdrawn ? ', withdrawn' : ''))), h('td', { class: 'r' }, String(c.experience)), h('td', { class: 'r' }, money(c.salary)),
         h('td', {}, ['interview', 'reference', 'assessment'].map(k => [k, c.evidence.filter(e => e.kind === k).length]).filter(x => x[1]).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ') || 'Public record only')))));
@@ -155,6 +160,19 @@ export function institution({ h, get, order, open, words, money, pct, chart, say
         h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('answer_concern', { a: c.id, b: 1 }, 'Accepted.') }, c.policy >= 0 && c.suggested > 0 ? `Accept, set ${pct(c.suggested)}` : 'Accept'), c.kind !== 'legal_objection' && h('button', { onclick: () => order('answer_concern', { a: c.id, b: 0 }, 'Your reasons are on file.') }, 'Decline'))))) : h('p', { class: 'muted' }, 'No chief has raised a concern.'),
       past.length > 0 && h('details', {}, h('summary', {}, `Answered recently (${past.length})`), list(past.map(c => `${agencyName(c.agency)}: ${c.text} ${words(c.outcome)}.`)))];
   }
+  /** Active searches are existing simulation state, not manufactured meetings.
+   * Attendance is optional: the delegated office fills vacancies if no choice
+   * is made. Viewing a board does not change the state or postpone its deadline.
+   */
+  function boards() {
+    const active = [...S().establishment.searches].sort((a, b) => a.days_left - b.days_left || a.agency - b.agency);
+    return [h('h3', {}, 'Appointment boards'),
+      h('p', { class: 'muted' }, 'Routine searches are delegated to the vice-minister’s office. You may join a board when leadership needs your attention; otherwise vacant posts are filled without you.'),
+      active.length ? h('ul', { class: 'list' }, active.map(q => h('li', {},
+        h('div', { class: 'line' }, h('b', {}, agencyName(q.agency)), h('span', { class: 'muted' }, `${q.days_left} days left`)),
+        h('div', { class: 'line' }, h('span', {}, `${q.candidates} available candidates`),
+          h('button', { onclick: () => search(q.id), 'aria-label': `Join appointment board: ${agencyName(q.agency)}` }, 'Join board'))))) : h('p', { class: 'muted' }, 'No active appointment boards.')];
+  }
   /** Leadership part of the agency panel. */
   function leadership(a) {
     const [chief] = a.positions, q = searchFor(a.id), e = S().establishment.agencies[a.id];
@@ -164,5 +182,5 @@ export function institution({ h, get, order, open, words, money, pct, chart, say
       h('div', { class: 'actions' }, h('button', { class: q ? 'main' : '', onclick: () => startSearch(a.id) }, q ? `Candidates for chief (${q.candidates})` : 'Look for a new chief')),
       h('p', { class: 'muted' }, 'You appoint the chief. The chief appoints deputies and commanders.' + (e.successor ? ` ${e.successor} is being prepared as successor.` : ''))];
   }
-  return { concerns, leadership, official, officer, division, file, search };
+  return { concerns, boards, leadership, official, officer, division, file, search };
 }

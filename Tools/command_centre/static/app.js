@@ -123,7 +123,11 @@ const panels = {
     const item = (label, value) => h('div', { class: 'line' }, h('span', {}, label), h('b', {}, String(value)));
     return [
       h('h2', { class: 'brief-title' }, 'Security minister’s briefing'),
-      h('p', {}, 'Your duty is public safety, trust and accountable institutions. Choose leaders, set direction and resources, and review their results. Chiefs and officers control operations.'),
+      h('p', {}, 'Your duty is public safety, trust and accountable institutions. Choose leaders, set direction and resources, and review results. Chiefs and officers control operations.'),
+      h('div', { class: 'brief-metrics' },
+        item('Districts', map.districts.length),
+        item('Agencies', S.agencies.length),
+        item('Residents', Object.values(S.civilians).reduce((n, x) => n + x, 0))),
       h('p', { class: 'muted brief-start' }, 'Start by reviewing the agencies and their chiefs. Use Skip a day at the top to advance time, then return here to review outcomes.'),
       h('h3', {}, 'Decisions requiring attention'),
       h('div', { class: 'brief-section' },
@@ -133,6 +137,14 @@ const panels = {
         h('div', { class: 'actions' },
           h('button', { class: pending ? 'main' : '', onclick: () => goTab('decisions') }, 'Review decisions'),
           h('button', { onclick: () => goTab('agencies') }, 'Review agencies'))),
+      map.districts.length > 1 && h('h3', {}, 'District situation'),
+      map.districts.length > 1 && h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'District'), h('th', { class: 'r' }, 'Confidence'), h('th', { class: 'r' }, 'Open incidents'))),
+        h('tbody', {}, [...S.districts].sort((a, b) => a.confidence - b.confidence || a.id - b.id).map(d => {
+          const location = map.districts[d.id];
+          return h('tr', {}, h('td', {}, h('button', { class: 'link', onclick: () => { selected = null; centre(location.x + location.w / 2, location.y + location.h / 2, 0.6); } }, location.name)),
+            h('td', { class: 'r' }, pct(d.confidence)), h('td', { class: 'r' }, String(S.incidents.filter(i => i.district === d.id).length)));
+        }))),
+      ...inst.boards(),
       h('h3', {}, 'Your agencies'),
       h('ul', { class: 'list brief-agencies' }, S.agencies.map(a => h('li', {},
         h('div', { class: 'line' }, h('button', { class: 'link', onclick: () => openAgency(a.id) }, a.name), h('span', { class: a.balance < 0 ? 'sev high num' : 'num' }, money(a.balance))),

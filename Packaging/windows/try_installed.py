@@ -15,13 +15,17 @@ from pathlib import Path
 
 def main(home):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as saves:
-        p = subprocess.Popen([str(home / "runtime/python.exe"), str(home / "Tools/command_centre/server.py"), "--port", "0", "--saves", saves], stdout=subprocess.PIPE, text=True, cwd=saves)
+        p = subprocess.Popen([str(home / "runtime/python.exe"), str(home / "Tools/command_centre/server.py"), "--port", "0", "--region", "--saves", saves], stdout=subprocess.PIPE, text=True, cwd=saves)
         try:
             address = re.search(r"http://127\.0\.0\.1:\d+/", p.stdout.readline())[0]
             get = lambda path: urllib.request.urlopen(address + path, timeout=60).read()
             post = lambda path, body: json.loads(urllib.request.urlopen(urllib.request.Request(address + path, json.dumps(body).encode(), {"Content-Type": "application/json"}), timeout=120).read())
             before = json.loads(get("api/state"))
             assert before["assets"], "the 3D models are missing"
+            world = json.loads(get("api/map"))
+            assert world["name"] == "Greater Harrowgate" and len(world["districts"]) == 6
+            assert len(before["state"]["agencies"]) == 14
+            assert sum(before["state"]["civilians"].values()) == 3000
             command = lambda type_, **fields: post("api/command", {"type": type_, **fields})
             assert command("open_search", a=0) == {"ok": True}
             search = json.loads(get("api/state"))["state"]["establishment"]["searches"][0]
@@ -54,7 +58,7 @@ def main(home):
             for m in models:
                 for lod in range(3):
                     assert get(f"assets/{m['category']}/{m['id']}_LOD{lod}.glb")[:4] == b"glTF", m["id"]
-            print(f"The installed preview works: minister appointed a chief, set policy and budget, seven days simulated, saved and loaded, {len(models)} models served.")
+            print(f"The installed regional preview works: 6 districts, 14 agencies; minister appointed a chief, set policy and budget, seven days simulated, saved and loaded, {len(models)} models served.")
         finally:
             p.kill()
 

@@ -21,6 +21,10 @@ ctest --test-dir build -C Release -j4 --output-on-failure
 Every change is built and tested on Linux and on Windows. Nobody has tried macOS yet, so reporting how it goes there is a valuable first contribution.
 
 The same checks pack a Windows installer that brings its own Python and 3D models: open the run under "Actions" on GitHub and download `MetropolitanSecurityPreview-Setup`. It is not signed, so Windows will warn about it.
+The Command centre shortcut opens the six-district region; First district
+opens the original three-agency scenario, and Training yard starts the
+standalone physical demo. Region saves are kept in a separate `region-saves`
+folder so earlier district saves remain unchanged.
 
 ## 2. Meet the city
 
