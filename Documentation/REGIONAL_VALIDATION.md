@@ -114,3 +114,27 @@ draw load. Its CI renderer is software, which is not RTX performance.
 Use the GPU test described in [ALPHA.md](ALPHA.md) on an actual Windows
 machine to measure the installed build. No minimum hardware lock-out or
 artificial population cap was added in this work.
+
+### Cross-platform odometer reproducibility
+
+The integrated MSVC runner passed all 51 C++ groups but failed one of the twelve
+whole-city reference hashes. A byte-level FNV-1a comparison against the locally
+reproduced 25-day regional seed-1 save isolated vehicle 101's odometer: Linux
+stored `36444.764313849104` m; a one-ULP change to `36444.76431384911` m
+reproduced the reported Windows hash exactly. A local instrumented run identified
+the final parking diagonal's CRT-dependent `std::hypot` rounding as the source.
+The explicit bounded-coordinate segment-length calculation now serves both
+track distance and position; axis-aligned segments return their exact length.
+
+The fixed Linux run produces the original Windows hash `1321af383e259817`.
+Comparing both complete JSON saves found exactly one differing leaf (the
+odometer), approximately 7.28e-12 m. All eleven other reference hashes remained
+unchanged. The whole-state comparison remains exact, with a single intentional
+reference update; an exact binary64 parking-diagonal assertion was added to the
+traffic test. No tolerance or platform-specific baseline was introduced.
+Existing saves retain their schema and values on load, though an exact replay of
+a pre-fix save may differ in the last bits of a path distance or odometer.
+
+Local focused results: traffic 115,121 checks; persistence 6,823; breakdown 27;
+clearance 486; obstructions 17,784; regional life 286; zero failures.
+The full updated Windows CI run is required to confirm the integrated fix.

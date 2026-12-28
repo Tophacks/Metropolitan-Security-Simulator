@@ -9,6 +9,15 @@
 
 namespace metro {
 
+// City tracks use bounded, metre-scale coordinates. With contraction disabled,
+// these IEEE-754 operations have a fixed evaluation order. std::hypot can
+// differ by one ULP between CRTs; that difference reached the saved odometer.
+inline double trackSegmentLength(double dx, double dy) {
+    if (dx == 0) return std::abs(dy);
+    if (dy == 0) return std::abs(dx);
+    return std::sqrt(dx * dx + dy * dy);
+}
+
 inline double trafficDistance(const std::vector<TrafficKnot>& points, double now) {
     if (points.empty()) return 0;
     const auto it =

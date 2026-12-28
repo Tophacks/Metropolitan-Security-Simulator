@@ -405,6 +405,14 @@ void liveTraffic(int population, uint64_t seed, SimTime sample);
 
 /// Junction releases are deterministic, FIFO on a directed lane and green for that approach.
 void traffic() {
+    // Real parking diagonal from the regional seed-1 odometer regression.
+    // Require the exact same binary64 length on all supported compilers.
+    constexpr double diagonal = 0x1.e999999999a00p+2;
+    CHECK(trackSegmentLength(diagonal, -diagonal) == 0x1.5a331120344abp+3);
+    CHECK(trackSegmentLength(-diagonal, diagonal) == 0x1.5a331120344abp+3);
+    CHECK(trackSegmentLength(-3, 4) == 5);
+    CHECK(trackSegmentLength(-diagonal, 0) == diagonal && trackSegmentLength(0, -diagonal) == diagonal);
+    CHECK(trackSegmentLength(0, 0) == 0);
     World tiny;
     tiny.nodes = {{0, 0, 0, {0, 1, 2}}, {-100, 0, 0, {0}}, {0, -100, 0, {1}}, {100, 0, 0, {2}}};
     Edge road;

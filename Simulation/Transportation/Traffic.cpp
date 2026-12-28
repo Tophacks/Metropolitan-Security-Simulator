@@ -231,7 +231,7 @@ Simulation::Track Simulation::trackOf(const Mover& m) const {
 
 double Simulation::Track::length() const {
     double d = 0;
-    for (int k = 1; k < count; ++k) d += std::hypot(p[k].x - p[k - 1].x, p[k].y - p[k - 1].y);
+    for (int k = 1; k < count; ++k) d += trackSegmentLength(p[k].x - p[k - 1].x, p[k].y - p[k - 1].y);
     return d;
 }
 
@@ -585,7 +585,7 @@ void Simulation::moverPosition(const Mover& m, double& x, double& y, double& hea
     heading = 0;
     double left = distanceAlong(m, t.length());
     for (int k = 1; k < t.count; ++k) {
-        const double dx = t.p[k].x - t.p[k - 1].x, dy = t.p[k].y - t.p[k - 1].y, d = std::hypot(dx, dy);
+        const double dx = t.p[k].x - t.p[k - 1].x, dy = t.p[k].y - t.p[k - 1].y, d = trackSegmentLength(dx, dy);
         if (d < 1e-6) continue;
         const double f = std::min(1.0, left / d);
         x = lerp(t.p[k - 1].x, t.p[k].x, f);
