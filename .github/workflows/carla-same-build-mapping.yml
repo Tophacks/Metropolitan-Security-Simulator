@@ -1,8 +1,8 @@
-name: CARLA 1.0 same-build reflection and geometry
+name: CARLA 1.0 same-build scene conversion
 on:
   push:
     branches: [audit/town12]
-    paths: ['.github/workflows/carla-same-build-mapping.yml', 'Tools/assets/carla_mapping_runtime.py']
+    paths: ['.github/workflows/carla-same-build-mapping.yml', 'Tools/assets/carla_mapping_runtime.py', 'Tools/assets/Town12SceneProbe/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +35,7 @@ jobs:
           rustup show
           cargo build --manifest-path jmap/Cargo.toml --locked --release -p jmap_dumper
           dotnet build Tools/assets/CookedProbe/CookedProbe.csproj -c Release -p:CueRoot="$PWD/cue4parse"
+          dotnet build Tools/assets/Town12SceneProbe/Town12SceneProbe.csproj -c Release -p:CueRoot="$PWD/cue4parse"
       - name: Resolve exact already-audited public CARLA image
         run: |
           image=$(python Tools/assets/carla_mapping_runtime.py image)
@@ -91,6 +92,16 @@ jobs:
         if: always()
         run: |
           python Tools/assets/CookedProbe/validate_glb.py "$RUNNER_TEMP/town12-glb" reports/cooked-glb-validation.json
+      - name: Try bounded real component transforms and PBR GLBs
+        run: |
+          pid=$(sudo python Tools/assets/carla_mapping_runtime.py pid)
+          paks="/proc/$pid/root/workspace/CarlaUnreal/Content/Paks"
+          sudo timeout 1200 "$(command -v dotnet)" "$PWD/Tools/assets/Town12SceneProbe/bin/Release/net10.0/Town12SceneProbe.dll" \
+            "$paks" "$RUNNER_TEMP/carla-1.0-native.usmap" "$RUNNER_TEMP/town12-scene" "$PWD/reports/scene-probe.json"
+      - name: Verify actual GLBs and source placement references
+        if: always()
+        run: |
+          python Tools/assets/Town12SceneProbe/validate_scene.py reports/scene-probe.json "$RUNNER_TEMP/town12-scene" reports/scene-validation.json
       - name: Runtime diagnostics and cleanup
         if: always()
         run: |
