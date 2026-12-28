@@ -1,0 +1,30 @@
+name: Official CARLA 1.0 Docker package inventory
+on:
+  push:
+    branches: [audit/town12]
+    paths: ['.github/workflows/carla-docker-survey.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Inspect only the public official Docker manifest (no image pull)
+        run: |
+          mkdir -p reports
+          docker manifest inspect carlasim/carla:1.0 > reports/carla-manifest.json
+          python - <<'PY'
+          import json
+          m=json.load(open('reports/carla-manifest.json'))
+          print(json.dumps(m,indent=2)[:16000])
+          if 'layers' in m:
+              print('Total compressed layer bytes:',sum(l['size'] for l in m['layers']))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: carla-docker-metadata
+          path: reports/carla-manifest.json
+          if-no-files-found: warn
