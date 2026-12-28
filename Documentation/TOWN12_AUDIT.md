@@ -122,3 +122,27 @@ character skin and animation, and records sizes and SHA-256. The separate
 manual CI workflow can verify an existing run's model artifact without
 rebuilding all 435 files. Structural verification is not a graphics
 quality or animation playback test.
+
+### Complete original model artifact — verified
+
+The original integrated Checks run 52238515736 completed the model build.
+The actual artifact contains **435/435 GLBs**, ZIP 480,992,591 bytes and
+unpacked 828,126,028 bytes. It was independently downloaded, ZIP SHA-256
+matched, unpacked and passed the full structural check on every file (zero
+failures). See GENERATED_MODELS_VALIDATION.json for per-file hashes and
+geometry/rig metadata. The source artifact is available at
+https://github.com/Tophacks/Metropolitan-Security-Simulator/actions/runs/52238515736/artifacts/18029925294 .
+Actual installed observer and GPU validation are separate. These models
+are not Town12 buildings, and their successful export does not close the
+Town12 city conversion gate.
+
+The CARLA 1.0 [official release](https://carla.org/2026/11/17/release-1.0/)
+includes cooked Town12. The official Windows ZIP URL returned HTTP 403 to
+our bounded range probe; no attempt was made to bypass that response. The
+separately documented public Docker distribution `carlasim/carla:1.0`
+has 14,278,130,919 compressed layer bytes, with the largest content layer
+14,111,004,029 bytes. A read-only streaming inventory of that public layer
+can check container sizes and any loose Town12 OpenDRIVE hash without an
+editor install or local archive storage. This is still exploratory; do not
+mix another version with the pinned native map without matching provenance,
+layout, source rights and coordinate validation.
