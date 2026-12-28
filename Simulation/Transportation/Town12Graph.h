@@ -14,7 +14,7 @@
 namespace metro::town12 {
 
 using Key = std::array<int64_t, 3>; // OpenDRIVE road, section, lane
-using Vec = std::array<double, 3>; // CARLA metres, x-forward/y-right/z-up
+using Vec = std::array<double, 3>;  // CARLA metres, x-forward/y-right/z-up
 struct Sample {
     Vec position{};
     double s = 0, yaw = 0, pitch = 0, width = 0;
@@ -34,9 +34,7 @@ struct Route {
     double metres = 0;
 };
 
-inline double distance(Vec a, Vec b) {
-    return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-}
+inline double distance(Vec a, Vec b) { return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
 
 class Graph {
   public:
@@ -56,17 +54,16 @@ class Graph {
         const Json* frame = root.find("frame");
         const Json* summary = root.find("summary");
         const Json* items = root.find("lanes");
-        if (!schema || schema->type != Json::Type::Int || schema->integer != 1 || !source ||
-            source->type != Json::Type::String || source->text.size() != 64 ||
-            source->text.find_first_not_of("0123456789abcdef") != std::string::npos || !frame || !summary ||
-            !items || items->type != Json::Type::Array || items->items.empty())
+        if (!schema || schema->type != Json::Type::Int || schema->integer != 1 || !source || source->type != Json::Type::String ||
+            source->text.size() != 64 || source->text.find_first_not_of("0123456789abcdef") != std::string::npos || !frame ||
+            !summary || !items || items->type != Json::Type::Array || items->items.empty())
             return fail("invalid lane graph schema");
         const Json* units = frame->find("units");
         const Json* axes = frame->find("axes");
         const Json* passed = summary->find("passed");
         if (!units || units->asString() != "metres" || !axes ||
-            axes->asString() != "CARLA x-forward, y-right, z-up, yaw degrees" || !passed ||
-            passed->type != Json::Type::Bool || !passed->boolean)
+            axes->asString() != "CARLA x-forward, y-right, z-up, yaw degrees" || !passed || passed->type != Json::Type::Bool ||
+            !passed->boolean)
             return fail("unverified source or coordinate frame");
         const Json* fields = frame->find("geometry_fields");
         const std::array<std::string, 7> expected = {"s", "x", "y", "z", "yaw", "pitch", "lane_width"};
@@ -91,9 +88,8 @@ class Graph {
             const Json* id = raw.find("id");
             const Json* points = raw.find("geometry");
             const Json* links = raw.find("successors");
-            if (!id || !keyOf(*id, lane.key) || !ids.emplace(lane.key, built.lanes.size()).second ||
-                !points || points->type != Json::Type::Array || points->items.size() < 2 || !links ||
-                links->type != Json::Type::Array)
+            if (!id || !keyOf(*id, lane.key) || !ids.emplace(lane.key, built.lanes.size()).second || !points ||
+                points->type != Json::Type::Array || points->items.size() < 2 || !links || links->type != Json::Type::Array)
                 return fail("invalid or duplicate driving lane");
             for (const Json& p : points->items) {
                 if (p.type != Json::Type::Array || p.items.size() != 7) return fail("invalid geometry sample");
@@ -105,7 +101,8 @@ class Graph {
                 }
                 if (v[6] <= 0) return fail("nonpositive lane width");
                 Sample sample{{v[1], v[2], v[3]}, v[0], v[4], v[5], v[6]};
-                if (lane.samples.empty()) lane.distance.push_back(0);
+                if (lane.samples.empty())
+                    lane.distance.push_back(0);
                 else {
                     const double step = distance(lane.samples.back().position, sample.position);
                     if (!std::isfinite(step)) return fail("invalid geometry length");
@@ -170,8 +167,7 @@ class Graph {
         if (j == 0) return lane.samples.front().position;
         const double t = (metres - lane.distance[j - 1]) / (lane.distance[j] - lane.distance[j - 1]);
         Vec p{};
-        for (size_t k = 0; k < 3; ++k)
-            p[k] = lane.samples[j - 1].position[k] * (1 - t) + lane.samples[j].position[k] * t;
+        for (size_t k = 0; k < 3; ++k) p[k] = lane.samples[j - 1].position[k] * (1 - t) + lane.samples[j].position[k] * t;
         return p;
     }
 
@@ -192,8 +188,9 @@ class Graph {
             if (value != cost[current]) continue;
             if (current == finish) break;
             for (size_t next : lanes[current].next) {
-                const double candidate = value + distance(lanes[current].samples.back().position,
-                                                lanes[next].samples.front().position) + lanes[next].distance.back();
+                const double candidate = value +
+                                         distance(lanes[current].samples.back().position, lanes[next].samples.front().position) +
+                                         lanes[next].distance.back();
                 if (candidate < cost[next]) {
                     cost[next] = candidate;
                     previous[next] = current;

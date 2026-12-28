@@ -65,9 +65,8 @@ int town12Route(const Options& options) {
             if (parse.ec != std::errc() || parse.ptr != item.data() + item.size()) return graph.lanes.size();
             if (comma != std::string_view::npos) rest.remove_prefix(comma + 1);
         }
-        const auto where = std::find_if(graph.lanes.begin(), graph.lanes.end(), [&](const town12::Lane& lane) {
-            return lane.key == key;
-        });
+        const auto where =
+            std::find_if(graph.lanes.begin(), graph.lanes.end(), [&](const town12::Lane& lane) { return lane.key == key; });
         return static_cast<size_t>(where - graph.lanes.begin());
     };
     const auto from = options.get("from", ""), to = options.get("to", "");
