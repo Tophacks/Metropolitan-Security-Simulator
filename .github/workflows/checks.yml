@@ -81,6 +81,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - run: pip install -r CityAssets/requirements.txt pytest pytest-xdist
+      - run: python -m CityAssets.carla check
       - run: python -m CityAssets registry --check
       - run: OMP_NUM_THREADS=1 python -m pytest -q -n 4 Tests/assets
   models:

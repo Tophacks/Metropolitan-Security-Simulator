@@ -29,3 +29,7 @@ NVIDIA, DLSS and RTX are trademarks of NVIDIA Corporation, and Unreal Engine is 
 ## Reference projects
 
 RailwayAssets, TransitOps and CognitiveEngine were read for ideas only. No code or data was copied: at the time of review RailwayAssets was CC BY-NC-SA 4.0, which cannot be combined with Apache-2.0 code or CC BY 4.0 assets, and the other two had no licence file.
+
+## Optional CARLA asset imports
+
+Only individually reviewed CARLA-specific CC BY assets may be included through the [vehicle import pipeline](Documentation/CARLA_ASSETS.md). The exact revision, licence version, source, credits, changes and dependency review are retained with each imported asset. No CARLA assets or code are bundled by this integration alone. Unreal Engine and other separately licensed content remain excluded.
