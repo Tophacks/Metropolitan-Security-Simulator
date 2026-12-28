@@ -9,6 +9,8 @@ on:
       - 'Tests/assets/test_town12*.py'
       - 'Tests/town12/**'
       - 'Simulation/Transportation/Town12Graph.h'
+      - 'Tools/metrosim/main.cpp'
+      - 'CMakeLists.txt'
   workflow_dispatch:
 permissions:
   contents: read
@@ -148,3 +150,49 @@ jobs:
           name: town12-native-probe
           path: reports/town12-native-probe.json
           if-no-files-found: warn
+
+  native-cli:
+    needs: lane-graph
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: town12-lane-graph
+          path: reports
+      - name: Build actual game executable and routing fixtures
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --target metrosim metrosim_town12_graph_tests --parallel 4
+          ctest --test-dir build -C Release -R "^town12.graph$" --output-on-failure
+      - name: Real Town12 CLI and legacy scenario smoke tests
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, pathlib, subprocess
+          binary = next(p.resolve() for p in [pathlib.Path("build/metrosim"), pathlib.Path("build/Release/metrosim.exe")] if p.exists())
+          args=[str(binary),"town12-route","--graph","reports/town12-lanes.json"]
+          summary=json.loads(subprocess.check_output(args))
+          assert summary["lanes"]==7810 and summary["links"]==10401 and not summary["runtime_integrated"],summary
+          r=json.loads(subprocess.check_output(args+["--from","0,0,-1","--to","2112,0,-1"]))
+          assert r["reachable"] and r["lanes"]==[[0,0,-1],[2112,0,-1]],r
+          assert subprocess.run(args+["--from","invalid","--to","2112,0,-1"]).returncode!=0
+          subprocess.run([str(binary),"metrics","--scenario","Simulation/Data/metropolitan_region.json","--seed","9","--days","0"],check=True,stdout=subprocess.DEVNULL)
+          print(summary,r)
+          PY
+  native-format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --break-system-packages clang-format==18.1.8
+      - run: clang-format --dry-run --Werror Simulation/Transportation/Town12Graph.h Tests/town12/graph.cpp Tools/metrosim/main.cpp
+      - name: Show formatting patch
+        if: failure()
+        run: |
+          clang-format -i Simulation/Transportation/Town12Graph.h Tests/town12/graph.cpp Tools/metrosim/main.cpp
+          git diff --

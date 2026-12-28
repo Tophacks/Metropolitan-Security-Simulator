@@ -163,3 +163,23 @@ python Tools/assets/town12_stage.py --source C:/Projects/MetroSim-Assets/AssetSo
 This stages candidate files, not a full editor or verified runtime scene.
 The stage tool was tested on fixtures for correct mounts, idempotence and
 refusing overwrites, not on a user's Windows installation.
+
+All 435 actual GLBs additionally passed independent decoding in Blender 4.3.2
+(109.406 s cumulative import time; no failed file). The 100 animation-bearing
+character LOD files loaded armatures and actions. This does not assert visual
+quality, frame rate, or all animation playback in the game.
+
+The native executable now supports actual lane inspection without creating
+a legacy scenario. On the pinned lane-graph artifact:
+
+```sh
+metrosim town12-route --graph town12-lanes.json
+metrosim town12-route --graph town12-lanes.json --from 0,0,-1 --to 2112,0,-1
+```
+
+The second command returned a reachable 109.484 m route using the exact two
+lane keys. The legacy regional metrics CLI was smoke-tested on the same
+executable. Actual entity movement and city collision still need the native
+Town12 environment and facility placements; the route command explicitly
+reports that it has not integrated the world runtime. The Linux/Windows CI
+build and fixture check are separate from the former strategy installer.
