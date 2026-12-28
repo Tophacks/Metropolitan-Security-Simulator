@@ -1,6 +1,6 @@
 # Optional CARLA vehicle assets
 
-**Current status:** the importer and selection are implemented; there are no CARLA meshes in this repository. The CARLA content Git/LFS endpoint could not be accessed in the development environment, and Unreal Editor was unavailable. Do not confuse the selection list or test geometry with downloaded assets.
+**Current status:** the importer and selection are implemented. Nine native CARLA files, including seven vehicle skeletal meshes and Town12 map/road files, have been acquired and verified outside this repository. The complete dependency closure and portable GLBs are still unavailable. The CARLA content Git/LFS endpoint could not be accessed from the shell and Unreal Editor was unavailable. See [Town12 acquisition](CARLA_TOWN12.md) and the [source checkpoint manifest](CARLA_SOURCE_CHECKPOINT.json).
 
 ## Selected vehicle sources
 

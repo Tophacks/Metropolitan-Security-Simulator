@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "status": "source_checkpoint_incomplete",
+  "source_repository": "https://bitbucket.org/carla-simulator/carla-content",
+  "source_revision": "31dec7ae14dbe9bf3477670694aac349fa87e542",
+  "source_license": "https://bitbucket.org/carla-simulator/carla-content/src/31dec7ae14dbe9bf3477670694aac349fa87e542/LICENSE",
+  "source_license_note": "CARLA-specific digital assets CC BY 4.0; individual dependency and branding review not completed. Not cleared for public redistribution.",
+  "source_author": "CARLA Simulator contributors; see original repository for credits",
+  "files": [
+    {
+      "path": "Static/Truck/ActrosFiretruck/SK_ActrosFiretruck.uasset",
+      "bytes": 94511626,
+      "sha256": "af5ccd0ba226c2c1f43137fb786071401402003fd9ec1fc64a351a3ddeb362c4",
+      "source_url": "https://bitbucket.org/carla-simulator/carla-content/raw/31dec7ae14dbe9bf3477670694aac349fa87e542/Static/Truck/ActrosFiretruck/SK_ActrosFiretruck.uasset"
+    },
+    {
+      "path": "Static/Truck/Ambulance/SK_Ambulance.uasset",
+      "bytes": 60819816,
+      "sha256": "ba9a77c0171f2754e7d4d36ebe37c5eb472ada5609c14e9b3be046f93979e006",
+      "source_url": "https://bitbucket.org/carla-simulator/carla-content/raw/31dec7ae14dbe9bf3477670694aac349fa87e542/Static/Truck/Ambulance/SK_Ambulance.uasset"
+    },
+    {
+      "path": "Static/Car/4Wheeled/DodgeCharger/Charger/SK_DodgeCharger.uasset",
+      "bytes": 63607630,
+      "sha256": "261389dd7af2dd39b2892362c52e226d1db2d2ab66db642961b1908a8579715d",
+      "source_url": "https://bitbucket.org/carla-simulator/carla-content/raw/31dec7ae14dbe9bf3477670694aac349fa87e542/Static/Car/4Wheeled/DodgeCharger/Charger/SK_DodgeCharger.uasset"
+    },
+    {
+      "path": "Static/Car/4Wheeled/DodgeCharger/ChargerCop/SK_DodgeChargerCop.uasset",
+      "bytes": 65169532,
+      "sha256": "8983ca18ac84785ad8a91a1f60be9300067a85cceba7092b3af701f313ab333c",
+      "source_url": "https://bitbucket.org/carla-simulator/carla-content/raw/31dec7ae14dbe9bf3477670694aac349fa87e542/Static/Car/4Wheeled/DodgeCharger/ChargerCop/SK_DodgeChargerCop.uasset"
+    },
+    {
+      "path": "Static/Truck/MercedesSprinter/SK_MercedesSprinter.uasset",
+      "bytes": 57022813,
+      "sha256": "e7235662a193f50065fbb92f6c2e4b3e9d4e14458185b3ca801a87ea45f7891b",
+      "source_url": "https://bitbucket.org/carla-simulator/carla-content/raw/31dec7ae14dbe9bf3477670694aac349fa87e542/Static/Truck/MercedesSprinter/SK_MercedesSprinter.uasset"
+    },
+    {
+      "path": "Static/Bus/MitsubishiFusoRosa/SK_MitsubishiFusoRosa.uasset",
+      "bytes": 71309845,
+      "sha256": "2e025675596508af01cc6d6c5b8ce643822fc75ed9afa4c96c1818234f5f109a",
+      "source_url": "https://bitbucket.org/carla-simulator/carla-content/raw/31dec7ae14dbe9bf3477670694aac349fa87e542/Static/Bus/MitsubishiFusoRosa/SK_MitsubishiFusoRosa.uasset"
+    },
+    {
+      "path": "Static/Car/4Wheeled/NissanPatrol/SK_NissanPatrol.uasset",
+      "bytes": 51766155,
+      "sha256": "44dd57a94e899a28599ef2c5d8aaa92654788fc7187bef97542aedcf6abb6443",
+      "source_url": "https://bitbucket.org/carla-simulator/carla-content/raw/31dec7ae14dbe9bf3477670694aac349fa87e542/Static/Car/4Wheeled/NissanPatrol/SK_NissanPatrol.uasset"
+    },
+    {
+      "path": "Maps/Town12/Town12.umap",
+      "bytes": 110638,
+      "sha256": "2196b6e622529bd53945ae567f63690cb08eeb37df979df666a38ec37a906f55",
+      "source_url": "https://bitbucket.org/carla-simulator/carla-content/raw/31dec7ae14dbe9bf3477670694aac349fa87e542/Maps/Town12/Town12.umap"
+    },
+    {
+      "path": "Maps/Town12/OpenDrive/Town12.xodr",
+      "bytes": 71359825,
+      "sha256": "f98c73781417021cd0e9821bad3fecd69a192b837ade0b9aed12be3cfe69d32e",
+      "source_url": "https://bitbucket.org/carla-simulator/carla-content/raw/31dec7ae14dbe9bf3477670694aac349fa87e542/Maps/Town12/OpenDrive/Town12.xodr"
+    }
+  ],
+  "total_bytes": 535677880,
+  "road_network": {
+    "roads": 7056,
+    "junctions": 628,
+    "total_road_reference_length_m": 329872.9473623939
+  },
+  "missing": [
+    "Town12 World Partition external actors and objects",
+    "remaining Town12 map packages",
+    "shared meshes, terrain, foliage, textures, materials and vehicle dependencies",
+    "matching editor export and portable tile/GLB conversion",
+    "dependency licence review and runtime validation"
+  ]
+}
