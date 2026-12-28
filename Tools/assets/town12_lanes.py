@@ -41,8 +41,7 @@ def sections(path):
             if not hi > lo:
                 raise ValueError(f"invalid lane section {road_id}/{si}")
             for lane in section.findall("*/lane"):
-                if lane.attrib["type"] == "driving":
-                    yield (road_id, si, int(lane.attrib["id"])), lo, hi, int(road.attrib.get("junction", -1))
+                yield (road_id, si, int(lane.attrib["id"])), lo, hi, int(road.attrib.get("junction", -1)), lane.attrib["type"]
 
 
 def export_graph(path, map_api, spacing=3.0):
@@ -59,7 +58,12 @@ def export_graph(path, map_api, spacing=3.0):
             topology[ka].add(kb)
     records = {}
     failures = []
-    for key, lo, hi, junction in sections(path):
+    section_list = list(sections(path))
+    lane_types = {key: kind for key, _, _, _, kind in section_list}
+    non_driving = []
+    for key, lo, hi, junction, kind in section_list:
+        if kind != "driving":
+            continue
         # CARLA's XODR query uses single-precision s and excludes the exact
         # road endpoint. Stay slightly inside each section, including tiny
         # sections, to avoid misidentifying an adjacent section.
@@ -91,9 +95,18 @@ def export_graph(path, map_api, spacing=3.0):
             forward = (b[1] - a[1]) * math.cos(angle) + (b[2] - a[2]) * math.sin(angle) >= 0
         if not forward:
             samples.reverse()
+        successors = []
+        for target in sorted(topology[key]):
+            target_type = lane_types.get(target)
+            if target_type is not None and target_type != "driving":
+                # Preserve verified type boundaries. A real missing driving
+                # lane still fails the graph audit below.
+                non_driving.append({"lane": list(key), "successor": list(target), "target_type": target_type})
+            else:
+                successors.append(list(target))
         records[key] = {
             "id": list(key), "junction": junction, "s_bounds": [lo, hi],
-            "geometry": samples, "successors": [list(k) for k in sorted(topology[key])],
+            "geometry": samples, "successors": successors,
         }
     dangling = [{"lane": list(k), "successor": list(v)} for k, r in records.items()
                 for v in map(tuple, r["successors"]) if v not in records]
@@ -112,7 +125,7 @@ def export_graph(path, map_api, spacing=3.0):
                     "sample_count": len(coords), "directed_connections": edges,
                     "terminal_sections": sum(not r["successors"] for r in records.values()),
                     "bounds_m": bounds, "sample_failures": failures, "dangling_successors": dangling,
-                    "unrepresented_topology_entries": unexpected,
+                    "unrepresented_topology_entries": unexpected, "non_driving_boundaries": non_driving,
                     "passed": bool(coords and edges) and not (failures or dangling or unexpected)},
         "runtime_integrated": False,
     }

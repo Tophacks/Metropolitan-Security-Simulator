@@ -16,7 +16,7 @@ foreach (var package in args.Skip(2))
 {
     try
     {
-        var exports = provider.LoadAllObjects(package).ToList();
+        var exports = provider.LoadPackage(package).GetExports().ToList();
         var meshes = exports.OfType<UStaticMesh>().Select(m => new {
             cooked = m.bCooked, hasRenderData = m.RenderData != null,
             renderLods = m.RenderData?.LODs?.Length ?? 0

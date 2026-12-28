@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   source-audit:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[source-audit]')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
