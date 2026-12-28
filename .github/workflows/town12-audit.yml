@@ -1,0 +1,48 @@
+name: Town12 source integrity and dependency survey
+on:
+  push:
+    branches: [audit/town12]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"
+      CARLA_REVISION: 31dec7ae14dbe9bf3477670694aac349fa87e542
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test read-only audit tools
+        run: python -m unittest discover -s Tests/assets -p test_town12_audit.py -v
+      - uses: actions/checkout@v4
+        with:
+          ref: assets/town12-source
+          path: town12-source
+          fetch-depth: 1
+          persist-credentials: false
+          lfs: false
+      - name: Audit OpenDRIVE independently of upstream connectivity
+        run: |
+          python Tools/assets/town12_audit.py --source town12-source/AssetSources/CARLA --road-only --output reports/town12-road-audit.json
+      - name: Fetch only the pinned upstream Git tree and LFS pointer metadata
+        run: |
+          git init upstream-metadata
+          git -C upstream-metadata remote add origin https://bitbucket.org/carla-simulator/carla-content.git
+          git -C upstream-metadata fetch --depth=1 --no-tags origin "$CARLA_REVISION"
+          test "$(git -C upstream-metadata rev-parse FETCH_HEAD)" = "$CARLA_REVISION"
+      - name: Verify exact source payloads and survey native references
+        run: |
+          python Tools/assets/town12_audit.py --source town12-source/AssetSources/CARLA \
+            --upstream upstream-metadata --revision "$CARLA_REVISION" \
+            --source-commit "$(git -C town12-source rev-parse HEAD)" \
+            --output reports/town12-source-audit.json
+      - name: Publish audit reports, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: town12-audit
+          path: reports/*.json
+          if-no-files-found: warn
+          retention-days: 7
