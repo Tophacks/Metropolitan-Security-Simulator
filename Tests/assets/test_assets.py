@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from CityAssets.core.mesh import Mesh
-from CityAssets.core.skeleton import ANIMATIONS, grounded
+from CityAssets.core.skeleton import ANIMATIONS, FLOOR, ONCE, angles, clip_library, grounded, palm, rotation
 from CityAssets.registry import bindings, generate, specifications
 from CityAssets.validate import check
 
@@ -53,6 +53,25 @@ def test_validation_catches_broken_geometry():
     assert any("length" in p for p in check(SPECS["sedan"], a))
 
 
+@pytest.mark.parametrize("asset_id", [i for i, s in SPECS.items() if s["category"] == "fracture"])
+def test_pieces_are_convex_and_fit_together(asset_id):
+    """Together with the volume check in validate.py this means that they fill the panel without gaps or overlaps."""
+    for lod in range(3):
+        a = generate(SPECS[asset_id], lod)
+        centres = []
+        for p in a.parts:
+            v = np.array(p.verts)
+            for f in p.faces:
+                q = v[list(f)]
+                n = np.cross(q[1] - q[0], q[2] - q[1])
+                assert ((v - q[0]) @ (n / np.linalg.norm(n))).max() < 1e-6
+            centres.append(v.mean(axis=0))
+        assert len({tuple(np.round(c, 4)) for c in centres}) == len(a.parts)
+    a = generate(SPECS[asset_id], 0)
+    a.parts.pop()
+    assert any("of the panel" in p for p in check(SPECS[asset_id], a))
+
+
 def test_box_volume_and_orientation():
     m = Mesh("m").box((1, 2, 3), (2, 3, 4), "paint").cleaned()
     assert m.signed_volume() == pytest.approx(24)
@@ -69,28 +88,42 @@ def test_all_people_share_one_skeleton_and_differ_in_body():
 @pytest.mark.parametrize("name", ANIMATIONS)
 def test_animation_loops_stays_grounded_and_moves_smoothly(name):
     a = generate(SPECS["municipal_officer"], 2)
-    parts = [p for p in a.parts if p.name in ("shoes", "bottom", "head")]
+    parts = [p for p in a.parts if p.name in ("shoes", "bottom", "head") or (name in FLOOR and p.name in ("top", "arms"))]
     first = [a.skeleton.skin(p, grounded(a.skeleton, name, 0.0)) for p in parts]
     last = [a.skeleton.skin(p, grounded(a.skeleton, name, 1.0)) for p in parts]
-    assert all(np.abs(x - y).max() < 1e-6 for x, y in zip(first, last))
+    if name not in ONCE:
+        assert all(np.abs(x - y).max() < 1e-6 for x, y in zip(first, last))
     previous = first
     for k in range(1, 25):
         now = [a.skeleton.skin(p, grounded(a.skeleton, name, k / 24)) for p in parts]
         low = min(x[:, 2].min() for x in now)
-        assert -0.035 < low < (0.08 if name == "run" else 0.03)
+        assert -0.035 < low < (0.08 if name in ("run", "sprint") else 0.05 if name in FLOOR else 0.03)
         speed = max(np.abs(x - y).max() for x, y in zip(now, previous)) / (ANIMATIONS[name][0] / 24)
-        assert speed < 9.0  # m/s relative to the body; a jump cut would be far faster
+        assert speed < (18.0 if name in ("sprint", "dodge") else 9.0)  # m/s relative to the body. A sprinting toe and a rolling head peak smoothly at 14 to 17; a jump cut is faster
         previous = now
 
 
+def test_browser_clips_match_the_generator():
+    """The browser plays a committed export of these clips, so a change here must be exported again: python -m CityAssets clips"""
+    saved, fresh = json.loads((ROOT / "Tools/command_centre/static/physical/clips.json").read_text()), clip_library()
+    assert saved["bones"] == fresh["bones"]
+    assert saved["clips"].keys() == fresh["clips"].keys() == ANIMATIONS.keys()
+    for name, c in fresh["clips"].items():
+        assert np.abs(np.array(saved["clips"][name]["rotation"]) - c["rotation"]).max() < 2e-4, name
+        assert np.abs(np.array(saved["clips"][name]["offset"]) - c["offset"]).max() < 2e-4, name
+
+
 def test_bindings_cover_every_name_the_simulation_uses():
-    text = (ROOT / "Simulation/World/Enums.h").read_text()
+    text = (ROOT / "Simulation/World/Enums.h").read_text() + (ROOT / "Physics/DamageModel.h").read_text()
     names = lambda array: set(re.findall(r'"(\w+)"', re.search(array + r"\[\] = \{(.*?)\};", text, re.S)[1]))
     b = bindings()
     assert set(b["vehicle"]) == names("kVehicleKindNames")
     assert set(b["building"]) == names("kBuildingKindNames")
     assert set(b["road"]) == names("kRoadKindNames") - {"water"}
     assert set(b["mover"]) == names("kMoverKindNames") - {"unit"}
+    assert set(b["material"]) == names("kMaterialNames")
+    slots = set(re.findall(r'\{"(\w+)", 0', (ROOT / "Simulation/World/Street.h").read_text()))
+    assert set(b["furniture"]) == set(b["broken"]) == slots and all(k == v for k, v in b["furniture"].items())
     view = (ROOT / "Simulation/World/View.cpp").read_text()
     body = view[view.index("worksiteProps(const Damage"):view.index("std::string mapJson")]
     assert set(b["prop"]) == set(re.findall(r'"(\w+)"', body))
@@ -103,3 +136,43 @@ def test_agencies_exist_in_a_scenario():
         doc = json.loads(f.read_text())
         keys |= {a["key"] for a in doc.get("agencies", [])} if isinstance(doc, dict) else set()
     assert {s["agency"] for s in SPECS.values() if "agency" in s} - {"public_works"} <= keys
+
+
+def test_equipment_matches_the_simulation():
+    text = (ROOT / "Simulation/Establishment/Catalogue.cpp").read_text()
+    prefixes = {i.split("_")[0] for i, s in SPECS.items() if s["category"] == "equipment"}
+    used = {n for n in re.findall(r'"([a-z]+_[a-z0-9_]+)"', text) if n.split("_")[0] in prefixes}
+    assert {i for i, s in SPECS.items() if s["category"] == "equipment"} <= used
+    # Every place the simulation puts an item exists on every character, and follows a bone.
+    table = text[text.index("Carry table[]"):text.index("static_assert(sizeof table")]
+    sockets = set(re.findall(r'"(\w+)"', table))
+    for i in PEOPLE:
+        a = generate(SPECS[i], 2)
+        assert sockets <= set(a.mounts)
+        assert all(bone in a.skeleton.parent for bone, *_ in a.mounts.values())
+
+
+def test_uniforms_exist_for_every_division():
+    view = (ROOT / "Simulation/Establishment/View.cpp").read_text()
+    used = set(re.findall(r'"(\w+)"', re.search(r"outfits\[\] = \{(.*?)\};", view, re.S)[1]))
+    assert used == set(bindings()["uniform"])
+
+
+@pytest.mark.parametrize("asset_id", ["municipal_officer", "provincial_officer", "hazard_officer"])
+def test_hands_hold_long_items_with_both_hands(asset_id):
+    sk = generate(SPECS[asset_id], 2).skeleton
+    k = SPECS[asset_id]["physique"]["height"] / 1.75
+    for name in ("ready", "aim"):
+        m = sk.matrices(grounded(sk, name, 0.3))
+        at = {s: (m[f"hand_{s}"] @ np.append(palm(sk, s)[0], 1))[:3] for s in "rl"}
+        muzzle = m["hand_r"][:3, :3] @ palm(sk, "r")[1][:, 0]
+        along = (at["l"] - at["r"]) @ muzzle
+        assert 0.15 * k < along < 0.30 * k  # the supporting hand is on the fore-end, not in the air
+        assert np.linalg.norm(at["l"] - at["r"] - muzzle * along) < 0.06 * k
+    shield = sk.matrices(grounded(sk, "shield", 0.0))["lowerarm_l"][:3, :3] @ np.array(generate(SPECS[asset_id], 2).mounts["forearm_l"][2])
+    assert np.allclose(shield, np.eye(3), atol=1e-6)
+
+
+def test_angles_invert_rotation():
+    for r in ((10, 20, 30), (-80, 45, 170), (5, -89, 12)):
+        assert np.allclose(rotation(*angles(rotation(*r))), rotation(*r))

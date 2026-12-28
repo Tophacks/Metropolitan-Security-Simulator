@@ -73,6 +73,7 @@
       "casualty_chance": 0.18,
       "damage_chance": 0.8,
       "damage_target": "building",
+      "damage_cause": "fire",
       "escalation_per_hour": 0.6,
       "blocks_road": true,
       "confidence_cost": 0.008,
@@ -330,6 +331,7 @@
       "casualty_chance": 0.12,
       "damage_chance": 0.9,
       "damage_target": "building",
+      "damage_cause": "weather",
       "escalation_per_hour": 0.15,
       "confidence_cost": 0.006,
       "needs": [
@@ -360,6 +362,7 @@
       "detect_minutes": 12,
       "damage_chance": 1.0,
       "damage_target": "road",
+      "damage_cause": "failure",
       "blocks_road": true,
       "escalation_per_hour": 0.05,
       "confidence_cost": 0.008,
@@ -471,6 +474,46 @@
       "administrative": true,
       "needs": [],
       "hazard": {}
+    }
+  ],
+  "regional_incident_types": [
+    {
+      "key": "financial_crime",
+      "label": "financial crime allegation",
+      "rate_per_day": 0,
+      "severity_min": 0.2,
+      "severity_max": 0.85,
+      "scene_minutes": 20,
+      "detect_minutes": 25,
+      "report_noise": 0.18,
+      "confidence_cost": 0.009,
+      "investigation_chance": 1,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 0
+        }
+      ]
+    },
+    {
+      "key": "false_alarm",
+      "label": "false alarm",
+      "rate_per_day": 0.45,
+      "severity_min": 0.05,
+      "severity_max": 0.15,
+      "scene_minutes": 5,
+      "detect_minutes": 4,
+      "report_noise": 0.25,
+      "mistaken_for": "medical_emergency",
+      "mistaken_chance": 1,
+      "needs": [
+        {
+          "capability": "medical",
+          "base": 1,
+          "per_severity": 0
+        }
+      ]
     }
   ]
 }

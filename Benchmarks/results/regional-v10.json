@@ -1,0 +1,203 @@
+{
+  "scope": "regional v10, portable GCC C++20 -O2, headless; not rendering or hardware requirements",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "system": "Linux",
+  "visible_logical_cpus": 9,
+  "threads_per_simulation": 1,
+  "seed": 9,
+  "repeats": 3,
+  "results": [
+    {
+      "civilians": 500,
+      "simulated_days": 3,
+      "median": {
+        "scenario": "metropolitan_region",
+        "civilians": 500,
+        "personnel": 810,
+        "days": 3,
+        "seconds": 0.798,
+        "events": 466041,
+        "events_per_second": 583702,
+        "times_real_time": 324640,
+        "save_mib": 3.93,
+        "save_seconds": 0.028,
+        "load_seconds": 0.161,
+        "peak_mib": 81.1
+      },
+      "min_seconds": 0.538,
+      "max_seconds": 0.812,
+      "runs": [
+        {
+          "scenario": "metropolitan_region",
+          "civilians": 500,
+          "personnel": 810,
+          "days": 3,
+          "seconds": 0.798,
+          "events": 466041,
+          "events_per_second": 583702,
+          "times_real_time": 324640,
+          "save_mib": 3.93,
+          "save_seconds": 0.028,
+          "load_seconds": 0.161,
+          "peak_mib": 81.1
+        },
+        {
+          "scenario": "metropolitan_region",
+          "civilians": 500,
+          "personnel": 810,
+          "days": 3,
+          "seconds": 0.812,
+          "events": 466041,
+          "events_per_second": 574108,
+          "times_real_time": 319304,
+          "save_mib": 3.93,
+          "save_seconds": 0.061,
+          "load_seconds": 0.141,
+          "peak_mib": 81.1
+        },
+        {
+          "scenario": "metropolitan_region",
+          "civilians": 500,
+          "personnel": 810,
+          "days": 3,
+          "seconds": 0.538,
+          "events": 466041,
+          "events_per_second": 866156,
+          "times_real_time": 481734,
+          "save_mib": 3.93,
+          "save_seconds": 0.024,
+          "load_seconds": 0.074,
+          "peak_mib": 81.1
+        }
+      ]
+    },
+    {
+      "civilians": 3000,
+      "simulated_days": 3,
+      "median": {
+        "scenario": "metropolitan_region",
+        "civilians": 3000,
+        "personnel": 810,
+        "days": 3,
+        "seconds": 1.128,
+        "events": 714276,
+        "events_per_second": 633308,
+        "times_real_time": 229818,
+        "save_mib": 5.08,
+        "save_seconds": 0.026,
+        "load_seconds": 0.106,
+        "peak_mib": 107.4
+      },
+      "min_seconds": 0.849,
+      "max_seconds": 1.292,
+      "runs": [
+        {
+          "scenario": "metropolitan_region",
+          "civilians": 3000,
+          "personnel": 810,
+          "days": 3,
+          "seconds": 1.128,
+          "events": 714276,
+          "events_per_second": 633308,
+          "times_real_time": 229818,
+          "save_mib": 5.08,
+          "save_seconds": 0.026,
+          "load_seconds": 0.106,
+          "peak_mib": 107.4
+        },
+        {
+          "scenario": "metropolitan_region",
+          "civilians": 3000,
+          "personnel": 810,
+          "days": 3,
+          "seconds": 1.292,
+          "events": 714276,
+          "events_per_second": 552777,
+          "times_real_time": 200595,
+          "save_mib": 5.08,
+          "save_seconds": 0.028,
+          "load_seconds": 0.39,
+          "peak_mib": 107.4
+        },
+        {
+          "scenario": "metropolitan_region",
+          "civilians": 3000,
+          "personnel": 810,
+          "days": 3,
+          "seconds": 0.849,
+          "events": 714276,
+          "events_per_second": 841044,
+          "times_real_time": 305202,
+          "save_mib": 5.08,
+          "save_seconds": 0.025,
+          "load_seconds": 0.226,
+          "peak_mib": 107.4
+        }
+      ]
+    },
+    {
+      "civilians": 10000,
+      "simulated_days": 3,
+      "median": {
+        "scenario": "metropolitan_region",
+        "civilians": 10000,
+        "personnel": 810,
+        "days": 3,
+        "seconds": 2.37,
+        "events": 1378349,
+        "events_per_second": 581498,
+        "times_real_time": 109351,
+        "save_mib": 8.18,
+        "save_seconds": 0.067,
+        "load_seconds": 0.449,
+        "peak_mib": 181.8
+      },
+      "min_seconds": 2.118,
+      "max_seconds": 2.715,
+      "runs": [
+        {
+          "scenario": "metropolitan_region",
+          "civilians": 10000,
+          "personnel": 810,
+          "days": 3,
+          "seconds": 2.715,
+          "events": 1378349,
+          "events_per_second": 507600,
+          "times_real_time": 95455,
+          "save_mib": 8.18,
+          "save_seconds": 0.057,
+          "load_seconds": 0.337,
+          "peak_mib": 181.8
+        },
+        {
+          "scenario": "metropolitan_region",
+          "civilians": 10000,
+          "personnel": 810,
+          "days": 3,
+          "seconds": 2.118,
+          "events": 1378349,
+          "events_per_second": 650847,
+          "times_real_time": 122393,
+          "save_mib": 8.18,
+          "save_seconds": 0.046,
+          "load_seconds": 0.227,
+          "peak_mib": 181.7
+        },
+        {
+          "scenario": "metropolitan_region",
+          "civilians": 10000,
+          "personnel": 810,
+          "days": 3,
+          "seconds": 2.37,
+          "events": 1378349,
+          "events_per_second": 581498,
+          "times_real_time": 109351,
+          "save_mib": 8.18,
+          "save_seconds": 0.067,
+          "load_seconds": 0.449,
+          "peak_mib": 181.8
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,721 @@
+{
+  "parent_commit": "268352dc2c1d33930ff7096f1e78c1ea8765ca99",
+  "compiler": "GCC 14.2.0, Linux, C++20 -O2 -ffp-contract=off -fno-exceptions -fno-rtti (core)",
+  "test_groups": [
+    {
+      "suite": "bridge",
+      "group": "bridge",
+      "exit_code": 0,
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "est",
+      "group": "autonomy",
+      "exit_code": 0,
+      "checks": 2930,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "character",
+      "exit_code": 0,
+      "checks": 65,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "contacts",
+      "exit_code": 0,
+      "checks": 113,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "dissent",
+      "exit_code": 0,
+      "checks": 23,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "divisions",
+      "exit_code": 0,
+      "checks": 39290,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "equipment",
+      "exit_code": 0,
+      "checks": 3249,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "migration",
+      "exit_code": 0,
+      "checks": 2781,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "officials",
+      "exit_code": 0,
+      "checks": 317,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "procurement",
+      "exit_code": 0,
+      "checks": 10624,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "recovery",
+      "exit_code": 0,
+      "checks": 23308,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "recruitment",
+      "exit_code": 0,
+      "checks": 2988,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "restructuring",
+      "exit_code": 0,
+      "checks": 17834,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "careers",
+      "exit_code": 0,
+      "checks": 1476,
+      "failures": 0,
+      "original_exit_code": 1,
+      "test_change": "One recruit resigned on day 90, before graduation day 150; assert no posting, duty or probation and stop following the voluntary leaver."
+    },
+    {
+      "suite": "sim",
+      "group": "commands",
+      "exit_code": 0,
+      "checks": 62,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "conduct",
+      "exit_code": 0,
+      "checks": 5133,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "cooperation",
+      "exit_code": 0,
+      "checks": 439,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "core",
+      "exit_code": 0,
+      "checks": 2017,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "damage",
+      "exit_code": 0,
+      "checks": 2181,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "determinism",
+      "exit_code": 0,
+      "checks": 4,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "effects_30",
+      "exit_code": 0,
+      "checks": 45,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "effects_365",
+      "exit_code": 1,
+      "checks": 64,
+      "failures": 2
+    },
+    {
+      "suite": "sim",
+      "group": "effects_90",
+      "exit_code": 0,
+      "checks": 149,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "events",
+      "exit_code": 0,
+      "checks": 12034,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "important",
+      "exit_code": 0,
+      "checks": 1507,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "institutions",
+      "exit_code": 0,
+      "checks": 80,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "leadership",
+      "exit_code": 0,
+      "checks": 57,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "map",
+      "exit_code": 0,
+      "checks": 199,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "migration",
+      "exit_code": 0,
+      "checks": 36,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "officers",
+      "exit_code": 0,
+      "checks": 167,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "operations",
+      "exit_code": 0,
+      "checks": 46,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "organisation",
+      "exit_code": 0,
+      "checks": 294,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "persistence",
+      "exit_code": 0,
+      "checks": 3511,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "population",
+      "exit_code": 0,
+      "checks": 48207,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "reconstruction",
+      "exit_code": 0,
+      "checks": 575,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "recovery",
+      "exit_code": 0,
+      "checks": 172,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "region",
+      "exit_code": 0,
+      "checks": 26,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "save",
+      "exit_code": 0,
+      "checks": 8,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "breakdown",
+      "exit_code": 0,
+      "checks": 16,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "commute",
+      "exit_code": 0,
+      "checks": 187,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "continuity",
+      "exit_code": 0,
+      "checks": 8,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "endurance",
+      "exit_code": 0,
+      "checks": 55,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "migration",
+      "exit_code": 0,
+      "checks": 90,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "observers",
+      "exit_code": 0,
+      "checks": 6,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "persistence",
+      "exit_code": 0,
+      "checks": 6823,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "shift",
+      "exit_code": 0,
+      "checks": 45,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "traffic",
+      "exit_code": 0,
+      "checks": 120956,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "traffic_stress",
+      "exit_code": 0,
+      "checks": 921681,
+      "failures": 0
+    }
+  ],
+  "node": {
+    "passed": 42,
+    "failed": 0
+  },
+  "world_samples": [
+    {
+      "population": 500,
+      "seed": 21,
+      "sample_seconds": 5,
+      "network_driver_observations": 11880,
+      "delayed": 6745,
+      "stationary": 3212,
+      "in_lane_pairs": 122,
+      "gap_violations": 0,
+      "connector_or_overflow_pairs_excluded": 55,
+      "max_knots": 9
+    },
+    {
+      "population": 2000,
+      "seed": 43,
+      "sample_seconds": 1,
+      "network_driver_observations": 68983,
+      "delayed": 43349,
+      "stationary": 20572,
+      "in_lane_pairs": 1249,
+      "gap_violations": 0,
+      "connector_or_overflow_pairs_excluded": 292,
+      "max_knots": 7
+    }
+  ],
+  "year_leadership": {
+    "metric_order": [
+      "morale",
+      "reputation",
+      "skill",
+      "public_confidence",
+      "fewer_departures",
+      "faster_closing_minutes",
+      "budget_balance",
+      "less_backlog"
+    ],
+    "seeds": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "base_deltas": {
+      "1": [
+        0.382956,
+        0.335407,
+        0.408144,
+        0.307875
+      ],
+      "2": [
+        0.287037,
+        0.227491,
+        0.262239,
+        0.275331
+      ],
+      "3": [
+        0.029638,
+        0.018607,
+        0.028905,
+        0.106223
+      ],
+      "4": [
+        0.10717,
+        0.151263,
+        0.132382,
+        0.058177
+      ],
+      "5": [
+        2.0,
+        10.0,
+        6.0,
+        4.0
+      ],
+      "6": [
+        13.271878,
+        8.606859,
+        16.335905,
+        13.869164
+      ],
+      "7": [
+        223067.475728,
+        35647.637667,
+        14148.699077,
+        310058.058041
+      ],
+      "8": [
+        224.190265,
+        225.96932,
+        362.369849,
+        230.17038
+      ]
+    },
+    "new_deltas": {
+      "1": [
+        0.390802,
+        0.402459,
+        0.473985,
+        0.366084
+      ],
+      "2": [
+        0.28408,
+        0.265241,
+        0.312968,
+        0.258686
+      ],
+      "3": [
+        0.013471,
+        0.011858,
+        0.044855,
+        0.064775
+      ],
+      "4": [
+        0.082971,
+        0.090895,
+        0.166754,
+        0.031496
+      ],
+      "5": [
+        0.0,
+        3.0,
+        7.0,
+        4.0
+      ],
+      "6": [
+        16.221939,
+        10.491932,
+        22.923518,
+        10.17818
+      ],
+      "7": [
+        -18132.378685,
+        -8916.671559,
+        106367.770089,
+        324217.328021
+      ],
+      "8": [
+        287.36269,
+        193.013572,
+        413.970642,
+        211.346852
+      ]
+    },
+    "base_group_passed": true,
+    "new_group_passed": false,
+    "note": "Budget improvement reversed in seeds 1 and 2. Original test and thresholds retained."
+  },
+  "benchmarks": {
+    "days": 14,
+    "repeats": 3,
+    "seed": 21,
+    "note": "Short wall-clock measurements on shared CPU; no GPU, other test processes may overlap. Compare events per second rather than assuming hardware performance.",
+    "samples": [
+      {
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.223,
+        "events": 445422,
+        "events_per_second": 1998413,
+        "times_real_time": 5426945,
+        "save_mib": 0.94,
+        "save_seconds": 0.003,
+        "load_seconds": 0.051,
+        "peak_mib": 23.0,
+        "version": "base",
+        "repeat": 1
+      },
+      {
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.253,
+        "events": 445422,
+        "events_per_second": 1764010,
+        "times_real_time": 4790394,
+        "save_mib": 0.94,
+        "save_seconds": 0.006,
+        "load_seconds": 0.027,
+        "peak_mib": 23.0,
+        "version": "new",
+        "repeat": 1
+      },
+      {
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.217,
+        "events": 445422,
+        "events_per_second": 2048410,
+        "times_real_time": 5562718,
+        "save_mib": 0.94,
+        "save_seconds": 0.004,
+        "load_seconds": 0.014,
+        "peak_mib": 23.0,
+        "version": "new",
+        "repeat": 2
+      },
+      {
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.226,
+        "events": 445422,
+        "events_per_second": 1970885,
+        "times_real_time": 5352188,
+        "save_mib": 0.94,
+        "save_seconds": 0.005,
+        "load_seconds": 0.017,
+        "peak_mib": 22.9,
+        "version": "base",
+        "repeat": 2
+      },
+      {
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.185,
+        "events": 445422,
+        "events_per_second": 2411612,
+        "times_real_time": 6549040,
+        "save_mib": 0.94,
+        "save_seconds": 0.003,
+        "load_seconds": 0.014,
+        "peak_mib": 23.0,
+        "version": "base",
+        "repeat": 3
+      },
+      {
+        "scenario": "prototype_district",
+        "civilians": 500,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.205,
+        "events": 445422,
+        "events_per_second": 2174488,
+        "times_real_time": 5905097,
+        "save_mib": 0.94,
+        "save_seconds": 0.003,
+        "load_seconds": 0.012,
+        "peak_mib": 23.0,
+        "version": "new",
+        "repeat": 3
+      },
+      {
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.391,
+        "events": 792075,
+        "events_per_second": 2025312,
+        "times_real_time": 3092911,
+        "save_mib": 1.64,
+        "save_seconds": 0.005,
+        "load_seconds": 0.15,
+        "peak_mib": 39.4,
+        "version": "base",
+        "repeat": 1
+      },
+      {
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.486,
+        "events": 792075,
+        "events_per_second": 1630276,
+        "times_real_time": 2489640,
+        "save_mib": 1.65,
+        "save_seconds": 0.007,
+        "load_seconds": 0.03,
+        "peak_mib": 39.4,
+        "version": "new",
+        "repeat": 1
+      },
+      {
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.482,
+        "events": 792075,
+        "events_per_second": 1642116,
+        "times_real_time": 2507722,
+        "save_mib": 1.65,
+        "save_seconds": 0.009,
+        "load_seconds": 0.041,
+        "peak_mib": 39.4,
+        "version": "new",
+        "repeat": 2
+      },
+      {
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.391,
+        "events": 792075,
+        "events_per_second": 2023742,
+        "times_real_time": 3090513,
+        "save_mib": 1.64,
+        "save_seconds": 0.006,
+        "load_seconds": 0.026,
+        "peak_mib": 39.4,
+        "version": "base",
+        "repeat": 2
+      },
+      {
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.39,
+        "events": 792075,
+        "events_per_second": 2029486,
+        "times_real_time": 3099284,
+        "save_mib": 1.64,
+        "save_seconds": 0.005,
+        "load_seconds": 0.026,
+        "peak_mib": 39.4,
+        "version": "base",
+        "repeat": 3
+      },
+      {
+        "scenario": "prototype_district",
+        "civilians": 2000,
+        "personnel": 110,
+        "days": 14,
+        "seconds": 0.47,
+        "events": 792075,
+        "events_per_second": 1686518,
+        "times_real_time": 2575528,
+        "save_mib": 1.65,
+        "save_seconds": 0.01,
+        "load_seconds": 0.043,
+        "peak_mib": 39.4,
+        "version": "new",
+        "repeat": 3
+      }
+    ]
+  },
+  "migration": {
+    "old_version": 6,
+    "new_version": 7,
+    "old_days": 60.34,
+    "active_movers": 20,
+    "recovered_lane_tails": 4,
+    "all_existing_agency_mover_edge_fields_preserved": true,
+    "advanced_two_more_days": true,
+    "training_totals": [
+      60990.234339604074,
+      15518.787356669161,
+      30530.910163117725
+    ]
+  },
+  "not_run": [
+    "CMake/CTest",
+    "Python pytest suite",
+    "GPU browser rendering",
+    "Windows",
+    "Unreal build"
+  ],
+  "engine_free_unity_bridge": {
+    "compiled": true,
+    "passed": true,
+    "command": "g++ -std=c++20 -O2 -Wall -Wextra -Wshadow -ffp-contract=off -fno-exceptions -fno-rtti (MetroCity.cpp and MetroSimCore.cpp unity translation unit)"
+  }
+}

@@ -17,6 +17,7 @@ New here? Read [Documentation/ONBOARDING.md](Documentation/ONBOARDING.md) first,
 | Memory or container code | the same with `-DMETRO_SANITIZE=ON` |
 | Assets | `python -m CityAssets registry && python -m pytest Tests/assets` |
 | The command centre | `python -m pytest Tests/tools`, and try it in a browser |
+| The physical layer | `node --test "Tests/physical/*.test.mjs"` and `node Tests/physical/browser.mjs` |
 | The Unreal plugin | `python -m pytest Tests/simulation`, and compile it in the editor |
 
 ## Credit

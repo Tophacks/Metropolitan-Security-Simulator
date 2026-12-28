@@ -59,10 +59,26 @@ int main(int argc, char** argv) {
 
     CHECK(city.command("no_such_order", 0, 0, 0, 0) != "");
     CHECK(city.command("report_physical_damage", 1, 12, -1, 0.8) == "");
-    bool found = false;
-    for (const Site& s : city.sites()) found |= s.building == 12;
-    CHECK(found);
-    CHECK(city.lots()[12].condition < 1);
+    CHECK(city.command("report_impact", 3, 5, 1, 12) == "");
+    const Lot target = city.lots()[12];
+    bool building = false, furniture = false;
+    for (const Site& s : city.sites(target.x, target.y)) {
+        building |= s.kind == 1 && s.target == 12 && !s.parts.empty() && !s.debris.empty() && !s.material.empty();
+        for (const Part& p : s.parts) CHECK(s.kind != 1 || city.cellNear(1, s.target, p.x, p.y, p.z) == p.cell);
+        for (const Fragment& f : s.debris) CHECK(std::isfinite(f.x) && f.z >= 0 && f.size > 0);
+    }
+    for (const Fixture& f : city.fixtures())
+        if (f.asset == "bench_broken")
+            for (const Site& s : city.sites(f.x, f.y)) furniture |= s.kind == 3 && s.target == 5;
+    CHECK(building && furniture);
+    CHECK(city.sites(1e6, 1e6).empty() && city.cellNear(9, 1, 0, 0, 0) == -1);
+    int broken = 0, benches = 0;
+    for (const Fixture& f : city.fixtures()) broken += f.asset == "bench_broken", benches += f.asset == "bench";
+    CHECK(broken == 1 && benches > 10);
+    const std::string seen = city.sitesJson(target.x, target.y);
+    city.advance(150 * 86400.0); // long enough for the inspection, the contract and the work
+    for (const Site& s : city.sites(target.x, target.y)) CHECK(s.stage < 7); // finished sites are gone from the view
+    CHECK(city.sitesJson(target.x, target.y) != seen);
 
     City copy;
     CHECK(copy.load(city.save()).empty());

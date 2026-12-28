@@ -126,7 +126,7 @@
         }
       ],
       "strength": 44,
-      "annual_budget": 5300000.0,
+      "annual_budget": 5700000.0,
       "patrol_share": 0.6,
       "fleet": {
         "patrol_car": 7,
@@ -145,7 +145,66 @@
       "legal_limits": [
         "Needs a warrant to enter private premises",
         "May not restrict a lawful assembly because of its message"
-      ]
+      ],
+      "organisation": {
+        "tier": "municipal",
+        "chief_title": "Chief of Police",
+        "deputies": [
+          {
+            "title": "Deputy Chief, Field Operations",
+            "branches": [
+              "patrol",
+              "investigation",
+              "communications"
+            ]
+          },
+          {
+            "title": "Deputy Chief, Corporate Command",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "staffing": {
+          "patrol": 0.66,
+          "investigation": 0.12,
+          "administration": 0.06,
+          "professional_standards": 0.04,
+          "training": 0.05,
+          "communications": 0.07
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "harrowgate"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 120,
+        "probation_days": 180,
+        "retirement_age": 63
+      }
     },
     {
       "key": "provincial_police",
@@ -200,7 +259,7 @@
         }
       ],
       "strength": 24,
-      "annual_budget": 3050000.0,
+      "annual_budget": 3300000.0,
       "patrol_share": 0.6,
       "fleet": {
         "suv": 4,
@@ -218,7 +277,66 @@
       ],
       "legal_limits": [
         "Enters municipal cases on request or by shared mandate"
-      ]
+      ],
+      "organisation": {
+        "tier": "provincial",
+        "chief_title": "Provincial Commissioner",
+        "deputies": [
+          {
+            "title": "Deputy Commissioner, Field Operations",
+            "branches": [
+              "patrol",
+              "investigation",
+              "communications"
+            ]
+          },
+          {
+            "title": "Deputy Commissioner, Services",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "staffing": {
+          "patrol": 0.66,
+          "investigation": 0.12,
+          "administration": 0.06,
+          "professional_standards": 0.04,
+          "training": 0.05,
+          "communications": 0.07
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "harrowgate"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 120,
+        "probation_days": 180,
+        "retirement_age": 63
+      }
     },
     {
       "key": "fire_ems",
@@ -248,7 +366,7 @@
         }
       ],
       "strength": 42,
-      "annual_budget": 5600000.0,
+      "annual_budget": 6500000.0,
       "patrol_share": 0.0,
       "fleet": {
         "ambulance": 5,
@@ -265,7 +383,66 @@
       "legal_limits": [
         "No powers of arrest",
         "Shares patient information only with consent or court order"
-      ]
+      ],
+      "organisation": {
+        "tier": "emergency",
+        "chief_title": "Fire Chief",
+        "deputies": [
+          {
+            "title": "Deputy Chief, Operations",
+            "branches": [
+              "patrol",
+              "investigation",
+              "communications"
+            ]
+          },
+          {
+            "title": "Deputy Chief, Services",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training"
+            ]
+          }
+        ],
+        "staffing": {
+          "patrol": 0.78,
+          "investigation": 0.02,
+          "administration": 0.06,
+          "professional_standards": 0.03,
+          "training": 0.05,
+          "communications": 0.06
+        },
+        "divisions": [
+          {
+            "name": "Operations Division",
+            "commander": "Operations Division Commander",
+            "branches": [
+              "patrol",
+              "investigation"
+            ]
+          },
+          {
+            "name": "Support Division",
+            "commander": "Support Division Commander",
+            "branches": [
+              "administration",
+              "professional_standards",
+              "training",
+              "communications"
+            ]
+          }
+        ],
+        "districts": [
+          {
+            "district": "harrowgate"
+          }
+        ],
+        "supervisor_share": 0.2,
+        "academy_days": 120,
+        "probation_days": 180,
+        "retirement_age": 60
+      }
     }
   ],
   "contractors": [
@@ -298,5 +475,6 @@
     "annual_recovery_budget": 11000000.0,
     "buses_per_district": 4,
     "delivery_vans": 8
-  }
+  },
+  "oversight_name": "Harrowgate Public Oversight Commission"
 }

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Training yard</title>
+<link rel="stylesheet" href="observer.css">
+<link rel="stylesheet" href="physical.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="top"><strong>Training yard</strong> <button id="role" title="Key V">Take control</button> <button id="pause" aria-pressed="false">Pause</button> <button id="restart">Restart</button>
+  <label>People <select id="people"></select></label> <span id="seed"></span></div>
+<div id="bottom">
+  <div role="group" aria-label="Spectator camera" id="cameras"></div>
+  <button id="next" title="Key N">Next</button>
+  <span id="target" aria-live="polite"></span>
+  <span id="stats"></span>
+</div>
+<p id="message">Loading the yard</p>
+<script type="module" src="physical/yard.js"></script>
+</body>
+</html>

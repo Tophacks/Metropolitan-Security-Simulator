@@ -1,0 +1,74 @@
+{
+ "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads",
+ "node": "v22.24.0",
+ "command": "node Benchmarks/physical/run.mjs --name cloud-xeon-4core",
+ "scene": "training yard, seed 7",
+ "ticks": 900,
+ "rows": [
+  {
+   "people": 10,
+   "tick_ms": 0.231,
+   "tick_ms_p95": 0.412,
+   "tick_ms_max": 1.042,
+   "frame_copy_ms": 0.021,
+   "ticks_per_second": 4322,
+   "times_real_time": 72,
+   "js_heap_growth_mib": 1,
+   "rss_mib": 97,
+   "wasm_heap_mib": 128,
+   "hash": "24369a79"
+  },
+  {
+   "people": 50,
+   "tick_ms": 0.664,
+   "tick_ms_p95": 1.024,
+   "tick_ms_max": 1.679,
+   "frame_copy_ms": 0.057,
+   "ticks_per_second": 1506,
+   "times_real_time": 25.1,
+   "js_heap_growth_mib": 1.2,
+   "rss_mib": 108,
+   "wasm_heap_mib": 128,
+   "hash": "23e795f2"
+  },
+  {
+   "people": 100,
+   "tick_ms": 1.346,
+   "tick_ms_p95": 1.784,
+   "tick_ms_max": 2.669,
+   "frame_copy_ms": 0.095,
+   "ticks_per_second": 743,
+   "times_real_time": 12.4,
+   "js_heap_growth_mib": 1.4,
+   "rss_mib": 108,
+   "wasm_heap_mib": 128,
+   "hash": "5584b1e1"
+  },
+  {
+   "people": 200,
+   "tick_ms": 2.594,
+   "tick_ms_p95": 3.346,
+   "tick_ms_max": 6.271,
+   "frame_copy_ms": 0.17,
+   "ticks_per_second": 386,
+   "times_real_time": 6.4,
+   "js_heap_growth_mib": 1.6,
+   "rss_mib": 109,
+   "wasm_heap_mib": 128,
+   "hash": "ee3055e2"
+  },
+  {
+   "people": 400,
+   "tick_ms": 6.202,
+   "tick_ms_p95": 7.947,
+   "tick_ms_max": 13.295,
+   "frame_copy_ms": 0.359,
+   "ticks_per_second": 161,
+   "times_real_time": 2.7,
+   "js_heap_growth_mib": 2,
+   "rss_mib": 132,
+   "wasm_heap_mib": 128,
+   "hash": "54ce6f87"
+  }
+ ]
+}

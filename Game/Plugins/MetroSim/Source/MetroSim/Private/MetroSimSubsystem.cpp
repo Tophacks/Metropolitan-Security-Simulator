@@ -97,9 +97,21 @@ FString UMetroSimSubsystem::IssueCommand(const FString& Name, int32 A, int32 B, 
 	return City ? FromStd(City->command(ToStd(Name), A, B, C, X)) : TEXT("no city is running");
 }
 
-FString UMetroSimSubsystem::ReportPhysicalDamage(int32 TargetKind, int32 TargetId, float Severity)
+FString UMetroSimSubsystem::ReportPhysicalDamage(int32 TargetKind, int32 TargetId, float Severity, FVector Location)
 {
-	return IssueCommand(TEXT("report_physical_damage"), TargetKind, TargetId, -1, Severity);
+	const int32 Cell = City ? City->cellNear(TargetKind, TargetId, Location.X / 100, Location.Y / 100, Location.Z / 100) : -1;
+	return IssueCommand(TEXT("report_physical_damage"), TargetKind, TargetId, Cell, Severity);
+}
+
+FString UMetroSimSubsystem::ReportImpact(int32 TargetKind, int32 TargetId, FVector Location, float Impulse)
+{
+	const int32 Cell = City ? City->cellNear(TargetKind, TargetId, Location.X / 100, Location.Y / 100, Location.Z / 100) : -1;
+	return IssueCommand(TEXT("report_impact"), TargetKind, TargetId, Cell, Impulse);
+}
+
+FString UMetroSimSubsystem::GetSitesJson(FVector Location) const
+{
+	return City ? FromStd(City->sitesJson(Location.X / 100, Location.Y / 100)) : FString();
 }
 
 bool UMetroSimSubsystem::SaveCity(const FString& SlotName) const

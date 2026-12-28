@@ -19,6 +19,8 @@ def test_bridge_uses_existing_assets_and_agrees_with_the_bindings():
     known = {a["id"] for a in json.loads((ROOT / "CityAssets/registry.json").read_text())}
     bindings = json.loads((ROOT / "CityAssets/Specifications/bindings.json").read_text())
     assert tables["kVehicleAssets"] == list(bindings["vehicle"].values())
+    assert tables["kUniformAssets"] == list(bindings["uniform"].values())
+    assert tables["kMaterialAssets"] == list(bindings["material"].values())
     assert all(a in known for t in tables.values() for a in t)
 
 

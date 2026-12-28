@@ -1,0 +1,365 @@
+{
+  "parent_commit": "f383e624633100d1e1e04b4ec194c5b9d65aae12",
+  "compiler": "GCC 14.2.0 (Debian), direct C++20 compile on Linux, -O2 -Wall -Wextra -Wshadow -ffp-contract=off -fno-exceptions -fno-rtti (core)",
+  "groups": [
+    {
+      "suite": "bridge",
+      "group": "bridge",
+      "exit_code": 0,
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "est",
+      "group": "autonomy",
+      "exit_code": 0,
+      "checks": 2878,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "character",
+      "exit_code": 0,
+      "checks": 65,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "contacts",
+      "exit_code": 0,
+      "checks": 113,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "dissent",
+      "exit_code": 0,
+      "checks": 23,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "divisions",
+      "exit_code": 0,
+      "checks": 39391,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "equipment",
+      "exit_code": 0,
+      "checks": 3449,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "migration",
+      "exit_code": 0,
+      "checks": 2808,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "officials",
+      "exit_code": 0,
+      "checks": 317,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "procurement",
+      "exit_code": 0,
+      "checks": 10589,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "recovery",
+      "exit_code": 0,
+      "checks": 24129,
+      "failures": 0
+    },
+    {
+      "suite": "est",
+      "group": "recruitment",
+      "exit_code": 0,
+      "checks": 2952,
+      "failures": 0,
+      "original_exit_code": 1,
+      "test_change": "Original failed after substantive appointment (day 72) and independent retirement (day 90); corrected test checks vacancy fill deadline and renewed search after departure."
+    },
+    {
+      "suite": "est",
+      "group": "restructuring",
+      "exit_code": 0,
+      "checks": 16971,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "careers",
+      "exit_code": 0,
+      "checks": 1284,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "commands",
+      "exit_code": 0,
+      "checks": 61,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "conduct",
+      "exit_code": 0,
+      "checks": 5281,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "cooperation",
+      "exit_code": 0,
+      "checks": 487,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "core",
+      "exit_code": 0,
+      "checks": 2017,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "damage",
+      "exit_code": 0,
+      "checks": 2181,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "determinism",
+      "exit_code": 0,
+      "checks": 4,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "effects_30",
+      "exit_code": 0,
+      "checks": 45,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "effects_365",
+      "exit_code": 0,
+      "checks": 64,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "effects_90",
+      "exit_code": 0,
+      "checks": 149,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "events",
+      "exit_code": 0,
+      "checks": 11416,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "important",
+      "exit_code": 0,
+      "checks": 1507,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "institutions",
+      "exit_code": 0,
+      "checks": 97,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "leadership",
+      "exit_code": 0,
+      "checks": 57,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "map",
+      "exit_code": 0,
+      "checks": 199,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "migration",
+      "exit_code": 0,
+      "checks": 36,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "officers",
+      "exit_code": 0,
+      "checks": 167,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "operations",
+      "exit_code": 0,
+      "checks": 48,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "organisation",
+      "exit_code": 0,
+      "checks": 294,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "persistence",
+      "exit_code": 0,
+      "checks": 3565,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "population",
+      "exit_code": 0,
+      "checks": 48207,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "reconstruction",
+      "exit_code": 0,
+      "checks": 575,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "recovery",
+      "exit_code": 0,
+      "checks": 172,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "region",
+      "exit_code": 0,
+      "checks": 24,
+      "failures": 0
+    },
+    {
+      "suite": "sim",
+      "group": "save",
+      "exit_code": 0,
+      "checks": 8,
+      "failures": 0
+    },
+    {
+      "suite": "world",
+      "group": "breakdown",
+      "exit_code": 0,
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "world",
+      "group": "commute",
+      "exit_code": 0,
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "world",
+      "group": "continuity",
+      "exit_code": 0,
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "world",
+      "group": "endurance",
+      "exit_code": 0,
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "world",
+      "group": "migration",
+      "exit_code": 0,
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "world",
+      "group": "observers",
+      "exit_code": 0,
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "world",
+      "group": "persistence",
+      "exit_code": 0,
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "world",
+      "group": "shift",
+      "exit_code": 0,
+      "checks": null,
+      "failures": null
+    },
+    {
+      "suite": "world",
+      "group": "traffic",
+      "exit_code": 0,
+      "checks": null,
+      "failures": null
+    }
+  ],
+  "node": {
+    "passed": 42,
+    "failed": 0
+  },
+  "http_smoke": {
+    "junctions": 35,
+    "approaches": 116,
+    "instanced_meshes": 2,
+    "agency_finance_fields": true,
+    "static_module_served": true
+  },
+  "real_save_migration": {
+    "v5_days": 60,
+    "prior_training_totals": [
+      13290.234339604074,
+      15518.787356669161,
+      39530.91016311772
+    ],
+    "all_other_agency_fields_unchanged": true,
+    "directed_traffic_release_clocks_unchanged": true
+  },
+  "not_run": [
+    "CMake/CTest",
+    "Python pytest suite",
+    "GPU browser rendering",
+    "Windows",
+    "Unreal build"
+  ]
+}

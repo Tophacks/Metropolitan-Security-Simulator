@@ -1,0 +1,196 @@
+{
+ "days": [
+  1080
+ ],
+ "seeds": 3,
+ "agency": 0,
+ "budget_cut": 0.26,
+ "results": {
+  "steward@1080": {
+   "scores": {
+    "public_confidence": 0.31,
+    "personnel_morale": 0.53,
+    "recruitment_and_retention": 0.929,
+    "budget_utilisation": 0.046,
+    "training_effectiveness": 0.754,
+    "operational_availability": 0.697,
+    "incident_outcomes": 0.532,
+    "professional_conduct": 0.719,
+    "civilian_safety": 0.647,
+    "equipment_readiness": 0.467,
+    "interagency_cooperation": 0.364,
+    "organisational_stability": 0.672
+   },
+   "decisions": {
+    "cut_costs": 0.593,
+    "fund_maintenance": 0.157,
+    "fund_equipment": 0.065,
+    "hold_course": 0.056,
+    "dissolve_division": 0.046,
+    "fund_welfare": 0.046,
+    "recommend_policy": 0.019,
+    "lower_training_standard": 0.009,
+    "build_cooperation": 0.009
+   },
+   "divisions": 4.33,
+   "dissolved": 1.67,
+   "bought_quality": 0.535,
+   "bought_cost": 91307,
+   "shortage": 0.289,
+   "balance": -557539,
+   "training_standard": 0.1,
+   "spent": {
+    "equipment": 91372,
+    "maintenance": 41473,
+    "training": 15883,
+    "welfare": 40839
+   },
+   "chiefs": 1,
+   "first_chief_stays": 1,
+   "cases_upheld": 12.67,
+   "left": 5,
+   "resolved": 5640.3,
+   "expired": 1331.7
+  },
+  "expansionist@1080": {
+   "scores": {
+    "public_confidence": 0.203,
+    "personnel_morale": 0.532,
+    "recruitment_and_retention": 0.913,
+    "budget_utilisation": 0.034,
+    "training_effectiveness": 0.747,
+    "operational_availability": 0.669,
+    "incident_outcomes": 0.274,
+    "professional_conduct": 0.604,
+    "civilian_safety": 0.505,
+    "equipment_readiness": 0.511,
+    "interagency_cooperation": 0.324,
+    "organisational_stability": 0.71
+   },
+   "decisions": {
+    "fund_equipment": 0.259,
+    "raise_training_standard": 0.167,
+    "fund_welfare": 0.139,
+    "cut_costs": 0.093,
+    "fund_maintenance": 0.093,
+    "lower_training_standard": 0.074,
+    "recommend_policy": 0.074,
+    "hold_course": 0.046,
+    "create_division": 0.028,
+    "specialist_equipment": 0.028
+   },
+   "divisions": 7,
+   "dissolved": 0,
+   "bought_quality": 0.623,
+   "bought_cost": 154050,
+   "shortage": 0.261,
+   "balance": -526804,
+   "training_standard": 0.633,
+   "spent": {
+    "equipment": 144017,
+    "maintenance": 64530,
+    "training": 23870,
+    "welfare": 42140
+   },
+   "chiefs": 1,
+   "first_chief_stays": 1,
+   "cases_upheld": 19.33,
+   "left": 6,
+   "resolved": 5525.3,
+   "expired": 1683.7
+  },
+  "poor_leader@1080": {
+   "scores": {
+    "public_confidence": 0.183,
+    "personnel_morale": 0.513,
+    "recruitment_and_retention": 0.925,
+    "budget_utilisation": 0.001,
+    "training_effectiveness": 0.737,
+    "operational_availability": 0.621,
+    "incident_outcomes": 0.462,
+    "professional_conduct": 0.638,
+    "civilian_safety": 0.526,
+    "equipment_readiness": 0.474,
+    "interagency_cooperation": 0.241,
+    "organisational_stability": 0.547
+   },
+   "decisions": {
+    "cut_costs": 0.234,
+    "fund_welfare": 0.215,
+    "hold_course": 0.178,
+    "fund_maintenance": 0.14,
+    "fund_equipment": 0.121,
+    "raise_training_standard": 0.056,
+    "lower_training_standard": 0.037,
+    "mentor_successor": 0.019
+   },
+   "divisions": 6,
+   "dissolved": 0,
+   "bought_quality": 0.532,
+   "bought_cost": 94942,
+   "shortage": 0.302,
+   "balance": -778706,
+   "training_standard": 0.196,
+   "spent": {
+    "equipment": 94966,
+    "maintenance": 59275,
+    "training": 15625,
+    "welfare": 56461
+   },
+   "chiefs": 1.67,
+   "first_chief_stays": 0.33,
+   "cases_upheld": 16.33,
+   "left": 5,
+   "resolved": 5800.3,
+   "expired": 1786.3
+  },
+  "strong_leader@1080": {
+   "scores": {
+    "public_confidence": 0.236,
+    "personnel_morale": 0.56,
+    "recruitment_and_retention": 0.914,
+    "budget_utilisation": 0.029,
+    "training_effectiveness": 0.763,
+    "operational_availability": 0.673,
+    "incident_outcomes": 0.525,
+    "professional_conduct": 0.762,
+    "civilian_safety": 0.578,
+    "equipment_readiness": 0.489,
+    "interagency_cooperation": 0.506,
+    "organisational_stability": 0.748
+   },
+   "decisions": {
+    "fund_equipment": 0.271,
+    "fund_maintenance": 0.178,
+    "raise_training_standard": 0.159,
+    "cut_costs": 0.112,
+    "fund_welfare": 0.112,
+    "hold_course": 0.065,
+    "recommend_policy": 0.037,
+    "specialist_equipment": 0.028,
+    "lower_training_standard": 0.019,
+    "build_cooperation": 0.009,
+    "dissolve_division": 0.009
+   },
+   "divisions": 5.67,
+   "dissolved": 0.33,
+   "bought_quality": 0.587,
+   "bought_cost": 141243,
+   "shortage": 0.287,
+   "balance": -428564,
+   "training_standard": 0.901,
+   "spent": {
+    "equipment": 131247,
+    "maintenance": 59791,
+    "training": 36705,
+    "welfare": 39488
+   },
+   "chiefs": 1.33,
+   "first_chief_stays": 0.67,
+   "cases_upheld": 11.33,
+   "left": 5.7,
+   "resolved": 5781.7,
+   "expired": 867.7
+  }
+ }
+}

@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.hud { position: fixed; right: 14px; top: 14px; width: 210px; background: #13211cdd; border-radius: 8px; padding: 10px 12px; }
+.bar { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 8px; margin-bottom: 5px; }
+.bar b { height: 8px; background: #22352d; border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #8fd3bb; border-radius: 4px; }
+.bar.stamina i { background: #d9cf8a; }
+.bar i[data-condition=bruised], .bar i[data-condition=injured] { background: #e9a13b; } .bar i[data-condition=critical], .bar i[data-condition=down] { background: #e0594f; }
+.hud .state { margin: 0; color: #b9cac1; font-variant-numeric: tabular-nums; }
+.prompt, .note { position: fixed; left: 50%; transform: translateX(-50%); margin: 0; background: #13211cdd; border-radius: 8px; padding: 7px 14px; }
+.prompt { bottom: 96px; } .note { top: 90px; } .prompt:empty, .note:empty { display: none; }
+.keys { position: fixed; right: 14px; bottom: 72px; background: #13211cdd; border-radius: 8px; padding: 8px 12px; max-height: calc(100vh - 220px); overflow: auto; }
+.keys summary { cursor: pointer; } .keys dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 8px 0 0; } .keys dd { margin: 0; color: #b9cac1; }
+[hidden] { display: none !important; }
+a { color: #8fd3bb; }
+/* In the city the observer's own bars take the upper and lower edge. */
+body:has(#clock) .hud { top: 74px; } body:has(#clock) .prompt { bottom: 122px; } body:has(#clock) .keys { bottom: 118px; } body:has(#clock) .note { top: 74px; }
