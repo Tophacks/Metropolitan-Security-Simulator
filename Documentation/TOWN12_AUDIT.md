@@ -38,3 +38,87 @@ the browser or label the source checkpoint a runtime pack. The next gates are
 complete Asset Registry closure, per-dependency license review, editor import,
 portable spatial export, world-coordinate and lane-level graph conversion,
 and measured integration into the existing simulation.
+
+## Alpha definition (2026-12-28)
+
+The existing integrated strategy build remains a development checkpoint, not
+the requested alpha. The release requires the **entire Town12 environment
+and all 145 generated original models at three LODs (435 GLBs)** alongside
+the autonomous simulation, not a replacement grid or a map-only viewer.
+
+Measured from the exact uploaded source:
+
+* All 81,539 selected files match the original revision byte-for-byte.
+* Four waves acquired and SHA-256 checked 1,451 additional native dependency
+  candidates (3,294,307,934 bytes) in temporary CI storage. There were 21
+  more literal candidates (13,667,838 bytes) pending. This is still a
+  literal-reference survey, not editor registry closure or redistributed
+  dependencies. The acquisition workflow now has a 5 GB work budget.
+* The official CARLA map API extracted 7,810 driving lane sections, 232,754
+  geometry samples and 10,401 legal directed connections. Seven explicitly
+  verified shoulder transitions are recorded as non-driving boundaries,
+  rather than erroneously treated as missing driving lanes. No driving
+  references remain dangling. Download the validated graph from
+  https://github.com/Tophacks/Metropolitan-Security-Simulator/actions/runs/52242151758/artifacts/18029395264 .
+* The actual native road mesh sample parsed as **uncooked**, with no render
+  data and zero render LODs in the pinned CUE4Parse probe. The level and
+  external actor package also parsed. This is not a converted environment.
+  Report: https://github.com/Tophacks/Metropolitan-Security-Simulator/actions/runs/52242151758/artifacts/18029055590 .
+* The independent C++ lane importer (Transportation/Town12Graph.h) verified
+  all points and directed transitions on actual Town12 data. The measured
+  local run took 0.776 seconds including JSON intake and sampled routes;
+  largest endpoint gap 1.75006 m. 223 directed neighbor route checks,
+  60 reachable / 4 unreachable of 64 arbitrary lane pairs, longest checked
+  route 18.124 km. This is **not yet** the movement system used by the city.
+  No lane changing, signal controllers or building placement are inferred.
+
+### Editor conversion, next executable gate
+
+Use the **matching CARLA UE5.8 fork** with Python Editor Script Plugin and
+glTF Exporter enabled. Do not install the full engine just to use the
+OpenDRIVE graph. An actual matching editor and sufficient dependencies are
+required for native uncooked geometry.
+
+On a machine with the matching CARLA project, restore packages to their
+original mount paths (Carla under Content/Carla; external actor and object
+packages under Content/__ExternalActors__ and Content/__ExternalObjects__).
+Do not overwrite a working project: use a separate project checkout. Ensure
+the source revision is the pinned revision. Open Town12 in that editor.
+
+In PowerShell (replace the two paths):
+
+```powershell
+$env:METRO_TOWN12_OUTPUT = 'C:\Projects\Town12-Export-Inventories'
+& 'C:\Path\To\UnrealEditor.exe' 'C:\Path\To\CarlaUnreal.uproject' "-ExecutePythonScript=C:\Projects\Metropolitan-Security-Simulator\Tools\assets\town12_editor.py"
+```
+
+This read-only script first inventories World Partition descriptors and
+recursive hard/soft package dependencies. It writes `town12-actors.json`
+and `town12-registry.json`. Review missing /Game packages and external
+mounts, fetch only verified required assets, and review licenses. The
+script does **not** establish that external references are cleared.
+Do not run the trial export while the inventory is incomplete.
+
+After the registry and external rights review, select a 250 m tile from
+the actor bounds (tile = floor(center_cm / 25000), including negatives).
+Set `METRO_TOWN12_TRIAL_TILES` to e.g. `2,3` (use actual inventory tile
+coordinates) and `METRO_TOWN12_REVIEWED=1` before rerunning the editor
+command. It loads small bounded actor batches and attempts native GLB
+exports without changing source packages. It explicitly reports unresolved
+landscape, foliage, spline, HLOD, level instance and other nontrivial
+components; it does not count selected actors as proven geometry coverage.
+Inspect the exports against the actual tile and establish the world
+coordinate transform before adding more cells. The editor script has
+passed Python syntax checks only: it has not run inside the compatible
+editor in this environment.
+
+### Full original model pack
+
+Once the Checks workflow's `models` artifact exists, use
+`Tools/assets/model_pack.py --output reports/generated-models.json` with
+the artifact unpacked at CityAssets/Exports. It requires every registry
+LOD, embedded GLB data, actual indexed/unindexed triangles, required
+character skin and animation, and records sizes and SHA-256. The separate
+manual CI workflow can verify an existing run's model artifact without
+rebuilding all 435 files. Structural verification is not a graphics
+quality or animation playback test.

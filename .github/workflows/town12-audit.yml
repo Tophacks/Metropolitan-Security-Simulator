@@ -76,11 +76,18 @@ jobs:
         run: |
           python -m unittest discover -s Tests/assets -p test_town12_lanes.py -v
           python Tools/assets/town12_lanes.py --xodr town12-source/AssetSources/CARLA/Maps/Town12/OpenDrive/Town12.xodr --output reports/town12-lanes.json
+      - name: Compile and exercise native C++ Town12 graph on actual data
+        run: |
+          g++ -std=c++20 -O2 -Wall -Wextra -Wshadow -ffp-contract=off -fno-exceptions -fno-rtti -ISimulation Tests/town12/graph.cpp Simulation/Core/Json.cpp -o town12-graph
+          set -o pipefail
+          ./town12-graph reports/town12-lanes.json | tee reports/town12-native-routing.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: town12-lane-graph
-          path: reports/town12-lanes.json
+          path: |
+            reports/town12-lanes.json
+            reports/town12-native-routing.txt
           if-no-files-found: warn
   native-package-probe:
     runs-on: ubuntu-24.04
