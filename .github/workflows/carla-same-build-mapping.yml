@@ -1,0 +1,106 @@
+name: CARLA 1.0 same-build reflection and geometry
+on:
+  push:
+    branches: [audit/town12]
+    paths: ['.github/workflows/carla-same-build-mapping.yml', 'Tools/assets/carla_mapping_runtime.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  map-and-convert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      CUE4PARSE_SKIP_NATIVE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: trumank/jmap
+          ref: 06358743191bd3942b6824666f7a02ce07b19fe8
+          path: jmap
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: FabianFG/CUE4Parse
+          ref: 49004c163bcd84796689813c41f3dc77da8d929a
+          path: cue4parse
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '10.0.x'}
+      - name: Build pinned read-only reflection tool and mapping-aware probe
+        run: |
+          mkdir -p reports
+          rustup show
+          cargo build --manifest-path jmap/Cargo.toml --locked --release -p jmap_dumper
+          dotnet build Tools/assets/CookedProbe/CookedProbe.csproj -c Release -p:CueRoot="$PWD/cue4parse"
+      - name: Resolve exact already-audited public CARLA image
+        run: |
+          image=$(python Tools/assets/carla_mapping_runtime.py image)
+          echo "CARLA_EXACT_IMAGE=$image" >> "$GITHUB_ENV"
+          printf '%s\n' "$image" > reports/carla-image.txt
+      - name: Stage and start the official simulator without a GPU or network access
+        run: |
+          # These are disposable CI preinstalled SDKs, not repository/user files.
+          df -h /
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/swift /opt/hostedtoolcache/CodeQL
+          df -h /
+          docker pull "$CARLA_EXACT_IMAGE"
+          docker run -d --name metrosim-carlasim-mapping --network none --security-opt no-new-privileges --cap-drop ALL \
+            "$CARLA_EXACT_IMAGE" bash CarlaUnreal.sh /Game/Carla/Maps/TestMaps/EmptyMap -nullrhi -nosound -log -carla-rpc-port=2000
+          for i in $(seq 1 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' metrosim-carlasim-mapping)" != true ]; then
+              docker logs --tail 80 metrosim-carlasim-mapping; exit 2
+            fi
+            if docker exec metrosim-carlasim-mapping bash -c 'echo > /dev/tcp/127.0.0.1/2000' 2>/dev/null; then
+              echo 'Official CARLA RPC listener started in isolated container'; break
+            fi
+            if [ "$i" = 60 ]; then docker logs --tail 80 metrosim-carlasim-mapping; exit 2; fi
+            sleep 5
+          done
+      - name: Generate reflection mappings from this owned runtime only
+        run: |
+          # All symbols are resolved from the actual CARLA ELF or shipped debug file.
+          # No brute force or guessed addresses, no DLL injection or encryption bypass.
+          sudo python Tools/assets/carla_mapping_runtime.py symbols > "$RUNNER_TEMP/carla-owned-runtime.json"
+          read -r pid pool objects base < <(python -c 'import json,sys;x=json.load(open(sys.argv[1])); print(x["pid"],x["name_pool"],x["object_array"],x["image_base"])' "$RUNNER_TEMP/carla-owned-runtime.json")
+          # Jmap contains explicit UE5.8 layouts; Linux struct ABI is selected.
+          # First pass asks for native schemas only, avoiding unrelated memory dumps.
+          sudo timeout 180 "$PWD/jmap/target/release/jmap_dumper" --pid "$pid" --engine-version 5.8 \
+            --target x86_64-linux-gnu --fname-pool "$pool" --guobject-array "$objects" --image-base "$base" \
+            --skip-vtables "$RUNNER_TEMP/carla-1.0-native.usmap"
+          sudo chmod 644 "$RUNNER_TEMP/carla-1.0-native.usmap"
+          python - <<'PY'
+          import json,hashlib,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'carla-1.0-native.usmap'
+          b=p.read_bytes()
+          if len(b)<1024 or b[:2]!=b'\xc4\x30': raise ValueError('invalid mapping header')
+          print('Same-build mapping header verified;',len(b),'bytes')
+          pathlib.Path('reports/carla-mapping.json').write_text(json.dumps({'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b),'source':'own official CARLA 1.0 runtime','engine':'5.8','validated_against_packages':False},indent=2))
+          PY
+      - name: Use exact mapping to attempt actual cooked geometry export
+        run: |
+          pid=$(sudo python Tools/assets/carla_mapping_runtime.py pid)
+          # Use the running container's existing packages, no second 13GB copy.
+          paks="/proc/$pid/root/workspace/CarlaUnreal/Content/Paks"
+          sudo test -f "$paks/pakchunk0-Linux.utoc"
+          sudo timeout 300 "$(command -v dotnet)" "$PWD/Tools/assets/CookedProbe/bin/Release/net10.0/CookedProbe.dll" \
+            "$paks" "$PWD/reports/cooked-probe.json" "$RUNNER_TEMP/town12-glb" "$RUNNER_TEMP/carla-1.0-native.usmap"
+      - name: Independently test GLB geometry
+        if: always()
+        run: |
+          python Tools/assets/CookedProbe/validate_glb.py "$RUNNER_TEMP/town12-glb" reports/cooked-glb-validation.json
+      - name: Runtime diagnostics and cleanup
+        if: always()
+        run: |
+          docker inspect metrosim-carlasim-mapping --format '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}' || true
+          docker logs --tail 80 metrosim-carlasim-mapping > reports/carla-runtime-tail.txt 2>&1 || true
+          docker rm -f metrosim-carlasim-mapping || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: carla-same-build-mapping-diagnostics
+          path: reports/*
+          if-no-files-found: warn
+          retention-days: 7

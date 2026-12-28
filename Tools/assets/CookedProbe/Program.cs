@@ -5,11 +5,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using CUE4Parse.FileProvider;
+using CUE4Parse.MappingsProvider.Usmap;
 using CUE4Parse.UE4.Assets.Exports.StaticMesh;
 using CUE4Parse.UE4.Objects.Core.Math;
 using CUE4Parse.UE4.Versions;
 
-if (args.Length != 3) throw new ArgumentException("container directory, report JSON, temporary GLB directory");
+if (args.Length is < 3 or > 4) throw new ArgumentException("container directory, report JSON, temporary GLB directory, optional same-build .usmap");
 Directory.CreateDirectory(args[2]);
 var report = new Dictionary<string, object?> {
     ["engine"] = "UE5.8", ["archive"] = "official CARLA 1.0 Linux",
@@ -25,6 +26,17 @@ try
 {
     using var provider = new DefaultFileProvider(args[0], SearchOption.TopDirectoryOnly,
         new VersionContainer(EGame.GAME_UE5_8), StringComparer.OrdinalIgnoreCase);
+    if (args.Length == 4)
+    {
+        var mapping = new FileUsmapTypeMappingsProvider(args[3]);
+        var types = mapping.MappingsForGame?.Types ?? throw new InvalidDataException("mapping has no types");
+        var required = new[] { "Object", "StaticMesh", "World", "Level", "SceneComponent", "StaticMeshComponent" };
+        var missing = required.Where(name => !types.ContainsKey(name)).ToArray();
+        report["mapping"] = new { sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(args[3]))).ToLowerInvariant(),
+            types = types.Count, enums = mapping.MappingsForGame!.Enums.Count, missing_required = missing };
+        if (missing.Length > 0) throw new InvalidDataException("mapping lacks required native schemas");
+        provider.MappingsContainer = mapping;
+    }
     provider.Initialize();
     var readers = provider.UnloadedVfs.ToArray();
     report["containers"] = readers.Select(r => new { name = r.Name, encrypted = r.IsEncrypted,
