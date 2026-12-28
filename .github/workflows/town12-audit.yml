@@ -2,6 +2,13 @@ name: Town12 source integrity and dependency survey
 on:
   push:
     branches: [audit/town12]
+    paths:
+      - '.github/workflows/town12-audit.yml'
+      - 'Tools/assets/town12_*.py'
+      - 'Tools/assets/CueProbe/**'
+      - 'Tests/assets/test_town12*.py'
+      - 'Tests/town12/**'
+      - 'Simulation/Transportation/Town12Graph.h'
   workflow_dispatch:
 permissions:
   contents: read

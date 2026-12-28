@@ -146,3 +146,20 @@ can check container sizes and any loose Town12 OpenDRIVE hash without an
 editor install or local archive storage. This is still exploratory; do not
 mix another version with the pinned native map without matching provenance,
 layout, source rights and coordinate validation.
+
+For minimum local editor staging, run the verified acquisition script with
+the source audit report and a temporary upstream metadata checkout; then
+`town12_stage.py` verifies every source/dependency byte and stages the exact
+mount paths into a **separate editor project** Content tree. It refuses
+conflicting installed packages, verifies the staged bytes before publishing,
+and checks available disk space. Example (run from this repo, with actual
+paths):
+
+```powershell
+python Tools/assets/town12_expand.py --report C:/Projects/reports/town12-source-audit.json --upstream C:/Projects/carla-upstream-metadata --staging C:/Projects/town12-dependencies --budget-bytes 5000000000 --waves 8 --output C:/Projects/reports/town12-dependency-expansion.json
+python Tools/assets/town12_stage.py --source C:/Projects/MetroSim-Assets/AssetSources/CARLA --source-report C:/Projects/reports/town12-source-audit.json --dependencies C:/Projects/town12-dependencies --dependency-report C:/Projects/reports/town12-dependency-expansion.json --content C:/Projects/CarlaEditorScratch/Content
+```
+
+This stages candidate files, not a full editor or verified runtime scene.
+The stage tool was tested on fixtures for correct mounts, idempotence and
+refusing overwrites, not on a user's Windows installation.
