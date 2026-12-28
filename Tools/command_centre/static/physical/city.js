@@ -20,7 +20,7 @@ export class CityWalk {
   constructor(J, library, o) {
     this.o = o; const at = o.start, data = cityScene(o.map, { x: at.x, z: at.z, extra: o.extra });
     this.world = new World(J, data, 1); this.view = new PhysicalView({ J, scene: o.scene, library, data: this.world.scene, load: o.load, statics: false, detail: o.detail }); this.player = new Player(o.canvas); this.hud = new Hud(); this.bodies = new Map(); this.moving = new Set(); this.owed = 0; this.at = at;
-    this.me = this.world.join({ model: 'investigative_agent', x: at.x, y: 0.4, z: at.z, yaw: at.along }); this.player.start(at.along); this.hud.show(true); this.hud.say('You are on foot. Injuries stay in this session; damage to buildings is reported to the city.'); this.step();
+    this.me = this.world.join({ model: o.avatar || 'investigative_agent', x: at.x, y: 0.4, z: at.z, yaw: at.along }); this.player.start(at.along); this.hud.show(true); this.hud.say('You are on foot. Injuries stay in this session; damage to buildings is reported to the city.'); this.step();
   }
   self() { return this.frame.people.find(p => p.id === this.me); }
   /** Give nearby residents a body, and let go of those who have left. */

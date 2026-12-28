@@ -9,6 +9,7 @@ import { Library } from './pose.js';
 import { PhysicalView } from './view.js';
 import { Player } from './player.js';
 import { Hud } from './hud.js';
+import { configureAvatar } from './character-selection.js';
 
 const $ = id => document.getElementById(id), query = new URLSearchParams(location.search), whole = (k, d, lo, hi) => { const n = parseInt(query.get(k) ?? '', 10); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const seed = whole('seed', 7, 0, 2 ** 31), detail = whole('detail', 1, 0, 2), ratio = +query.get('ratio') || Math.min(devicePixelRatio, 1.5); let people = whole('people', 16, 0, 400);
@@ -19,6 +20,7 @@ scene.background = new T.Color(0xa9c3d8); scene.fog = new T.Fog(0xa9c3d8, 70, 26
 const [J, clips, registry] = await Promise.all([loadPhysics(), fetch('physical/clips.json').then(r => r.json()), fetch('/api/registry').then(r => (r.ok ? r.json() : [])).catch(() => [])]);
 const library = new Library(clips), category = Object.fromEntries(registry.map(e => [e.id, e.category])), loader = new T.GLTFLoader(), built = registry.length > 0 && query.get('assets') !== '0' && (await fetch('/assets/character/civilian_a_LOD2.glb', { method: 'HEAD' }).catch(() => ({}))).ok;
 const load = built ? (id, lod) => loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`) : null;
+configureAvatar($('avatar'), registry, query.get('character'));
 const player = new Player($('view')), hud = new Hud();
 let world, view, me = null, spot = null, owed = 0, paused = false, frame, mode = 'orbit', follow = 0, spin = 0.7, tilt = 0.55, zoom = 34, speed = 1, cost = { sim: 0, draw: 0 };
 
@@ -29,7 +31,7 @@ function build() {
 function step() { if (me !== null) world.control(me, player.intent(!!frame?.people.find(p => p.id === me)?.vehicle)); world.tick(); frame = world.frame(me); view.push(frame); if (me !== null) hud.hear(frame.events, me); }
 function control(on) {
   if (on === (me !== null)) return;
-  if (on) { const at = spot || { x: -14, z: 7, yaw: 0 }; me = world.join({ model: 'investigative_agent', x: at.x, y: 0.3, z: at.z, yaw: at.yaw }); player.start(at.yaw); } else { const p = frame.people.find(p => p.id === me); spot = p && { x: p.x, z: p.z, yaw: p.yaw }; world.leave(me); me = null; player.stop(); camera.position.y += 1; }
+  if (on) { const at = spot || { x: -14, z: 7, yaw: 0 }; me = world.join({ model: $('avatar').value, x: at.x, y: 0.3, z: at.z, yaw: at.yaw }); player.start(at.yaw); } else { const p = frame.people.find(p => p.id === me); spot = p && { x: p.x, z: p.z, yaw: p.yaw }; world.leave(me); me = null; player.stop(); camera.position.y += 1; }
   hud.show(on); $('role').textContent = on ? 'Spectate' : 'Take control'; $('cameras').hidden = $('next').hidden = on; $('target').textContent = '';
 }
 const MODES = { orbit: 'Orbit', person: 'Person', vehicle: 'Vehicle' };
@@ -38,6 +40,7 @@ const subject = () => { const l = mode === 'vehicle' ? frame.vehicles : frame.pe
 for (const [k, name] of Object.entries(MODES)) $('cameras').append(Object.assign(document.createElement('button'), { textContent: name, value: k, onclick: () => look(k) }));
 for (const n of [...new Set([6, 16, 40, 100, 200, people])].sort((a, b) => a - b)) $('people').append(new Option(n, n, n === people, n === people));
 $('people').onchange = e => { const on = me !== null; control(false); people = +e.target.value; build(); if (on) control(true); e.target.blur(); };
+$('avatar').onchange = e => { const on = me !== null; if (on) { control(false); control(true); } e.target.blur(); };
 $('role').onclick = e => { control(me === null); e.target.blur(); }; $('next').onclick = () => look(mode, 1); $('restart').onclick = e => { const on = me !== null; control(false); spot = null; build(); if (on) control(true); e.target.blur(); };
 $('pause').onclick = e => { paused = !paused; e.target.setAttribute('aria-pressed', String(paused)); e.target.blur(); };
 addEventListener('keydown', e => { if (/SELECT|INPUT/.test(e.target.tagName)) return; if (e.code === 'KeyV') control(me === null); if (e.code === 'KeyN' && me === null) look(mode, 1); });

@@ -71,3 +71,7 @@ To walk around yourself, choose "On foot" in the observer. The training yard nee
 | [Benchmarks/README.md](Benchmarks/README.md) | Measured performance |
 
 Not affiliated with or endorsed by NVIDIA, Epic Games or any public agency.
+
+### Character playtest
+
+Choose any original character in the 3D observer or training yard. The optional [native Town12 police preview](Documentation/TOWN12_CHARACTER_PREVIEW.md) uses the official CARLA runtime separately; it is not the integrated Town12 alpha.
