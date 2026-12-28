@@ -1,4 +1,4 @@
-name: CARLA 1.0 same-build scene conversion
+name: CARLA 1.0 scene materials and lane alignment
 on:
   push:
     branches: [audit/town12]
@@ -9,7 +9,7 @@ permissions:
 jobs:
   map-and-convert:
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 65
     env:
       CUE4PARSE_SKIP_NATIVE: '1'
     steps:
@@ -98,10 +98,27 @@ jobs:
           paks="/proc/$pid/root/workspace/CarlaUnreal/Content/Paks"
           sudo timeout 1200 "$(command -v dotnet)" "$PWD/Tools/assets/Town12SceneProbe/bin/Release/net10.0/Town12SceneProbe.dll" \
             "$paks" "$RUNNER_TEMP/carla-1.0-native.usmap" "$RUNNER_TEMP/town12-scene" "$PWD/reports/scene-probe.json"
-      - name: Verify actual GLBs and source placement references
+      - name: Independently verify GLB geometry, linked placements and embedded base color
         if: always()
         run: |
-          python Tools/assets/Town12SceneProbe/validate_scene.py reports/scene-probe.json "$RUNNER_TEMP/town12-scene" reports/scene-validation.json
+          python Tools/assets/Town12SceneProbe/validate_scene.py reports/scene-probe.json "$RUNNER_TEMP/town12-scene" reports/scene-validation.json --require-material
+      - uses: actions/checkout@v4
+        if: always()
+        with:
+          ref: ae9a28ca5a167f1b36c5020c91c71a5dd8c27fa9
+          path: town12-source
+          sparse-checkout: AssetSources/CARLA/Maps/Town12/OpenDrive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: always()
+        with: {python-version: '3.12'}
+      - name: Compare actual placed road triangles with pinned OpenDRIVE lane coordinates
+        if: always()
+        run: |
+          echo 'carla==1.0 --hash=sha256:2f729883096f6185df909b1a48268d897e938952b9cc2508bb0272022f84110e' > carla-requirements.txt
+          python -m pip install --no-deps --require-hashes -r carla-requirements.txt
+          python Tools/assets/town12_lanes.py --xodr town12-source/AssetSources/CARLA/Maps/Town12/OpenDrive/Town12.xodr --output "$RUNNER_TEMP/town12-lanes.json"
+          python Tools/assets/town12_alignment.py reports/scene-probe.json "$RUNNER_TEMP/town12-scene" "$RUNNER_TEMP/town12-lanes.json" reports/scene-alignment.json
       - name: Runtime diagnostics and cleanup
         if: always()
         run: |
