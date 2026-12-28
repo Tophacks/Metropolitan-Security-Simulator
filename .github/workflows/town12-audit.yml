@@ -45,7 +45,7 @@ jobs:
           git -C upstream-metadata checkout --detach "$CARLA_REVISION"
           python Tools/assets/town12_expand.py --report reports/town12-source-audit.json \
             --upstream upstream-metadata --staging temporary-dependencies \
-            --output reports/town12-dependency-expansion.json
+            --budget-bytes 5000000000 --waves 4 --output reports/town12-dependency-expansion.json
       - name: Publish audit reports, including failures
         if: always()
         uses: actions/upload-artifact@v4
@@ -54,3 +54,82 @@ jobs:
           path: reports/*.json
           if-no-files-found: warn
           retention-days: 7
+  lane-graph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ae9a28ca5a167f1b36c5020c91c71a5dd8c27fa9
+          path: town12-source
+          sparse-checkout: AssetSources/CARLA/Maps/Town12/OpenDrive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install only the pinned official CARLA map API wheel
+        run: |
+          echo 'carla==1.0 --hash=sha256:2f729883096f6185df909b1a48268d897e938952b9cc2508bb0272022f84110e' > carla-requirements.txt
+          python -m pip install --no-deps --require-hashes -r carla-requirements.txt
+      - name: Convert actual Town12 XODR into directed lane graph
+        run: |
+          python -m unittest discover -s Tests/assets -p test_town12_lanes.py -v
+          python Tools/assets/town12_lanes.py --xodr town12-source/AssetSources/CARLA/Maps/Town12/OpenDrive/Town12.xodr --output reports/town12-lanes.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: town12-lane-graph
+          path: reports/town12-lanes.json
+          if-no-files-found: warn
+  native-package-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"
+      CUE4PARSE_SKIP_NATIVE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ae9a28ca5a167f1b36c5020c91c71a5dd8c27fa9
+          path: town12-source
+          sparse-checkout: |
+            /AssetSources/CARLA/Maps/Town12/Town12.umap
+            /AssetSources/CARLA/__ExternalActors__/Carla/Maps/Town12/Town12/0/AJ/BV8X8VKGM3LTFWN8KMTWB6.uasset
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: FabianFG/CUE4Parse
+          ref: 49004c163bcd84796689813c41f3dc77da8d929a
+          path: cue4parse
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Fetch and verify one actual Town12 road mesh sample
+        run: |
+          git init probe-upstream
+          git -C probe-upstream remote add origin https://bitbucket.org/carla-simulator/carla-content.git
+          git -C probe-upstream fetch --depth=1 --no-tags origin 31dec7ae14dbe9bf3477670694aac349fa87e542
+          git -C probe-upstream sparse-checkout init --no-cone
+          git -C probe-upstream sparse-checkout set --no-cone /.gitattributes /.lfsconfig
+          git -C probe-upstream checkout --detach FETCH_HEAD
+          git -C probe-upstream lfs fetch --include="Static/Road/Town12/Town12_Tile_3_1_Roads_Road_6Node.uasset" --exclude="" origin 31dec7ae14dbe9bf3477670694aac349fa87e542
+          sha=5128a0a1b0dec6095a96430cbb8bf5da4ea00ee53579beab8ae8e4676d17c8f9
+          mesh="probe-upstream/.git/lfs/objects/51/28/$sha"
+          echo "$sha  $mesh" | sha256sum -c -
+          mkdir -p Probe/Content/Carla/Maps/Town12 Probe/Content/Carla/Static/Road/Town12 Probe/Content/__ExternalActors__/Carla/Maps/Town12/Town12/0/AJ reports
+          echo '{}' > Probe/Probe.uproject
+          cp town12-source/AssetSources/CARLA/Maps/Town12/Town12.umap Probe/Content/Carla/Maps/Town12/
+          cp town12-source/AssetSources/CARLA/__ExternalActors__/Carla/Maps/Town12/Town12/0/AJ/BV8X8VKGM3LTFWN8KMTWB6.uasset Probe/Content/__ExternalActors__/Carla/Maps/Town12/Town12/0/AJ/
+          cp "$mesh" Probe/Content/Carla/Static/Road/Town12/Town12_Tile_3_1_Roads_Road_6Node.uasset
+      - name: Probe actual native actor, level, and mesh serialization
+        run: |
+          dotnet run --project Tools/assets/CueProbe/CueProbe.csproj -c Release -p:CueRoot="$PWD/cue4parse" -- "$PWD/Probe" "$PWD/reports/town12-native-probe.json"             Probe/Content/Carla/Maps/Town12/Town12.umap             Probe/Content/__ExternalActors__/Carla/Maps/Town12/Town12/0/AJ/BV8X8VKGM3LTFWN8KMTWB6.uasset             Probe/Content/Carla/Static/Road/Town12/Town12_Tile_3_1_Roads_Road_6Node.uasset
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: town12-native-probe
+          path: reports/town12-native-probe.json
+          if-no-files-found: warn
