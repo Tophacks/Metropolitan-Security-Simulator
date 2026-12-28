@@ -8,14 +8,14 @@ permissions:
 jobs:
   source-audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       GIT_LFS_SKIP_SMUDGE: "1"
       CARLA_REVISION: 31dec7ae14dbe9bf3477670694aac349fa87e542
     steps:
       - uses: actions/checkout@v4
       - name: Test read-only audit tools
-        run: python -m unittest discover -s Tests/assets -p test_town12_audit.py -v
+        run: python -m unittest discover -s Tests/assets -p "test_town12*.py" -v
       - uses: actions/checkout@v4
         with:
           ref: assets/town12-source
@@ -38,6 +38,14 @@ jobs:
             --upstream upstream-metadata --revision "$CARLA_REVISION" \
             --source-commit "$(git -C town12-source rev-parse HEAD)" \
             --output reports/town12-source-audit.json
+      - name: Verify additional native dependency candidates in temporary storage
+        run: |
+          git -C upstream-metadata sparse-checkout init --no-cone
+          git -C upstream-metadata sparse-checkout set --no-cone /.gitattributes /.lfsconfig
+          git -C upstream-metadata checkout --detach "$CARLA_REVISION"
+          python Tools/assets/town12_expand.py --report reports/town12-source-audit.json \
+            --upstream upstream-metadata --staging temporary-dependencies \
+            --output reports/town12-dependency-expansion.json
       - name: Publish audit reports, including failures
         if: always()
         uses: actions/upload-artifact@v4

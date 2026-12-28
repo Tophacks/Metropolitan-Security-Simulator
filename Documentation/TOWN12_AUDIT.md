@@ -12,8 +12,10 @@ dependencies including their original bytes and SHA-256. It fetches only upstrea
 Git metadata, not additional LFS payloads. Reports record the source commit.
 A matching native Asset Registry is still required to discover all hard/soft
 dependencies and mount paths; literal hits are not a recursive closure and can
-include non-dependency strings. No assets are downloaded automatically from
-those candidates. License review is not complete. Any mismatched original
+include non-dependency strings. A separate, bounded temporary acquisition job may retrieve those candidates for
+recursive survey (2 GB maximum and three waves per run). Only checksums and
+reports are uploaded; raw payloads remain in temporary job storage. This is
+an acquisition budget, not a player hardware limit. License review is not complete. Any mismatched original
 bytes, including line-ending normalization, are reported rather than waived.
 
 The OpenDRIVE check is independent. The locally verified upstream file
