@@ -570,6 +570,7 @@ void alarm() {
 struct Town {
     int acts[5] = {}, found[5] = {}, inquiries = 0, closed = 0, blamedWrongly = 0, clearedWrongly = 0, conflicting = 0,
         complaints = 0;
+    int cases = 0, unjust = 0, caught = 0;
     int unfounded = 0, reopened = 0, hidden = 0, sanctioned = 0;
     double trust = 0, cabinet = 0;
 };
@@ -610,6 +611,23 @@ Town years(uint64_t seed, double integrity, double culture, const char* name) {
         name, t.inquiries, t.complaints, t.unfounded, t.conflicting, t.acts[0], t.acts[1], t.acts[2], t.acts[3], t.found[0],
         t.found[1], t.found[2], t.found[3], t.found[4], t.blamedWrongly, t.clearedWrongly, t.reopened, t.sanctioned, t.trust,
         t.cabinet);
+    // How often inquiries are right, over many cases of each nature. What happened in a few weeks is too little to tell.
+    const Id before = sizeOf(s.w.society.inquiries), cases = std::min<Id>(sizeOf(w.society.contacts), 400);
+    for (const Nature truth : {Nature::NoFault, Nature::Deliberate})
+        for (Id k = 0; k < cases; ++k) {
+            const PoliceContact c = at(w.society.contacts, k);
+            Inquiry q;
+            q.officer = c.officer, q.civilian = c.civilian, q.incident = c.incident, q.contact = c.id;
+            q.truth = truth, q.harm = 0.2, q.complaint = true;
+            s.openInquiry(q, &c);
+            Inquiry heard = s.w.society.inquiries.back();
+            s.closeInquiry(heard);
+            const bool blamed = heard.finding != Nature::NoFault && heard.finding != Nature::Unresolved;
+            (truth == Nature::NoFault ? t.unjust : t.caught) += blamed;
+        }
+    t.cases = cases;
+    CHECK(sizeOf(s.w.society.inquiries) == before + 2 * cases);
+    std::printf("    of %d lawful acts %d are blamed, of %d deliberate wrongs %d\n", cases, t.unjust, cases, t.caught);
     return t;
 }
 void inquiry() {
@@ -623,7 +641,13 @@ void inquiry() {
     CHECK(good.unfounded > 0 && good.conflicting > 0 && poor.conflicting > 0);
     CHECK(poor.clearedWrongly > good.clearedWrongly && poor.hidden > 0); // silence protects
     CHECK(good.sanctioned + poor.sanctioned > 0);
-    CHECK(good.blamedWrongly + poor.blamedWrongly > 0); // findings can be unjust as well
+    // Findings can be wrong both ways, and yet the truth counts for much. Silence protects the guilty.
+    for (const Town* t : {&good, &poor}) {
+        CHECK(t->cases >= 200 && t->unjust * 5 < t->cases);
+        CHECK(t->caught < t->cases && t->caught > 3 * t->unjust);
+    }
+    CHECK(good.unjust + poor.unjust > 0);
+    CHECK(good.caught * poor.cases > poor.caught * good.cases);
     CHECK(good.found[4] + poor.found[4] > 0);
 }
 

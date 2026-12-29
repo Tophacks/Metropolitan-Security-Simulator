@@ -96,7 +96,8 @@ void Simulation::openInquiry(Inquiry q, const PoliceContact* k) {
         }
         if (e.recorded(q.officer)) {
             const double shows = 0.4 * wrong + 0.6 * looked + r.normal(0, 0.06); // it shows one angle
-            if (r.chance(0.85)) account(Source::Recording, q.officer, shows, 1.1);
+            // Cameras fail, and where nobody asks questions, recordings also get lost.
+            if (r.chance(0.4 + 0.55 * ag.culture)) account(Source::Recording, q.officer, shows, 1.1);
         }
     }
     if (q.about == About::Detention) { // the file shows how strong the grounds were

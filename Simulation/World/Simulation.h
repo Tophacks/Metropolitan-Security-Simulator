@@ -111,6 +111,9 @@ class Simulation {
     // --- Events/ ------------------------------------------------------------------------------------------------------------
     Id typeIndex(const std::string& key) const;
     double hazard(const IncidentTypeDef& def, const District& d) const; ///< expected incidents per day in this district now
+    /// Hears those who were there, and later decides on what they said (Events/Inquiry.cpp).
+    void openInquiry(Inquiry q, const PoliceContact* k);
+    void closeInquiry(Inquiry& q);
     Id createIncident(Id type, Id district, double severity, Id parent = kNone, Id edge = kNone, Id building = kNone);
 
     // --- Recovery/ ----------------------------------------------------------------------------------------------------------
@@ -438,11 +441,9 @@ class Simulation {
     Place musterPoint(Id building);
     // Contested acts (Events/Inquiry.cpp)
     Nature natureOfError(Id person) const;
-    void openInquiry(Inquiry q, const PoliceContact* k);
     void afterForce(PoliceContact& k, Nature truth, double harm);
     void detentionReview(const Custody& h, double evidence, bool charged);
     void inquiriesDay();
-    void closeInquiry(Inquiry& q);
     void leadershipAnswers(Agency& ag);
     void carryAway(Id unit, Id building);
     void workDone(Incident& inc, const Unit& gone);

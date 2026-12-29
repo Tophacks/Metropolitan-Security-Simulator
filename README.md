@@ -56,7 +56,7 @@ To walk around yourself, choose "On foot" in the observer. The training yard nee
 - **Residents** with homes, jobs and opinions. Confidence depends on what they see happen.
 - **Events** that lead to other events. Lawful demonstrations are a right in this simulation and are never treated as violence.
 - **Damage that stays** until someone inspects it, pays for it and rebuilds it, in eight stages, with contractors, materials and closed roads. Windows, walls, road sections, vehicle sides and street furniture break and are repaired one by one. See [Destruction](Documentation/DESTRUCTION.md).
-- **Exact replay.** The same scenario, seed and orders give the same city, down to the last bit. Every change is tested for this with GCC and Clang on Linux and with Visual Studio on Windows. macOS has another maths library and is not tested yet.
+- **Exact replay.** The same scenario, seed and orders give the same city, down to the last bit. Every change is tested for this with GCC and Clang on Linux, and the older scenarios also with Visual Studio on Windows. In Town12, Windows and Linux round some geometry differently, so their cities slowly drift apart; on one system the replay is exact. macOS is not tested yet.
 
 ## Find your way
 
