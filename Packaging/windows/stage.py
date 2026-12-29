@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FILES = ["LICENSE", "THIRD_PARTY_NOTICES.md", "README.md", "CityAssets/registry.json"]
-FOLDERS = ["Licenses", "Simulation/Data", "Tools/command_centre", "CityAssets/Exports"]
+FOLDERS = ["Licenses", "Simulation/Data", "Tools/command_centre", "CityAssets/Exports", "CityAssets/Town12"]
 
 
 def main():

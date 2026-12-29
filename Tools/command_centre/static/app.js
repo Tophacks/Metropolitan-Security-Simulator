@@ -403,6 +403,14 @@ function where(k, x, y) {
   return p && Math.hypot(p[0] - x, p[1] - y) < 600 ? [p[0] + (x - p[0]) * t, p[1] + (y - p[1]) * t] : [x, y];
 }
 
+// Outlines are worked out once: an imported city has bends in its roads and buildings that stand askew.
+const outlines = new WeakMap();
+function outline(o, make) { if (!outlines.has(o)) outlines.set(o, make(new Path2D())); return outlines.get(o); }
+const course = e => outline(e, p => { p.moveTo(e.x1, e.y1); for (let i = 0; i < (e.course || []).length; i += 7) p.lineTo(e.course[i], e.course[i + 1]); p.lineTo(e.x2, e.y2); return p; });
+const walls = b => outline(b, p => { const c = Math.cos(b.h || 0) / 2, s = Math.sin(b.h || 0) / 2; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], i) => p[i ? 'lineTo' : 'moveTo'](b.x + u * b.w * c - v * b.d * s, b.y + u * b.w * s + v * b.d * c)); p.closePath(); return p; });
+/** Roads stay visible when a whole region is on the screen. */
+const LEAST = { street: 0.7, arterial: 1.8, highway: 2.6, bridge: 1.8, tunnel: 1.5, water: 1 };
+
 let hits = [];
 function draw() {
   requestAnimationFrame(draw);
@@ -425,14 +433,14 @@ function draw() {
   g.lineCap = 'round';
   for (const pass of [0, 1]) map.edges.forEach((e, i) => {
     const r = S.roads[i], water = e.kind === 'water';
-    g.lineWidth = WIDTH[e.kind] + (pass ? 0 : 2);
+    g.lineWidth = Math.max(WIDTH[e.kind], LEAST[e.kind] / k) + (pass ? 0 : Math.min(2, 1 / k));
     if (!pass) g.strokeStyle = water ? 'transparent' : c.edge;
     else if (water) g.strokeStyle = c.water;
     else g.strokeStyle = overlay === 'load' ? ramp(r[0] / 150) : overlay === 'condition' ? ramp(1 - r[1] / 100) : c.road;
     const obstructed = overlay === 'load' && pass && (S.road_obstructions?.[i]?.some(n => n > 0));
     if (obstructed && !r[2]) g.strokeStyle = c.warnFill;
     g.setLineDash(obstructed ? [10, 5] : e.kind === 'tunnel' && pass ? [14, 8] : []);
-    g.beginPath(); g.moveTo(e.x1, e.y1); g.lineTo(e.x2, e.y2); g.stroke();
+    g.stroke(course(e));
     if (pass && overlay === 'load' && !water) {
       const [x, y] = toScreen((e.x1 + e.x2) / 2, (e.y1 + e.y2) / 2);
       hits.push([x, y, 9, () => ({ title: 'Road clearance', detail: 'Click to inspect physical vehicle obstructions.' }),
@@ -452,13 +460,16 @@ function draw() {
   });
   g.setLineDash([]);
   const damaged = new Map(S.damaged_buildings);
+  const reach = Math.hypot(w, hh) / 2 / k + 60;
   for (const b of map.buildings) {
+    if (Math.abs(b.x - view.x) > reach || Math.abs(b.y - view.y) > reach) continue;
     const own = FACILITIES.has(b.kind);
     g.fillStyle = own ? c.facility : c.building;
     if (b.agency >= 0 && (filter < 0 || filter === b.agency)) g.fillStyle = S.agencies[b.agency].colour;
-    g.fillRect(b.x - b.w / 2, b.y - b.d / 2, b.w, b.d);
-    if (damaged.has(b.id)) { g.strokeStyle = c.critical; g.lineWidth = 3 / k; g.strokeRect(b.x - b.w / 2, b.y - b.d / 2, b.w, b.d); }
-    if (selected && selected.kind === 'building' && selected.id === b.id) { g.strokeStyle = c.ink; g.lineWidth = 2.5 / k; g.strokeRect(b.x - b.w / 2 - 3, b.y - b.d / 2 - 3, b.w + 6, b.d + 6); }
+    g.fill(walls(b));
+    if (own && Math.max(b.w, b.d) * k < 7) g.fillRect(b.x - 3.5 / k, b.y - 3.5 / k, 7 / k, 7 / k);
+    if (damaged.has(b.id)) { g.strokeStyle = c.critical; g.lineWidth = 3 / k; g.stroke(walls(b)); }
+    if (selected && selected.kind === 'building' && selected.id === b.id) { g.strokeStyle = c.ink; g.lineWidth = 2.5 / k; g.stroke(walls(b)); }
   }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   map.edges.forEach((e, i) => { if (S.roads[i][2]) { const [x, y] = toScreen((e.x1 + e.x2) / 2, (e.y1 + e.y2) / 2); g.lineWidth = 3; g.strokeStyle = c.critical; g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); g.stroke(); } });

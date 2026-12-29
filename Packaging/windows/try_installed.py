@@ -66,5 +66,31 @@ def main(home):
             p.kill()
 
 
+def town(home):
+    """The imported city: the map, its asset pack, two days of life and a save."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as saves:
+        p = subprocess.Popen([str(home / "runtime/python.exe"), str(home / "Tools/command_centre/server.py"), "--port", "0", "--town12", "--saves", saves], stdout=subprocess.PIPE, text=True, cwd=saves)
+        try:
+            address = re.search(r"http://127\.0\.0\.1:\d+/", p.stdout.readline())[0]
+            get = lambda path: urllib.request.urlopen(address + path, timeout=60).read()
+            post = lambda path, body: json.loads(urllib.request.urlopen(urllib.request.Request(address + path, json.dumps(body).encode(), {"Content-Type": "application/json"}), timeout=120).read())
+            world, pack = json.loads(get("api/map")), json.loads(get("packs/town12/pack.json"))
+            assert world["map"] == "town12" and len(world["buildings"]) == len(pack["buildings"]) == 7544
+            for name in ("models.bin.gz", "far.bin.gz", "trees.bin.gz", *(f"cells/{c['x']}_{c['z']}.bin.gz" for c in pack["cells"])):
+                assert get(f"packs/town12/{name}")[:2] == b"\x1f\x8b", name
+            for name in {m[k] for m in pack["materials"] for k in ("map", "normal", "light") if k in m}:
+                assert get(f"packs/town12/textures/{name}")[:4] == b"RIFF", name
+            for _ in range(2):
+                assert "error" not in post("api/skip", {"hours": 24})
+            after = json.loads(get("api/state"))["state"]
+            assert sum(r[3] for r in after["history"]) > 0
+            assert post("api/save", {"name": "town"}) == {"ok": True} and post("api/skip", {"hours": 1}) and post("api/load", {"name": "town"}) == {"ok": True}
+            assert json.loads(get("api/state"))["state"] == after
+            print(f"The installed Town12 works: {len(world['edges'])} roads, {len(pack['cells'])} cells and all textures served, two days simulated, saved and loaded.")
+        finally:
+            p.kill()
+
+
 if __name__ == "__main__":
     main(Path(sys.argv[1]))
+    town(Path(sys.argv[1]))
