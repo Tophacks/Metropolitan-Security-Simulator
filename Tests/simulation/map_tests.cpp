@@ -161,6 +161,10 @@ void ground() {
     }
     CHECK(kerbside > 50);
     for (const auto& c : s.w.civilians) {
+        if (c.state == CivilianState::Deceased) { // the dead are no longer anywhere in the streets
+            CHECK(c.body.at.kind == PlaceKind::None && c.body.mover == kNone && c.mover == kNone);
+            continue;
+        }
         double x, y, h, z = 0;
         s.bodyPosition(c.body, x, y, h, &z);
         CHECK(z > 250 && z < 420);
