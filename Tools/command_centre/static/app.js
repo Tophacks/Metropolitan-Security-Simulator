@@ -129,7 +129,7 @@ function safety(p) {
       item('Offences reported', p.reported), item('Case files opened', p.files), item('Still under investigation', p.files_open + p.authorised),
       item('Charged', p.charged), item('Closed unsolved', p.unsolved),
       item('Arrests', p.arrests), item('Suspects who got away', p.escaped), item('Held and later cleared', p.cleared),
-      item('In custody now', p.held + p.remanded), item('Force used', p.force_used))),
+      item('In custody now', p.held + p.remanded), item('Force used', p.force_used)),
     h('h3', {}, 'Threats faced by officers'),
     h('div', { class: 'brief-section' },
       item('Possible threats assessed', p.standoffs), item('People who gave up', p.gave_up), item('Turned out to be unarmed', p.mistaken_threats),
