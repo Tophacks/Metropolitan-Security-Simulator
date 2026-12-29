@@ -483,6 +483,9 @@ std::string mapJson(const Simulation& sim) {
             o.num("y2", b.y, 0);
             if (e.points.empty()) return;
             o.flag("one_way", e.oneWay());
+            o.integer("from", e.from);
+            o.integer("to", e.to);
+            list(o.key("axis"), e.axis, [&](int n) { out += std::to_string(n); });
             list(o.key("lanes"), e.lanes, [&](int n) { out += std::to_string(n); });
             list(o.key("course"), e.course, [&](double v) { appendNumber(out, v); });
         });

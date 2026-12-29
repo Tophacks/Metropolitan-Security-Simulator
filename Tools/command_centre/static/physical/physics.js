@@ -55,6 +55,17 @@ export class Physics {
     if (id !== undefined) this.statics.set(id, body);
     return body;
   }
+  /** Uneven ground: triangles facing up, as [x, y, z] rows and three numbers per triangle. */
+  addGround(positions, index) {
+    const J = this.J, points = new J.VertexList(), faces = new J.IndexedTriangleList(), skins = new J.PhysicsMaterialList(), p = new J.Float3(0, 0, 0), f = new J.IndexedTriangle(0, 0, 0, 0);
+    points.reserve(positions.length / 3); faces.reserve(index.length / 3);
+    for (let i = 0; i < positions.length; i += 3) { p.x = positions[i]; p.y = positions[i + 1]; p.z = positions[i + 2]; points.push_back(p); }
+    for (let i = 0; i < index.length; i += 3) { for (let k = 0; k < 3; k++) f.set_mIdx(k, index[i + k]); faces.push_back(f); }
+    const settings = new J.MeshShapeSettings(points, faces, skins), made = settings.Create();
+    const body = made.IsValid() ? this.body(made.Get(), 0, 0, 0, J.EMotionType_Static, STATIC, s => { s.mFriction = 0.8; }) : null;
+    for (const o of [settings, points, faces, skins, p, f]) J.destroy(o);
+    return body;
+  }
   removeSolid(id) { const b = this.statics.get(id); if (b) this.removeBody(b), this.statics.delete(id); }
   addCrate(x, y, z, half, mass) { this.v.Set(half, half, half); const c = new Crate(this, this.body(new this.J.BoxShape(this.v, 0.03), x, y, z, this.J.EMotionType_Dynamic, DYNAMIC, s => massOf(this.J, s, mass))); this.crates.add(c); return c; }
   addCapsule(x, y, z) { const c = new Capsule(this, x, y, z); this.capsules.add(c); return c; }

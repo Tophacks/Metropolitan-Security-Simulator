@@ -22,9 +22,12 @@ from urllib.parse import parse_qs, unquote, urlparse
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 STATIC, EXPORTS, SAVES = HERE / "static", ROOT / "CityAssets" / "Exports", ROOT / "saves"
+#: Asset packs of imported cities, by the name that the map gives.
+PACKS = {"town12": ROOT / "CityAssets" / "Town12"}
 #: simulated seconds per real second. The dashboard calls 60 "1x": one simulated hour per real minute.
 SPEEDS = (0, 1, 60, 300, 1200, 6000)
-TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml", ".json": "application/json"}
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml", ".json": "application/json", ".webp": "image/webp",
+         ".gz": "application/octet-stream"}
 
 
 class City:
@@ -134,7 +137,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/saves":
             return self.send(sorted(p.name.removesuffix(".save.json") for p in self.saves.glob("*.save.json")))
         path = unquote(url.path)
-        base, rel = (EXPORTS, path[len("/assets/"):]) if path.startswith("/assets/") else (STATIC, "index.html" if path == "/" else path.lstrip("/"))
+        pack = re.fullmatch(r"/packs/([a-z0-9]{1,20})/(.+)", path)
+        if pack and pack[1] not in PACKS:
+            return self.send({"error": "not found"}, status=404)
+        base, rel = (PACKS[pack[1]], pack[2]) if pack else (EXPORTS, path[len("/assets/"):]) if path.startswith("/assets/") else (STATIC, "index.html" if path == "/" else path.lstrip("/"))
         target = (base / rel).resolve()
         if target.is_relative_to(base.resolve()) and target.is_file() and target.suffix in TYPES:
             return self.send(target.read_bytes(), TYPES[target.suffix])
@@ -211,6 +217,7 @@ def main():
     scenario = ap.add_mutually_exclusive_group()
     scenario.add_argument("--scenario", help="load a specific scenario file")
     scenario.add_argument("--region", action="store_true", help="play Greater Harrowgate (six districts, fourteen agencies)")
+    scenario.add_argument("--town12", action="store_true", help="play Harrowgate on the streets of CARLA's Town12 (656 junctions, 7,544 buildings)")
     ap.add_argument("--seed", default="7")
     ap.add_argument("--civilians")
     ap.add_argument("--yard", action="store_true", help="serve only the training yard, which needs no simulation core")
@@ -221,7 +228,7 @@ def main():
     Handler.experimental_adviser = a.experimental_adviser
     if not a.binary and not a.yard:
         sys.exit("metrosim is not built yet: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build")
-    scenario_file = a.scenario or str(ROOT / "Simulation/Data" / ("metropolitan_region.json" if a.region else "prototype_district.json"))
+    scenario_file = a.scenario or str(ROOT / "Simulation/Data" / ("town12.json" if a.town12 else "metropolitan_region.json" if a.region else "prototype_district.json"))
     arguments = ["--scenario", scenario_file, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else [])
     if not a.yard:
         Handler.city = City(a.binary, arguments)

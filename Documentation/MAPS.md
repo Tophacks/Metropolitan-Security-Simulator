@@ -33,7 +33,8 @@ Source: the official CARLA 1.0 release (`carlasim/carla:1.0`). Three steps, each
    buildings, and lets the scenario's public buildings take over neighbouring plots, because Town12 has none.
 
 Measured on the release: 1,905 map packages with 349,209 placed meshes of 639 models, no package or mesh failing to load; 7,810 driving
-lanes. Of 40,000 random lane points, 90 % lie within 2 mm of the road surface below them and 98 % within 25 mm.
+lanes. Of 40,000 random lane points, 96 % have a triangle of a road tile above or below them. Of those, 90 % lie within 2 mm of it and 98 %
+within 25 mm.
 
 What the core knows about such a city: bends, one-way streets, stop signs (first come, first served, two seconds each), signals, relief,
 real building footprints, real street lamps and bins as things that can be damaged, 4,115 marked kerbside spaces.
@@ -43,3 +44,18 @@ Town12 has no harbour, airport or railway station, so the scenario has no marine
 `metropolitan_region.json`.
 
 Licence: CARLA's own assets are CC BY 4.0, its code is MIT. The attribution is in the map file and must stay with every copy.
+
+## The asset pack
+
+`CityAssets/Town12` (60 MB) is what the 3D view draws. Two more steps build it from the export; both give the same files for the same input:
+
+    python Tools/town12/build_textures.py export/ CityAssets/Town12/
+    node Tools/town12/build_pack.mjs export/ Simulation/Data/maps/town12.json CityAssets/Town12/ folder-with-meshoptimizer/
+
+The ground is cut into 1,793 cells of 250 m. A coarse version of all of them (418,000 triangles) is always drawn; `static/town.js` loads the
+full cells around the camera and unloads those left behind. 335,860 things stand in them, drawn as instances with up to four levels of
+detail; beyond 140 m trees are pictures taken from their own models when the city opens, and distant buildings are boxes with windows.
+Buildings and lamps that the simulation can damage are not in the cells: the view asks the simulation about them.
+
+`Tests/physical/town.test.mjs` checks the pack against the map: the surface that is drawn and the road that is driven differ by less than
+5 cm at 97 % or more of the course points tested, and bodies collide with the triangles that are drawn.

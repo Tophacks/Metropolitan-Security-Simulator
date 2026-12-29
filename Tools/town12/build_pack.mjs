@@ -4,11 +4,14 @@
 //   node Tools/town12/build_pack.mjs export/ Simulation/Data/maps/town12.json CityAssets/Town12/ [folder with node_modules/meshoptimizer]
 //
 // The result is a function of its input files. Units are metres. Unreal's axes (x forward, y right, z up) become the view's (x, y up, z right).
-// pack.json      materials, models, cells and the attribution
-// models.bin     every model in up to three levels of detail
-// far.bin        the ground of the whole map, coarse, drawn at any distance
-// cells/X_Y.bin  the ground of one cell in full detail, and everything that stands on it
+// The .bin files are compressed with gzip.
+// pack.json        materials, models, cells and the attribution
+// models.bin.gz    every model in up to four levels of detail
+// far.bin.gz       the ground of the whole map, coarse, drawn at any distance
+// trees.bin.gz     every tree of the map in a few bytes, for the pictures that stand in for distant ones
+// cells/X_Y.bin.gz the ground of one cell in full detail, and everything that stands on it
 import { readFileSync, writeFileSync, mkdirSync, rmSync, openSync, readSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -39,9 +42,11 @@ const nameOf = (over, own, k) => over?.[k] && !over[k].includes('PersistentLevel
 /** Collects triangles by material and welds equal vertices. */
 class Builder {
   constructor(uv) { this.uv = uv; this.at = new Map(); this.p = []; this.q = []; this.t = []; this.parts = new Map(); }
-  vertex(x, y, z, nx, ny, nz, u, v) {
+  /** `bent`: a part with so many folds that its normals are left to the shader (flat shading), so that its vertices can be shared. */
+  vertex(x, y, z, nx, ny, nz, u, v, bent) {
+    if (bent) nx = nz = 0, ny = 1;
     const l = Math.hypot(nx, ny, nz) || 1; nx = Math.round(nx / l * 127); ny = Math.round(ny / l * 127); nz = Math.round(nz / l * 127);
-    const k = `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)},${nx >> 3},${ny >> 3},${nz >> 3}` + (this.uv ? `,${Math.round(u * 2048)},${Math.round(v * 2048)}` : '');
+    const k = `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)},${nx >> 3},${ny >> 3},${nz >> 3}${bent ? 'b' : ''}` + (this.uv ? `,${Math.round(u * 2048)},${Math.round(v * 2048)}` : '');
     let i = this.at.get(k);
     if (i === undefined) { i = this.p.length / 3; this.at.set(k, i); this.p.push(x, y, z); this.q.push(nx, ny, nz); if (this.uv) this.t.push(u, v); }
     return i;
@@ -49,13 +54,13 @@ class Builder {
   triangle(material, a, b, c) { if (a === b || b === c || a === c) return; let l = this.parts.get(material); if (!l) this.parts.set(material, l = []); l.push(a, b, c); }
 }
 /** Fewer triangles for every material, within `error` metres. */
-function reduce(b, share, error, flags = []) {
+function reduce(b, share, error, flags = [], normal = .4, skin = .8) {
   const p = new Float32Array(b.p), q = new Float32Array(b.q.length), out = new Map();
   for (let i = 0; i < q.length; i++) q[i] = b.q[i] / 127;
-  let attributes = q, stride = 3, weights = [.4, .4, .4];
-  if (b.uv) { stride = 5; weights = [.4, .4, .4, .8, .8]; attributes = new Float32Array(p.length / 3 * 5); for (let i = 0; i < p.length / 3; i++) attributes.set([q[i * 3], q[i * 3 + 1], q[i * 3 + 2], b.t[i * 2], b.t[i * 2 + 1]], i * 5); }
+  let attributes = q, stride = 3, weights = [normal, normal, normal];
+  if (b.uv) { stride = 5; weights = [normal, normal, normal, skin, skin]; attributes = new Float32Array(p.length / 3 * 5); for (let i = 0; i < p.length / 3; i++) attributes.set([q[i * 3], q[i * 3 + 1], q[i * 3 + 2], b.t[i * 2], b.t[i * 2 + 1]], i * 5); }
   for (const [m, list] of b.parts) {
-    const t = new Uint32Array(list), [r] = simplifier.simplifyWithAttributes(t, p, 3, attributes, stride, weights, null, Math.floor(t.length * share / 3) * 3, error, ['ErrorAbsolute', ...flags]);
+    const t = new Uint32Array(list), [r] = simplifier.simplifyWithAttributes(t, p, 3, attributes, stride, weights, null, Math.floor(t.length * share / 3) * 3, typeof error === 'function' ? error(m) : error, ['ErrorAbsolute', ...flags]);
     if (r.length) out.set(m, r);
   }
   return out;
@@ -78,14 +83,14 @@ class Bin {
   constructor() { this.list = []; this.at = 0; }
   put(a) { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), at = this.at, pad = (4 - b.length % 4) % 4; this.list.push(b); if (pad) this.list.push(Buffer.alloc(pad)); this.at += b.length + pad; return at; }
   mesh(m) { const at = this.at; for (const b of m.blocks) if (b.length) this.put(b); return { at, ...m.head }; }
-  save(file) { writeFileSync(file, Buffer.concat(this.list)); return this.at; }
+  save(file) { const z = gzipSync(Buffer.concat(this.list), { level: 9 }); writeFileSync(file + '.gz', z); return z.length; }
 }
 
 rmSync(join(target, 'cells'), { recursive: true, force: true });
 mkdirSync(join(target, 'cells'), { recursive: true });
 
 // --- models ------------------------------------------------------------------------------------------------------------------------------
-const TREE = /SM_(WhiteAsh|Aporosa|PalmTree|Cypress)/, LEAF = /Leaves|Branch|Corn/;
+const BUILDING = /SM_(Apt|Skysc|House|farm0|Farm0)/, TREE = /SM_(WhiteAsh|Aporosa|PalmTree|Cypress)/, LEAF = /Leaves|Branch|Corn/;
 const order = [...map.models]; // the map refers to these by number, so they come first
 for (const c of scan.cells) for (const p of c.placed) if (!p.mesh.includes('Town12_') && !order.includes(p.mesh)) order.push(p.mesh);
 order.splice(map.models.length, order.length, ...order.slice(map.models.length).sort());
@@ -121,8 +126,9 @@ for (const name of order) {
       for (const k of b.parts.keys()) if (LEAF.test(materials[k].name)) parts.set(k, thin(b, k, keep));
       levels.push(pack(b, parts));
     }
-  } else for (const [share, error] of [[1, .008], [.25, .08], [.05, .5]]) {
-    const l = pack(b, reduce(b, share, error, share < 1 ? ['Prune'] : []));
+  } else for (const [share, error] of BUILDING.test(short) ? [[1, .008], [0, .12], [0, .45], [0, 1.6]] : [[1, .008], [.25, .08], [.05, .5]]) {
+    // Buildings may lose the seams between parts of their texture, or they would keep most triangles at any distance.
+    const l = pack(b, share ? reduce(b, share, error, share < 1 ? ['Prune'] : []) : reduce(b, 0, error, error > .4 ? ['Permissive', 'Prune'] : ['Permissive'], .05, 12));
     if (l.triangles > 0 && (!levels.length || l.triangles < levels.at(-1).triangles * .8)) levels.push(l);
   }
   const lo = levels[0].head;
@@ -136,15 +142,16 @@ const modelBytes = bin.save(join(target, 'models.bin'));
 const cells = new Map(), cell = (x, z) => { const i = Math.floor(x / CELL), j = Math.floor(z / CELL), k = i + '_' + j; if (!cells.has(k)) cells.set(k, { i, j, ground: new Builder(false), things: [] }); return cells.get(k); };
 const buildingAt = new Set([...map.buildings.filter(b => b.at).map(b => b.at.slice(0, 2)), ...map.replaced].map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)));
 const propAt = new Set(map.roads.flatMap(r => r.props.map(p => p.x.toFixed(2) + ',' + p.y.toFixed(2)))), number = new Map(order.map((n, i) => [n, i])), done = new Set();
-let skipped = 0, count = 0;
+let skipped = 0, count = 0; const lampAt = new Map(); // how the furniture stands in the original
 for (const c of scan.cells) for (const p of c.placed) {
   if (p.mesh.includes('Town12_')) {
     const m = mesh(p.mesh), [r] = p.at; if (p.at.length !== 1 || r[6] !== 1 || r[7] !== 1) throw new Error('a ground tile is turned or scaled');
     for (const [k, first, n] of m.sections) {
       const material = materialOf.get(nameOf(p.overrides, m.materials, k)); if (material === undefined) throw new Error('no material for ' + p.mesh);
+      const bent = /Rail/.test(materials[material].name);
       for (let i = first; i < first + n * 3; i += 3) {
         const [a, b, d] = [m.t[i] * 3, m.t[i + 1] * 3, m.t[i + 2] * 3], { ground: g } = cell((m.p[a] + m.p[b] + m.p[d]) / 3 + r[0], (m.p[a + 2] + m.p[b + 2] + m.p[d + 2]) / 3 + r[1]);
-        const v = j => g.vertex(m.p[j] + r[0], m.p[j + 1] + r[2], m.p[j + 2] + r[1], m.q[j], m.q[j + 1], m.q[j + 2]);
+        const v = j => g.vertex(m.p[j] + r[0], m.p[j + 1] + r[2], m.p[j + 2] + r[1], m.q[j], m.q[j + 1], m.q[j + 2], 0, 0, bent);
         g.triangle(material, v(a), v(b), v(d));
       }
     }
@@ -154,7 +161,7 @@ for (const c of scan.cells) for (const p of c.placed) {
   for (const r of p.at) {
     // The simulation decides about its own buildings and the furniture that can be broken; the pack only lends them a shape.
     const key = `${n},${r.slice(0, 3).map(v => v.toFixed(2))}`;
-    if (done.has(key) || (n < map.models.length && (buildingAt.has(r[0].toFixed(1) + ',' + r[1].toFixed(1)) || propAt.has(r[0].toFixed(2) + ',' + r[1].toFixed(2))))) { skipped++; continue; }
+    if (done.has(key) || (n < map.models.length && (buildingAt.has(r[0].toFixed(1) + ',' + r[1].toFixed(1)) || propAt.has(r[0].toFixed(2) + ',' + r[1].toFixed(2))))) { if (n < map.models.length) lampAt.set(r[0].toFixed(2) + ',' + r[1].toFixed(2), r); skipped++; continue; }
     done.add(key); cell(r[0], r[1]).things.push([n, r]); count++;
   }
 }
@@ -162,7 +169,7 @@ const far = new Bin(), list = [], tally = { near: 0, far: 0, bytes: 0 };
 for (const c of [...cells.values()].sort((a, b) => a.i - b.i || a.j - b.j)) {
   const file = new Bin(), row = { x: c.i, z: c.j };
   if (c.ground.parts.size) {
-    const near = pack(c.ground, reduce(c.ground, 0, .015)), coarse = reduce(c.ground, 0, .6, ['Prune']);
+    const near = pack(c.ground, reduce(c.ground, 0, m => /Rail/.test(materials[m].name) ? .035 : .02, [], .03)), coarse = reduce(c.ground, 0, .6, ['Prune'], .1);
     // From far away only surfaces matter: no paint, kerbs or rails.
     for (const k of [...coarse.keys()]) if (materials[k].line || /Rail|curb|gutter|SafetyWall/.test(materials[k].name)) coarse.delete(k);
     row.ground = file.mesh(near); tally.near += near.triangles;
@@ -180,6 +187,20 @@ for (const c of [...cells.values()].sort((a, b) => a.i - b.i || a.j - b.j)) {
   }
   tally.bytes += file.save(join(target, 'cells', `${c.i}_${c.j}.bin`)); list.push(row);
 }
+// Trees by square kilometre: x, y, z as float32, then height scale of 1/4096 and model as u16.
+const forest = new Map(), trees = new Bin(), blocks = [];
+for (const c of cells.values()) for (const t of c.things) if (models[t[0]].tree) { const k = Math.floor(t[1][0] / 1000) + '_' + Math.floor(t[1][1] / 1000); if (!forest.has(k)) forest.set(k, []); forest.get(k).push(t); }
+for (const [, list] of [...forest].sort((a, b) => a[0] < b[0] ? -1 : 1)) {
+  list.sort((a, b) => a[1][0] - b[1][0] || a[1][1] - b[1][1]);
+  const place = new Float32Array(list.length * 3), kind = new Uint16Array(list.length * 2);
+  list.forEach(([m, r], i) => { place.set([r[0], r[2], r[1]], i * 3); kind.set([Math.round(Math.abs(r[9]) * 4096), m], i * 2); });
+  blocks.push([trees.put(place), trees.put(kind), list.length]);
+}
+trees.save(join(target, 'trees.bin'));
+// What the simulation decides about: its buildings, by number, as [model, x, up, z, heading, scale] or null where the game's own model stands,
+// and its furniture as [road, slot, asset, model, x, up, z, heading, scale].
+const buildings = map.buildings.map(b => b.at ? [b.model, b.at[0], b.at[2], b.at[1], b.at[3], b.at[4]] : null);
+const props = map.roads.flatMap((r, e) => r.props.map((p, s) => [e, s, p.asset, p.model, p.x, p.z, p.y, p.h, +(lampAt.get(p.x.toFixed(2) + ',' + p.y.toFixed(2))?.[9] ?? 1).toFixed(3)]));
 const farBytes = far.save(join(target, 'far.bin'));
-writeFileSync(join(target, 'pack.json'), JSON.stringify({ version: 1, key: map.pack, attribution: map.attribution, cell: CELL, materials: materials.map(({ source: _, ...m }) => m), models, cells: list }) + '\n');
+writeFileSync(join(target, 'pack.json'), JSON.stringify({ version: 1, key: map.pack, attribution: map.attribution, cell: CELL, materials: materials.map(({ source: _, ...m }) => (/Rail/.test(m.name) ? { ...m, flat: true } : m)), models, cells: list, trees: blocks, buildings, props, crossings: map.crossings }) + '\n');
 console.log(`${models.length} models ${(modelBytes / 1e6).toFixed(1)} MB; ${list.length} cells ${(tally.bytes / 1e6).toFixed(1)} MB; far ${(farBytes / 1e6).toFixed(1)} MB; ground ${tally.near} near, ${tally.far} far triangles; ${count} things placed, ${skipped} left to the simulation`);

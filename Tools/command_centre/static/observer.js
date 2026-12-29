@@ -5,7 +5,8 @@
 import * as T from './vendor/three.min.js';
 import { Destruction, dent } from './destruction.js';
 import { equipment, UNIFORM } from './equipment.js';
-import { SignalView } from './signals.js';
+import { SignalView, points } from './signals.js';
+import { Town } from './town.js';
 import { configureAvatar } from './physical/character-selection.js';
 
 const $ = id => document.getElementById(id);
@@ -62,9 +63,31 @@ const matrix = (x, y, z, yaw = 0, sx = 1, sy = sx, sz = sx) => new T.Matrix4().c
 
 // --- city -----------------------------------------------------------------------------------------------------------------------------
 const SIZE = {};
-let buildingMeshes = [], signals;
+let buildingMeshes = [], signals, town = null;
+/** Height of the ground. `about` is the height the simulation gives for something there. Generated cities are flat. */
+const ground = (x, z, about) => town ? town.height(x, z, about) : 0;
+const qualityName = () => Object.keys(QUALITY).find(k => QUALITY[k] === Q);
+const shadeOf = id => { const n = (id * 2654435761 >>> 0) / 2 ** 32; return new T.Color().setHSL(0.08 + 0.05 * n, 0.12, 0.80 + 0.18 * n); };
+/** An imported city comes from its asset pack. The simulation's own public buildings stand where the map left room for them. */
+async function constructTown() {
+  town = await Town.load(map.map, { renderer, map, quality: qualityName(), shade: shadeOf });
+  city.add(town.root); $('city').title = town.pack.attribution;
+  const base = new T.Mesh(new T.PlaneGeometry(40000, 40000), new T.MeshStandardMaterial({ color: 0x57604a, roughness: 1 }));
+  base.rotation.x = -Math.PI / 2; base.position.set(2000, 290, 2000); city.add(base);
+  signals = new SignalView(city, map); signals.update(S);
+  furniture = []; brokenKey = '';
+  for (const asset of new Set(town.pack.props.map(p => p[2]))) {
+    const before = city.children.length;
+    await instances(city, asset + '_broken', Math.max(1, Q.lod), Array.from({ length: 200 }, () => matrix(0, 0, 0, 0, 0)));
+    furniture.push({ asset, meshes: city.children.slice(before) });
+  }
+  for (const m of furniture.flatMap(f => f.meshes)) m.frustumCulled = false;
+  const front = b => { const c = Math.cos(b.h), s = Math.sin(b.h), dx = b.door_x - b.x, dy = b.door_y - b.y, u = (dx * c + dy * s) / b.w, v = (dy * c - dx * s) / b.d; return Math.abs(u) > Math.abs(v) ? [Math.sign(u) * c, Math.sign(u) * s, true] : [-Math.sign(v) * s, Math.sign(v) * c, false]; };
+  await placeBuildings(map.buildings.filter(b => !town.pack.buildings[b.id]), front);
+}
 async function construct() {
-  signals?.dispose(); city.clear(); buildingMeshes = [];
+  signals?.dispose(); town?.dispose(); town = null; city.clear(); buildingMeshes = [];
+  if (map.map) return constructTown();
   const box = new T.BoxGeometry(1, 1, 1), flatBoxes = (list, colour, rough = 0.95) => {
     if (!list.length) return;
     const m = new T.InstancedMesh(box, new T.MeshStandardMaterial({ color: colour, roughness: rough }), list.length);
@@ -86,24 +109,27 @@ async function construct() {
   flatBoxes(map.spaces.flatMap(([x, y, h, kind]) => kind === 0 ? [] : [-1, 1].map(s => matrix(x - Math.sin(h) * s * 1.3, 0.1, y + Math.cos(h) * s * 1.3, -h, 4.8, 0.02, 0.1))), 0xc9c9c3);
   flatBoxes(map.spaces.filter(s => s[3] === 0).map(([x, y, h]) => matrix(x, 0.09, y, -h, 5.6, 0.02, 2.8)), 0x77777a);
   await furnish();
-
-  const groups = Map.groupBy(map.buildings, b => b.kind);
+  // Fronts look toward the nearest street: lots sit in block corners, so the nearer side wins.
+  await placeBuildings(map.buildings, q => { const f = nearestRoad(q.x, q.y); return [f[0], f[1], Math.abs(f[0]) > Math.abs(f[1])]; });
+}
+/** The game's own building models. `facing` gives the direction of the front, and whether it lies along the width. */
+async function placeBuildings(all, facing) {
+  const groups = Map.groupBy(all, b => b.kind);
   for (const [kind, list] of groups) {
     const { scene: s } = await model(kind, 2), b = new T.Box3().setFromObject(s), size = b.getSize(new T.Vector3());
     SIZE[kind] = size;
     const generic = ['office', 'apartment', 'shop', 'house', 'factory', 'warehouse', 'school'].includes(kind);
     const place = list.map(q => {
-      // Fronts look toward the nearest street: lots sit in block corners, so the nearer side wins.
-      const front = nearestRoad(q.x, q.y), turned = Math.abs(front[0]) > Math.abs(front[1]);
+      const front = facing(q), turned = front[2];
       const w = turned ? q.d : q.w, d = turned ? q.w : q.d;
       const u = Math.min(w / size.x, d / size.z) * 0.98;
       const yaw = Math.atan2(front[0], front[1]);
       const c = b.getCenter(new T.Vector3());
       const sx = generic ? w / size.x : u, sz = generic ? d / size.z : u, sy = generic ? Math.max(0.35, q.floors * 3.6 / size.y) : u;
-      const m = matrix(q.x, 0.1, q.y, yaw, sx, sy, sz);
+      const m = matrix(q.x, (q.z ?? 0) + 0.1, q.y, yaw, sx, sy, sz);
       return m.multiply(new T.Matrix4().makeTranslation(-c.x, 0, -c.z));
     });
-    const shade = i => { const n = (list[i].id * 2654435761 >>> 0) / 2 ** 32; return new T.Color().setHSL(0.08 + 0.05 * n, 0.12, 0.80 + 0.18 * n); };
+    const shade = i => shadeOf(list[i].id);
     const before = city.children.length;
     await instances(city, kind, Q.lod, place, shade);
     buildingMeshes.push({ kind, list, shade, place, meshes: city.children.slice(before) });
@@ -124,6 +150,12 @@ function breakFurniture() {
   const broken = new Set(S.damages.filter(d => d.kind === 'prop' && d.stage < 6).map(d => d.target + ':' + d.cell)), key = [...broken].join();
   if (key === brokenKey && brokenKey !== '') return;
   brokenKey = key || ' ';
+  if (town) {
+    const gone = town.pack.props.filter(p => broken.has(p[0] + ':' + p[1]));
+    for (const f of furniture) for (const m of f.meshes) { const list = gone.filter(p => p[2] === f.asset).slice(0, 200); m.count = list.length; list.forEach(([, , , , x, y, z, h], i) => m.setMatrixAt(i, matrix(x, y, z, -h))); m.instanceMatrix.needsUpdate = true; }
+    town.change({ hidden: new Set(gone.map(p => `p${p[0]}:${p[1]}`)) });
+    return;
+  }
   for (const f of furniture) for (const m of f.meshes) { f.list.forEach(([e, slot, x, y, heading], i) => m.setMatrixAt(i, broken.has(e + ':' + slot) === f.broken ? matrix(x, 0.08, y, -heading) : matrix(x, 0, y, 0, 0))); m.instanceMatrix.needsUpdate = true; }
 }
 function nearestRoad(x, y) {
@@ -141,21 +173,22 @@ function nearestRoad(x, y) {
 // The simulation sends the damage around the camera; destruction.js draws it. Nothing about it is stored here.
 let burntKey = '', asked = 0;
 const destruction = new Destruction(scene, {
-  flat, instances, lod: () => Q.lod,
-  standing: id => { for (const g of buildingMeshes) { const i = g.list.findIndex(b => b.id === id); if (i >= 0) return { matrix: g.place[i], kind: g.kind, shade: g.shade(i) }; } return null; },
+  flat: (id, lod) => typeof id === 'number' ? town.flat(id, lod) : flat(id, lod), instances, lod: () => Q.lod,
+  get ground() { return town ? ground : null; },
+  standing: id => { const own = town?.standing.get(id); if (own) return { matrix: own.matrix.clone(), kind: own.model, shade: shadeOf(id), heading: map.buildings[id].h }; for (const g of buildingMeshes) { const i = g.list.findIndex(b => b.id === id); if (i >= 0) return { matrix: g.place[i].clone(), kind: g.kind, shade: g.shade(i), heading: g.list[i].h }; } return null; },
 });
 async function damage() {
   breakFurniture();
   // Fire darkens the whole building a little; all other damage shows only where it is.
   const burnt = new Map(S.damages.filter(d => d.kind === 'building' && d.cause === 'fire').map(d => [d.target, d.severity * (1 - d.progress)])), key = JSON.stringify([...burnt]), dark = new T.Color(0x3a322d);
-  if (key !== burntKey) { burntKey = key; for (const g of buildingMeshes) for (const m of g.meshes) { g.list.forEach((b, i) => m.setColorAt(i, burnt.has(b.id) ? g.shade(i).lerp(dark, 0.4 * burnt.get(b.id)) : g.shade(i))); m.instanceColor.needsUpdate = true; } }
+  if (key !== burntKey) { burntKey = key; for (const g of buildingMeshes) for (const m of g.meshes) { g.list.forEach((b, i) => m.setColorAt(i, burnt.has(b.id) ? g.shade(i).lerp(dark, 0.4 * burnt.get(b.id)) : g.shade(i))); m.instanceColor.needsUpdate = true; } town?.change({ colours: new Map([...burnt].map(([id, v]) => [id, shadeOf(id).lerp(dark, 0.4 * v)])) }); }
   if (performance.now() - asked < 900) return;
   asked = performance.now();
   await destruction.update(...centreOfView(), S.now);
 }
 /** What the camera looks at matters more than where it is: from the air the two are far apart. */
 function centreOfView() {
-  const d = camera.getWorldDirection(new T.Vector3()), t = d.y < -0.05 ? Math.min(600, camera.position.y / -d.y) : 0;
+  const d = camera.getWorldDirection(new T.Vector3()), t = d.y < -0.05 ? Math.min(600, Math.max(0, camera.position.y - ground(camera.position.x, camera.position.z)) / -d.y) : 0;
   return [camera.position.x + d.x * t, camera.position.z + d.z * t];
 }
 
@@ -165,8 +198,8 @@ const snaps = []; let viewTime = null, speed = 0;
 function snapshot() {
   if (snaps.length && E.now < snaps.at(-1).now) { snaps.length = 0; viewTime = null; }
   const m = new Map(); // a vehicle keeps its key for life, and so does a person
-  for (const v of E.vehicles) m.set('v:' + v.id, { ...v, z: v.y, vehicle: v.kind });
-  for (const p of E.people) m.set('p:' + p.key, { ...p, z: p.y, person: true, officer: p.agency !== undefined });
+  for (const v of E.vehicles) m.set('v:' + v.id, { ...v, up: v.z, z: v.y, vehicle: v.kind });
+  for (const p of E.people) m.set('p:' + p.key, { ...p, up: p.z, z: p.y, person: true, officer: p.agency !== undefined });
   if (snaps.length && E.now === snaps.at(-1).now) snaps.pop(); // the camera moved, the city did not
   snaps.push({ now: E.now, m });
   if (snaps.length > 5) snaps.shift();
@@ -246,31 +279,34 @@ function motion(dt) {
   for (const [k, b] of B.m) {
     const a = A.m.get(k) || b, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
     const turn = ((b.h - a.h + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-    wanted.push([Math.hypot(x - camera.position.x, z - camera.position.z), k, b, x, z, a.h + turn * t]);
+    wanted.push([Math.hypot(x - camera.position.x, z - camera.position.z), k, b, x, z, a.h + turn * t, town ? a.up + (b.up - a.up) * t : 0]);
   }
   wanted.sort((p, q) => p[0] - q[0]);
   let people = 0;
   const seen = new Set(), still = [];
-  for (const [far, k, p, x, z, h] of wanted) {
+  for (const [far, k, p, x, z, h, up] of wanted) {
     if (p.person && ++people > Q.people && k !== following) continue;
     // Far away a standing vehicle is one of many copies; it becomes a model of its own when it moves or comes close.
-    if (!p.person && !p.moving && !p.dents && k !== following && Math.hypot(far, camera.position.y) > (actors.has(k) ? 130 : 110)) { still.push([p, x, z, h]); continue; }
+    if (!p.person && !p.moving && !p.dents && k !== following && Math.hypot(far, camera.position.y - up) > (actors.has(k) ? 130 : 110)) { still.push([p, x, z, h, up]); continue; }
     seen.add(k);
     const a = actors.get(k);
-    if (!a) { if (!p.person) still.push([p, x, z, h]); if (!pending.has(k)) { pending.add(k); make(k, p).then(v => actors.set(k, v)).catch(() => {}).finally(() => pending.delete(k)); } continue; }
+    if (!a) { if (!p.person) still.push([p, x, z, h, up]); if (!pending.has(k)) { pending.add(k); make(k, p).then(v => actors.set(k, v)).catch(() => {}).finally(() => pending.delete(k)); } continue; }
     const dents = p.dents?.length ? JSON.stringify(p.dents) : '';
     if (dents !== (a.dents || '') || a.id !== modelOf(p)) { live.remove(a.object); actors.delete(k); continue; } // rebuilt with its new shape or uniform
     const move = Math.hypot(x - (a.x ?? x), z - (a.z ?? z)), yaw = -h;
     if (a.yaw === undefined || move > 40) a.yaw = yaw; else { const d = ((yaw - a.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; a.yaw += d * Math.min(1, dt * 7); }
     const v = dt > 0 ? move / dt : 0; a.v = (a.v || 0) * 0.9 + v * 0.1;
-    a.object.position.set(x, p.on !== undefined ? 1.1 : 0.1, z); // the simulation knows the lane, the pavement and the parking space
-    a.object.rotation.y = a.yaw; a.x = x; a.z = z; a.p = p;
+    const floor = town ? ground(x, z, up) : 0.1;
+    a.object.position.set(x, floor + (p.on !== undefined ? 1 : 0), z); // the simulation knows the lane, the pavement and the parking space
+    a.object.rotation.y = a.yaw;
+    if (town && !p.person) { const c = 1.6 * Math.cos(a.yaw), s = -1.6 * Math.sin(a.yaw); a.object.rotation.order = 'YZX'; a.object.rotation.z = Math.atan2(ground(x + c, z + s, up) - ground(x - c, z - s, up), 3.2); }
+    a.x = x; a.z = z; a.p = p;
     if (a.mixer) {
       const officers = p.unit !== undefined && !p.moving ? gear.crew(p.unit) : [], me = officers.findIndex(o => o.id === p.id);
       if (me >= 0) { a.officer = officers[me]; gear.dress(a, a.officer, a.id); }
       play(a, a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : me >= 0 ? gear.stance(officers[me], officers, me) : 'idle');
       a.mixer.update(Math.min(dt, 0.1) * (a.playing === 'walk' ? Math.min(2, Math.max(0.6, a.v / 1.35)) : speed ? 1 : 0));
-      detail(a, Math.hypot(far, camera.position.y));
+      detail(a, Math.hypot(far, camera.position.y - floor));
     }
     if (a.wheels) for (const w of a.wheels) w.rotation.z -= Math.min(move, 1) / 0.36;
     if (a.lights) { const on = p.status === 'responding' || p.status === 'on_scene'; a.lights.forEach((m, n) => { m.emissiveIntensity = on ? ((performance.now() / 180 | 0) % 2 === n % 2 ? 9 : 0.2) : 0.15; }); }
@@ -298,26 +334,29 @@ function park(list) {
     const colour = new T.Color();
     for (const [m, paint] of meshes) {
       m.count = Math.min(2000, cars.length);
-      for (let i = 0; i < m.count; i++) { const [p, x, z, h] = cars[i]; m.setMatrixAt(i, matrix(x, 0.1, z, -h)); if (paint) m.setColorAt(i, colour.setHex(PRIVATE.has(p.vehicle) ? PAINT[p.id % PAINT.length] : 0xd9dadb)); }
+      for (let i = 0; i < m.count; i++) { const [p, x, z, h, up] = cars[i]; m.setMatrixAt(i, matrix(x, town ? ground(x, z, up) : 0.1, z, -h)); if (paint) m.setColorAt(i, colour.setHex(PRIVATE.has(p.vehicle) ? PAINT[p.id % PAINT.length] : 0xd9dadb)); }
       m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
   }
 }
 
-const gear = equipment({ scene, camera, model, get, figure: id => actors.get('p:' + (4 * id + 2)), state: () => S, detail: () => Q.near, speed: () => speed });
+const gear = equipment({ ground: (x, z) => town ? ground(x, z) : 0.1, scene, camera, model, get, figure: id => actors.get('p:' + (4 * id + 2)), state: () => S, detail: () => Q.near, speed: () => speed });
 
 // Incident markers: a tall translucent column, red for danger and blue for a lawful assembly.
 const markers = new T.Group(); scene.add(markers);
 function mark() {
   markers.clear();
-  for (const i of S.incidents) { const m = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 60 + 60 * i.severity, 12, 1, true), new T.MeshBasicMaterial({ color: i.lawful ? 0x338ced : 0xe0443f, transparent: true, opacity: 0.35, side: T.DoubleSide, depthWrite: false })); m.position.set(i.x, 30, i.y); markers.add(m); }
+  for (const i of S.incidents) { const m = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 60 + 60 * i.severity, 12, 1, true), new T.MeshBasicMaterial({ color: i.lawful ? 0x338ced : 0xe0443f, transparent: true, opacity: 0.35, side: T.DoubleSide, depthWrite: false })); m.position.set(i.x, ground(i.x, i.y) + 30, i.y); markers.add(m); }
 }
 
 // --- light and weather ----------------------------------------------------------------------------------------------------------------
 function daylight() {
   const hour = S.now / 3600 % 24, up = Math.sin((hour - 6) / 12 * Math.PI), day = T.MathUtils.smoothstep(up, -0.12, 0.35), grey = { clear: 0, heat: 0, rain: 0.6, storm: 0.85, snow: 0.6 }[S.weather] || 0;
   const a = (hour - 6) / 12 * Math.PI, dir = new T.Vector3(-Math.cos(a) * 0.8, Math.max(0.16, Math.abs(up)), 0.55).normalize();
-  sun.target.position.set(camera.position.x, 0, camera.position.z);
+  const [cx, cz] = town ? centreOfView() : [camera.position.x, camera.position.z], high = town ? camera.position.y - ground(cx, cz) : 0;
+  // From the ground the shadows belong around the viewer, from the air around what is looked at.
+  const sx = high > 40 ? cx : camera.position.x, sz = high > 40 ? cz : camera.position.z;
+  sun.target.position.set(sx, town ? ground(sx, sz) : 0, sz); town?.night(1 - T.MathUtils.smoothstep(up, -0.1, 0.12));
   sun.position.copy(sun.target.position).addScaledVector(dir, 700);
   sun.intensity = up > 0 ? 3.4 * day * (1 - 0.75 * grey) : 0.35; sun.color.set(up > 0 ? (up < 0.35 ? 0xffc48a : 0xfff2df) : 0x8fa6d8);
   sky.intensity = 0.55 + 1.35 * day;
@@ -336,16 +375,27 @@ function setMode(m) {
   if (m === 'foot' && mode !== 'foot') enter(); else if (m !== 'foot') leave();
   mode = m; pick = 0; following = null; $('next').hidden = m === 'foot';
   press();
-  if (m === 'street') { const e = map.edges.reduce((best, e) => { const f = e => Math.hypot((e.x1 + e.x2) / 2 - camera.position.x, (e.y1 + e.y2) / 2 - camera.position.z); return e.kind !== 'water' && f(e) < f(best) ? e : best; }); camera.position.set((e.x1 + e.x2) / 2, 1.8, (e.y1 + e.y2) / 2 + ROAD[e.kind] / 2 + 1); pitch = 0; }
-  if (m === 'free' && camera.position.y < 12) camera.position.y = 12;
+  if (m === 'street' && town) { const q = roadside(camera.position.x, camera.position.z), o = q.kerb + 1; camera.position.set(q.x - q.uz * o, q.up + 1.85, q.z + q.ux * o); yaw = Math.atan2(q.uz, q.ux); pitch = 0; }
+  else if (m === 'street') { const e = map.edges.reduce((best, e) => { const f = e => Math.hypot((e.x1 + e.x2) / 2 - camera.position.x, (e.y1 + e.y2) / 2 - camera.position.z); return e.kind !== 'water' && f(e) < f(best) ? e : best; }); camera.position.set((e.x1 + e.x2) / 2, 1.8, (e.y1 + e.y2) / 2 + ROAD[e.kind] / 2 + 1); pitch = 0; }
+  if (m === 'free') camera.position.y = Math.max(camera.position.y, ground(camera.position.x, camera.position.z) + 12);
   next(0);
+}
+/** The nearest point of a road that people walk along: place, direction of travel and the distances to its kerb and its lane. */
+function roadside(x, z) {
+  let best = null;
+  for (const e of map.edges) {
+    if (['water', 'tunnel', 'highway', 'bridge'].includes(e.kind)) continue;
+    if (!e.course) { const dx = e.x2 - e.x1, dz = e.y2 - e.y1, l = Math.hypot(dx, dz), q = { x: (e.x1 + e.x2) / 2, z: (e.y1 + e.y2) / 2, up: 0, ux: dx / l, uz: dz / l, kerb: ROAD[e.kind] / 2, lane: ROAD[e.kind] / 4 }, d = Math.hypot(q.x - x, q.z - z); if (!best || d < best.d) best = { ...q, d }; continue; }
+    const p = points(e);
+    for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.5) continue; const t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / l / l)), q = a.map((v, k) => v + (b[k] - v) * t), d = Math.hypot(q[0] - x, q[1] - z); if (!best || d < best.d) best = { d, x: q[0], z: q[1], up: q[2], ux: (b[0] - a[0]) / l, uz: (b[1] - a[1]) / l, kerb: q[5], lane: q[3] }; }
+  }
+  return best;
 }
 // --- on foot --------------------------------------------------------------------------------------------------------------------------
 let walk = null, entering = 0;
 /** Start beside the street nearest to the camera. The city must run in real time or slower, or its people would outrun their bodies. */
 async function enter() {
-  const turn = ++entering, e = map.edges.filter(e => !['water', 'tunnel', 'highway', 'bridge'].includes(e.kind)).reduce((a, b) => { const f = e => Math.hypot((e.x1 + e.x2) / 2 - camera.position.x, (e.y1 + e.y2) / 2 - camera.position.z); return f(b) < f(a) ? b : a; });
-  const dx = e.x2 - e.x1, dz = e.y2 - e.y1, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len, cx = (e.x1 + e.x2) / 2, cz = (e.y1 + e.y2) / 2, side = o => ({ x: cx - uz * o, z: cz + ux * o }), w = ROAD[e.kind] / 2;
+  const turn = ++entering, q = roadside(camera.position.x, camera.position.z), { ux, uz } = q, side = o => ({ x: q.x - uz * o, z: q.z + ux * o }), w = q.kerb;
   if (speed > 1) await post('/api/speed', { speed: 1 });
   $('target').textContent = 'Loading';
   try {
@@ -353,7 +403,7 @@ async function enter() {
     const avatar = $('avatar').value;
     await model(avatar, Q.near); // selected character must have a real model, not a stand-in
     if (turn !== entering || mode !== 'foot') return;
-    const made = await CityWalk.create({ avatar, scene, camera, canvas: $('view'), map, load: model, actors: () => actors, detail: Q.near, extra, start: { ...side(w + 2.2), road: side(w - 1.2), along: Math.atan2(-uz, ux) }, report: (a, b, x) => post('/api/command', { type: 'report_physical_damage', a, b, x }).then(poll) });
+    const made = await CityWalk.create({ avatar, scene, camera, canvas: $('view'), map, load: model, actors: () => actors, detail: Q.near, extra, ground: town ? ground : null, solids: town ? (...a) => town.solids(...a) : null, start: { ...side(w + 2.2), up: q.up, road: side(w - 1.2), along: Math.atan2(-uz, ux) }, report: (a, b, x) => post('/api/command', { type: 'report_physical_damage', a, b, x }).then(poll) });
     if (turn !== entering || mode !== 'foot') { made.free(); return; }
     walk = made;
     $('target').textContent = $('avatar').selectedOptions[0].textContent;
@@ -397,37 +447,39 @@ function next(step = 1) {
 const sites = () => [...S.damages].sort((a, b) => b.props.length - a.props.length || b.severity - a.severity);
 $('next').onclick = () => next();
 const look = (x, y, z) => { camera.lookAt(x, y, z); };
-const look3 = (x, z, angle, r) => { camera.position.set(x + Math.cos(angle) * r, r * 0.3 - pitch * 6, z + Math.sin(angle) * r); look(x, 2.5, z); };
+const look3 = (x, z, angle, r, up = ground(x, z)) => { const px = x + Math.cos(angle) * r, pz = z + Math.sin(angle) * r; camera.position.set(px, Math.max(up, town ? ground(px, pz, up + 6) : 0) + r * 0.3 - pitch * 6, pz); look(x, up + 2.5, z); };
 /** An angle near `angle` from which (x, z) can be seen at distance r without standing in a building or looking through one. */
-function openAngle(x, z, angle, r) {
-  const near = map.buildings.filter(b => Math.abs(b.x - x) < b.w / 2 + r + 2 && Math.abs(b.y - z) < b.d / 2 + r + 2);
-  const blocked = s => { for (let t = 0.4; t <= 1.05; t += 0.1) { const px = x + Math.cos(s) * r * t, pz = z + Math.sin(s) * r * t; if (near.some(b => Math.abs(px - b.x) < b.w / 2 + 0.8 && Math.abs(pz - b.y) < b.d / 2 + 0.8)) return true; } return false; };
+function openAngle(x, z, angle, r, except) {
+  // How far (px, pz) lies outside the walls of a building, which may stand askew.
+  const inside = (b, px, pz, m) => { const c = Math.cos(b.h || 0), s = Math.sin(b.h || 0), dx = px - b.x, dz = pz - b.y; return Math.abs(dx * c + dz * s) < b.w / 2 + m && Math.abs(dz * c - dx * s) < b.d / 2 + m; };
+  const near = map.buildings.filter(b => b !== except && Math.hypot(b.x - x, b.y - z) < Math.hypot(b.w, b.d) / 2 + r + 2);
+  const blocked = s => { for (let t = 0.4; t <= 1.05; t += 0.1) { const px = x + Math.cos(s) * r * t, pz = z + Math.sin(s) * r * t; if (near.some(b => inside(b, px, pz, 0.8))) return true; } return false; };
   for (let i = 0; i < 16; i++) { const s = angle + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8; if (!blocked(s)) return s; }
   return null;
 }
 function steer(dt) {
   if (mode === 'foot') { walk?.update(dt); return; }
   if (mode === 'free' || mode === 'street') {
-    const v = (keys.has('ShiftLeft') ? 4 : 1) * (mode === 'street' ? 4 : 8 + camera.position.y * 0.8) * dt, f = +(keys.has('KeyW') || keys.has('ArrowUp')) - +(keys.has('KeyS') || keys.has('ArrowDown')), r = +(keys.has('KeyD') || keys.has('ArrowRight')) - +(keys.has('KeyA') || keys.has('ArrowLeft'));
+    const v = (keys.has('ShiftLeft') ? 4 : 1) * (mode === 'street' ? 4 : 8 + Math.max(0, camera.position.y - ground(camera.position.x, camera.position.z)) * 0.8) * dt, f = +(keys.has('KeyW') || keys.has('ArrowUp')) - +(keys.has('KeyS') || keys.has('ArrowDown')), r = +(keys.has('KeyD') || keys.has('ArrowRight')) - +(keys.has('KeyA') || keys.has('ArrowLeft'));
     camera.position.x += (Math.cos(yaw) * f - Math.sin(yaw) * r) * v; camera.position.z += (Math.sin(yaw) * f + Math.cos(yaw) * r) * v;
-    if (mode === 'free') camera.position.y = Math.max(1.6, camera.position.y + (+keys.has('KeyE') - +keys.has('KeyQ')) * v); else camera.position.y = 1.85;
+    if (mode === 'free') camera.position.y = Math.max(ground(camera.position.x, camera.position.z, camera.position.y) + 1.6, camera.position.y + (+keys.has('KeyE') - +keys.has('KeyQ')) * v); else camera.position.y = ground(camera.position.x, camera.position.z, camera.position.y) + 1.85;
     look(camera.position.x + Math.cos(yaw) * Math.cos(pitch), camera.position.y + Math.sin(pitch), camera.position.z + Math.sin(yaw) * Math.cos(pitch));
   } else if (mode === 'aerial') {
     if (!dragging) spin += dt * 0.02;
-    const d = aerialDistrict(), x = d.x + d.w / 2, z = d.y + d.h / 2, r = Math.max(d.w, d.h) * 0.62;
-    camera.position.set(x + Math.cos(yaw + spin) * r, r * 0.42 * (1 - pitch), z + Math.sin(yaw + spin) * r); look(x, 0, z);
+    const d = aerialDistrict(), x = d.x + d.w / 2, z = d.y + d.h / 2, r = Math.min(town ? 700 : 1e9, Math.max(d.w, d.h) * 0.62), up = ground(x, z);
+    camera.position.set(x + Math.cos(yaw + spin) * r, up + r * 0.42 * (1 - pitch), z + Math.sin(yaw + spin) * r); look(x, up, z);
   } else if (mode === 'headquarters') {
     const id = S.agencies[pick % S.agencies.length].id, b = map.buildings.filter(b => b.agency === id).sort((p, q) => /headquarters/.test(q.kind) - /headquarters/.test(p.kind))[0];
-    if (b) { const f = nearestRoad(b.x, b.y), s = Math.atan2(f[1], f[0]) + 0.5 + (yaw - 0.6), r = Math.max(b.w, b.d) * 1.55; camera.position.set(b.x + Math.cos(s) * r, 17 - pitch * 12, b.y + Math.sin(s) * r); look(b.x, 9, b.y); }
+    if (b) { const f = town ? [b.door_x - b.x, b.door_y - b.y] : nearestRoad(b.x, b.y), wish = Math.atan2(f[1], f[0]) + 0.5 + (yaw - 0.6), r = Math.max(b.w, b.d) * 1.55, up = b.z || 0, free = town ? openAngle(b.x, b.y, wish, r, b) : wish, s = free ?? wish; camera.position.set(b.x + Math.cos(s) * r, up + (free === null ? r * 1.6 : 17) - pitch * 12, b.y + Math.sin(s) * r); look(b.x, up + 9, b.y); }
   } else if (mode === 'worksite') {
     const d = sites()[pick % (sites().length || 1)], seen = d && destruction.sites.get(d.id)?.data, front = seen && d.kind === 'building' && Destruction.front(seen), c = seen?.cells[0];
-    if (d) { const b = d.kind === 'building', f = front ? [front.nx, front.nz] : b ? nearestRoad(d.x, d.y) : [0, 1], s = Math.atan2(f[1], f[0]) + 0.55 + (yaw - 0.6), r = b ? 26 : d.kind === 'prop' ? 8 : 15; look3(front ? front.x + f[0] * 4 : c && c[6] ? c[6] : seen ? seen.x : d.x, front ? front.y + f[1] * 4 : c && c[7] ? c[7] : seen ? seen.y : d.y, s, r); }
+    if (d) { const b = d.kind === 'building', f = front ? [front.nx, front.nz] : b && !town ? nearestRoad(d.x, d.y) : [0, 1], s = Math.atan2(f[1], f[0]) + 0.55 + (yaw - 0.6), r = b ? 26 : d.kind === 'prop' ? 8 : 15; look3(front ? front.x + f[0] * 4 : c && c[6] ? c[6] : seen ? seen.x : d.x, front ? front.y + f[1] * 4 : c && c[7] ? c[7] : seen ? seen.y : d.y, s, r, seen?.z); }
   } else if (mode === 'incident') {
     const i = S.incidents.find(i => i.id === followed);
     if (!i) { next(0); return; }
     // Look at the people who answered, if any have arrived; otherwise at the place itself.
     const u = S.units.find(u => u.status === 'on_scene' && Math.hypot(u.x - i.x, u.y - i.y) < 60), x = u ? u.x + 7 : i.x, z = u ? u.y + 7 : i.y, s = openAngle(x, z, yaw + 0.5, 11);
-    if (s === null) { camera.position.set(x + 26, 34 - pitch * 12, z + 26); look(x, 1, z); } else look3(x, z, s, 11);
+    if (s === null) { const up = ground(x, z); camera.position.set(x + 26, up + 34 - pitch * 12, z + 26); look(x, up + 1, z); } else look3(x, z, s, 11);
   } else {
     let a = actors.get(following);
     if (mode === 'officer' || mode === 'commander') {
@@ -435,7 +487,7 @@ function steer(dt) {
       if (performance.now() - personAt > 2500) { personAt = performance.now(); track(-1); }
       a = actors.get('p:' + (4 * person.id + 2)) || (person.unit >= 0 && [...actors.values()].find(v => !v.person && v.p?.unit === person.unit));
       if (!a) { look3(person.x, person.y, yaw, 38); return; }
-      if (a.person) { const o = a.object.position, s = yaw + 0.7; /* the side away from the vehicle */ camera.position.lerp(new T.Vector3(o.x + Math.cos(s) * 3.2, 1.75 - pitch * 0.6, o.z + Math.sin(s) * 3.2), Math.min(1, dt * 4)); look(o.x, o.y + 1.1, o.z); return; }
+      if (a.person) { const o = a.object.position, s = yaw + 0.7; /* the side away from the vehicle */ camera.position.lerp(new T.Vector3(o.x + Math.cos(s) * 3.2, o.y + 1.65 - pitch * 0.6, o.z + Math.sin(s) * 3.2), Math.min(1, dt * 4)); look(o.x, o.y + 1.1, o.z); return; }
     }
     if (!a) { next(0); return; }
     const o = a.object.position, r = a.person ? 3.6 : 11, s = a.yaw + (yaw - 0.6), want = new T.Vector3(o.x - Math.cos(s) * r, o.y + (a.person ? 2.0 : 4.2) - pitch * 2, o.z + Math.sin(s) * r);
@@ -447,7 +499,7 @@ let dragging = false;
 $('view').addEventListener('pointerdown', e => { dragging = true; $('view').setPointerCapture(e.pointerId); });
 $('view').addEventListener('pointerup', () => { dragging = false; });
 $('view').addEventListener('pointermove', e => { if (dragging) { yaw += e.movementX * 0.005 * (mode === 'free' || mode === 'street' ? -1 : 1); pitch = Math.max(-1.45, Math.min(1, pitch + e.movementY * 0.004)); } });
-$('view').addEventListener('wheel', e => { if (mode === 'free') camera.position.y = Math.max(1.6, camera.position.y * Math.exp(e.deltaY * 0.001)); }, { passive: true });
+$('view').addEventListener('wheel', e => { if (mode === 'free') { const up = ground(camera.position.x, camera.position.z, camera.position.y); camera.position.y = up + Math.max(1.6, (camera.position.y - up) * Math.exp(e.deltaY * 0.001)); } }, { passive: true });
 addEventListener('keydown', e => { if (/SELECT|INPUT/.test(e.target.tagName)) return; keys.add(e.code); if (/^Digit[1-9]$/.test(e.code)) setMode(Object.keys(MODES)[+e.code[5] - 1]); if (e.code === 'KeyN' && mode !== 'foot') next(); if (e.code === 'KeyV' && mode === 'foot') setMode('street'); if (e.code.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 
@@ -462,7 +514,7 @@ function loop(now) {
   const dt = Math.min(0.25, (now - before) / 1000); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
-  motion(dt); gear.frame(dt); steer(Math.min(dt, 0.1)); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); renderer.render(scene, camera);
+  motion(dt); gear.frame(dt); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); renderer.render(scene, camera);
   frames++;
   if (now - since > 1000) { $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws`; frames = 0; since = now; }
 }
@@ -493,7 +545,7 @@ async function start() {
   if (kind) press();
   if (new URLSearchParams(location.search).get('play') === '1') setMode('foot');
   setInterval(poll, 400); requestAnimationFrame(loop);
-  window.observer = { walk: () => walk, setMode, next, actors, gear, track, camera, destruction, renderer, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
+  window.observer = { walk: () => walk, setMode, next, actors, gear, track, camera, destruction, renderer, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
 }
 $('quality').value = Object.keys(QUALITY).find(k => QUALITY[k] === Q);
 start().catch(e => { $('message').textContent = 'The city could not be loaded: ' + e.message; });

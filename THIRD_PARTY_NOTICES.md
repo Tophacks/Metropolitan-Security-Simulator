@@ -4,6 +4,7 @@
 
 | Component | Version | Licence | Where |
 |---|---|---|---|
+| Town12 of CARLA (map, models, textures), converted and changed | 1.0 | CC BY 4.0 | `CityAssets/Town12`, `Simulation/Data/maps/town12.json`, text in `CityAssets/Town12/LICENSE.md` |
 | three.js, with GLTFLoader and SkeletonUtils | 0.188.0 | MIT | `Tools/command_centre/static/vendor/three.min.js`, text in `three.LICENSE` next to it |
 | Jolt Physics, compiled to WebAssembly (JoltPhysics.js) | 1.1.2 | MIT | `Tools/command_centre/static/vendor/jolt-physics.js`, text in `jolt-physics.LICENSE` next to it |
 

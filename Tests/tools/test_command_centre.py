@@ -116,6 +116,13 @@ def test_only_the_local_page_may_talk_to_the_server(url):
         assert call(url + path)[0] == 200
 
 
+def test_asset_packs_are_served_by_name_only(url):
+    assert call(url + "/packs/town12/pack.json")[0] == 200
+    assert call(url + "/packs/town12/models.bin.gz")[0] == 200
+    for path in ("/packs/other/pack.json", "/packs/town12/../../registry.json", "/packs/town12/%2e%2e/registry.json", "/packs/town12/"):
+        assert call(url + path)[0] == 404
+
+
 def test_replay_reproduces_a_saved_city(tmp_path):
     orders = tmp_path / "orders.json"
     orders.write_text(json.dumps([{"day": 1, "type": "set_policy", "a": 0, "b": 1, "x": 0.8}, {"day": 2.4, "type": "report_physical_damage", "a": 1, "b": 12, "x": 0.7}]))

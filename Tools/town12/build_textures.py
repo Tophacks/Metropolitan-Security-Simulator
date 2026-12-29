@@ -23,7 +23,7 @@ GROUND = {
     "MI_largeM_curb01": ("Concrete1_Curb", 2, (.72, .72, .7), .9),
     "MI_largeM_gutter01": ("Concrete1_Gutter", 2, (.5, .5, .5), .9),
     "MI_Sidewalk_Residential": (None, 2, (1.15, 1.13, 1.08), .92), "MI_Sidewalk_Residential_Grass": (None, 2, None, .95),
-    "MI_Sidewalk_Skyscrapper": (None, 3, (1.5, 1.5, 1.5), .85), "MI_Sidewalk_Apartment": (None, 3, (.95, .95, .95), .9),
+    "MI_Sidewalk_Skyscrapper": (None, 1.6, (1.5, 1.5, 1.5), .85), "MI_Sidewalk_Apartment": (None, 3, (.95, .95, .95), .9),
     "MI_Sidewalk_Community": (None, 3, (1.4, 1.4, 1.4), .9), "MI_Sidewalk_28": ("Concrete1_Sidewalk", 3, (.9, .88, .85), .9),
     "MI_LargeLandscape_Interurban": (None, 9, (.72, .74, .66), 1), "MI_LargeLandscape_Highway": (None, 9, (.72, .74, .66), 1),
     "MI_LargeLandscape_Grass": (None, 9, (.75, .78, .7), 1), "MI_LargeLandscape_Rural": ("MI_LargeLandscape_Grass", 9, (.8, .76, .6), 1),
@@ -58,12 +58,13 @@ def main():
         old.unlink()
     written = {}
 
-    def texture(path, size, role):
+    def texture(path, size, role, tint=None):
         """Writes a texture once for every use and returns its file name."""
         if not path or path not in images or not path.startswith("/Game/Carla/"):
             return None
-        if (path, role) in written:
-            return written[path, role]
+        key = (path, role, tint)
+        if key in written:
+            return written[key]
         picture = Image.open(export / "raw/textures" / images[path]["file"])
         alpha = picture.convert("RGBA").getchannel("A") if "A" in picture.getbands() else None
         if role == "mask":
@@ -74,12 +75,17 @@ def main():
             mean = (rgb * weight).sum((0, 1)) / max(1, weight.sum())
             picture = Image.fromarray(np.dstack([np.where(weight > 0, rgb, mean), a]).astype(np.uint8), "RGBA")
         else:
-            picture = picture.convert("RGB")
+            rgb = picture.convert("RGB")
+            if tint:  # CARLA dyes only what the fourth channel marks: doors, frames, awnings
+                linear = (np.asarray(rgb, np.float32) / 255) ** 2.2
+                share = np.asarray(alpha, np.float32)[..., None] / 255 if alpha else 1.0
+                rgb = Image.fromarray(np.uint8(np.clip(linear * (1 - share + share * np.array(tint, np.float32)), 0, 1) ** (1 / 2.2) * 255 + .5))
+            picture = rgb
         scale = min(1, size / max(picture.size))
         picture = picture.resize([max(4, round(v * scale)) for v in picture.size], Image.LANCZOS)
-        name = path.split(".")[-1].lower() + {"mask": "_a", "normal": "", "light": "", "colour": ""}[role] + ".webp"
-        picture.save(pack / "textures" / name, quality={"normal": 82, "light": 60}.get(role, 80), method=6)
-        written[path, role] = name
+        name = path.split(".")[-1].lower() + {"mask": "_a", "normal": "", "light": "", "colour": ""}[role] + ("_" + "".join(f"{int(min(1, v) * 255):02x}" for v in tint) if tint else "") + ".webp"
+        picture.save(pack / "textures" / name, quality={"normal": 82, "light": 60}.get(role, 80), method=4)
+        written[key] = name
         return name
 
     out, unlicensed = [], sorted(k for k in used if k and not k.startswith("/Game/Carla/") and not k.startswith("/Engine/"))
@@ -120,20 +126,29 @@ def main():
                 picture = Image.open(export / "raw/textures" / images[colour]["file"])
                 masked = "A" in picture.getbands() and float((np.asarray(picture.getchannel("A")) < 100).mean()) > .02
             normal = t.get("Normal") or t.get("PM_Normals")
-            row |= {"map": texture(colour, size, "mask" if masked else "colour"),
+            tint = next((m["colours"][k] for k in ("Color", "Base Color Tint", "MainMaterialColor") if k in m["colours"]), None)
+            if not tint or not m.get("Switches", {}).get("Change Color", True) or min(tint[:3]) < 0 or min(tint[:3]) > .97 or master == "M_VegetationMaster":
+                tint = None
+            dye = tuple(round(v, 3) for v in tint[:3]) if tint and colour in images and not masked else None
+            row |= {"map": texture(colour, size, "mask" if masked else "colour", dye),
                     "normal": None if not normal or "flat" in normal.lower() else texture(normal, 512, "normal")}
-            tint = next((m["colours"][k] for k in ("Color", "Base Color Tint", "MainMaterialColor", "AlbedoTint") if k in m["colours"]), None)
-            if tint and m.get("Switches", {}).get("Change Color", True) and min(tint[:3]) >= 0 and max(tint[:3]) > .05:
+            if tint and not dye:
                 row["colour"] = [round(min(1.5, v), 3) for v in tint[:3]]
+            if master == "M_VegetationMaster":
+                row["colour"] = [round(min(1.6, m["colours"].get("Albedo Controls", [1])[0]), 3)] * 3
             repeat = [scalars.get("Scale X", 1) or 1, scalars.get("Scale Y", 1) or 1]
             if repeat != [1, 1]:
                 row["repeat"] = repeat
             if masked:
                 row |= {"alpha": .4, "double": True}
             light = t.get("Emissive")
+            if building and dye is not None or building and colour in images and not masked:
+                own = Image.open(pack / "textures" / row["map"]).resize((64, 64))
+                linear = (np.asarray(own, np.float32) / 255) ** 2.2
+                row["mean"] = [round(float(v), 3) for v in linear.reshape(-1, 3).mean(0)]
             if building and light and "flat" not in light.lower():
                 row["light"] = texture(light, 512, "light")
-            if master in ("M_VegetationMaster", "M_Foliage", "M_FoliageMaster"):
+            if master == "M_VegetationMaster":
                 row["rough"] = 1
         out.append({k: v for k, v in row.items() if v is not None})
     (export / "materials_pack.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
