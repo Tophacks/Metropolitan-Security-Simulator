@@ -285,7 +285,7 @@ inline void io(auto& a, Patient& v) {
 enum class Cause : int { Policing, LivingCosts, Services, Safety, Environment, Count };
 constexpr const char* kCauseNames[] = {"policing", "living_costs", "public_services", "public_safety", "environment"};
 constexpr const char* kCauseLabels[] = {"fair policing", "the cost of living", "public services", "safer streets",
-                                        "the harbour air"};
+                                        "cleaner harbour air"};
 enum class AssemblyPhase : int { Arriving, Rally, March, Dispersing, Over, Count };
 constexpr const char* kAssemblyPhaseNames[] = {"arriving", "rally", "march", "dispersing", "over"};
 enum class Presence : int { Coming, Here, Left, Count };

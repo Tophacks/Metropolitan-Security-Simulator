@@ -173,7 +173,7 @@ function nearestRoad(x, y) {
 // The simulation sends the damage around the camera; destruction.js draws it. Nothing about it is stored here.
 let burntKey = '', asked = 0;
 const destruction = new Destruction(scene, {
-  flat: (id, lod) => typeof id === 'number' ? town.flat(id, lod) : flat(id, lod), instances, lod: () => Q.lod,
+  flat: async (id, lod) => typeof id === 'number' ? town.flat(id, lod) : flat(id, lod), instances, lod: () => Q.lod,
   get ground() { return town ? ground : null; },
   standing: id => { const own = town?.standing.get(id); if (own) return { matrix: own.matrix.clone(), kind: own.model, shade: shadeOf(id), heading: map.buildings[id].h }; for (const g of buildingMeshes) { const i = g.list.findIndex(b => b.id === id); if (i >= 0) return { matrix: g.place[i].clone(), kind: g.kind, shade: g.shade(i), heading: g.list[i].h }; } return null; },
 });
@@ -265,6 +265,38 @@ function detail(a, distance) {
 }
 function play(a, name) { if (a.playing === name || !a.act[name]) return; const next = a.act[name].reset().play(); if (a.playing) next.crossFadeFrom(a.act[a.playing], 0.25); a.playing = name; }
 
+/** What the simulation says two people are doing with each other, as clips. Those with several differ from person to person. */
+const DOING = { talk: ['talk'], listen: ['idle'], argue: ['talk'], stand: ['idle'], attend: ['idle', 'talk', 'idle'], march: ['idle'], strike: ['strike'], stagger: ['stagger'], shove: ['shove'], work: ['work'], held: ['idle'], escort: ['idle'], lie: ['lie'], sit: ['crouch'], treat: ['treat'], carry: ['work'] };
+/** Turn a bone so that its child lies in a direction: forward, up and to the right of the body. */
+const aim = { p: new T.Vector3(), c: new T.Vector3(), d: new T.Vector3(), q: new T.Quaternion(), w: new T.Quaternion() };
+function point(a, bone, child, x, y, z) {
+  const b = a.bones[bone], k = a.bones[child];
+  if (!b || !k) return;
+  b.updateWorldMatrix(true, true);
+  aim.c.setFromMatrixPosition(k.matrixWorld).sub(aim.p.setFromMatrixPosition(b.matrixWorld)).normalize();
+  aim.d.set(x, y, z).normalize().applyQuaternion(a.object.getWorldQuaternion(aim.w));
+  aim.q.setFromUnitVectors(aim.c, aim.d).multiply(b.getWorldQuaternion(aim.w));
+  b.quaternion.copy(b.parent.getWorldQuaternion(aim.w).invert().multiply(aim.q));
+}
+/** What the arms do whether the person stands or walks: hands held behind the back, a hand on somebody's arm, a placard held up. */
+const BOARD = [new T.BoxGeometry(0.03, 0.42, 0.6), [0xf2efe6, 0xf0d96a, 0xd9e6ee].map(c => new T.MeshStandardMaterial({ color: c, roughness: 0.9 })), new T.BoxGeometry(0.03, 0.9, 0.03), new T.MeshStandardMaterial({ color: 0xa58a5c, roughness: 0.9 })];
+function limbs(a, p) {
+  const board = (p.doing === 'attend' || p.doing === 'march') && p.id % 4 === 0;
+  if (!board && a.board) { a.object.remove(a.board); a.board = null; }
+  if (!board && p.doing !== 'held' && p.doing !== 'escort') return;
+  if (!a.bones) { a.bones = {}; a.object.traverse(o => { if (o.isBone) a.bones[o.name] = o; }); }
+  if (p.doing === 'held') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, -0.5, -1, side * 0.22); point(a, 'lowerarm_' + s, 'hand_' + s, -0.35, -0.6, side * -0.85); }
+  if (p.doing === 'escort') { point(a, 'upperarm_l', 'lowerarm_l', 0.3, -1, -0.3); point(a, 'lowerarm_l', 'hand_l', 0.6, -0.1, -0.8); }
+  if (!board) return;
+  point(a, 'upperarm_r', 'lowerarm_r', 0.55, -0.75, 0.25); point(a, 'lowerarm_r', 'hand_r', 0.6, 0.85, -0.15);
+  if (!a.board) {
+    a.board = new T.Group();
+    const sign = new T.Mesh(BOARD[0], BOARD[1][(p.id >> 2) % 3]), stick = new T.Mesh(BOARD[2], BOARD[3]);
+    sign.position.y = 0.95; stick.position.y = 0.4; sign.castShadow = true; a.board.add(sign, stick); a.object.add(a.board);
+  }
+  a.bones.hand_r.updateWorldMatrix(true, false);
+  a.board.position.copy(a.object.worldToLocal(aim.p.setFromMatrixPosition(a.bones.hand_r.matrixWorld)));
+}
 function motion(dt) {
   if (snaps.length < 2) { if (!snaps.length) return; viewTime = snaps[0].now; }
   const last = snaps.at(-1), lag = Math.max(1.2, 0.7 * speed);
@@ -304,8 +336,10 @@ function motion(dt) {
     if (a.mixer) {
       const officers = p.unit !== undefined && !p.moving ? gear.crew(p.unit) : [], me = officers.findIndex(o => o.id === p.id);
       if (me >= 0) { a.officer = officers[me]; gear.dress(a, a.officer, a.id); }
-      play(a, a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : me >= 0 ? gear.stance(officers[me], officers, me) : 'idle');
+      const act = DOING[p.doing] && DOING[p.doing][p.id % DOING[p.doing].length];
+      play(a, act === 'lie' ? act : a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : act || (me >= 0 ? gear.stance(officers[me], officers, me) : 'idle'));
       a.mixer.update(Math.min(dt, 0.1) * (a.playing === 'walk' ? Math.min(2, Math.max(0.6, a.v / 1.35)) : speed ? 1 : 0));
+      limbs(a, p);
       detail(a, Math.hypot(far, camera.position.y - floor));
     }
     if (a.wheels) for (const w of a.wheels) w.rotation.z -= Math.min(move, 1) / 0.36;

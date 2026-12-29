@@ -126,6 +126,11 @@ void crime() {
     std::printf("  %d cases, %d charged, %d clues that point to the wrong person\n", sizeOf(w.society.cases), charged, innocent);
     CHECK(charged > 3 && innocent > 0 && charged < known);
     CHECK(!w.society.assessments.empty());
+    const std::string view = stateJson(s); // what the minister is shown
+    CHECK(view.find("\"public_safety\":{\"reported\":" + std::to_string(w.society.stats.reported) + ",") != std::string::npos);
+    CHECK(w.society.stats.reported < w.society.stats.committed);
+    for (const char* secret : {"\"committed\"", "\"offender\"", "\"network\"", "\"witnessed\"", "\"suspect\""})
+        CHECK(view.find(secret) == std::string::npos);
 }
 
 struct Seen {

@@ -23,6 +23,51 @@ void cut(std::vector<EntityView>& list, double x, double y, int most) {
     });
     if (sizeOf(list) > most) list.resize(static_cast<size_t>(most));
 }
+
+/// What people who are busy with each other can be seen doing, by EntityView::key. Everybody else walks or stands.
+std::map<int64_t, const char*> doings(const World& w) {
+    std::map<int64_t, const char*> out;
+    const Society& s = w.society;
+    if (!s.enabled) return out;
+    const auto resident = [&](Id id, const char* what) { out[4 * int64_t{id} + 1] = what; };
+    const auto officer = [&](Id id, const char* what) { out[4 * int64_t{id} + 2] = what; };
+    for (const auto& m : s.meetings)
+        if (!m.over && m.since)
+            resident(m.a, w.now / 7 % 2 ? "talk" : "listen"), resident(m.b, w.now / 7 % 2 ? "listen" : "talk");
+    for (const auto& a : s.assemblies) {
+        if (a.phase == AssemblyPhase::Over) continue;
+        for (const auto& m : a.members)
+            if (m.presence == Presence::Here)
+                resident(m.civilian, a.phase == AssemblyPhase::March ? "march" : m.civilian == a.organiser ? "talk" : "attend");
+    }
+    for (const auto& o : s.offences) { // whoever stands near enough sees it, and so does a camera
+        if (o.stage != OffenceStage::Acting) continue;
+        const bool violent = o.kind == OffenceKind::Assault || o.kind == OffenceKind::Robbery;
+        const bool handles =
+            o.kind == OffenceKind::Vandalism || o.kind == OffenceKind::VehicleTheft || o.kind == OffenceKind::Burglary;
+        resident(o.offender, violent ? "strike" : handles ? "work" : o.kind == OffenceKind::Disorder ? "argue" : "stand");
+        if (o.victim != kNone && violent) resident(o.victim, "stagger");
+        if (o.victim != kNone && o.kind == OffenceKind::Disorder) resident(o.victim, "argue");
+    }
+    for (const auto& k : s.contacts) {
+        if (k.stage == ContactStage::Over || k.stage == ContactStage::Transport) continue;
+        const bool talk = k.stage == ContactStage::Talk, turn = w.now / 6 % 2;
+        const bool fight = k.stage == ContactStage::Struggle, restrain = k.stage == ContactStage::Restrain;
+        resident(k.civilian, talk                                          ? (turn ? "talk" : "listen")
+                             : fight                                       ? "shove"
+                             : restrain || k.stage == ContactStage::Escort ? "held"
+                                                                           : "stand");
+        if (k.stage != ContactStage::Approach)
+            officer(k.officer, talk ? (turn ? "listen" : "talk") : fight ? "shove" : restrain ? "work" : "escort");
+    }
+    for (const auto& p : s.patients) {
+        if (p.stage == CareStage::Over || p.stage == CareStage::Riding) continue;
+        resident(p.civilian, p.harm > 0.3 || p.stage == CareStage::Loading ? "lie" : "sit");
+        if (p.stage == CareStage::Treating) officer(p.medic, "treat");
+        if (p.stage == CareStage::Loading) officer(p.medic, "carry");
+    }
+    return out;
+}
 } // namespace
 
 std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double y, const EntityBudget& budget) {
@@ -82,6 +127,7 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
 std::string entitiesJson(const Simulation& sim, double x, double y, const EntityBudget& budget) {
     const World& w = sim.w;
     const std::vector<EntityView> all = visibleEntities(sim, x, y, budget);
+    const std::map<int64_t, const char*> busy = doings(w);
     std::map<Id, const Damage*> hurt;
     for (const auto& d : w.damages)
         if (d.kind == TargetKind::Vehicle && d.stage != RecoveryStage::Reopened) hurt[d.target] = &d;
@@ -133,6 +179,7 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             o.integer("clothes", who.clothes);
             if (b.health < 1) o.num("health", b.health, 2);
             if (e.moving) o.integer("moving", 1);
+            if (const auto what = busy.find(e.key); what != busy.end()) o.str("doing", what->second);
             if (!e.officer) return;
             const Person& p = at(w.people, e.id);
             o.integer("agency", p.agency);

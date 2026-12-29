@@ -716,6 +716,60 @@ std::string stateJson(const Simulation& sim) {
             r.integer("inquiries", b.inquiries);
             r.integer("linked_findings", b.linkedFindings);
         }
+        if (w.society.enabled) { // what the authorities know: reports, files, arrests and assessments, never who really did it
+            const Society& y = w.society;
+            const SocietyStats& t = y.stats;
+            Obj s(j.key("public_safety"));
+            int open = 0, authorised = 0, held = 0, remanded = 0, waiting = 0, cared = 0, dead = 0;
+            for (const auto& c : y.cases) open += c.stage == CaseStage::Open, authorised += c.stage == CaseStage::WarrantSought;
+            for (const auto& c : y.custody) held += c.stage == CustodyStage::Held, remanded += c.stage == CustodyStage::Remanded;
+            for (const auto& p : y.patients)
+                if (p.incident != kNone && at(w.incidents, p.incident).status != IncidentStatus::Undetected)
+                    waiting += p.stage < CareStage::Treating,
+                        cared += p.stage >= CareStage::Treating && p.stage < CareStage::Over;
+            for (const auto& c : w.civilians) dead += c.state == CivilianState::Deceased;
+            for (const auto& [name, value] :
+                 std::initializer_list<std::pair<const char*, int>>{{"reported", t.reported},
+                                                                    {"files", sizeOf(y.cases)},
+                                                                    {"files_open", open},
+                                                                    {"authorised", authorised},
+                                                                    {"charged", t.charged},
+                                                                    {"unsolved", t.unsolved},
+                                                                    {"arrests", t.arrests},
+                                                                    {"escaped", t.escaped},
+                                                                    {"cleared", t.wrongful},
+                                                                    {"held", held},
+                                                                    {"remanded", remanded},
+                                                                    {"force_used", t.forceUsed},
+                                                                    {"force_excessive", t.disproportionate},
+                                                                    {"false_reports", t.falseReports},
+                                                                    {"waiting_for_care", waiting},
+                                                                    {"in_care", cared},
+                                                                    {"admitted", t.admitted},
+                                                                    {"deaths", dead}})
+                s.integer(name, value);
+            list(s.key("assemblies"), y.assemblies, [&](const Assembly& a) {
+                if (a.phase == AssemblyPhase::Over || at(w.incidents, a.incident).status == IncidentStatus::Undetected) return;
+                Obj o(out);
+                o.integer("incident", a.incident);
+                o.str("cause", nameOf(kCauseLabels, a.cause));
+                o.str("phase", nameOf(kAssemblyPhaseNames, a.phase));
+                o.integer("district", a.district);
+                int here = 0;
+                for (const auto& m : a.members) here += m.presence == Presence::Here;
+                o.integer("people", (here + 5) / 10 * 10); // an estimate from the ground
+                o.flag("disorder", a.reported && a.disorder);
+            });
+            list(s.key("assessments"), y.assessments, [&](const Assessment& a) {
+                Obj o(out);
+                o.integer("agency", a.agency);
+                o.integer("district", a.district);
+                o.integer("at", a.t);
+                o.num("confidence", a.confidence, 2);
+                o.integer("members", a.members);
+                o.flag("external", a.external && a.confidence > 0.5);
+            });
+        }
         list(j.key("incidents"), w.activeIncidents, [&](Id id) {
             const Incident& i = at(w.incidents, id);
             if (i.status == IncidentStatus::Undetected) return; // nobody has told the Director yet

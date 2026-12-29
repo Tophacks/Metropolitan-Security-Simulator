@@ -117,6 +117,33 @@ function weeklyReview(w) {
     h('button', { onclick: () => goTab('history') }, 'Full history'),
   ];
 }
+/** Crime, justice, care, gatherings and intelligence, as the agencies report them. */
+function safety(p) {
+  if (!p) return [];
+  const item = (label, value) => h('div', { class: 'line' }, h('span', {}, label), h('b', {}, String(value)));
+  const sure = v => v < 0.35 ? 'low confidence' : v < 0.65 ? 'moderate confidence' : 'high confidence';
+  return [
+    h('h3', {}, 'Crime and justice'),
+    h('div', { class: 'brief-section' },
+      h('p', { class: 'muted' }, 'Totals since your term began. Offences that nobody reported are not included.'),
+      item('Offences reported', p.reported), item('Case files opened', p.files), item('Still under investigation', p.files_open + p.authorised),
+      item('Charged', p.charged), item('Closed unsolved', p.unsolved),
+      item('Arrests', p.arrests), item('Suspects who got away', p.escaped), item('Held and later cleared', p.cleared),
+      item('In custody now', p.held + p.remanded), item('Force used', p.force_used), item('Of that, found excessive', p.force_excessive)),
+    h('h3', {}, 'Injured and ill'),
+    h('div', { class: 'brief-section' }, item('Waiting for help now', p.waiting_for_care), item('Being treated or driven', p.in_care), item('Admitted to hospital', p.admitted), item('Residents who died', p.deaths)),
+    h('h3', {}, 'Assemblies'),
+    h('p', { class: 'muted' }, 'A peaceful assembly is lawful. Officers may act only against what a person does.'),
+    p.assemblies.length ? h('ul', { class: 'list' }, p.assemblies.map(a => h('li', {},
+      h('div', { class: 'line' }, h('button', { class: 'link', onclick: () => { const i = S.incidents.find(x => x.id === a.incident); if (i) { selected = { kind: 'incident', id: i.id }; centre(i.x, i.y); } } }, `For ${a.cause}`), h('span', { class: 'sev ' + (a.disorder ? 'high' : 'low') }, a.disorder ? 'Disorder' : 'Peaceful')),
+      h('div', { class: 'muted' }, `${map.districts[a.district].name}, ${words(a.phase).toLowerCase()}, about ${a.people} people`)))) : h('p', {}, 'None at the moment.'),
+    h('h3', {}, 'Intelligence assessments'),
+    h('p', { class: 'muted' }, 'What agencies believe about organised groups. An assessment can be wrong.'),
+    p.assessments.length ? h('ul', { class: 'list' }, p.assessments.map(a => h('li', {},
+      h('div', { class: 'line' }, h('span', {}, `Organised group in ${map.districts[a.district].name}`), h('b', {}, sure(a.confidence))),
+      h('div', { class: 'muted' }, `${S.agencies[a.agency].short}, day ${Math.floor(a.at / 86400) + 1}, perhaps ${a.members} people${a.external ? ', possibly working for an outside power' : ''}`)))) : h('p', {}, 'No assessments yet.'),
+  ];
+}
 const panels = {
   briefing() {
     const b = briefing(S), pending = b.requests + b.conduct + b.refusedAdvice + b.concerns;
@@ -127,7 +154,7 @@ const panels = {
       h('div', { class: 'brief-metrics' },
         item('Districts', map.districts.length),
         item('Agencies', S.agencies.length),
-        item('Residents', Object.values(S.civilians).reduce((n, x) => n + x, 0))),
+        item('Residents', Object.entries(S.civilians).reduce((n, [k, x]) => k === 'deceased' ? n : n + x, 0))),
       h('p', { class: 'muted brief-start' }, 'Start by reviewing the agencies and their chiefs. Use Skip a day at the top to advance time, then return here to review outcomes.'),
       h('h3', {}, 'Decisions requiring attention'),
       h('div', { class: 'brief-section' },
@@ -152,6 +179,7 @@ const panels = {
         item('Unconfirmed assessments', S.regional_brief.uncertain),
         item('Open property and financial inquiries', S.regional_brief.inquiries),
         item('Supported linked findings', S.regional_brief.linked_findings)),
+      ...safety(S.public_safety),
       ...inst.boards(),
       h('h3', {}, 'Your agencies'),
       h('ul', { class: 'list brief-agencies' }, S.agencies.map(a => h('li', {},
