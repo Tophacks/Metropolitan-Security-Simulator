@@ -83,6 +83,11 @@ std::map<int64_t, const char*> doings(const World& w) {
         if (k.stage != ContactStage::Approach)
             officer(k.officer, talk ? (turn ? "listen" : "talk") : fight ? "shove" : restrain ? "work" : "escort");
     }
+    for (const auto& b : s.beats) {
+        static constexpr const char* names[] = {"survey", "examine", "record", "radio", "direct", "survey", nullptr, "talk"};
+        const char* what = b.chore == Chore::Chat && w.now / 7 % 3 == 0 ? "listen" : names[idx(b.chore)];
+        if (b.there && what) out.try_emplace(4 * int64_t{b.person} + 2, what);
+    }
     for (const auto& p : s.patients) {
         if (p.stage == CareStage::Over || p.stage == CareStage::Riding) continue;
         resident(p.civilian, p.harm > 0.3 || p.stage == CareStage::Loading ? "lie" : "sit");

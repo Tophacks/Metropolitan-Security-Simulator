@@ -139,6 +139,8 @@ class Simulation {
     /// Optional richer model for senior officials and focused officers. Its influence is bounded; see Intelligence/Cognition.h.
     const CognitionProvider* cognition = nullptr;
 
+    bool engaged(Id unit) const; ///< busy with somebody (Events/Justice.cpp)
+
   private:
     friend class est::Establishment; ///< Establishment/: officials, divisions, equipment and accountability
 
@@ -416,7 +418,7 @@ class Simulation {
     void assessmentsDay();
 
     // Police and residents (Events/Justice.cpp)
-    bool engaged(Id unit) const;
+
     bool inContact(Id civilian) const;
     void crewFree(Id unit);
     Id startContact(Id unit, Id civilian, Purpose purpose, Id incident, Id offence, Id file = kNone);
@@ -435,6 +437,14 @@ class Simulation {
     void aidStep(PoliceContact& k);
     void noteDecision(const PoliceContact& k, const Impression& v, Response next, double distance, int colleagues);
     void concludeDecisions(const PoliceContact& k, const std::string& outcome);
+    // What can be seen of ordinary police work (Events/Scene.cpp)
+    void callerWaits(const Incident& inc);
+    bool callerHeard(Id unit);
+    void takeUpWork(Id unit);
+    void beatStep(Id person);
+    void nextChore(Beat& b);
+    SimTime walkBack(Id unit); ///< the crew returns to its vehicle; how long that takes
+    Point2 aroundCars(const Place& from, const Place& to) const;
     // Fires in buildings (Events/Evacuation.cpp)
     void fireAlarm(Id incident);
     void alarmStep(Id evacuation);

@@ -8,6 +8,7 @@
 #include "World/View.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -566,6 +567,89 @@ void alarm() {
     for (const auto& p : w.society.people) CHECK(p.errand != Errand::Evacuate || !at(w.society.evacuations, p.task).over);
 }
 
+/// Ordinary police work in the street, second by second: somebody waits for the crew and is heard, nobody stands about without a
+/// task, nobody jumps from place to place and nobody stands in a parked car.
+void scene() {
+    Simulation s = city(7);
+    World& w = s.w;
+    s.advance(7 * kHour);
+    std::map<Id, std::array<double, 2>> last;
+    std::map<Id, SimTime> since;
+    std::set<std::string> seen;
+    std::set<Id> attended;
+    int on = 0, idle = 0, jumps = 0, inside = 0, talking = 0, faraway = 0;
+    std::string half;
+    EntityBudget all;
+    all.radius = 1e9, all.maxPeople = all.maxVehicles = 1 << 20;
+    for (int i = 0; i < 9 * kHour; ++i) {
+        s.advance(1);
+        if (half.empty() && std::any_of(w.society.beats.begin(), w.society.beats.end(), [](const Beat& b) { return b.step > 3; }))
+            half = s.save();
+        std::map<Id, std::array<double, 2>> now;
+        for (const auto& u : w.units) {
+            if (u.status == UnitStatus::OnScene) attended.insert(u.incident);
+            if (u.vehicle == kNone || (u.status != UnitStatus::OnScene && u.status != UnitStatus::Patrolling)) continue;
+            for (Id p : u.crew) {
+                const Place& a = at(w.people, p).body.at;
+                if (a.kind != PlaceKind::Point) continue;
+                now[p] = {a.x, a.y};
+                ++on;
+                const bool contact = s.engaged(u.id);
+                const auto beat =
+                    std::find_if(w.society.beats.begin(), w.society.beats.end(), [&](const Beat& b) { return b.person == p; });
+                idle += beat == w.society.beats.end() && !contact;
+                talking += contact;
+                double x, y, h;
+                s.vehiclePosition(at(w.vehicles, u.vehicle), x, y, h);
+                faraway += std::hypot(a.x - x, a.y - y) > 200;
+                if (const auto q = last.find(p); q != last.end()) {
+                    const double step = std::hypot(a.x - q->second[0], a.y - q->second[1]);
+                    jumps += step > 6.5;
+                    if (step > 0.01) since[p] = w.now;
+                }
+                if (i % 20 == 0 && w.now - since[p] < 2) continue; // passing
+                if (i % 20 == 0)
+                    for (const auto& v : w.vehicles) {
+                        if (v.mover != kNone || (v.place.kind != PlaceKind::Space && v.place.kind != PlaceKind::Point)) continue;
+                        double vx, vy, vh;
+                        s.vehiclePosition(v, vx, vy, vh);
+                        const double dx = a.x - vx, dy = a.y - vy;
+                        inside += std::abs(dx * std::cos(vh) + dy * std::sin(vh)) < 2 &&
+                                  std::abs(dy * std::cos(vh) - dx * std::sin(vh)) < 0.7;
+                    }
+            }
+        }
+        last = std::move(now);
+        if (i % 60 == 0) {
+            const std::string j = entitiesJson(s, 0, 0, all);
+            for (const char* k : {"survey", "examine", "record", "radio", "direct", "talk"})
+                if (j.find("\"doing\":\"" + std::string(k) + '"') != std::string::npos) seen.insert(k);
+        }
+    }
+    const SocietyStats& t = w.society.stats;
+    std::printf(
+        "  %zu incidents attended, %d callers waited, %d accounts, %d chats; %d officer seconds on foot, %d without a task, "
+        "%d with somebody, %d jumps, %d in a car, %d far away\n",
+        attended.size(), t.callers, t.accounts, t.chats, on, idle, talking, jumps, inside, faraway);
+    CHECK(attended.size() > 5 && on > 5000);
+    CHECK(t.callers > 3 && t.accounts * 2 >= t.callers);
+    CHECK(idle * 50 < on);
+    CHECK(talking * 20 > static_cast<int>(attended.size()) * 60);
+    CHECK(jumps == 0);
+    CHECK(inside == 0);
+    CHECK(faraway == 0);
+    CHECK(seen.size() == 6);
+    Simulation again = city(7);
+    CHECK(!half.empty() && again.load(half).empty());
+    again.advance(w.now - again.w.now);
+    CHECK(again.save() == s.save());
+    s.advance(2 * kDay);
+    for (const auto& c : w.civilians) // nobody waits for ever
+        if (const Character& p = w.society.people[static_cast<size_t>(c.id)]; p.errand == Errand::Report)
+            CHECK(at(w.incidents, p.task).status == IncidentStatus::Reported ||
+                  at(w.incidents, p.task).status == IncidentStatus::OnScene);
+}
+
 /// Contested acts: what happened, what people say about it and what an inquiry finds are three different things.
 struct Town {
     int acts[5] = {}, found[5] = {}, inquiries = 0, closed = 0, blamedWrongly = 0, clearedWrongly = 0, conflicting = 0,
@@ -573,6 +657,12 @@ struct Town {
     int cases = 0, unjust = 0, caught = 0;
     int unfounded = 0, reopened = 0, hidden = 0, sanctioned = 0;
     double trust = 0, cabinet = 0;
+    void operator+=(const Town& o) {
+        for (int i = 0; i < 5; ++i) acts[i] += o.acts[i], found[i] += o.found[i];
+        inquiries += o.inquiries, closed += o.closed, conflicting += o.conflicting, complaints += o.complaints;
+        blamedWrongly += o.blamedWrongly, clearedWrongly += o.clearedWrongly, cases += o.cases, unjust += o.unjust;
+        caught += o.caught, unfounded += o.unfounded, reopened += o.reopened, hidden += o.hidden, sanctioned += o.sanctioned;
+    }
 };
 Town years(uint64_t seed, double integrity, double culture, const char* name) {
     Simulation s = city(seed);
@@ -632,9 +722,13 @@ Town years(uint64_t seed, double integrity, double culture, const char* name) {
 }
 void inquiry() {
     Town good, poor;
-    std::thread other([&] { poor = years(8, 0.3, 0.25, "corrupt services"); });
+    Town more[2]; // two towns of each kind, for what is rare
+    std::thread a([&] { poor = years(8, 0.3, 0.25, "corrupt services"); });
+    std::thread b([&] { more[0] = years(9, 0.95, 0.9, "principled services, second town"); });
+    std::thread c([&] { more[1] = years(9, 0.3, 0.25, "corrupt services, second town"); });
     good = years(8, 0.95, 0.9, "principled services");
-    other.join();
+    a.join(), b.join(), c.join();
+    good += more[0], poor += more[1];
     // No quota: deliberate wrongs come from character, strain and culture. Mistakes happen to everybody.
     CHECK(poor.acts[3] > 2 * good.acts[3] + 5 && good.acts[3] * 10 < good.inquiries);
     CHECK(good.acts[1] > 0 && poor.acts[1] > 0 && good.acts[0] > 0);
@@ -666,10 +760,10 @@ int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
     const std::string group = argv[2];
-    const std::map<std::string, void (*)()> groups{{"crowd", crowd},       {"crime", crime},         {"contact", contact},
-                                                   {"assembly", assembly}, {"judgement", judgement}, {"saves", saves},
-                                                   {"sanity", sanity},     {"threat", threat_},      {"standoff", standoff},
-                                                   {"pace", pace},         {"inquiry", inquiry},     {"alarm", alarm}};
+    const std::map<std::string, void (*)()> groups{
+        {"crowd", crowd},     {"crime", crime},   {"contact", contact}, {"assembly", assembly}, {"judgement", judgement},
+        {"saves", saves},     {"sanity", sanity}, {"threat", threat_},  {"standoff", standoff}, {"pace", pace},
+        {"inquiry", inquiry}, {"alarm", alarm},   {"scene", scene}};
     const auto found = groups.find(group);
     if (found == groups.end()) return 2;
     found->second();

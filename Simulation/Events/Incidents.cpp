@@ -319,6 +319,7 @@ void Simulation::incidentReport(Id id) {
             }
         }
     }
+    if (w.society.enabled) callerWaits(at(w.incidents, id));
     Incident& inc = at(w.incidents, id);
     regionalReport(inc, inc.lead, false);
     ++at(w.agencies, inc.lead).stats.handled;
@@ -546,6 +547,10 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
         operationOver(inc.id);
         auto& spots = w.society.spots;
         spots.erase(std::remove_if(spots.begin(), spots.end(), [&](const Spot& s) { return s.incident == inc.id; }), spots.end());
+        std::vector<Id> waiting;
+        for (const auto& c : w.civilians)
+            if (soul(c.id).errand == Errand::Report && soul(c.id).task == inc.id && !inContact(c.id)) waiting.push_back(c.id);
+        for (Id c : waiting) goHome(c);
         if (t.key == "missing_person")
             for (const auto& c : w.civilians)
                 if (soul(c.id).errand == Errand::Missing && soul(c.id).task == inc.id) goHome(c.id);
@@ -756,10 +761,17 @@ void Simulation::regionalIncident(Incident& inc) {
     if (w.society.enabled) {
         const Place where = at(w.vehicles, vehicle).place;
         if (where.kind == PlaceKind::Point) w.society.spots.push_back({inc.id, where}), inc.node = where.id;
-        if (hurt)
+        if (hurt) {
             newPatient(c.id, 0.85 * inc.severity, inc.id);
-        else
+        } else if (where.kind == PlaceKind::Point) { // the driver waits beside the car for the police
+            Place beside = where;
+            beside.x -= 2.6 * std::sin(where.heading), beside.y += 2.6 * std::cos(where.heading);
+            stepOut(c, beside);
+            soul(c.id).errand = Errand::Report, soul(c.id).task = inc.id;
+            ++w.society.stats.callers;
+        } else {
             goHome(c.id);
+        }
         return;
     }
     if (hurt) {

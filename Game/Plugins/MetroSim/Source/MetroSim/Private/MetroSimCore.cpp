@@ -28,6 +28,7 @@
 #include "Simulation/Events/Inquiry.cpp"
 #include "Simulation/Events/Justice.cpp"
 #include "Simulation/Events/Oversight.cpp"
+#include "Simulation/Events/Scene.cpp"
 #include "Simulation/Events/Society.cpp"
 #include "Simulation/Events/Standoff.cpp"
 #include "Simulation/Institutions/Agencies.cpp"

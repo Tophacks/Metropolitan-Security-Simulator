@@ -855,8 +855,11 @@ std::string stateJson(const Simulation& sim) {
             o.flag("disputed", i.disputed);
             o.integer("minutes", (w.now - i.reported) / 60);
             const bool inBuilding = i.building != kNone;
-            o.num("x", inBuilding ? at(w.buildings, i.building).x : n.x, 1);
-            o.num("y", inBuilding ? at(w.buildings, i.building).y : n.y, 1);
+            const Spot* spot = nullptr; // where exactly, if somebody has said so
+            for (const auto& q : w.society.spots)
+                if (q.incident == i.id) spot = &q;
+            o.num("x", spot ? spot->place.x : inBuilding ? at(w.buildings, i.building).x : n.x, 1);
+            o.num("y", spot ? spot->place.y : inBuilding ? at(w.buildings, i.building).y : n.y, 1);
         });
         list(j.key("agents"), w.movers, [&](const Mover& m) { // compact: kind, x, y, owner, agency, mode
             if (!m.active) return;

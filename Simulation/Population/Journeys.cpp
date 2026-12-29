@@ -212,7 +212,11 @@ void Simulation::alight(const Unit& u) {
         if (atBase(v)) {
             b.at = {PlaceKind::Building, v.home};
         } else {
-            const double ahead = 1.4 - 1.5 * (k % 3), aside = 2.1 + 1.1 * (k / 3);
+            // With parked cars beside the vehicle there is only room next to its doors: the driver's on the left, the others
+            // right.
+            const bool doors = w.society.enabled;
+            const double ahead = doors ? 0.4 - 1.1 * (k / 2) : 1.4 - 1.5 * (k % 3);
+            const double aside = doors ? (k % 2 ? 1.35 : -1.35) : 2.1 + 1.1 * (k / 3);
             b.at = {PlaceKind::Point, nodeOf(v.place), x + ux * ahead - uy * aside, y + uy * ahead + ux * aside, h};
         }
         ++k;

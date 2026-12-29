@@ -266,7 +266,7 @@ function detail(a, distance) {
 function play(a, name) { if (a.playing === name || !a.act[name]) return; const next = a.act[name].reset().play(); if (a.playing) next.crossFadeFrom(a.act[a.playing], 0.25); a.playing = name; }
 
 /** What the simulation says two people are doing with each other, as clips. Those with several differ from person to person. */
-const DOING = { talk: ['talk'], listen: ['idle'], argue: ['talk'], stand: ['idle'], attend: ['idle', 'talk', 'idle'], march: ['idle'], strike: ['strike'], stagger: ['stagger'], shove: ['shove'], work: ['work'], held: ['idle'], escort: ['idle'], lie: ['lie'], sit: ['crouch'], treat: ['treat'], carry: ['work'], shelter: ['crouch'], guard: ['guard'], ready: ['ready'], defend: ['aim'], radio: ['radio'], approach: ['idle'], surrender: ['idle'], threaten: ['idle'], hold: ['idle'] };
+const DOING = { talk: ['talk'], listen: ['idle'], argue: ['talk'], stand: ['idle'], attend: ['idle', 'talk', 'idle'], march: ['idle'], strike: ['strike'], stagger: ['stagger'], shove: ['shove'], work: ['work'], held: ['idle'], escort: ['idle'], lie: ['lie'], sit: ['crouch'], treat: ['treat'], carry: ['work'], shelter: ['crouch'], guard: ['guard'], ready: ['ready'], survey: ['guard', 'idle'], examine: ['work', 'crouch'], record: ['idle'], direct: ['idle'], defend: ['aim'], radio: ['radio'], approach: ['idle'], surrender: ['idle'], threaten: ['idle'], hold: ['idle'] };
 /** Turn a bone so that its child lies in a direction: forward, up and to the right of the body. */
 const aim = { p: new T.Vector3(), c: new T.Vector3(), d: new T.Vector3(), q: new T.Quaternion(), w: new T.Quaternion() };
 function point(a, bone, child, x, y, z) {
@@ -280,16 +280,33 @@ function point(a, bone, child, x, y, z) {
 }
 /** What the arms do whether the person stands or walks: hands held behind the back, a hand on somebody's arm, a placard held up. */
 const BOARD = [new T.BoxGeometry(0.03, 0.42, 0.6), [0xf2efe6, 0xf0d96a, 0xd9e6ee].map(c => new T.MeshStandardMaterial({ color: c, roughness: 0.9 })), new T.BoxGeometry(0.03, 0.9, 0.03), new T.MeshStandardMaterial({ color: 0xa58a5c, roughness: 0.9 })];
+const NOTES = [new T.BoxGeometry(0.15, 0.015, 0.1), new T.MeshStandardMaterial({ color: 0xf4f1e4, roughness: 0.9 })];
 function limbs(a, p) {
   const board = (p.doing === 'attend' || p.doing === 'march') && p.id % 4 === 0;
   if (!board && a.board) { a.object.remove(a.board); a.board = null; }
-  if (!board && !['held', 'escort', 'surrender', 'threaten', 'hold'].includes(p.doing)) return;
+  const book = !(a.v > 0.25) && (p.doing === 'record' || (p.officer && p.doing === 'listen'));
+  if (!book && a.book) { a.object.remove(a.book); a.book = null; }
+  if (!board && !book && !['held', 'escort', 'surrender', 'threaten', 'hold', 'direct'].includes(p.doing)) return;
   if (!a.bones) { a.bones = {}; a.object.traverse(o => { if (o.isBone) a.bones[o.name] = o; }); }
   if (p.doing === 'held') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, -0.5, -1, side * 0.22); point(a, 'lowerarm_' + s, 'hand_' + s, -0.35, -0.6, side * -0.85); }
   if (p.doing === 'escort') { point(a, 'upperarm_l', 'lowerarm_l', 0.3, -1, -0.3); point(a, 'lowerarm_l', 'hand_l', 0.6, -0.1, -0.8); }
   if (p.doing === 'surrender') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, 0.15, 0.25, side); point(a, 'lowerarm_' + s, 'hand_' + s, 0.1, 1, side * 0.1); }
   if (p.doing === 'threaten') { point(a, 'upperarm_r', 'lowerarm_r', 0.95, 0.1, 0.3); point(a, 'lowerarm_r', 'hand_r', 1, 0.15, -0.1); }
   if (p.doing === 'hold') { point(a, 'upperarm_r', 'lowerarm_r', 0.2, -1, 0.25); point(a, 'lowerarm_r', 'hand_r', 0.9, -0.3, -0.1); }
+  if (p.doing === 'direct' && !(a.v > 0.25)) { // one arm holds the traffic, the other waves it on
+    const wave = 0.5 + 0.5 * Math.sin(viewTime * 2.5);
+    point(a, 'upperarm_l', 'lowerarm_l', 0.95, 0.12, -0.2); point(a, 'lowerarm_l', 'hand_l', 0.5, 0.95, 0);
+    point(a, 'upperarm_r', 'lowerarm_r', 0.1, -0.12, 1); point(a, 'lowerarm_r', 'hand_r', 0.15 + 0.6 * wave, 0.05 + 0.35 * wave, 1 - 0.9 * wave);
+  }
+  if (book) { // writes down what is said or seen
+    const scribble = 0.05 * Math.sin((viewTime + p.id) * 9);
+    point(a, 'upperarm_l', 'lowerarm_l', 0.3, -1, -0.12); point(a, 'lowerarm_l', 'hand_l', 0.9, 0.35, 0.35);
+    point(a, 'upperarm_r', 'lowerarm_r', 0.25, -1, 0.22); point(a, 'lowerarm_r', 'hand_r', 0.85, 0.45 + scribble, -0.55 + scribble);
+    if (!a.book) { a.book = new T.Mesh(NOTES[0], NOTES[1]); a.object.add(a.book); }
+    a.bones.hand_l.updateWorldMatrix(true, false);
+    a.book.position.copy(a.object.worldToLocal(aim.p.setFromMatrixPosition(a.bones.hand_l.matrixWorld))); a.book.position.x += 0.06; a.book.position.y += 0.04;
+    a.book.rotation.z = 0.5;
+  }
   if (!board) return;
   point(a, 'upperarm_r', 'lowerarm_r', 0.55, -0.75, 0.25); point(a, 'lowerarm_r', 'hand_r', 0.6, 0.85, -0.15);
   if (!a.board) {
@@ -467,6 +484,14 @@ async function nextPerson() {
     if (d.commander_person >= 0) track(d.commander_person); else $('target').textContent = `${d.name} has no commander`;
   }
 }
+const MEETS = { talk: 'talking with somebody', listen: 'taking a statement', treat: 'giving first aid', escort: 'leading somebody away', shove: 'struggling with somebody', work: 'handcuffing somebody', carry: 'carrying a patient', approach: 'closing in', defend: 'facing a threat' };
+const TASKS = { ...MEETS, survey: 'looking around', examine: 'examining the scene', record: 'writing a report', radio: 'on the radio', direct: 'directing traffic', guard: 'keeping watch', ready: 'on guard' };
+/** In words, what the officers near the camera are doing. */
+function nearby() {
+  const count = new Map(), at = camera.position;
+  for (const a of actors.values()) if (a.person && a.p?.officer && TASKS[a.p.doing] && Math.hypot(a.x - at.x, a.z - at.z) < 70) count.set(a.p.doing, (count.get(a.p.doing) || 0) + 1);
+  return [...count].sort(([a], [b]) => (b in MEETS) - (a in MEETS)).map(([k, n]) => `${n} ${n > 1 ? 'officers' : 'officer'} ${TASKS[k]}`).join(', ');
+}
 const incidents = () => [...S.incidents].sort((a, b) => b.units - a.units || b.severity - a.severity);
 function next(step = 1) {
   pick += step; let text = '';
@@ -515,6 +540,13 @@ function steer(dt) {
     const i = S.incidents.find(i => i.id === followed);
     if (!i) { next(0); return; }
     // Look at the people who answered, if any have arrived; otherwise at the place itself.
+    const busy = [...actors.values()].filter(a => a.person && a.p?.officer && a.p.doing && Math.hypot(a.x - i.x, a.z - i.y) < 60).sort((a, b) => (b.p.doing in MEETS) - (a.p.doing in MEETS) || a.p.id - b.p.id)[0];
+    if (busy) {
+      const o = busy.object.position, s = openAngle(o.x, o.z, yaw + 0.5, 6.5) ?? yaw;
+      const want = new T.Vector3(o.x + Math.cos(s) * 6.5, o.y + 2.4 - pitch * 3, o.z + Math.sin(s) * 6.5);
+      if (camera.position.distanceTo(want) > 60) camera.position.copy(want); else camera.position.lerp(want, Math.min(1, dt * 1.5));
+      look(o.x, o.y + 1.1, o.z); return;
+    }
     const u = S.units.find(u => u.status === 'on_scene' && Math.hypot(u.x - i.x, u.y - i.y) < 60), x = u ? u.x + 7 : i.x, z = u ? u.y + 7 : i.y, s = openAngle(x, z, yaw + 0.5, 11);
     if (s === null) { const up = ground(x, z); camera.position.set(x + 26, up + 34 - pitch * 12, z + 26); look(x, up + 1, z); } else look3(x, z, s, 11);
   } else {
@@ -552,8 +584,9 @@ function loop(now) {
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
   motion(dt); gear.frame(dt); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); renderer.render(scene, camera);
+  for (const m of markers.children) m.visible = Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) > 45; // it would hide what happens there
   frames++;
-  if (now - since > 1000) { $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws; vehicle contacts: ${map.physics || 'unknown'}`; frames = 0; since = now; }
+  if (now - since > 1000) { $('nearby').textContent = nearby(); $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws; vehicle contacts: ${map.physics || 'unknown'}`; frames = 0; since = now; }
 }
 let polling = false;
 async function poll() {

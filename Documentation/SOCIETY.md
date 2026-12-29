@@ -54,3 +54,15 @@ government's confidence, which changes the ministry's income.
 
 When a building burns, residents leave after their own hesitation and wait in the street (`Events/Evacuation.cpp`). Hospital patients and
 people in custody are not evacuated yet.
+
+## Ordinary police work in the street
+
+`Events/Scene.cpp`. Where somebody has called the police, a person waits for them: the driver of the car, a witness, or the resident nearby who
+has time. The crew parks beside the place, walks to the pavement around the parked cars, and the first officer hears that person, which shortens
+the work. Between and after such talks the officers look around, examine, write down, use the radio, hold the traffic or search the street,
+depending on the kind of incident and on who else is there. Crews on foot patrol walk along the street and talk with people who stand there.
+Before the vehicle leaves, everybody walks back to it. All of this is part of the simulated state: it is saved, and it is the same at every speed.
+`society.scene` watches it second by second.
+
+Limits: how long the work takes still follows from the crews' skill and number, not from each single task. Officers of the older scenarios do not
+do this yet.

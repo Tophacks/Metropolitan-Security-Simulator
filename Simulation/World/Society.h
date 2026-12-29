@@ -17,7 +17,7 @@
 namespace metro {
 
 /// What a resident is out for, beyond the daily routine.
-enum class Errand : int { None, Offend, Meet, Missing, Assemble, Flee, Evacuate, Count };
+enum class Errand : int { None, Offend, Meet, Missing, Assemble, Flee, Evacuate, Report, Count };
 
 enum class OffenceKind : int {
     ShopTheft,
@@ -551,6 +551,30 @@ inline void io(auto& a, Evacuation& v) {
     a("e", v.over);
 }
 
+/// What the members of a crew do on foot when they are not with somebody: at a scene, on foot patrol, or on the way back.
+enum class Chore : int { Look, Examine, Record, Radio, Direct, Search, Return, Chat, Count };
+struct Beat {
+    Id person = kNone, unit = kNone;
+    Chore chore = Chore::Radio;
+    Place goal;
+    int step = 0;
+    bool there = false;
+    SimTime lasts = 0; ///< how long the present task takes once there
+    SimTime until = 0; ///< end of the present task; on the way back, the moment the vehicle leaves
+    SimTime next = 0;  ///< when its event comes
+};
+inline void io(auto& a, Beat& v) {
+    a("p", v.person);
+    a("u", v.unit);
+    a("c", v.chore);
+    a("g", v.goal);
+    a("n", v.step);
+    a("a", v.there);
+    a("l", v.lasts);
+    a("t", v.until);
+    a("e", v.next);
+}
+
 /// Totals. Those above the line are known to the authorities; the others are the truth, for tests only.
 struct SocietyStats {
     int reported = 0, opened = 0, charged = 0, unsolved = 0, contacts = 0, arrests = 0, released = 0, wrongful = 0, escaped = 0;
@@ -560,6 +584,7 @@ struct SocietyStats {
     int standoffs = 0, yielded = 0, defended = 0, withdrew = 0, mistaken = 0, joined = 0, reviewed = 0, faulted = 0;
     int complaints = 0, upheld = 0, unresolved = 0, overturned = 0, leadership = 0;
     int evacuated = 0, overcome = 0;
+    int callers = 0, accounts = 0, chats = 0; ///< residents who waited for the police at a scene, and those who were heard
     // ---
     int committed = 0, abandoned = 0, meetings = 0, witnessed = 0, unnoticed = 0;
 };
@@ -602,6 +627,9 @@ inline void io(auto& a, SocietyStats& v) {
     a("leadership", v.leadership);
     a("evacuated", v.evacuated);
     a("overcome", v.overcome);
+    a("callers", v.callers);
+    a("accounts", v.accounts);
+    a("chats", v.chats);
     a("unnoticed", v.unnoticed);
 }
 
@@ -625,6 +653,7 @@ struct Society {
     std::vector<Decision> decisions; ///< the most recent ones on record
     std::vector<Inquiry> inquiries;
     std::vector<Evacuation> evacuations;
+    std::vector<Beat> beats;
     double cabinet = 0.6; ///< confidence of the government in the ministry
 };
 inline void io(auto& a, Society& v) {
@@ -648,6 +677,7 @@ inline void io(auto& a, Society& v) {
     a("inquiries", v.inquiries);
     a("evacuations", v.evacuations);
     a("cabinet", v.cabinet);
+    a("beats", v.beats);
 }
 
 } // namespace metro

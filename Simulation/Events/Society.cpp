@@ -231,7 +231,7 @@ void Simulation::setOut(Id civilian, const Place& goal, Errand errand, Id task) 
 void Simulation::goHome(Id civilian) {
     Civilian& c = at(w.civilians, civilian);
     Character& p = soul(civilian);
-    if (!atLarge(c)) return;
+    if (!atLarge(c) || inContact(civilian)) return; // whoever is with the police goes when they have finished
     abandonJourney(c.body);
     returnCar(civilian);
     p.errand = Errand::None;
@@ -252,6 +252,8 @@ void Simulation::errandArrived(Id civilian) {
         return assemblyArrived(p.task, civilian);
     case Errand::Missing:
         return; // stays until found
+    case Errand::Report:
+        return; // waits for the police
     case Errand::Evacuate:
         return; // waits until the fire is out
     default:
@@ -717,7 +719,7 @@ void Simulation::offenceStep(Id id) {
         goHome(victim);
     }
     // Away from there. Until the offender is home, a crew that comes quickly may still meet them.
-    if (at(s.offences, id).assembly != kNone) return;
+    if (at(s.offences, id).assembly != kNone || inContact(offender)) return;
     if (vehicle != kNone) {
         Civilian& c = at(w.civilians, offender);
         const Id own = c.body.car;

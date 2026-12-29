@@ -458,7 +458,10 @@ void Simulation::sendUnit(Id unit, Id node, UnitStatus status) {
         if (const Place* spot = spotOf(u.incident))
             to = kerbBeside(*spot, vehicleLength(v.kind), assemblyOf(u.incident) != kNone ? 18 : 0);
     }
-    board(u);
+    if (w.society.enabled)
+        delay = std::max(delay, walkBack(unit));
+    else
+        board(u);
     const Id mover = startMover(MoverKind::Unit, unit, v.place, to, TravelMode::Drive, urgent ? 1.8 : 1.0, urgent, delay, v.id);
     at(w.units, unit).mover = mover;
 }
@@ -630,7 +633,7 @@ void Simulation::unitArrived(Id unit) {
             }
         }
         if (minds()) crewArrived(unit);
-        if (w.society.enabled) crewLooks(unit);
+        if (w.society.enabled) crewLooks(unit), takeUpWork(unit);
         return;
     }
     if (u.status == UnitStatus::Returning) {
@@ -644,6 +647,7 @@ void Simulation::unitArrived(Id unit) {
             }
         }
     }
+    if (w.society.enabled && u.status == UnitStatus::Patrolling && u.duty == Duty::Community) takeUpWork(unit);
     if (u.duty == Duty::Community)
         planWork(u, 20, 40);
     else if (u.duty == Duty::Handover)

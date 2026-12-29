@@ -151,13 +151,15 @@ class AlphaPlaythrough(CityTestCase):
 
 
 class Town12AlphaPlaythrough(CityTestCase):
-    """The alpha scenario: Town12 with the default seed. Nobody has to do anything for a week to happen."""
+    """The alpha scenario in Town12. Nobody has to do anything for a week to happen. In this city a protest turns, too."""
+    seed = 6
     scenario_args = ["--town12"]
 
     def week(self, hook=None):
         types, gatherings, disorder, doing, seen = {}, set(), set(), set(), set()
+        # Much begins on the hour and is over before the next, so the city is looked at twenty minutes past.
+        self.assertNotIn("error", self.call("api/skip", {"hours": 1 / 3}))
         for step in range(7 * 24):
-            self.assertNotIn("error", self.call("api/skip", {"hours": 1}))
             s = self.state()
             for i in s["incidents"]:
                 if i["id"] not in seen:
@@ -170,7 +172,8 @@ class Town12AlphaPlaythrough(CityTestCase):
                     disorder.add(a["incident"])
             if hook:
                 hook(step, s)
-        return s, types, gatherings, disorder, doing
+            self.assertNotIn("error", self.call("api/skip", {"hours": 1 if step < 7 * 24 - 1 else 2 / 3}))
+        return self.state(), types, gatherings, disorder, doing
 
     def test_a_week_without_the_minister(self):
         commuting, briefed = [], []
@@ -203,7 +206,8 @@ class Town12AlphaPlaythrough(CityTestCase):
         self.assertGreater(sum(a["resolved"] for a in week["agencies"]), 50)
         # The same week again from a save made in the middle of it.
         self.assertEqual(self.call("api/load", {"name": "underway"}), {"ok": True})
-        self.assertNotIn("error", self.call("api/skip", {"hours": 67}))
+        for hours in (67, 2 / 3):
+            self.assertNotIn("error", self.call("api/skip", {"hours": hours}))
         self.assertEqual(self.state(), week)
         print(f"TOWN12: seven days without a command; {sum(types.values())} incidents, {len(gatherings)} assemblies of which {len(disorder)} "
               f"with disorder, {p['arrests']} arrests, {p['admitted']} admitted, {p['deaths']} died")

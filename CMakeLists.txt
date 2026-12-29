@@ -104,7 +104,7 @@ endforeach()
 add_executable(metrosim_society_tests Tests/simulation/society_tests.cpp)
 find_package(Threads REQUIRED)
 target_link_libraries(metrosim_society_tests PRIVATE metrosim_core Threads::Threads)
-foreach(group crowd crime contact assembly judgement saves sanity threat standoff pace inquiry alarm)
+foreach(group crowd crime contact assembly judgement saves sanity threat standoff pace inquiry alarm scene)
   add_test(NAME society.${group} COMMAND metrosim_society_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 

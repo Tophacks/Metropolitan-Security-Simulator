@@ -176,7 +176,10 @@ void Simulation::contactStep(Id id) {
     }
     switch (k.stage) {
     case ContactStage::Approach: {
-        const double left = walkTo(me, them, 1.6);
+        const Point2 way = aroundCars(me, them);
+        const bool direct = std::hypot(way.x - them.x, way.y - them.y) < 0.01;
+        if (!direct) stepToward(me, way.x, way.y, 1.6);
+        const double left = direct ? walkTo(me, them, 1.6) : std::hypot(me.x - them.x, me.y - them.y);
         partner(1.0);
         if (left < 1.3) {
             them.heading = std::atan2(me.y - them.y, me.x - them.x);
@@ -205,6 +208,9 @@ void Simulation::contactStep(Id id) {
                 for (auto& x : at(s.offences, k.offence).witnesses) x.heard |= x.civilian == k.civilian;
             c.trust = clamp01(c.trust + 0.03 * (tact - 0.35));
             p.fear *= 0.8;
+            ++s.stats.accounts;
+            if (k.incident != kNone) // knowing what happened saves the crews time
+                for (double& left : at(w.incidents, k.incident).work) left *= 0.9;
             return homeward("heard as a witness");
         }
         k.resistance =
@@ -476,8 +482,9 @@ void Simulation::crewLooks(Id unit) {
             if (k.civilian != o.offender && near(k.civilian, 150) &&
                 startContact(unit, k.civilian, Purpose::Interview, incident, o.id, caseOf(incident)) != kNone)
                 return;
-        return;
+        break;
     }
+    callerHeard(unit);
 }
 
 // --- Cases --------------------------------------------------------------------------------------------------------------------
