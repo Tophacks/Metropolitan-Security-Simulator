@@ -19,7 +19,7 @@ The default seed is 7. If you give no order at all, its first week has working d
 emergencies and collisions, peaceful assemblies of which at least one turns, arrests, people in custody and in hospital, closed roads, damage and
 repair, and the vice-minister's reports. `Tests/tools/test_alpha_playthrough.py` plays this week. A new version of the game may give another week.
 
-Pause, choose a speed or skip a day at the top. Open **3D observer** and choose *Incident* to watch officers and medics at work.
+The patrol cars are CARLA's police car. Pause, choose a speed or skip a day at the top. Open **3D observer** and choose *Incident* to watch officers and medics at work.
 
 # Metropolitan regional alpha candidate
 

@@ -174,7 +174,9 @@ def glb(data, spec, lod=0):
     # GLB is Y-up: compare length, width, height to the original Z-up contract.
     dims = (hi - lo)[[0, 2, 1]]
     expected = np.array(spec["size_m"])
-    require(np.all(np.abs(dims - expected) <= (np.maximum(0.20, expected * 0.15) if lod == 0 else 0.12 * expected.max() + 0.25)),
+    room = np.maximum(0.20, expected * 0.15) if lod == 0 else np.full(3, 0.12 * expected.max() + 0.25)
+    low = room + [0, 0, 0.15 if lod == 0 else 0]  # the height of an original includes its aerial, which others may lack
+    require(np.all((dims - expected <= room) & (expected - dims <= low)),
             f"visual dimensions {dims.round(2).tolist()} do not fit original {expected.tolist()}")
     require(abs(lo[1]) < 0.12 and abs(lo[0] + hi[0]) < 0.4 and abs(lo[2] + hi[2]) < 0.4,
             "vehicle must be centred horizontally and grounded")
@@ -196,7 +198,9 @@ def load_pack(pack=PACK):
     manifest = json.loads((pack / "manifest.json").read_text(encoding="utf-8"))
     require(manifest["format"] == 1, "unknown CARLA manifest format")
     revision = manifest["source_revision"]
-    require(re.fullmatch(r"[0-9a-f]{40}", revision), "pin the exact CARLA content commit")
+    release = re.fullmatch(r"(carlasim/carla):([0-9.]+)@sha256:[0-9a-f]{64}", revision)  # a layer of an official release
+    require(release or re.fullmatch(r"[0-9a-f]{40}", revision), "pin the exact CARLA content commit or release")
+    origin = f"https://hub.docker.com/r/{release[1]}" if release else SOURCE + "/src/" + revision + "/"
     assets = manifest["assets"]
     require(isinstance(assets, dict) and assets, "no imported CARLA assets")
     registry = {a["id"]: a for a in json.loads((ROOT / "registry.json").read_text())}
@@ -224,7 +228,7 @@ def load_pack(pack=PACK):
                     <= 0.12 * max(stats[0]["size_m"]) + 0.25, f"{asset}: LOD silhouette changed")
         require(stats[0]["triangles"] >= stats[1]["triangles"] >= stats[2]["triangles"],
                 f"{asset}: LODs must become simpler")
-        found[asset] = {**entry, "source": SOURCE + "/src/" + revision + "/", "source_revision": revision,
+        found[asset] = {**entry, "source": origin, "source_revision": revision,
                         "lods": stats}
     return found
 

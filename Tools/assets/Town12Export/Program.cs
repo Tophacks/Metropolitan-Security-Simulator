@@ -2,6 +2,7 @@
 // Reads the cooked Town12 packages of an official CARLA 1.0 release and writes what the converter in Tools/town12 needs.
 // scan <paks> <usmap> <out.json> [substring]: every mesh placement of the map with its transform and material overrides.
 // meshes <paks> <usmap> <out folder> <names.txt>: geometry of every level of detail, as meshes.bin and its index meshes.json.
+// vehicle <paks> <usmap> <out folder> <blueprint>: the parts of a vehicle blueprint, and its skeletal body with one bone for each vertex.
 // materials <paks> <usmap> <out folder> <names.txt> [max pixels]: parameters of every material, and its textures as PNG.
 using System.Collections.Concurrent;
 using System.Text.Json;
@@ -12,6 +13,7 @@ using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Assets.Exports.Component;
 using CUE4Parse.UE4.Assets.Exports.Component.StaticMesh;
 using CUE4Parse.UE4.Assets.Exports.Material;
+using CUE4Parse.UE4.Assets.Exports.SkeletalMesh;
 using CUE4Parse.UE4.Assets.Exports.StaticMesh;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Objects.Core.Math;
@@ -20,6 +22,7 @@ using CUE4Parse.UE4.Versions;
 using CUE4Parse_Conversion.Dto;
 using CUE4Parse_Conversion.Options;
 using CUE4Parse_Conversion.Textures;
+
 
 using var provider = new DefaultFileProvider(args[1], SearchOption.TopDirectoryOnly, new VersionContainer(EGame.GAME_UE5_8), StringComparer.OrdinalIgnoreCase);
 provider.MappingsContainer = new FileUsmapTypeMappingsProvider(args[2]);
@@ -32,6 +35,7 @@ return args[0] switch
     "list" => List(),
     "scan" => Scan(),
     "meshes" => Meshes(),
+    "vehicle" => Vehicle(),
     "materials" => Materials(),
     _ => throw new ArgumentException("unknown mode " + args[0]),
 };
@@ -136,6 +140,53 @@ int Meshes()
     Console.WriteLine($"{index.Count} meshes, {failed.Count} failed, {at / 1048576} MiB");
     foreach (var (k, e) in failed.Take(20)) Console.WriteLine($"failed {k}: {e}");
     return failed.Count == 0 ? 0 : 1;
+}
+
+int Vehicle()
+{
+    Directory.CreateDirectory(args[3]);
+    var parts = new List<object>();
+    USkeletalMesh? body = null;
+    foreach (var export in provider.LoadPackage(args[4]).GetExports())
+    {
+        if (export.ExportType == "SCS_Node")
+        {
+            export.TryGetValue(out FPackageIndex template, "ComponentTemplate");
+            parts.Add(new { node = export.Name, template = template?.ResolvedObject?.Name.Text, bone = export.GetOrDefault<FName>("AttachToName").Text,
+                parent = export.GetOrDefault<FName>("ParentComponentOrVariableName").Text,
+                children = export.GetOrDefault("ChildNodes", Array.Empty<FPackageIndex>()).Select(c => c.ResolvedObject?.Name.Text).ToArray() });
+            continue;
+        }
+        if (export is not USceneComponent c) continue;
+        var skeletal = c.GetOrDefault<FPackageIndex?>("SkeletalMeshAsset") ?? c.GetOrDefault<FPackageIndex?>("SkeletalMesh");
+        if (skeletal is { IsNull: false }) body ??= skeletal.Load<USkeletalMesh>();
+        var mesh = c is UStaticMeshComponent m ? MeshReference(m)?.ResolvedObject?.GetPathName() : skeletal?.ResolvedObject?.GetPathName();
+        parts.Add(new { component = c.Name, type = c.ExportType, mesh, visible = Inherited(c, "bVisible", true) && !Inherited(c, "bHiddenInGame", false),
+            overrides = Inherited(c, "OverrideMaterials", Array.Empty<FPackageIndex?>()).Select(x => x is { IsNull: false } ? x.ResolvedObject?.GetPathName() : null).ToArray(),
+            at = Row(new FTransform(Inherited(c, "RelativeRotation", FRotator.ZeroRotator), Inherited(c, "RelativeLocation", FVector.ZeroVector), Inherited(c, "RelativeScale3D", FVector.OneVector))) });
+    }
+    if (body is null && args.Length > 5) body = provider.LoadPackageObject<USkeletalMesh>(args[5]);
+    if (body is null) throw new InvalidDataException("no skeletal mesh");
+    using var dto = new SkeletalMeshDto(body, new ExportOptions());
+    using var bin = new BinaryWriter(File.Create(Path.Combine(args[3], "body.bin")));
+    var lods = new List<object>();
+    foreach (var lod in dto.LODs)
+    {
+        lods.Add(new { at = bin.BaseStream.Position, vertices = lod.Vertices.Length, indices = lod.Indices.Length,
+            sections = lod.Sections.Select(s => new[] { s.MaterialIndex, s.FirstIndex, s.NumFaces }).ToArray() });
+        // eight floats and the bone with the most weight, then the triangles
+        foreach (var v in lod.Vertices)
+        {
+            foreach (var x in new[] { v.Position.X / 100f, v.Position.Y / 100f, v.Position.Z / 100f, v.Normal.X, v.Normal.Y, v.Normal.Z, v.Uv.U, v.Uv.V }) bin.Write((float)x);
+            bin.Write(v.Influences.Length == 0 ? 0 : (int)v.Influences.MaxBy(i => i.Weight).Bone);
+        }
+        foreach (var i in lod.Indices) bin.Write(i);
+    }
+    File.WriteAllText(Path.Combine(args[3], "vehicle.json"), JsonSerializer.Serialize(new { body = body.GetPathName(), parts, lods,
+        bones = dto.Bones.Select(b => new { b.Name, parent = b.ParentIndex, at = Row(b.Transform) }),
+        materials = dto.Materials.Select(m => m.Material is { IsNull: false } x ? x.ResolvedObject?.GetPathName() : null) }, json));
+    Console.WriteLine($"{parts.Count} parts, {lods.Count} levels of detail");
+    return 0;
 }
 
 int Materials()

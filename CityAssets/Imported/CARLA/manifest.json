@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "source_revision": "carlasim/carla:1.0@sha256:fe7029fbc9e0563489cc94d7db43ac6eb90e53bb86c324eadcd27f51bb483b37",
+  "assets": {
+    "patrol_car": {
+      "blueprint": "vehicle.dodgecop.charger",
+      "source_asset": "/Game/Carla/Static/Car/4Wheeled/DodgeCharger/ChargerCop/SK_DodgeChargerCop.SK_DodgeChargerCop",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "license_evidence": "CARLA states that its own assets are distributed under CC BY (https://github.com/carla-simulator/carla#licenses). Every mesh and texture used lies below /Game/Carla/Static; nothing of the Unreal Engine's own content is included.",
+      "attribution": "CARLA (https://carla.org), Computer Vision Center (CVC) at the Universitat Autonoma de Barcelona, and contributors",
+      "changes": "Converted to glTF, simplified into three levels of detail, textures scaled down, glass reduced to one surface, lamps given plain colours, names and badges of the car and tyre makers painted over or left out.",
+      "dependencies_reviewed": true,
+      "sha256": [
+        "70a3223ebf3e5c7f7b9fc7d479d43b1a64881abb7e9efdcbf4e6cff7a9b3a3c3",
+        "43cd02fb77d9682ce66d804537d49a33e28f124135fc6f599e7232ef75f7bfd7",
+        "57849ef9548c6494f2aef34a510a9cba91ca539336e14ff9d308e66cdc17cb3b"
+      ]
+    }
+  }
+}
