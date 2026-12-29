@@ -94,8 +94,21 @@ try {
   await page.waitForFunction(() => observer.state().now === 3600);
   const after = await state();
   assert.equal(after.now, 3600);
+  // An actual skinned original response officer, not a fallback mannequin.
+  assert.equal(await page.locator('#avatar option').count(), 50);
+  await page.selectOption('#avatar', 'response_officer');
   await page.getByRole('button', { name: 'On foot', exact: true }).click();
-  await page.waitForFunction(() => observer.walk()?.self()?.grounded === true);
+  await page.waitForFunction(() => {
+    const w = observer.walk();
+    return w?.self()?.grounded === true && w.self().model === 'response_officer' &&
+      w.view.figures.get(w.me)?.actualModel === true;
+  });
+  await page.selectOption('#avatar', 'municipal_officer');
+  await page.waitForFunction(() => {
+    const w = observer.walk();
+    return w?.self()?.grounded === true && w.self().model === 'municipal_officer' &&
+      w.view.figures.get(w.me)?.actualModel === true;
+  });
   await measure('on_foot');
   await page.getByRole('button', { name: 'Aerial', exact: true }).click();
   await page.waitForFunction(() => observer.walk() === null);

@@ -99,3 +99,9 @@ foreach(group officials recruitment divisions equipment contacts dissent charact
            COMMAND metrosim_establishment_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${CMAKE_SOURCE_DIR}/Tests/simulation/saves ${group})
 endforeach()
 set_tests_properties(establishment.dissent establishment.character establishment.recovery establishment.procurement establishment.restructuring PROPERTIES PROCESSORS 4) # they run several cities at once
+
+# Independent imported-map routing fixtures. Actual Town12 graph is generated
+# out of tree by town12-audit; base simulation tests remain unchanged.
+add_executable(metrosim_town12_graph_tests Tests/town12/graph.cpp)
+target_link_libraries(metrosim_town12_graph_tests PRIVATE metrosim_core)
+add_test(NAME town12.graph COMMAND metrosim_town12_graph_tests)

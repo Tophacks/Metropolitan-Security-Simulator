@@ -3,6 +3,7 @@
 #include "Establishment/Establishment.h"
 #include "Establishment/View.h"
 #include "World/View.h"
+#include "Transportation/Town12Graph.h"
 
 #include <algorithm>
 #include <chrono>
@@ -41,6 +42,63 @@ struct Options {
 int fail(const std::string& why) {
     std::cerr << "metrosim: " << why << "\n";
     return 1;
+}
+
+// Standalone route inspection uses the verified imported network only.
+// Never start the legacy city for Town12 route requests.
+int town12Route(const Options& options) {
+    std::string text, error;
+    const auto path = options.get("graph", "");
+    if (path.empty() || !readFile(path, text)) return fail("town12-route requires --graph town12-lanes.json");
+    town12::Graph graph;
+    if (!graph.load(text, error)) return fail(error);
+    if (graph.sourceHash != "f98c73781417021cd0e9821bad3fecd69a192b837ade0b9aed12be3cfe69d32e")
+        return fail("Town12 source hash does not match the pinned map");
+    auto resolve = [&](const std::string& raw) {
+        town12::Key key{};
+        std::string_view rest(raw);
+        for (size_t i = 0; i < key.size(); ++i) {
+            const size_t comma = rest.find(',');
+            if ((i < key.size() - 1) != (comma != std::string_view::npos)) return graph.lanes.size();
+            const auto item = rest.substr(0, comma);
+            const auto parse = std::from_chars(item.data(), item.data() + item.size(), key[i]);
+            if (parse.ec != std::errc() || parse.ptr != item.data() + item.size()) return graph.lanes.size();
+            if (comma != std::string_view::npos) rest.remove_prefix(comma + 1);
+        }
+        const auto where =
+            std::find_if(graph.lanes.begin(), graph.lanes.end(), [&](const town12::Lane& lane) { return lane.key == key; });
+        return static_cast<size_t>(where - graph.lanes.begin());
+    };
+    const auto from = options.get("from", ""), to = options.get("to", "");
+    if (from.empty() && to.empty()) {
+        size_t points = 0, links = 0;
+        for (const auto& lane : graph.lanes) {
+            points += lane.samples.size();
+            links += lane.next.size();
+        }
+        std::printf("{\"map\":\"Town12\",\"lanes\":%zu,\"points\":%zu,\"links\":%zu,\"runtime_integrated\":false}\n",
+                    graph.lanes.size(), points, links);
+        return 0;
+    }
+    const size_t a = resolve(from), b = resolve(to);
+    if (a >= graph.lanes.size() || b >= graph.lanes.size())
+        return fail("--from and --to must be road,section,lane keys in the verified graph");
+    const town12::Route route = graph.route(a, b);
+    if (route.lanes.empty()) {
+        std::cout << "{\"reachable\":false,\"lanes\":[]}\n";
+        return 0;
+    }
+    JsonWriter writer;
+    writer.write(route.metres);
+    std::cout << "{\"reachable\":true,\"metres\":" << writer.out << ",\"lanes\":[";
+    for (size_t i = 0; i < route.lanes.size(); ++i) {
+        JsonWriter keyWriter;
+        keyWriter.write(graph.lanes[route.lanes[i]].key);
+        if (i) std::cout << ',';
+        std::cout << keyWriter.out;
+    }
+    std::cout << "]}\n";
+    return 0;
 }
 
 std::string open(const Options& o, Simulation& sim) {
@@ -560,6 +618,8 @@ constexpr const char* kHelp = R"(metrosim <command> [--option value]...
   bench   --days N                                        measure throughput and memory
   metrics --days N [--commands file.json]                 results of every agency as JSON, for experiments
   catalogue                                               equipment models as JSON
+  town12-route --graph file [--from road,section,lane --to road,section,lane]
+                                                          inspect real Town12 directed lanes (not a city session)
   log     --days N [--level 0|1|2]                        simulate and print the last log entries
   officers --days N [--without planning|learning|uncertainty|deliberation]
                                                           measure how officers behave and decide
@@ -585,6 +645,8 @@ int main(int argc, char** argv) {
         std::cout << kHelp;
         return 0;
     }
+
+    if (command == "town12-route") return town12Route(o);
 
     Simulation sim;
     if (std::string problem = open(o, sim); !problem.empty()) return fail(problem);

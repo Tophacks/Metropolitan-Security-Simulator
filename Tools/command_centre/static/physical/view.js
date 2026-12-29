@@ -89,8 +89,8 @@ export class PhysicalView {
   // --- models ---------------------------------------------------------------------------------------------------------------------------
   template(key, make) { if (!this.templates.has(key)) this.templates.set(key, make()); return this.templates.get(key); }
   async figure(model, f) {
-    const s = await this.template('p:' + model, async () => { const g = this.load && await this.load(model, this.detail).catch(() => null), object = g ? g.scene : mannequin(this.library, COAT[model] || 0x666666); return prepare(object, this.library); }); if (f.gone) return;
-    f.object = T.cloneSkinned(s.object); f.object.traverse(o => { if (o.isMesh) o.castShadow = true, o.frustumCulled = false; }); f.rig = s; f.bones = this.library.names.map(n => f.object.getObjectByName(n)); f.anim = new Animator(this.library, s.scale); this.root.add(f.object); f.ready = true;
+    const s = await this.template('p:' + model, async () => { const g = this.load && await this.load(model, this.detail).catch(() => null), object = g ? g.scene : mannequin(this.library, COAT[model] || 0x666666); return { ...prepare(object, this.library), actualModel: !!g }; }); if (f.gone) return;
+    f.object = T.cloneSkinned(s.object); f.object.traverse(o => { if (o.isMesh) o.castShadow = true, o.frustumCulled = false; }); f.rig = s; f.actualModel = s.actualModel; f.bones = this.library.names.map(n => f.object.getObjectByName(n)); f.anim = new Animator(this.library, s.scale); this.root.add(f.object); f.ready = true;
   }
   async car(model, c) {
     const g = this.load && await this.load(model, this.detail).catch(() => null), object = g ? g.scene.clone() : cart(SPECS[model]); if (c.gone) return;

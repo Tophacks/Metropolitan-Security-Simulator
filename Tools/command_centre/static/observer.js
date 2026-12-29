@@ -6,6 +6,7 @@ import * as T from './vendor/three.min.js';
 import { Destruction, dent } from './destruction.js';
 import { equipment, UNIFORM } from './equipment.js';
 import { SignalView } from './signals.js';
+import { configureAvatar } from './physical/character-selection.js';
 
 const $ = id => document.getElementById(id);
 const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url); return r.json(); };
@@ -349,9 +350,13 @@ async function enter() {
   $('target').textContent = 'Loading';
   try {
     const { CityWalk } = await import('./physical/city.js'), extra = map.props.filter(p => map.prop_slots[p[1]] === 'street_light').map(([, , x, y]) => ({ look: 'metal', x, y: 2, z: y, hx: 0.12, hy: 2, hz: 0.12 }));
-    const made = await CityWalk.create({ scene, camera, canvas: $('view'), map, load: model, actors: () => actors, detail: Q.near, extra, start: { ...side(w + 2.2), road: side(w - 1.2), along: Math.atan2(-uz, ux) }, report: (a, b, x) => post('/api/command', { type: 'report_physical_damage', a, b, x }).then(poll) });
-    if (turn !== entering || mode !== 'foot') made.free(); else walk = made;
-    $('target').textContent = '';
+    const avatar = $('avatar').value;
+    await model(avatar, Q.near); // selected character must have a real model, not a stand-in
+    if (turn !== entering || mode !== 'foot') return;
+    const made = await CityWalk.create({ avatar, scene, camera, canvas: $('view'), map, load: model, actors: () => actors, detail: Q.near, extra, start: { ...side(w + 2.2), road: side(w - 1.2), along: Math.atan2(-uz, ux) }, report: (a, b, x) => post('/api/command', { type: 'report_physical_damage', a, b, x }).then(poll) });
+    if (turn !== entering || mode !== 'foot') { made.free(); return; }
+    walk = made;
+    $('target').textContent = $('avatar').selectedOptions[0].textContent;
   } catch (e) { if (turn === entering) { setMode('street'); $('target').textContent = 'The physical layer could not be loaded: ' + e.message; } }
 }
 function leave() { entering++; walk?.free(); walk = null; }
@@ -471,7 +476,10 @@ async function poll() {
   } catch { /* the next poll tries again */ } finally { polling = false; }
 }
 async function start() {
-  for (const e of await get('/api/registry')) category[e.id] = e.category;
+  const registry = await get('/api/registry');
+  for (const e of registry) category[e.id] = e.category;
+  configureAvatar($('avatar'), registry, new URLSearchParams(location.search).get('character'));
+  $('avatar').onchange = e => { e.target.blur(); if (mode === 'foot') { leave(); enter(); } };
   map = await get('/api/map');
   const r = await get('/api/state'); S = r.state; speed = r.speed;
   if (!r.assets) { $('message').textContent = 'The 3D models have not been built yet. Run: python -m CityAssets build'; return; }
@@ -482,7 +490,9 @@ async function start() {
   if (kind === 'officer') { mode = 'officer'; track(+id); }
   if (kind === 'division') { mode = 'commander'; const d = await get('/api/detail?kind=division&id=' + +id); if (d.commander_person >= 0) track(d.commander_person); }
   if (kind === 'incident') { mode = 'incident'; followed = +id; }
-  if (kind) press(); setInterval(poll, 400); requestAnimationFrame(loop);
+  if (kind) press();
+  if (new URLSearchParams(location.search).get('play') === '1') setMode('foot');
+  setInterval(poll, 400); requestAnimationFrame(loop);
   window.observer = { walk: () => walk, setMode, next, actors, gear, track, camera, destruction, renderer, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
 }
 $('quality').value = Object.keys(QUALITY).find(k => QUALITY[k] === Q);

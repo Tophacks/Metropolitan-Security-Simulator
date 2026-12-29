@@ -1,0 +1,94 @@
+name: Playable Town12 character preview
+on:
+  push:
+    branches: [audit/town12]
+    paths:
+      - 'Tools/town12/**'
+      - 'Tools/command_centre/static/physical/**'
+      - '.github/workflows/town12-character-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  originals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test Tests/physical/*.test.mjs
+      - run: python -m unittest discover -s Tests/town12 -p test_native_preview.py -v
+      - uses: actions/download-artifact@v4
+        with:
+          name: models
+          run-id: 52238515736
+          github-token: ${{ github.token }}
+          path: CityAssets/Exports
+      - run: python Tools/assets/model_pack.py --output reports/model-validation.json
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node Tests/command_centre/observer.mjs
+        env:
+          METROSIM: ${{ github.workspace }}/build/metrosim
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-character-preview-report
+          path: reports/
+          if-no-files-found: warn
+  native-police:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Run the exact audited public CARLA 1.0 package
+        run: |
+          mkdir -p reports
+          image=$(python Tools/assets/carla_mapping_runtime.py image)
+          echo "$image" > reports/image.txt
+          df -h /
+          # Disposable preinstalled CI SDKs only.
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/swift /opt/hostedtoolcache/CodeQL
+          docker pull "$image"
+          docker run -d --name metrosim-town12-preview --network none --security-opt no-new-privileges --cap-drop ALL \
+            "$image" bash CarlaUnreal.sh /Game/Carla/Maps/Town12/Town12 -nullrhi -nosound -log -carla-rpc-port=2000
+          for i in $(seq 1 90); do
+            if [ "$(docker inspect -f '{{.State.Running}}' metrosim-town12-preview)" != true ]; then
+              docker logs --tail 80 metrosim-town12-preview; exit 2
+            fi
+            if docker exec metrosim-town12-preview bash -c 'echo > /dev/tcp/127.0.0.1/2000' 2>/dev/null; then
+              echo 'RPC available'; break
+            fi
+            if [ "$i" = 90 ]; then docker logs --tail 80 metrosim-town12-preview; exit 2; fi
+            sleep 5
+          done
+      - name: Test real police blueprints and locomotion through shipped Python API
+        run: |
+          docker cp Tools/town12/play.py metrosim-town12-preview:/tmp/metrosim-town12-play.py
+          docker exec metrosim-town12-preview bash -ec '
+            python3 -V
+            if ! python3 -c "import carla"; then
+              # Only the wheel that ships with this exact official release.
+              wheel=$(find /workspace -type f -name "carla-*.whl" | head -n 1)
+              test -n "$wheel"
+              python3 -m pip install --no-index --no-deps --target /tmp/metrosim-carlasdk "$wheel"
+              export PYTHONPATH=/tmp/metrosim-carlasdk
+            fi
+            python3 /tmp/metrosim-town12-play.py --load-town12 --smoke --report /tmp/native-preview.json
+          '
+      - name: Record diagnostics and stop dedicated server
+        if: always()
+        run: |
+          docker cp metrosim-town12-preview:/tmp/native-preview.json reports/native-preview.json || true
+          docker logs --tail 100 metrosim-town12-preview > reports/runtime-tail.txt 2>&1 || true
+          docker inspect metrosim-town12-preview --format '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}' > reports/container-status.txt || true
+          docker rm -f metrosim-town12-preview || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-town12-character-result
+          path: reports/
+          if-no-files-found: warn
