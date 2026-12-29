@@ -20,6 +20,7 @@ jobs:
           # groups passing. Separate disjoint suites; both are release gates.
           - {name: sanitizers-simulation, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(unreal|simulation)[.]"}
           - {name: sanitizers-world, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(world|establishment)[.]"}
+          - {name: sanitizers-town, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(society|map|town12)[.]"}
     name: simulation (${{ matrix.name }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90 # allow slow runners to complete long multi-year tests

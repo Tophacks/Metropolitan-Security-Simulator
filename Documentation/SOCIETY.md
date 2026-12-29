@@ -12,6 +12,7 @@ abstract, and where the numbers are guesses. Other scenarios and older saves kee
 | Offences | Conditions in a district tempt, a person decides, walks there and acts. Those near may see it, and recognise the offender more or less well | `Events/Society.cpp` |
 | Reports | The victim or a witness may call, at once or hours later, or never. Without a call the police know nothing | `Events/Society.cpp` |
 | Groups | Small groups plan fraud, extortion and smuggling. One works for an outside power. Agencies form assessments, which can be wrong | `Events/Society.cpp` |
+| Dispatch | How many crews go is judged by the lead agency: usual need, preparedness, the chief's nerves and skill in a crisis, free crews, worse calls that wait | `Events/Incidents.cpp` |
 | Police contact | One officer and one resident, second by second: approach, talk, then release, or detention, escort to the car and the drive to a station. Some run, and a few get away | `Events/Justice.cpp` |
 | Cases | Clues with a strength that point to somebody, rightly or not. Above a threshold set by the chief's integrity, an arrest is planned | `Events/Justice.cpp` |
 | Custody | Held for some hours, then released or charged. A court decides weeks later; only its decision is modelled | `Events/Justice.cpp` |

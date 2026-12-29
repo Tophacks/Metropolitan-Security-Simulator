@@ -204,6 +204,43 @@ int Simulation::unitsNeeded(const NeedDef& n, double severity) const {
     return std::max(0, static_cast<int>(std::ceil(n.base + n.perSeverity * severity - 0.25)));
 }
 
+/// How many crews the lead agency thinks right. The definition of the incident only says what such a call usually takes; the rest
+/// is the judgement of whoever leads: how careful and how good in a crisis they are, how many crews are free and what else is
+/// waiting.
+int Simulation::unitsJudged(const Incident& inc, const NeedDef& n, double severity) const {
+    const double usual = n.base + n.perSeverity * severity;
+    if (usual <= 0) return 0;
+    const Capability cap = capabilityOf(n);
+    const Agency& lead = at(w.agencies, inc.lead);
+    const Official* o = chief(lead);
+    const double skill = o ? o->crisis : 0.3, nerves = o ? o->traits[4] + 0.5 * o->stress : 0.7;
+    // A misjudgement stays the same for as long as this incident and this leader do. A capable leader makes smaller ones.
+    Rng own(w.seed ^ (0x6a09e667f3bcc909ull + static_cast<uint64_t>(inc.id) * 131 + static_cast<uint64_t>(inc.lead)));
+    const double error = inc.arrived ? 0 : (own.uniform() - 0.5) * 1.4 * (1 - skill);
+    double wanted = usual + 0.8 * (effectOf(lead, Policy::Preparedness) - 0.5) + 0.5 * (nerves - 0.5) + error;
+
+    int free = 0, crews = 0, worse = 0;
+    for (const auto& u : w.units) {
+        if (u.status == UnitStatus::OffDuty || !at(w.agencies, u.agency).can[idx(cap)] ||
+            !provides(at(w.vehicles, u.vehicle).kind, cap))
+            continue;
+        ++crews;
+        free += u.incident == kNone;
+    }
+    for (Id id : w.activeIncidents) { // calls that seem worse and still have nobody
+        const Incident& other = at(w.incidents, id);
+        if (id == inc.id || other.status != IncidentStatus::Reported || !other.units.empty()) continue;
+        for (const auto& need : at(w.scenario.incidentTypes, other.reportedType).needs)
+            worse += capabilityOf(need) == cap && need.base > 0 && other.reportedSeverity > severity;
+    }
+    const double cover = static_cast<double>(free - worse) / std::max(1, crews);
+    if (cover < 0.4) wanted -= (0.4 - cover) * 3 * (1.1 - severity); // the rest of the city needs somebody too
+    // One crew always goes when the call needs this service, unless a worse call would lose the last one to something small.
+    const bool waits = free <= worse && severity < 0.35 && cap != Capability::Medical && w.now - inc.reported < 40 * kMinute;
+    const int least = n.base > 0 && !waits ? 1 : 0;
+    return std::clamp(static_cast<int>(std::lround(wanted)), least, static_cast<int>(std::ceil(usual)) + 2);
+}
+
 std::vector<Simulation::Claim> Simulation::jurisdictionFor(const Incident& inc) const {
     const std::string& type = at(w.scenario.incidentTypes, inc.reportedType).key;
     const std::string district = kDistrictKindNames[idx(at(w.districts, inc.district).kind)];
@@ -301,7 +338,8 @@ void Simulation::dispatch(Incident& inc) {
         if (inc.arrived && inc.work[i] <= 0) continue;
         const Capability cap = capabilityOf(n);
         const double caution = 0.15 * (effectOf(lead, Policy::Preparedness) - 0.5);
-        int missing = unitsNeeded(n, clamp01((inc.arrived ? inc.severity : inc.reportedSeverity) + caution));
+        const double seems = inc.arrived ? inc.severity : inc.reportedSeverity;
+        int missing = w.society.enabled ? unitsJudged(inc, n, seems) : unitsNeeded(n, clamp01(seems + caution));
         if (const Scene* s = i == 0 ? sceneOf(inc.id) : nullptr) missing += s->requests; // asked for by the crew on scene
         if (w.society.enabled && cap == Capability::Medical) missing = std::max(missing, std::min(3, waitingPatients(inc.id)));
         for (Id u : inc.units)

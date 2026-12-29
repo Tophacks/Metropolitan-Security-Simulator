@@ -353,6 +353,7 @@ class Simulation {
     void regionalCare(Incident& inc, bool ending = false);
     void incidentsHour();
     int unitsNeeded(const NeedDef& n, double severity) const;
+    int unitsJudged(const Incident& inc, const NeedDef& n, double severity) const;
     void incidentReport(Id incident);
     void incidentUpdate(Id incident);
     void dispatch(Incident& inc);

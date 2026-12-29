@@ -269,6 +269,42 @@ void assembly() {
     CHECK(unlawful * 20 < there);
 }
 
+/// How many crews go to a call is the judgement of its leader, not a property of the call.
+void judgement() {
+    double crews[2] = {}, minutes[2] = {};
+    int calls[2] = {}, expired[2] = {};
+    for (const int careful : {0, 1}) {
+        Simulation s = city(5);
+        for (auto& ag : s.w.agencies)
+            ag.effective[idx(Policy::Preparedness)] = ag.directive[idx(Policy::Preparedness)] = careful ? 1.0 : 0.0;
+        const World& w = s.w;
+        std::set<Id> seen;
+        std::map<std::pair<Id, int>, std::set<size_t>> sent;
+        for (SimTime end = 10 * kDay; w.now < end;) {
+            s.advance(30);
+            for (Id id : w.activeIncidents) {
+                const Incident& i = at(w.incidents, id);
+                if (i.status != IncidentStatus::Reported || i.units.empty() || !seen.insert(id).second) continue;
+                crews[careful] += static_cast<double>(i.units.size()), ++calls[careful];
+                sent[{i.reportedType, static_cast<int>(i.reportedSeverity * 5)}].insert(i.units.size());
+            }
+        }
+        int varied = 0;
+        for (const auto& [call, counts] : sent) varied += counts.size() > 1;
+        CHECK(varied >= 5); // calls that look alike do not all get the same answer
+        int reached = 0;
+        for (const auto& i : w.incidents) {
+            expired[careful] += i.status == IncidentStatus::Expired;
+            if (i.arrived) minutes[careful] += static_cast<double>(i.arrived - i.reported) / 60, ++reached;
+        }
+        minutes[careful] /= std::max(1, reached);
+    }
+    std::printf("  crews first sent to a call: %.2f by careful agencies, %.2f by others; %.1f and %.1f min; %d and %d expired\n",
+                crews[1] / calls[1], crews[0] / calls[0], minutes[1], minutes[0], expired[1], expired[0]);
+    CHECK(crews[1] / calls[1] > crews[0] / calls[0] + 0.1);
+    CHECK(minutes[0] < 20 && minutes[1] < 20 && expired[0] < calls[0] / 20 && expired[1] < calls[1] / 20);
+}
+
 /// A save made in the middle of an arrest, an ambulance ride or a march goes on exactly as the original does.
 void saves() {
     Simulation s = city(4);
@@ -327,8 +363,9 @@ int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
     const std::string group = argv[2];
-    const std::map<std::string, void (*)()> groups{{"crowd", crowd},       {"crime", crime}, {"contact", contact},
-                                                   {"assembly", assembly}, {"saves", saves}, {"sanity", sanity}};
+    const std::map<std::string, void (*)()> groups{{"crowd", crowd},       {"crime", crime},         {"contact", contact},
+                                                   {"assembly", assembly}, {"judgement", judgement}, {"saves", saves},
+                                                   {"sanity", sanity}};
     const auto found = groups.find(group);
     if (found == groups.end()) return 2;
     found->second();

@@ -25,7 +25,9 @@ else()
   target_compile_options(metrosim_core PRIVATE -fno-exceptions -fno-rtti)
 endif()
 if(METRO_SANITIZE)
-  target_compile_options(metrosim_core PUBLIC -fsanitize=address,undefined -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS)
+  # The core has no run-time type information. What links to it must not have it either: the check of object types would otherwise
+  # read type information that is not there from everything that both sides share.
+  target_compile_options(metrosim_core PUBLIC -fno-rtti -fsanitize=address,undefined -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS)
   target_link_options(metrosim_core PUBLIC -fsanitize=address,undefined)
 endif()
 
@@ -101,7 +103,7 @@ endforeach()
 # Residents as characters: offences, police contact, casualties, assemblies (Documentation/SOCIETY.md).
 add_executable(metrosim_society_tests Tests/simulation/society_tests.cpp)
 target_link_libraries(metrosim_society_tests PRIVATE metrosim_core)
-foreach(group crowd crime contact assembly saves sanity)
+foreach(group crowd crime contact assembly judgement saves sanity)
   add_test(NAME society.${group} COMMAND metrosim_society_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 

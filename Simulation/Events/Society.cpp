@@ -291,8 +291,14 @@ void Simulation::societyHour() {
             m.b = t.other;
             m.place = doorstep(place, r.range(-3, 3));
             m.ends = w.now + 70 * kMinute; // nobody waits longer
-            const Id id = sizeOf(s.meetings);
-            s.meetings.push_back(m);
+            // The place of one long past is used again. Its events have all come by then, so none can hit the new one.
+            const auto old = std::find_if(s.meetings.begin(), s.meetings.end(),
+                                          [&](const Meeting& x) { return x.over && x.ends < w.now - kDay; });
+            const Id id = static_cast<Id>(old - s.meetings.begin());
+            if (old == s.meetings.end())
+                s.meetings.push_back(m);
+            else
+                *old = m;
             Place beside = m.place;
             beside.x += 1.05 * std::cos(m.place.heading + 1.5707963), beside.y += 1.05 * std::sin(m.place.heading + 1.5707963);
             setOut(a, m.place, Errand::Meet, id);
@@ -301,11 +307,6 @@ void Simulation::societyHour() {
         }
     }
     // Those who hold positions within a small group act on their own plans; see networksDay.
-    if (sizeOf(s.meetings) > 4000) { // finished ones carry no information
-        bool open = false;
-        for (const auto& m : s.meetings) open |= !m.over;
-        if (!open) s.meetings.clear();
-    }
 }
 
 void Simulation::meetingArrived(Id id) {
