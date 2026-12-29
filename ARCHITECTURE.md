@@ -82,6 +82,12 @@ Saves are JSON with a version number. `Simulation::load` converts older saves an
 Reasons for the larger choices are in [Documentation/decisions](Documentation/decisions/README.md).
 
 
+## Residents as characters
+
+Scenarios with `"society": true` keep a `Society` in the world, with its own random numbers, so that other scenarios are not
+disturbed. It holds characters, offences (the truth), cases (what investigators have), police contacts, custody, patients and
+assemblies. Views may show cases and never offences. See [SOCIETY.md](Documentation/SOCIETY.md).
+
 ## Regional life
 
 New regional cities store persistent crime networks, gatherings, vehicle

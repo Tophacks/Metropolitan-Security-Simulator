@@ -150,6 +150,82 @@ class AlphaPlaythrough(CityTestCase):
         self.assertEqual(len(list(Path(self.temp.name).glob("*.partial"))), 0)
 
 
+class Town12AlphaPlaythrough(CityTestCase):
+    """The alpha scenario: Town12 with the default seed. Nobody has to do anything for a week to happen."""
+    scenario_args = ["--town12"]
+
+    def week(self, hook=None):
+        types, gatherings, disorder, doing, seen = {}, set(), set(), set(), set()
+        for step in range(7 * 24):
+            self.assertNotIn("error", self.call("api/skip", {"hours": 1}))
+            s = self.state()
+            for i in s["incidents"]:
+                if i["id"] not in seen:
+                    seen.add(i["id"])
+                    types[i["type"]] = types.get(i["type"], 0) + 1
+                    doing |= {p["doing"] for p in self.call(f"api/entities?x={i['x']}&y={i['y']}")["people"] if "doing" in p}
+            for a in s["public_safety"]["assemblies"]:
+                gatherings.add(a["incident"])
+                if a["disorder"]:
+                    disorder.add(a["incident"])
+            if hook:
+                hook(step, s)
+        return s, types, gatherings, disorder, doing
+
+    def test_a_week_without_the_minister(self):
+        commuting, briefed = [], []
+
+        def watch(step, s):
+            commuting.append(s["civilians"]["working"])
+            if s.get("regional_brief", {}).get("at"):
+                briefed.append(s["regional_brief"]["at"])
+            if step == 100:
+                self.assertEqual(self.call("api/save", {"name": "underway"}), {"ok": True})
+
+        world = self.call("api/map")
+        self.assertEqual(world["map"], "town12")
+        week, types, gatherings, disorder, doing = self.week(watch)
+        self.assertEqual(week["now"], 7 * 86400)
+        self.assertGreater(max(commuting), 500)  # people go to work and come home
+        self.assertLess(min(commuting), 50)
+        for kind in ("property crime", "assault", "fire", "medical emergency", "traffic collision", "peaceful demonstration"):
+            self.assertIn(kind, types)
+        self.assertGreater(len(gatherings), len(disorder))
+        self.assertGreaterEqual(len(disorder), 1)
+        p = week["public_safety"]
+        for key in ("reported", "files", "arrests", "charged", "admitted"):
+            self.assertGreater(p[key], 0, key)
+        self.assertGreater(p["remanded"], 0)
+        self.assertGreater(week["reroutes"], 0)  # closed roads send traffic elsewhere
+        self.assertTrue(week["damages"])
+        self.assertGreater(len(set(briefed)), 3)  # the vice-minister keeps reporting
+        self.assertTrue({"lie", "attend", "talk"} <= doing, doing)  # an hourly look; treatment takes minutes and is followed in society.contact
+        self.assertGreater(sum(a["resolved"] for a in week["agencies"]), 50)
+        # The same week again from a save made in the middle of it.
+        self.assertEqual(self.call("api/load", {"name": "underway"}), {"ok": True})
+        self.assertNotIn("error", self.call("api/skip", {"hours": 67}))
+        self.assertEqual(self.state(), week)
+        print(f"TOWN12: seven days without a command; {sum(types.values())} incidents, {len(gatherings)} assemblies of which {len(disorder)} "
+              f"with disorder, {p['arrests']} arrests, {p['admitted']} admitted, {p['deaths']} died")
+
+    def test_decisions_have_consequences(self):
+        self.command("set_budget_share", a=0, x=0.02)
+        self.command("dismiss_leader", a=0, b=0)
+        for _ in range(7):
+            self.assertNotIn("error", self.call("api/skip", {"hours": 24}))
+        cut = self.state()
+        self.assertTrue(cut["agencies"][0]["positions"][0]["acting"])
+        self.assertTrue([q for q in cut["establishment"]["searches"] if q["agency"] == 0])
+        self.stop_server()
+        self.setUp()
+        for _ in range(7):
+            self.assertNotIn("error", self.call("api/skip", {"hours": 24}))
+        left = self.state()
+        self.assertLess(cut["agencies"][0]["balance"], left["agencies"][0]["balance"])
+        self.assertLess(cut["agencies"][0]["command"], left["agencies"][0]["command"])
+        self.assertNotEqual(cut["public_safety"], left["public_safety"])
+
+
 class RegionalAlphaPlaythrough(CityTestCase):
     scenario_args = ["--region"]
 

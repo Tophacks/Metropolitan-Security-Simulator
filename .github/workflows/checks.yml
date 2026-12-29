@@ -140,8 +140,9 @@ jobs:
           $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Metropolitan Security Simulator Preview"
           $main = $wshell.CreateShortcut((Join-Path $menu "Command centre.lnk"))
           $district = $wshell.CreateShortcut((Join-Path $menu "First district.lnk"))
-          if ($main.Arguments -notmatch '--region' -or $district.Arguments -match '--region') { throw 'Incorrect scenario shortcuts' }
-          if ($main.Arguments -notmatch 'region-saves' -or $district.Arguments -notmatch 'MetropolitanSecurity\\saves') { throw 'Incorrect save locations' }
+          $region = $wshell.CreateShortcut((Join-Path $menu "Greater Harrowgate (generated city).lnk"))
+          if ($main.Arguments -notmatch '--town12' -or $region.Arguments -notmatch '--region' -or $district.Arguments -match '--region|--town12') { throw 'Incorrect scenario shortcuts' }
+          if ($main.Arguments -notmatch 'town12-saves' -or $region.Arguments -notmatch 'region-saves' -or $district.Arguments -notmatch 'MetropolitanSecurity\\saves') { throw 'Incorrect save locations' }
           $env:METRO_INSTALLED_HOME = $home_
           node Tests/command_centre/observer.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

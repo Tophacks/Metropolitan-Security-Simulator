@@ -2,6 +2,33 @@
 
 What the architectural overhaul asks for, what exists, and what shows it. "Done" means that the code runs in the one simulation and a check in this repository verifies it. Anything less is marked as such. Update this page in the change that alters a row.
 
+## Final alpha: phases
+
+Implemented means that the code runs in the one simulation. Verified names what was actually run. State of this page: the commit that last changed it.
+
+| Phase | Implemented | Verified by | Missing |
+|---|---|---|---|
+| 1 Consolidation | All branches except the raw data branch `assets/town12-source` are contained. Integrated history kept | All C++ groups, Python and Node suites, reference hashes unchanged for the older scenarios | RC2 Response Plus, RC2 Menge Crowds and the road recovery tool are in no branch, so they could not be integrated. The same needs were met with new code: `Events/Care.cpp`, `Physics/Crowd.cpp` and the Town12 conversion described in [MAPS.md](MAPS.md) |
+| 2 Town12 | Roads, 7,544 buildings, terrain, plants, street furniture, materials, streaming and three levels of detail. Neither Docker nor CARLA is needed to play | `map.*`, `town.test.mjs`, screenshots; 96 % of random lane points have a road triangle, 98 % of those within 25 mm | Frame rate on a graphics card |
+| 3 Characters | Meetings, police contact, detention, escort, custody, casualties, ambulance rides, lasting injuries, death ([SOCIETY.md](SOCIETY.md)) | `society.contact` and `society.sanity` second by second; screenshots of an interview, an arrest, treatment and a rally | People have no rooms inside buildings. Officers' equipment and uniforms have not been audited again |
+| 4 Assemblies | Individuals who come, stay, march, avoid each other, leave; unlawful acts belong to a person | `society.crowd`, `society.assembly` | At most 120 people for each assembly. The solver was measured to 256 |
+| 5 Crime and emergencies | Twelve kinds of offence, reports that may never come, cases with clues that can be wrong, groups, assessments | `society.crime` | Fires, collisions, armed and storm incidents still come from rates, not from a person's decision. Which kind of unit is asked for still follows a table |
+| 6 Minister | Briefing with reported crime, cases, custody, force, casualties, assemblies and assessments; boards, budget, policy, oversight | `test_command_centre.py`, `browser.mjs`; `society.crime` checks that the briefing holds no hidden fact | The minister sees no name of a suspect, on purpose |
+| 7 Performance | Three graphics settings; population by `--civilians`; the observer names the physics backend in use | Table below | Native Jolt has not been measured in Town12. No real graphics card was available |
+| 8 Alpha week | Town12 with seed 7, no command given | `test_alpha_playthrough.py`: a week over the player's own interface, twice from a save in the middle, and again with other decisions | Nobody has yet played the installed package by hand on Windows |
+
+### Town12, headless, one core of a shared four-core cloud machine
+
+| Residents simulated | Seconds for one day | Times real time | Peak memory | Save | Load |
+|---:|---:|---:|---:|---:|---:|
+| 500 | 0.42 | 205,000 | 139 MiB | 6.8 MiB | 0.11 s |
+| 3,000 | 0.63 | 137,000 | 182 MiB | 8.9 MiB | 0.16 s |
+| 10,000 | 1.23 | 70,000 | 305 MiB | 14.8 MiB | 0.28 s |
+| 25,000 | 2.34 | 37,000 | 563 MiB | 27.3 MiB | 0.57 s |
+| 50,000 | 4.28 | 20,000 | 995 MiB | 48.7 MiB | 0.97 s |
+
+`metrosim bench --scenario Simulation/Data/town12.json --seed 7`, the mean of two days up to 10,000 residents and one day above. One run each. Drawing is not included: only a software renderer was available, and its frame rate says nothing about a graphics card.
+
 ## Milestones
 
 | | Milestone | Status |
@@ -10,7 +37,7 @@ What the architectural overhaul asks for, what exists, and what shows it. "Done"
 | B | Persistent district | Core and observer done; see the gaps below |
 | C | Autonomous physical world | Experimental: signals, directed-road release reservations, longitudinal following, stage-settled mileage and directional obstruction costs run in the core. Geometric collision response, connector spillback and physical obstacle avoidance are open. Do not merge without resolving the outstanding regression gates. |
 | D | Institutional integration | Partly. Chiefs manage money, people, divisions and purchases; the dispatch table is still rigid |
-| E | Metropolitan expansion | Not verified. The same code runs the region of 3,000 residents; it has not been measured after the change |
+| E | Metropolitan expansion | Town12 runs with 500 to 50,000 residents; see the table above |
 | F | Desktop release | Installer is built and installed silently in CI. It has not been tried by hand on a Windows desktop |
 
 ## Acceptance tests
@@ -23,7 +50,7 @@ What the architectural overhaul asks for, what exists, and what shows it. "Done"
 | 4 | Parked vehicles stay | Done | `world.commute`, `world.observers` |
 | 5 | Stationary vehicles affect traffic | **Partly** | Parked spaces exclude other vehicles; unparked land vehicles stopped in a lane now add directional travel costs and can trigger rerouting at road admission (`world.obstructions`). Geometric avoidance and collisions are still open |
 | 6 | Collision damage persists | **Partly** | Damage stays on the vehicle wherever it stands until it is mended (`world.breakdown`). Collisions between simulated vehicles do not exist yet |
-| 7 | Injuries persist and matter | **Partly** | Officers' injuries do (`establishment.contacts`). Residents go to hospital and come home, but carry no lasting injury |
+| 7 | Injuries persist and matter | Done in Town12 | Officers: `establishment.contacts`. Residents wait, are treated, ride to hospital, may keep a lasting injury or die (`society.contact`). The older scenarios keep their simpler rule |
 | 8 | Procurement changes equipment and vehicles | Partly | Equipment: `establishment.procurement`. Delivered vehicles get a bay in the core; no test of its own yet |
 | 9 | Decisions produce different outcomes | Done | `simulation.effects_30`, `_90`, `_365`; `establishment.equipment` |
 | 10 | Saving and restarting | Done | `world.persistence`: positions, spaces, owners and later history equal, also with cars halfway into a space. `world.migration`: a city saved by the previous version |

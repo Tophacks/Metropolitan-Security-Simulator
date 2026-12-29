@@ -1,3 +1,26 @@
+# Playable alpha
+
+## Town12
+
+The alpha is played in Harrowgate on the streets of Town12.
+
+**Windows.** Run `MetropolitanSecurityPreview-Setup.exe` and open the game from its desktop icon, or
+**Command centre** in the Start menu. Nothing else is needed: neither
+CARLA, Docker nor Python. The game opens in your browser and needs no internet connection. Saves are kept in
+`%LOCALAPPDATA%\MetropolitanSecurity\town12-saves` and stay when you uninstall. The installer is not signed, so Windows may show a warning.
+
+**From source.**
+
+```bash
+python Tools/command_centre/server.py --town12
+```
+
+The default seed is 7. If you give no order at all, its first week has working days and quiet nights, thefts, assaults, fires, medical
+emergencies and collisions, peaceful assemblies of which at least one turns, arrests, people in custody and in hospital, closed roads, damage and
+repair, and the vice-minister's reports. `Tests/tools/test_alpha_playthrough.py` plays this week. A new version of the game may give another week.
+
+Pause, choose a speed or skip a day at the top. Open **3D observer** and choose *Incident* to watch officers and medics at work.
+
 # Metropolitan regional alpha candidate
 
 ## Launch

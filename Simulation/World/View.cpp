@@ -462,6 +462,7 @@ std::string mapJson(const Simulation& sim) {
         Obj j(out);
         j.str("name", w.scenario.name);
         if (!w.scenario.map.empty()) j.str("map", w.scenario.map);
+        j.str("physics", physics::vehicleSweepBackend());
         list(j.key("districts"), w.districts, [&](const District& d) {
             Obj o(out);
             o.integer("id", d.id);
