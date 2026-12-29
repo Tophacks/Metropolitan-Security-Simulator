@@ -252,6 +252,8 @@ void Simulation::errandArrived(Id civilian) {
         return assemblyArrived(p.task, civilian);
     case Errand::Missing:
         return; // stays until found
+    case Errand::Evacuate:
+        return; // waits until the fire is out
     default:
         return goHome(civilian);
     }
@@ -293,7 +295,7 @@ void Simulation::societyHour() {
             m.ends = w.now + 70 * kMinute; // nobody waits longer
             // The place of one long past is used again. Its events have all come by then, so none can hit the new one.
             const auto old = std::find_if(s.meetings.begin(), s.meetings.end(),
-                                          [&](const Meeting& x) { return x.over && x.ends < w.now - kDay; });
+                                          [&](const Meeting& past) { return past.over && past.ends < w.now - kDay; });
             const Id id = static_cast<Id>(old - s.meetings.begin());
             if (old == s.meetings.end())
                 s.meetings.push_back(m);
@@ -384,6 +386,7 @@ void Simulation::societyDay() {
     }
     networksDay();
     assessmentsDay();
+    inquiriesDay();
 }
 
 // --- Offences -----------------------------------------------------------------------------------------------------------------
@@ -613,8 +616,8 @@ void Simulation::sightings(Offence& o) {
         if (!victim && away > reach) continue;
         const double sees = victim  ? (o.kind == OffenceKind::VehicleTheft ? 0 : 1)
                             : staff ? 0.3 * plain
-                                    : (c.inside == kNone ? 0.6 : 0.12) * plain * light * (1 - away / reach);
-        if (!r.chance(sees)) continue;
+                                    : (c.inside == kNone ? 0.95 : 0.12) * plain * light * (1 - away / reach);
+        if (!r.chance(sees) || (c.inside == kNone && !victim && !inSight(x, y, o.place.x, o.place.y))) continue;
         double knows = 0;
         for (const auto& t : soul(c.id).ties)
             if (t.other == o.offender) knows = 0.6;

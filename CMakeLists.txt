@@ -102,13 +102,13 @@ endforeach()
 
 # Residents as characters: offences, police contact, casualties, assemblies (Documentation/SOCIETY.md).
 add_executable(metrosim_society_tests Tests/simulation/society_tests.cpp)
-target_link_libraries(metrosim_society_tests PRIVATE metrosim_core)
-foreach(group crowd crime contact assembly judgement saves sanity)
+find_package(Threads REQUIRED)
+target_link_libraries(metrosim_society_tests PRIVATE metrosim_core Threads::Threads)
+foreach(group crowd crime contact assembly judgement saves sanity threat standoff pace inquiry alarm)
   add_test(NAME society.${group} COMMAND metrosim_society_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 
 add_executable(metrosim_establishment_tests Tests/simulation/establishment_tests.cpp)
-find_package(Threads REQUIRED)
 target_link_libraries(metrosim_establishment_tests PRIVATE metrosim_core Threads::Threads)
 foreach(group officials recruitment divisions equipment contacts dissent character autonomy migration recovery procurement restructuring)
   add_test(NAME establishment.${group}

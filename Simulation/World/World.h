@@ -44,6 +44,7 @@ enum class EventType : int {
     ErrandOver,
     NetworkActs,
     AssemblyCalled,
+    AlarmStep, ///< a building on fire is being left
     Count
 };
 struct Event {

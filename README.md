@@ -17,7 +17,7 @@ This is an early prototype. The integrated regional alpha candidate is described
 | Command centre (browser) | Works. Policy, leadership searches, officers, budgets, agency files, map, incidents, repairs, history, saves |
 | 3D observer (browser, WebGL) | Works. Eleven cameras, animated people in their issued equipment, vehicles, broken windows and walls, debris, fire, smoke and worksites |
 | [Physical layer](Documentation/PHYSICAL.md) (browser) | Works. Walk, drive and interact on foot, in the city or a training yard. Frame rate not yet measured on a graphics card |
-| Asset library | 145 original assets at 3 levels of detail; optional [CARLA vehicle import pipeline](Documentation/CARLA_ASSETS.md), no CARLA meshes included yet |
+| Asset library | 145 original assets at 3 levels of detail; [CARLA Town12](CityAssets/Town12/LICENSE.md) streets, buildings, plants and street furniture (CC BY 4.0). People and vehicles are original; no CARLA vehicles are included |
 | Unreal Engine 5.8 project | **Written, but never compiled or run in Unreal.** Its engine-free half is built and tested |
 | City Sample, NVIDIA features | Not started. See [Unreal setup](Documentation/UNREAL.md) and [NVIDIA](Integrations/NVIDIA.md) |
 
@@ -30,8 +30,10 @@ cmake -S . -B build && cmake --build build --config Release
 ```
 
 ```bash
-python3 Tools/command_centre/server.py --region --seed 9
+python3 Tools/command_centre/server.py --town12
 ```
+
+`--town12` opens the alpha on the streets of CARLA's Town12, with its buildings, trees and street furniture. They are in `CityAssets/Town12`, so there is nothing to download. `--region` and starting without an option open the older cities, which have no CARLA content.
 
 Open http://127.0.0.1:8710. For the 3D view, build the models once and then choose "3D observer" in the dashboard:
 

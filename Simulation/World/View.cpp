@@ -742,7 +742,20 @@ std::string stateJson(const Simulation& sim) {
                                                                     {"held", held},
                                                                     {"remanded", remanded},
                                                                     {"force_used", t.forceUsed},
-                                                                    {"force_excessive", t.disproportionate},
+                                                                    {"complaints", t.complaints},
+                                                                    {"inquiries_closed", t.reviewed},
+                                                                    {"inquiries_upheld", t.upheld},
+                                                                    {"inquiries_unresolved", t.unresolved},
+                                                                    {"inquiries_grave", t.faulted},
+                                                                    {"inquiries_overturned", t.overturned},
+                                                                    {"evacuated", t.evacuated},
+                                                                    {"overcome_by_smoke", t.overcome},
+                                                                    {"leadership_reviews", t.leadership},
+                                                                    {"standoffs", t.standoffs},
+                                                                    {"gave_up", t.yielded},
+                                                                    {"mistaken_threats", t.mistaken},
+                                                                    {"defensive_force", t.defended},
+                                                                    {"withdrawals", t.withdrew},
                                                                     {"false_reports", t.falseReports},
                                                                     {"waiting_for_care", waiting},
                                                                     {"in_care", cared},
@@ -760,6 +773,50 @@ std::string stateJson(const Simulation& sim) {
                 for (const auto& m : a.members) here += m.presence == Presence::Here;
                 o.integer("people", (here + 5) / 10 * 10); // an estimate from the ground
                 o.flag("disorder", a.reported && a.disorder);
+            });
+            // Grave decisions on file: what the officer reported to have perceived, what came of it, and the finding.
+            std::vector<const Decision*> grave;
+            for (auto d = y.decisions.rbegin(); d != y.decisions.rend() && grave.size() < 12; ++d)
+                if (d->review) grave.push_back(&*d);
+            list(s.key("decisions"), grave, [&](const Decision* d) {
+                const Person& p = at(w.people, d->officer);
+                Obj o(out);
+                o.integer("at", d->t);
+                o.str("officer", p.name);
+                o.integer("agency", p.agency);
+                o.integer("incident", d->incident);
+                o.str("response", nameOf(kResponseNames, d->response));
+                o.num("weapon_believed", d->armed, 2);
+                o.num("danger_reported", d->stated, 2);
+                o.integer("bystanders", d->bystanders);
+                o.integer("colleagues", d->colleagues);
+                o.str("outcome", d->outcome);
+                o.str("finding", d->finding);
+            });
+            s.num("government_confidence", y.cabinet, 2);
+            // Accounts and official findings. Whether a finding is right is something nobody can look up.
+            std::vector<const Inquiry*> recent;
+            for (auto q = y.inquiries.rbegin(); q != y.inquiries.rend() && recent.size() < 14; ++q) recent.push_back(&*q);
+            list(s.key("inquiries"), recent, [&](const Inquiry* q) {
+                Obj o(out);
+                o.integer("opened", q->opened);
+                o.str("about", nameOf(kAboutNames, q->about));
+                o.str("officer", at(w.people, q->officer).name);
+                o.integer("agency", q->agency);
+                o.integer("district", q->district);
+                o.flag("independent", q->independent);
+                o.flag("reopened", q->reopened);
+                o.flag("complaint", q->complaint);
+                int against = 0, support = 0;
+                bool film = false;
+                for (const auto& a : q->accounts)
+                    against += a.claim > 0.5, support += a.claim < 0.3, film |= a.source == Source::Recording;
+                o.integer("accounts_against", against);
+                o.integer("accounts_support", support);
+                o.flag("recording", film);
+                o.flag("open", !q->closed);
+                if (q->closed)
+                    o.str("finding", nameOf(kNatureNames, q->finding)), o.str("sanction", nameOf(kSanctionNames, q->sanction));
             });
             list(s.key("assessments"), y.assessments, [&](const Assessment& a) {
                 Obj o(out);

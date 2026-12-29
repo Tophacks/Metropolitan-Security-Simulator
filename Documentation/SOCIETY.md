@@ -40,3 +40,17 @@ abstract, and where the numbers are guesses. Other scenarios and older saves kee
 - How offences are committed is not modelled, only that they happen.
 - Interviews are a duration and a result. There is no dialogue text.
 - Crowds are limited to 120 people for each assembly.
+
+## Threats, mistakes and accountability
+
+Officers act on what they can see and have been told, never on the state of the world. Walls block their view, reports can be wrong, and
+a district's reputation, their memories, training, stress and the culture of their service colour the first impression. They look again
+every few seconds: somebody who gives up, or turns out to be unarmed, changes the decision (`Intelligence/Threat.cpp`, `Events/Standoff.cpp`).
+
+What really happened, what each person says about it and what an inquiry finds are stored separately (`Events/Inquiry.cpp`). Inquiries hear
+accounts only, so they can clear or blame somebody wrongly or settle nothing. The dashboard shows findings, never the truth. There is no
+quota: deliberate misconduct follows from character, strain and culture. Findings affect careers, trust, the agency's leadership and the
+government's confidence, which changes the ministry's income.
+
+When a building burns, residents leave after their own hesitation and wait in the street (`Events/Evacuation.cpp`). Hospital patients and
+people in custody are not evacuated yet.

@@ -285,6 +285,9 @@ void Simulation::process(const Event& e) {
     case EventType::TowNext:
         towNext(e.a);
         break;
+    case EventType::AlarmStep:
+        alarmStep(e.a);
+        break;
     case EventType::ContactStep:
         contactStep(e.a);
         break;

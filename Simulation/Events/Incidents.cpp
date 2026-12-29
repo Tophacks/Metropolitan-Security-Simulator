@@ -174,6 +174,7 @@ Id Simulation::createIncident(Id type, Id district, double severity, Id parent, 
             hurt += r.chance(t.casualtyChance * (0.3 + stored.severity));
         if (hurt) injureCivilians(stored, hurt);
     }
+    if (w.society.enabled && t.key == "fire" && stored.building != kNone) fireAlarm(stored.id);
     const Id made = stored.id;
     const SimTime reported = stored.reported;
     regionalIncident(stored); // may create another one, for somebody hurt in this

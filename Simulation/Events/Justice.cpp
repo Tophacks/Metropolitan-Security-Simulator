@@ -21,7 +21,8 @@ constexpr SimTime kSearch = 4 * kMinute; ///< a crew looks no longer for somebod
 
 bool Simulation::engaged(Id unit) const {
     for (const auto& c : w.society.contacts)
-        if (c.unit == unit && c.stage != ContactStage::Over) return true;
+        if (c.stage != ContactStage::Over && (c.unit == unit || std::count(c.helpers.begin(), c.helpers.end(), unit)))
+            return true;
     for (const auto& p : w.society.patients)
         if (p.unit == unit && p.stage != CareStage::Over && p.stage != CareStage::Waiting) return true;
     return false;
@@ -79,6 +80,16 @@ Id Simulation::startContact(Id unit, Id civilian, Purpose purpose, Id incident, 
     k.file = file;
     k.purpose = purpose;
     k.started = k.since = w.now;
+    if (purpose != Purpose::Interview) {
+        const Character& p = soul(civilian);
+        const double chance = s.rng.uniform(), temper = s.rng.normal(0, 0.1);
+        const bool planned =
+            offence != kNone && at(s.offences, offence).kind == OffenceKind::Robbery && at(s.offences, offence).severity > 0.6;
+        k.carries = planned || chance < 0.12 * p.impulse * (1.2 - p.conscience) ? Carries::Weapon
+                    : chance > 0.55                                             ? Carries::Harmless
+                                                                                : Carries::Nothing;
+        k.nerve = clamp01(0.3 + 0.35 * p.impulse + 0.3 * p.anger + 0.15 * (1 - c.trust) - 0.2 * p.conscience + temper);
+    }
     s.contacts.push_back(k);
     ++s.stats.contacts;
     // The crew gets out where the vehicle stands.
@@ -90,8 +101,11 @@ void Simulation::endContact(PoliceContact& k, const std::string& outcome) {
     k.stage = ContactStage::Over;
     k.until = w.now;
     k.outcome = outcome;
-    const Id unit = k.unit;
-    crewFree(unit);
+    std::vector<Id> free = std::move(k.helpers); // `k` may move while they are released
+    free.push_back(k.unit);
+    k.helpers.clear();
+    k.views.clear();
+    for (Id unit : free) crewFree(unit);
 }
 
 void Simulation::contactStep(Id id) {
@@ -99,6 +113,7 @@ void Simulation::contactStep(Id id) {
     Rng& r = s.rng;
     PoliceContact& k = at(s.contacts, id);
     if (k.stage == ContactStage::Over || k.stage == ContactStage::Transport) return;
+    if (k.stage == ContactStage::Aid) return aidStep(k);
     const Unit& u = at(w.units, k.unit);
     Civilian& c = at(w.civilians, k.civilian);
     Character& p = soul(k.civilian);
@@ -109,6 +124,7 @@ void Simulation::contactStep(Id id) {
         if (!crowd) goHome(person);
     };
     if (u.crew.empty() || u.status != UnitStatus::OnScene || !atLarge(c)) return homeward("broken off");
+    if (k.stage == ContactStage::Standoff) return standoffStep(k);
     if (std::find(u.crew.begin(), u.crew.end(), k.officer) == u.crew.end()) k.officer = u.crew[0];
     Person& q = at(w.people, k.officer);
     const Vehicle& v = at(w.vehicles, u.vehicle);
@@ -137,9 +153,30 @@ void Simulation::contactStep(Id id) {
     };
     const auto enterStage = [&](ContactStage next, SimTime length) { k.stage = next, k.since = w.now, k.until = w.now + length; };
     SimTime again = 1;
+    // Before anybody lays a hand on anybody, the officers watch, and the person may reach for something.
+    if (k.purpose != Purpose::Interview && k.stage <= ContactStage::Chase) {
+        const double away = std::hypot(me.x - them.x, me.y - them.y), u1 = r.uniform();
+        if (!k.shown && away < 16 && k.stance != Stance::Yielding) {
+            if (k.carries == Carries::Weapon && u1 < 0.05 * k.nerve * (1.2 - tact))
+                k.shown = true, k.stance = Stance::Holding;
+            else if (k.carries == Carries::Harmless && u1 < 0.012)
+                k.shown = true, k.stance = Stance::Uneasy;
+        } else if (k.shown && k.carries == Carries::Harmless && u1 < 0.1) {
+            k.shown = false;
+        }
+        if (perceive(k) && (k.stage != ContactStage::Chase || away < 20)) {
+            if (!k.standoff) {
+                ++s.stats.standoffs;
+            }
+            k.standoff = true;
+            enterStage(ContactStage::Standoff, 0);
+            schedule(w.now + 1, EventType::ContactStep, id);
+            return;
+        }
+    }
     switch (k.stage) {
     case ContactStage::Approach: {
-        const double left = stepToward(me, them.x, them.y, 1.6);
+        const double left = walkTo(me, them, 1.6);
         partner(1.0);
         if (left < 1.3) {
             them.heading = std::atan2(me.y - them.y, me.x - them.x);
@@ -159,7 +196,7 @@ void Simulation::contactStep(Id id) {
     case ContactStage::Talk: {
         partner(1.0);
         if (w.now < k.until) {
-            again = std::min<SimTime>(5, k.until - w.now);
+            again = k.purpose == Purpose::Interview ? std::min<SimTime>(5, k.until - w.now) : 1;
             break;
         }
         if (k.purpose == Purpose::Interview) {
@@ -211,13 +248,13 @@ void Simulation::contactStep(Id id) {
             const RoadSpot& to = on ? f : g;
             stepToward(them, to.x, to.y, (3.6 + 2.6 * p.impulse) * fit);
         }
-        const double gap = stepToward(me, them.x, them.y, (3.8 + 1.4 * q.skill) * (1 - 0.35 * q.fatigue));
+        const double gap = walkTo(me, them, (3.8 + 1.4 * q.skill) * (1 - 0.35 * q.fatigue));
         q.fatigue = std::min(1.0, q.fatigue + 0.0008);
         partner(2.5);
         if (gap < 1.0 && w.now - k.since > 3) {
             k.resistance = std::max(k.resistance, 0.35);
             enterStage(ContactStage::Struggle, r.between(5, 18));
-        } else if (gap > 70 || w.now >= k.until) {
+        } else if (gap > 70 || w.now >= k.until || (gap > 15 && !inSight(me.x, me.y, them.x, them.y) && r.chance(0.08))) {
             ++s.stats.escaped;
             if (k.file != kNone) at(s.cases, k.file).next = w.now + 2 * kDay;
             return homeward("got away");
@@ -233,24 +270,33 @@ void Simulation::contactStep(Id id) {
         const double seems =
             k.resistance + 0.25 * (1 - judgement) + 0.12 * (mind_ ? mind_->stress : 0.3) - 0.22 * restraint + r.normal(0.05, 0.1);
         k.force = seems > 0.75 ? 2 : seems > 0.25 ? 1 : 0;
+        // Anger can win over judgement; character and the fear of consequences hold most people back.
+        const double pull = mind_ ? temptation(k.officer, 0.5 * k.resistance + 0.3 * mind_->stress) : 0;
+        const bool wilful = k.force < 2 && r.chance(pull);
+        k.force += wilful;
         if (k.force) ++s.stats.forceUsed;
         const double subject = k.force == 2 ? 0.45 : k.force == 1 ? 0.12 : 0.02;
-        const Id where = at(w.incidents, k.incident).district;
         if (r.chance(subject)) {
             k.hurt = true;
             c.body.health = std::max(0.3, c.body.health - r.range(0.05, k.force == 2 ? 0.3 : 0.15));
             ++c.injuries;
         }
         k.disproportionate = k.force > need;
-        if (k.disproportionate && (k.hurt || r.chance(0.4))) {
-            ++s.stats.disproportionate;
-            c.trust = clamp01(c.trust - 0.25);
-            if (r.chance(0.12)) planAssembly(where, Cause::Policing); // people hear of it
-            est::Establishment(*this).complaint(q.agency, k.officer, clamp01(0.3 + 0.25 * k.force + 0.2 * k.hurt),
-                                                identityOf(c.body.look).name + " complains about the means that " + q.name +
-                                                    " used in " + at(w.districts, where).name + ".");
-        }
-        if (r.chance(0.1 * k.resistance))
+        s.stats.disproportionate += k.disproportionate; // the truth; what becomes known is another matter
+        if (k.force)
+            afterForce(k,
+                       !k.disproportionate ? Nature::NoFault
+                       : wilful            ? Nature::Deliberate
+                                           : natureOfError(k.officer),
+                       k.hurt ? 0.15 * k.force : 0);
+        if (k.carries == Carries::Weapon &&
+            r.chance(0.5 * k.resistance)) { // nobody saw it coming, or they thought too little of it
+            if (std::none_of(k.views.begin(), k.views.end(), [](const Impression& i) { return i.armed > 0.5; }))
+                ++s.stats.unnoticed;
+            est::Establishment e(*this);
+            const double left = r.range(0.1, 0.6) * (1 - 0.8 * e.protectionOf(k.officer));
+            e.injured(k.officer, left, at(w.incidents, k.incident), u.crew.size() > 1);
+        } else if (r.chance(0.1 * k.resistance))
             est::Establishment(*this).injured(k.officer, r.range(0.04, 0.3) * k.resistance, at(w.incidents, k.incident));
         enterStage(ContactStage::Restrain, r.between(8, 16));
         break;
@@ -259,6 +305,7 @@ void Simulation::contactStep(Id id) {
         me.x = them.x - 0.55 * std::cos(them.heading), me.y = them.y - 0.55 * std::sin(them.heading), me.heading = them.heading;
         partner(0.4);
         if (w.now < k.until) break;
+        k.carries = Carries::Nothing, k.shown = false, k.stance = Stance::Calm; // searched
         ++s.stats.arrests;
         ++p.arrests;
         recallPerson(k.civilian, RecallKind::Arrested, kNone, 0.8);
@@ -366,10 +413,12 @@ void Simulation::dropTask(Id unit) {
         k.outcome = held ? "handed to another crew" : "broken off";
         if (held) {
             takeIn(k, at(w.vehicles, at(w.units, unit).vehicle).home);
-        } else if (soul(k.civilian).errand != Errand::Assemble) {
+        } else if (soul(k.civilian).errand != Errand::Assemble && atLarge(at(w.civilians, k.civilian))) {
             goHome(k.civilian);
         }
+        k.helpers.clear();
     }
+    for (auto& k : w.society.contacts) k.helpers.erase(std::remove(k.helpers.begin(), k.helpers.end(), unit), k.helpers.end());
     for (auto& p : w.society.patients)
         if (p.unit == unit && p.stage != CareStage::Over && p.stage != CareStage::Waiting) admit(p);
 }
@@ -623,7 +672,7 @@ void Simulation::custodyStep(Id id) {
     const Offence* o = nullptr;
     if (h.file != kNone)
         for (const auto& k : s.offences)
-            if (k.incident == at(s.cases, h.file).incident) o = &k;
+            if (k.incident == at(s.cases, h.file).incident && (!o || o->offender != h.civilian)) o = &k;
     const bool did = o && o->offender == h.civilian; // the officers do not know this; it only shapes what the person says
     const auto leave = [&](const std::string& outcome) {
         const Id person = h.civilian;
@@ -634,10 +683,11 @@ void Simulation::custodyStep(Id id) {
     };
     if (h.stage == CustodyStage::Held) {
         ++s.stats.contacts;
-        double weight = 0;
+        double weight = 0, grounds = 0;
         if (h.file != kNone) {
             Case& f = at(s.cases, h.file);
             const double evidence = weightOf(f, h.civilian);
+            grounds = evidence;
             if (did && r.chance(0.2 + 0.35 * p.conscience + 0.35 * evidence))
                 f.clues.push_back({ClueKind::Statement, h.civilian, 0.7, w.now});
             else if (!did && r.chance(0.82))
@@ -653,7 +703,7 @@ void Simulation::custodyStep(Id id) {
                 f.stage = CaseStage::Open;
                 f.next = w.now + 3 * kDay;
                 f.wrong |= !did && weight < 0.2;
-                if (!did && weight < 0.2) ++s.stats.wrongful;
+                if (!did && weight < 0.2) ++s.stats.wrongful, detentionReview(h, grounds, false);
             }
             log(LogCategory::Incident, 0,
                 "A person held by the " + at(w.agencies, h.agency).shortName + " is released without charge.", h.agency);
@@ -693,6 +743,7 @@ void Simulation::custodyStep(Id id) {
     if (!did && r.chance(0.8)) {
         ++s.stats.wrongful;
         if (h.file != kNone) at(s.cases, h.file).wrong = true;
+        detentionReview(h, h.file == kNone ? 0 : weightOf(at(s.cases, h.file), h.civilian), true);
         c.trust = clamp01(c.trust - 0.2);
         log(LogCategory::Accountability, 1,
             "A court clears a person whom the " + at(w.agencies, h.agency).shortName + " had charged.", h.agency);

@@ -2,23 +2,26 @@
 // Residents as characters in Town12: offences that somebody commits and perhaps nobody notices, police contact, custody,
 // casualties and assemblies. Everything is watched second by second, as a camera would see it: nobody may appear out of nowhere.
 #include "Institutions/Fleet.h"
+#include "Intelligence/Threat.h"
 #include "Physics/Crowd.h"
 #include "World/Simulation.h"
 #include "World/View.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <map>
 #include <set>
+#include <thread>
 
 using namespace metro;
 
 namespace {
 
-int failures = 0, checks = 0;
+std::atomic<int> failures = 0, checks = 0;
 std::string dataFolder;
 #define CHECK(cond)                                                                                                              \
     do {                                                                                                                         \
@@ -102,6 +105,12 @@ void crime() {
         ++(o.incident == kNone ? unknown : known);
         if (o.incident == kNone) continue;
         const Incident& inc = at(w.incidents, o.incident);
+        if (o.contact != kNone) { // in front of officers, who were there because of a call about something else
+            const PoliceContact& k = at(w.society.contacts, o.contact);
+            CHECK(k.civilian == o.offender && k.incident == o.incident && o.t >= k.started && inc.reported <= o.t);
+            called.insert(o.incident);
+            continue;
+        }
         CHECK(inc.created >= o.t && inc.reported > o.t);
         late += inc.reported - o.t > kHour;
         called.insert(o.incident);
@@ -310,7 +319,7 @@ void saves() {
     Simulation s = city(4);
     const World& w = s.w;
     std::set<std::string> done;
-    for (SimTime end = 16 * kDay; w.now < end && done.size() < 3;) {
+    for (SimTime end = 40 * kDay; w.now < end && done.size() < 3;) {
         s.advance(20);
         std::string what;
         for (const auto& k : w.society.contacts)
@@ -357,6 +366,276 @@ void sanity() {
     CHECK(w.society.stats.meetings > 1000);
 }
 
+/// What a single officer perceives and chooses. Nothing here knows the truth except the eyes, and those can be mistaken.
+void threat_() {
+    using namespace threat;
+    Rng r{77};
+    const auto watch = [&](Impression& v, const Observer& o, const Sight& s, int seconds) {
+        for (int i = 0; i < seconds; ++i) look(v, o, s, r);
+    };
+    const Observer steady{0.7, 0.8, 0.8, 0.15, 0.1, 0.7, 0.6, 0.4, 0.6}, tense{0.5, 0.3, 0.3, 0.85, 0.5, 0.3, 0.3, 0, 0.2};
+    int hidden = 0, open = 0, wrong = 0, corrected = 0, calmed = 0, forceAfter = 0, lost = 0;
+    constexpr int kRuns = 400;
+    for (int n = 0; n < kRuns; ++n) {
+        const Observer& o = n % 2 ? steady : tense;
+        Impression a, b, c;
+        watch(a, o, {false, 12, 1, Carries::Weapon, true, Stance::Menacing}, 30); // behind a corner
+        hidden += a.armed > 0.3 || a.danger > 0.2;
+        watch(b, o, {true, 12, 1, Carries::Weapon, true, Stance::Menacing}, 30);
+        open += b.armed > 0.7 && b.danger > 0.5;
+        // It is over when the person gives up, and the officer notices.
+        watch(b, o, {true, 12, 1, Carries::Weapon, false, Stance::Yielding}, 8);
+        calmed += b.yields && b.danger < 0.2;
+        Setting near;
+        near.means = true, near.bystanders = 3;
+        forceAfter += weigh(b, o, near, r).response == Response::Defend;
+        // After a call that spoke of a weapon: an ordinary thing in the hand, first far away at night, then close in daylight.
+        c.armed = 0.35;
+        watch(c, o, {true, 40, 0.55, Carries::Harmless, true, Stance::Uneasy}, 12);
+        const bool mistaken = c.armed > 0.5;
+        wrong += mistaken;
+        watch(c, o, {true, 7, 1, Carries::Harmless, true, Stance::Uneasy}, 20);
+        corrected += mistaken && c.armed < 0.3;
+        // The danger is out of sight: it fades, and nobody uses force against what they cannot see.
+        Impression d;
+        d.armed = 0.95, d.danger = 0.95, d.doubt = 0.1;
+        watch(d, o, {false, 12, 1, Carries::Weapon, true, Stance::Attacking}, 40);
+        lost += d.danger < 0.4 && d.doubt > 0.8 && weigh(d, o, near, r).response != Response::Defend;
+    }
+    std::printf(
+        "  hidden weapon noticed %d, visible one %d, surrender seen %d of %d; %d mistaken at a distance, %d of them corrected\n",
+        hidden, open, calmed, kRuns, wrong, corrected);
+    CHECK(hidden == 0 && open > kRuns * 0.85 && calmed > kRuns * 0.95 && forceAfter == 0 && lost == kRuns);
+    CHECK(wrong > kRuns / 40 && wrong < kRuns / 2 && corrected > wrong * 0.8);
+
+    // The same situation, different people. A weapon alone is never answered with force.
+    std::array<int, kResponseCount> calmAnswers{}, tenseAnswers{}, attacked{};
+    for (int n = 0; n < kRuns; ++n) {
+        Impression held;
+        held.sees = held.seen = true, held.armed = 0.95, held.danger = 0.42, held.doubt = 0.2;
+        Setting s;
+        s.means = true, s.asked = true, s.colleagues = 1, s.bystanders = 2;
+        ++calmAnswers[idx(weigh(held, steady, s, r).response)];
+        ++tenseAnswers[idx(weigh(held, tense, s, r).response)];
+        held.danger = 0.95;
+        ++attacked[idx(weigh(held, n % 2 ? steady : tense, s, r).response)];
+    }
+    const auto count = [](const auto& a, Response k) { return a[idx(k)]; };
+    std::printf(
+        "  weapon held: steady officers negotiate %d, take shelter %d; tense ones %d and %d; attacked: force %d, shelter %d\n",
+        count(calmAnswers, Response::Talk), count(calmAnswers, Response::Shelter), count(tenseAnswers, Response::Talk),
+        count(tenseAnswers, Response::Shelter), count(attacked, Response::Defend), count(attacked, Response::Shelter));
+    CHECK(count(calmAnswers, Response::Defend) == 0 && count(tenseAnswers, Response::Defend) == 0);
+    CHECK(count(calmAnswers, Response::Talk) > kRuns / 2 && count(tenseAnswers, Response::Shelter) > kRuns / 2);
+    CHECK(count(attacked, Response::Defend) > 0 && count(attacked, Response::Shelter) > 0);
+
+    // A colleague's word changes a view, and more so from somebody who is trusted.
+    Impression knows, much, little;
+    knows.sees = true, knows.armed = 0.95, knows.doubt = 0.1, knows.danger = 0.7;
+    hear(much, knows, 0.9), hear(little, knows, 0.2);
+    CHECK(much.armed > little.armed && little.armed > 0.05 && much.armed < knows.armed);
+}
+
+/// Officers meet people who may be dangerous, in a town with short tempers.
+void standoff() {
+    std::map<std::string, int> outcomes;
+    std::set<Response> responses, chosen[2];
+    int teams = 0, changed = 0, yielded = 0, armed = 0, mistaken = 0, hurt = 0, reviewed = 0, walls = 0, recorded = 0, saved = 0;
+    double fastest = 0;
+    for (const uint64_t seed : {1, 2, 3}) {
+        Simulation s = city(seed);
+        for (auto& p : s.w.society.people) p.impulse = 0.6 + 0.4 * p.impulse, p.conscience *= 0.4;
+        const World& w = s.w;
+        std::map<Id, Seen> officers;
+        std::map<std::pair<Id, Id>, std::set<Response>> each;
+        size_t old = 0;
+        for (SimTime end = 12 * kDay; w.now < end;) {
+            bool busy = false;
+            const auto& contacts = w.society.contacts;
+            while (old < contacts.size() && contacts[old].stage == ContactStage::Over) ++old;
+            for (size_t i = old; i < contacts.size(); ++i)
+                busy |= contacts[i].stage != ContactStage::Over && contacts[i].standoff;
+            s.advance(busy ? 1 : 60);
+            for (size_t i = old; i < contacts.size(); ++i) {
+                const PoliceContact& k = contacts[i];
+                if (k.stage != ContactStage::Standoff) continue;
+                for (const auto& v : k.views) {
+                    each[{k.id, v.officer}].insert(v.response);
+                    responses.insert(v.response);
+                    double x, y, h;
+                    s.bodyPosition(at(w.people, v.officer).body, x, y, h);
+                    if (const auto p = officers.find(v.officer); p != officers.end() && w.now - p->second.t == 1)
+                        fastest = std::max(fastest, std::hypot(x - p->second.x, y - p->second.y));
+                    officers[v.officer] = {x, y, w.now};
+                    if (v.sees) { // only what is in plain view
+                        double a, b;
+                        s.bodyPosition(at(w.civilians, k.civilian).body, a, b, h);
+                        CHECK(std::hypot(x - a, y - b) < 90);
+                    }
+                    hurt += v.hurt;
+                }
+                teams += !k.helpers.empty();
+                if (saved < 2 && k.views.size() > 1 && (w.now - k.since) == 9) { // a save in the middle of it
+                    ++saved;
+                    Simulation t;
+                    CHECK(t.load(s.save()).empty());
+                    Simulation u;
+                    CHECK(u.load(s.save()).empty());
+                    for (int n = 0; n < 1800; ++n) t.advance(1);
+                    u.advance(1800);
+                    CHECK(t.stateHash() == u.stateHash());
+                }
+            }
+        }
+        for (const auto& [who, answers] : each) changed += answers.size() > 1;
+        for (const auto& k : w.society.contacts)
+            if (k.standoff && k.stage == ContactStage::Over) ++outcomes[k.outcome], armed += k.force == 2;
+        for (const auto& d : w.society.decisions) {
+            ++recorded;
+            if (d.response == Response::Defend) {
+                CHECK(d.review && d.danger > 0.82 && d.armed > 0.5); // an immediate danger was perceived
+            }
+            reviewed += !d.finding.empty();
+        }
+        yielded += w.society.stats.yielded, mistaken += w.society.stats.mistaken;
+        // Lines of sight: through the middle of a building there is none.
+        for (Id b = 0; b < sizeOf(w.buildings); b += 7) {
+            const Building& x = at(w.buildings, b);
+            const double far = x.width + x.depth;
+            walls += !s.inSight(x.x - far, x.y, x.x + far, x.y);
+            CHECK(!s.inSight(x.x - far, x.y - 0.1, x.x + far, x.y + 0.1));
+        }
+        const std::string view = stateJson(s); // the minister learns of decisions, not of the truth behind them
+        CHECK(view.find("\"decisions\":[") != std::string::npos && view.find("\"carries\"") == std::string::npos);
+    }
+    for (const auto& [what, n] : outcomes) std::printf("  %s: %d\n", what.c_str(), n);
+    std::printf(
+        "  %d gave up, %d misread, force against %d, %d decisions on record, %d reviewed, %d officers changed their mind; "
+        "fastest %.1f m/s\n",
+        yielded, mistaken, armed, recorded, reviewed, changed, fastest);
+    CHECK(yielded > 5 && mistaken > 0 && yielded > armed && teams > 0 && changed > 20 && saved == 2 && walls > 0);
+    CHECK(responses.size() >= 6 && outcomes.size() >= 3 && fastest < 8);
+}
+
+/// A building on fire is left, by most people quickly, and nobody is still waiting in the street once it is over.
+void alarm() {
+    Simulation s = city(5);
+    World& w = s.w;
+    s.advance(kDay + 3 * kHour); // at night most people are at home
+    Id type = kNone, building = kNone;
+    for (Id t = 0; t < sizeOf(w.scenario.incidentTypes); ++t)
+        if (at(w.scenario.incidentTypes, t).key == "fire") type = t;
+    std::vector<int> inside(w.buildings.size());
+    for (const auto& c : w.civilians)
+        if (c.inside != kNone) ++inside[static_cast<size_t>(c.inside)];
+    building = static_cast<Id>(std::max_element(inside.begin(), inside.end()) - inside.begin());
+    const int before = inside[static_cast<size_t>(building)];
+    std::set<Id> were;
+    for (const auto& c : w.civilians)
+        if (c.inside == building) were.insert(c.id);
+    const Id fire = s.createIncident(type, at(w.buildings, building).district, 0.7, kNone, kNone, building);
+    const Id id = sizeOf(w.society.evacuations) - 1;
+    CHECK(at(w.society.evacuations, id).incident == fire && before > 5);
+    const auto still = [&] {
+        int n = 0;
+        for (Id c : were) n += at(w.civilians, c).inside == building;
+        return n;
+    };
+    int early = 0;
+    size_t outside = 0;
+    std::string half;
+    for (int i = 0; i < 90; ++i) {
+        s.advance(10);
+        if (i == 8) early = still(), half = s.save();
+        size_t n = 0;
+        for (Id c : were) n += w.society.people[static_cast<size_t>(c)].errand == Errand::Evacuate;
+        outside = std::max(outside, n);
+    }
+    const bool burning = !at(w.society.evacuations, id).over;
+    std::printf("  %d inside, %d still there after 90 s, %d after 15 minutes, %zu in the street, %d overcome\n", before, early,
+                still(), outside, at(w.society.evacuations, id).overcome);
+    CHECK(early > 0); // not everybody at the same moment
+    CHECK(burning && still() == 0 && outside * 2 > were.size());
+    CHECK(stateJson(s).find("\"evacuated\"") != std::string::npos);
+    Simulation t = city(5);
+    CHECK(t.load(half).empty());
+    t.advance(w.now - t.w.now);
+    CHECK(t.save() == s.save());
+    s.advance(2 * kDay);
+    CHECK(at(w.society.evacuations, id).over);
+    for (const auto& p : w.society.people) CHECK(p.errand != Errand::Evacuate || !at(w.society.evacuations, p.task).over);
+}
+
+/// Contested acts: what happened, what people say about it and what an inquiry finds are three different things.
+struct Town {
+    int acts[5] = {}, found[5] = {}, inquiries = 0, closed = 0, blamedWrongly = 0, clearedWrongly = 0, conflicting = 0,
+        complaints = 0;
+    int unfounded = 0, reopened = 0, hidden = 0, sanctioned = 0;
+    double trust = 0, cabinet = 0;
+};
+Town years(uint64_t seed, double integrity, double culture, const char* name) {
+    Simulation s = city(seed);
+    for (auto& p : s.w.society.people) p.impulse = 0.5 + 0.5 * p.impulse; // more to do for everybody
+    for (auto& p : s.w.people) p.integrity = clamp01(integrity + 0.2 * (p.integrity - 0.8));
+    for (auto& a : s.w.agencies) a.culture = culture;
+    const World& w = s.w;
+    Town t;
+    while (w.now < 56 * kDay) s.advance(kDay);
+    for (const auto& q : w.society.inquiries) {
+        ++t.inquiries, ++t.acts[idx(q.truth)];
+        t.complaints += q.complaint, t.unfounded += q.complaint && q.truth == Nature::NoFault, t.reopened += q.reopened;
+        CHECK(!q.accounts.empty() && q.accounts[0].source == Source::Officer);
+        double low = 1, high = 0;
+        for (const auto& a : q.accounts) low = std::min(low, a.claim), high = std::max(high, a.claim);
+        t.conflicting += high - low > 0.4;
+        if (!q.closed) continue;
+        ++t.closed, ++t.found[idx(q.finding)];
+        const bool wrong = q.truth != Nature::NoFault, blamed = q.finding != Nature::NoFault && q.finding != Nature::Unresolved;
+        t.blamedWrongly += blamed && !wrong, t.clearedWrongly += wrong && q.finding == Nature::NoFault;
+        t.sanctioned += q.sanction != Sanction::None;
+        if (blamed) CHECK(q.conduct != kNone && at(w.conduct, q.conduct).known);
+        if (wrong && q.finding == Nature::NoFault && q.conduct != kNone) t.hidden += !at(w.conduct, q.conduct).known;
+    }
+    for (const auto& c : w.civilians) t.trust += c.trust / static_cast<double>(w.civilians.size());
+    t.cabinet = w.society.cabinet;
+    const std::string view = stateJson(s);
+    CHECK(view.find("\"inquiries\":[{") != std::string::npos);
+    for (const char* secret : {"\"truth\"", "\"tr\"", "disproportionate", "force_excessive"})
+        CHECK(view.find(secret) == std::string::npos);
+    std::printf(
+        "  %s: %d inquiries, %d complaints (%d without good reason), accounts conflict in %d\n    really: %d no fault, %d "
+        "mistakes, "
+        "%d negligence, %d deliberate; found: %d, %d, %d, %d, %d unresolved\n    %d blamed wrongly, %d cleared wrongly, %d "
+        "reopened, %d sanctions; trust %.3f, government %.3f\n",
+        name, t.inquiries, t.complaints, t.unfounded, t.conflicting, t.acts[0], t.acts[1], t.acts[2], t.acts[3], t.found[0],
+        t.found[1], t.found[2], t.found[3], t.found[4], t.blamedWrongly, t.clearedWrongly, t.reopened, t.sanctioned, t.trust,
+        t.cabinet);
+    return t;
+}
+void inquiry() {
+    Town good, poor;
+    std::thread other([&] { poor = years(8, 0.3, 0.25, "corrupt services"); });
+    good = years(8, 0.95, 0.9, "principled services");
+    other.join();
+    // No quota: deliberate wrongs come from character, strain and culture. Mistakes happen to everybody.
+    CHECK(poor.acts[3] > 2 * good.acts[3] + 5 && good.acts[3] * 10 < good.inquiries);
+    CHECK(good.acts[1] > 0 && poor.acts[1] > 0 && good.acts[0] > 0);
+    CHECK(good.unfounded > 0 && good.conflicting > 0 && poor.conflicting > 0);
+    CHECK(poor.clearedWrongly > good.clearedWrongly && poor.hidden > 0); // silence protects
+    CHECK(good.sanctioned + poor.sanctioned > 0);
+    CHECK(good.blamedWrongly + poor.blamedWrongly > 0); // findings can be unjust as well
+    CHECK(good.found[4] + poor.found[4] > 0);
+}
+
+/// Pausing, watching second by second and skipping days lead to the same town.
+void pace() {
+    Simulation a = city(6), b = city(6);
+    for (int k = 0; k < 9; ++k) a.advance(kDay);
+    Rng r{5};
+    while (b.w.now < 9 * kDay) b.advance(std::min<SimTime>(9 * kDay - b.w.now, 1 + r.index(400)));
+    CHECK(a.stateHash() == b.stateHash() && a.w.society.stats.contacts > 20);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -365,10 +644,11 @@ int main(int argc, char** argv) {
     const std::string group = argv[2];
     const std::map<std::string, void (*)()> groups{{"crowd", crowd},       {"crime", crime},         {"contact", contact},
                                                    {"assembly", assembly}, {"judgement", judgement}, {"saves", saves},
-                                                   {"sanity", sanity}};
+                                                   {"sanity", sanity},     {"threat", threat_},      {"standoff", standoff},
+                                                   {"pace", pace},         {"inquiry", inquiry},     {"alarm", alarm}};
     const auto found = groups.find(group);
     if (found == groups.end()) return 2;
     found->second();
-    std::printf("%s: %d checks, %d failures\n", group.c_str(), checks, failures);
+    std::printf("%s: %d checks, %d failures\n", group.c_str(), checks.load(), failures.load());
     return failures ? 1 : 0;
 }

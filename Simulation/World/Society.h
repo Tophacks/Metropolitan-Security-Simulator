@@ -5,9 +5,11 @@
 #pragma once
 #include "Core/Rng.h"
 #include "World/Basics.h"
+#include "World/Officer.h"
 #include "World/Physical.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -15,7 +17,7 @@
 namespace metro {
 
 /// What a resident is out for, beyond the daily routine.
-enum class Errand : int { None, Offend, Meet, Missing, Assemble, Flee, Count };
+enum class Errand : int { None, Offend, Meet, Missing, Assemble, Flee, Evacuate, Count };
 
 enum class OffenceKind : int {
     ShopTheft,
@@ -127,6 +129,7 @@ struct Offence {
     Id incident = kNone; ///< set when the police learn of it
     bool solved = false;
     Id assembly = kNone; ///< committed by one person in a crowd; it says nothing about the others
+    Id contact = kNone;  ///< committed in front of officers, during this contact
 };
 inline void io(auto& a, Offence& v) {
     a("id", v.id);
@@ -146,6 +149,7 @@ inline void io(auto& a, Offence& v) {
     a("inc", v.incident);
     a("ok", v.solved);
     a("asm", v.assembly);
+    a("con", v.contact);
 }
 
 struct Meeting {
@@ -205,8 +209,74 @@ inline void io(auto& a, Case& v) {
 /// One officer and one resident face to face.
 enum class Purpose : int { Interview, Settle, Arrest, Count };
 constexpr const char* kPurposeNames[] = {"interview", "settle", "arrest"};
-enum class ContactStage : int { Approach, Talk, Chase, Struggle, Restrain, Escort, Transport, Over, Count };
-constexpr const char* kContactStageNames[] = {"approach", "talk", "chase", "struggle", "restrain", "escort", "transport", "over"};
+enum class ContactStage : int { Approach, Talk, Chase, Struggle, Restrain, Escort, Transport, Over, Standoff, Aid, Count };
+constexpr const char* kContactStageNames[] = {"approach", "talk",      "chase", "struggle", "restrain",
+                                              "escort",   "transport", "over",  "standoff", "aid"};
+
+/// The truth about a person that the police meet. Officers only have their impressions of it.
+enum class Carries : int { Nothing, Harmless, Weapon, Count };
+enum class Stance : int { Calm, Uneasy, Holding, Menacing, Yielding, Attacking, Leaving, Count };
+constexpr const char* kStanceNames[] = {"calm", "uneasy", "holding", "menacing", "yielding", "attacking", "leaving"};
+
+/// What an officer can do about a possible danger. Abstract behaviours, not operational procedure.
+enum class Response : int { Observe, Talk, Shelter, Contain, AskHelp, Withdraw, Defend, Apprehend, Aid, Count };
+constexpr const char* kResponseNames[] = {"observe",  "negotiate",       "protective_position", "contain", "request_assistance",
+                                          "withdraw", "defensive_force", "apprehend",           "give_aid"};
+constexpr size_t kResponseCount = idx(Response::Count);
+
+/// What one officer believes about the person in front of them.
+struct Impression {
+    Id officer = kNone, unit = kNone;
+    double armed = 0.05, danger = 0, doubt = 0.6;    ///< chance of a weapon, how immediate the danger seems, uncertainty
+    bool sees = false, seen = false, yields = false; ///< sees the person; saw something in a hand; believes they give up
+    bool hurt = false, sheltered = false;
+    Response response = Response::Observe;
+    SimTime next = 0; ///< when the officer thinks again
+};
+inline void io(auto& a, Impression& v) {
+    a("o", v.officer);
+    a("u", v.unit);
+    a("a", v.armed);
+    a("d", v.danger);
+    a("q", v.doubt);
+    a("s", v.sees);
+    a("w", v.seen);
+    a("y", v.yields);
+    a("h", v.hurt);
+    a("c", v.sheltered);
+    a("r", v.response);
+    a("n", v.next);
+}
+
+/// A decision of one officer as it went on record: what was perceived, what was chosen, what came of it, and the review.
+struct Decision {
+    SimTime t = 0;
+    Id officer = kNone, incident = kNone, contact = kNone;
+    Response response = Response::Observe, runnerUp = Response::Observe;
+    double armed = 0, danger = 0, doubt = 0, distance = 0;
+    double stated = 0; ///< the danger that the officer's own report claims
+    int bystanders = 0, colleagues = 0;
+    std::string outcome, finding;
+    bool review = false; ///< grave enough to be looked at afterwards
+};
+inline void io(auto& a, Decision& v) {
+    a("t", v.t);
+    a("o", v.officer);
+    a("i", v.incident);
+    a("k", v.contact);
+    a("r", v.response);
+    a("r2", v.runnerUp);
+    a("a", v.armed);
+    a("d", v.danger);
+    a("q", v.doubt);
+    a("m", v.distance);
+    a("s", v.stated);
+    a("by", v.bystanders);
+    a("co", v.colleagues);
+    a("out", v.outcome);
+    a("find", v.finding);
+    a("rev", v.review);
+}
 struct PoliceContact {
     Id id = kNone, unit = kNone, officer = kNone, civilian = kNone, incident = kNone, offence = kNone, file = kNone;
     Purpose purpose = Purpose::Interview;
@@ -216,6 +286,15 @@ struct PoliceContact {
     int force = 0;         ///< 0 words, 1 hands, 2 equipment; the least that seems enough
     bool disproportionate = false, hurt = false, ran = false;
     std::string outcome;
+    // The truth about the person, and what each officer makes of it.
+    Carries carries = Carries::Nothing;
+    Stance stance = Stance::Calm;
+    bool shown = false, standoff = false;
+    double nerve = 0.5; ///< 0 gives up .. 1 goes to any length
+    std::vector<Impression> views;
+    std::vector<Id> helpers;     ///< other crews that take part
+    SimTime asked = 0, seen = 0; ///< when help was asked for, and when an officer last saw the person
+    int bystanders = 0;
 };
 inline void io(auto& a, PoliceContact& v) {
     a("id", v.id);
@@ -236,6 +315,16 @@ inline void io(auto& a, PoliceContact& v) {
     a("hurt", v.hurt);
     a("ran", v.ran);
     a("out", v.outcome);
+    a("has", v.carries);
+    a("way", v.stance);
+    a("shown", v.shown);
+    a("stand", v.standoff);
+    a("nerve", v.nerve);
+    a("views", v.views);
+    a("help", v.helpers);
+    a("asked", v.asked);
+    a("last", v.seen);
+    a("by", v.bystanders);
 }
 
 enum class CustodyStage : int { Held, Remanded, Over, Count };
@@ -368,6 +457,63 @@ inline void io(auto& a, Assessment& v) {
     a("n", v.members);
 }
 
+/// What an act really was, or what an inquiry found it to be. An honest mistake is no misconduct.
+enum class Nature : int { NoFault, Mistake, Negligence, Deliberate, Unresolved, Count };
+constexpr const char* kNatureNames[] = {"no_fault", "honest_mistake", "negligence", "deliberate_misconduct", "unresolved"};
+constexpr const char* kNatureLabels[] = {"within professional standards", "an honest mistake", "negligence",
+                                         "deliberate misconduct", "not settled, the accounts conflict"};
+enum class About : int { Force, Detention, Withdrawal, Count };
+constexpr const char* kAboutNames[] = {"use_of_force", "detention", "withdrawal"};
+constexpr const char* kAboutLabels[] = {"a use of force", "a detention", "a withdrawal"};
+enum class Source : int { Officer, Colleague, Complainant, Bystander, Recording, Record, Expert, Count };
+constexpr const char* kSourceNames[] = {"officer", "colleague", "complainant", "bystander", "recording", "case_file", "expert"};
+struct Account {
+    Source source = Source::Officer;
+    Id person = kNone;
+    double claim = 0, weight = 0; ///< how wrong the act was according to this account, 0..1
+};
+inline void io(auto& a, Account& v) {
+    a("s", v.source);
+    a("p", v.person);
+    a("c", v.claim);
+    a("w", v.weight);
+}
+struct Inquiry {
+    Id id = kNone, officer = kNone, agency = kNone, civilian = kNone, incident = kNone, contact = kNone, district = kNone;
+    Id conduct = kNone; ///< the record of what really happened; no view shows it before a finding
+    About about = About::Force;
+    Nature truth = Nature::NoFault;      ///< known to nobody
+    Nature finding = Nature::Unresolved; ///< the official result
+    double harm = 0, conflict = 0;       ///< conflict is how far the accounts lie apart
+    bool independent = false, complaint = false, reopened = false;
+    std::vector<Account> accounts;
+    SimTime opened = 0, due = 0, closed = 0;
+    Sanction sanction = Sanction::None;
+};
+inline void io(auto& a, Inquiry& v) {
+    a("id", v.id);
+    a("o", v.officer);
+    a("ag", v.agency);
+    a("c", v.civilian);
+    a("i", v.incident);
+    a("k", v.contact);
+    a("d", v.district);
+    a("con", v.conduct);
+    a("ab", v.about);
+    a("tr", v.truth);
+    a("fi", v.finding);
+    a("h", v.harm);
+    a("x", v.conflict);
+    a("ind", v.independent);
+    a("cmp", v.complaint);
+    a("re", v.reopened);
+    a("acc", v.accounts);
+    a("t0", v.opened);
+    a("due", v.due);
+    a("t1", v.closed);
+    a("sanc", v.sanction);
+}
+
 /// Where exactly an incident is, when it is not simply at a junction.
 struct Spot {
     Id incident = kNone;
@@ -378,14 +524,44 @@ inline void io(auto& a, Spot& v) {
     a("p", v.place);
 }
 
+/// A building whose fire alarm has gone off. Those inside notice it when they do, and wait in the street until it is over.
+struct Evacuee {
+    Id civilian = kNone;
+    SimTime heeds = 0; ///< when this person gets going
+    bool out = false;
+};
+inline void io(auto& a, Evacuee& v) {
+    a("c", v.civilian);
+    a("t", v.heeds);
+    a("o", v.out);
+}
+struct Evacuation {
+    Id incident = kNone, building = kNone;
+    SimTime alarm = 0;
+    std::vector<Evacuee> people;
+    int overcome = 0; ///< hurt by smoke because they were still inside
+    bool over = false;
+};
+inline void io(auto& a, Evacuation& v) {
+    a("i", v.incident);
+    a("b", v.building);
+    a("t", v.alarm);
+    a("p", v.people);
+    a("s", v.overcome);
+    a("e", v.over);
+}
+
 /// Totals. Those above the line are known to the authorities; the others are the truth, for tests only.
 struct SocietyStats {
     int reported = 0, opened = 0, charged = 0, unsolved = 0, contacts = 0, arrests = 0, released = 0, wrongful = 0, escaped = 0;
     int forceUsed = 0, disproportionate = 0, treated = 0, admitted = 0, deaths = 0, assemblies = 0, disorderly = 0,
         falseReports = 0;
     int warnings = 0, vehiclesFound = 0;
+    int standoffs = 0, yielded = 0, defended = 0, withdrew = 0, mistaken = 0, joined = 0, reviewed = 0, faulted = 0;
+    int complaints = 0, upheld = 0, unresolved = 0, overturned = 0, leadership = 0;
+    int evacuated = 0, overcome = 0;
     // ---
-    int committed = 0, abandoned = 0, meetings = 0, witnessed = 0;
+    int committed = 0, abandoned = 0, meetings = 0, witnessed = 0, unnoticed = 0;
 };
 inline void io(auto& a, SocietyStats& v) {
     a("reported", v.reported);
@@ -411,6 +587,22 @@ inline void io(auto& a, SocietyStats& v) {
     a("abandoned", v.abandoned);
     a("meetings", v.meetings);
     a("witnessed", v.witnessed);
+    a("standoffs", v.standoffs);
+    a("yielded", v.yielded);
+    a("defended", v.defended);
+    a("withdrew", v.withdrew);
+    a("mistaken", v.mistaken);
+    a("joined", v.joined);
+    a("reviewed", v.reviewed);
+    a("faulted", v.faulted);
+    a("complaints", v.complaints);
+    a("upheld", v.upheld);
+    a("unresolved", v.unresolved);
+    a("overturned", v.overturned);
+    a("leadership", v.leadership);
+    a("evacuated", v.evacuated);
+    a("overcome", v.overcome);
+    a("unnoticed", v.unnoticed);
 }
 
 struct Society {
@@ -430,6 +622,10 @@ struct Society {
     std::vector<Id> releaseAfter; ///< crews who are free as soon as they have finished with a person
     Id external = kNone;          ///< index of the network that works for an outside power
     SocietyStats stats;
+    std::vector<Decision> decisions; ///< the most recent ones on record
+    std::vector<Inquiry> inquiries;
+    std::vector<Evacuation> evacuations;
+    double cabinet = 0.6; ///< confidence of the government in the ministry
 };
 inline void io(auto& a, Society& v) {
     a("on", v.enabled);
@@ -448,6 +644,10 @@ inline void io(auto& a, Society& v) {
     a("release", v.releaseAfter);
     a("external", v.external);
     a("stats", v.stats);
+    a("decisions", v.decisions);
+    a("inquiries", v.inquiries);
+    a("evacuations", v.evacuations);
+    a("cabinet", v.cabinet);
 }
 
 } // namespace metro

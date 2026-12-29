@@ -7,8 +7,13 @@
 #include "World/World.h"
 
 #include <memory>
+#include <unordered_map>
 
 namespace metro {
+
+namespace threat {
+struct Observer;
+}
 
 class CognitionProvider;
 namespace physics {
@@ -116,6 +121,7 @@ class Simulation {
     /// The same for a blow measured by a physics engine: the target's material decides what the impulse breaks.
     Id addImpact(TargetKind kind, Id target, double impulse, int cell);
     int cellsOf(TargetKind kind, Id target) const; ///< number of components, or 0 when the target cannot be damaged
+    bool inSight(double ax, double ay, double bx, double by) const; ///< no building in between
     physics::Facade facade(const Building& b) const { return physics::facadeOf(b.width, b.depth, b.floors); }
     physics::Material materialOf(TargetKind kind, Id target) const;
     Id streetInFront(const Building& b) const;
@@ -413,6 +419,31 @@ class Simulation {
     Id startContact(Id unit, Id civilian, Purpose purpose, Id incident, Id offence, Id file = kNone);
     void endContact(PoliceContact& k, const std::string& outcome);
     void contactStep(Id contact);
+    // Possible danger (Events/Standoff.cpp)
+    double walkTo(Place& me, const Place& goal, double metres) const; ///< on foot, around buildings; returns what is left
+    threat::Observer observerOf(Id person) const;
+    double expectation(Id person, Id district) const;
+    void threatened(PoliceContact& k);
+    void gather(PoliceContact& k);
+    bool perceive(PoliceContact& k); ///< one second; true when an officer sees a danger that changes everything
+    void standoffStep(PoliceContact& k);
+    void subjectMoves(PoliceContact& k);
+    void defend(PoliceContact& k, size_t view);
+    void aidStep(PoliceContact& k);
+    void noteDecision(const PoliceContact& k, const Impression& v, Response next, double distance, int colleagues);
+    void concludeDecisions(const PoliceContact& k, const std::string& outcome);
+    // Fires in buildings (Events/Evacuation.cpp)
+    void fireAlarm(Id incident);
+    void alarmStep(Id evacuation);
+    Place musterPoint(Id building);
+    // Contested acts (Events/Inquiry.cpp)
+    Nature natureOfError(Id person) const;
+    void openInquiry(Inquiry q, const PoliceContact* k);
+    void afterForce(PoliceContact& k, Nature truth, double harm);
+    void detentionReview(const Custody& h, double evidence, bool charged);
+    void inquiriesDay();
+    void closeInquiry(Inquiry& q);
+    void leadershipAnswers(Agency& ag);
     void carryAway(Id unit, Id building);
     void workDone(Incident& inc, const Unit& gone);
     void delivered(Id unit);
@@ -481,11 +512,13 @@ class Simulation {
 
     // Worked out from the world, never saved.
     std::shared_ptr<const Parking> parking_ = std::make_shared<Parking>();
-    std::vector<Id> taken_, reserved_;                ///< by space: the vehicle in it, and the vehicle it belongs to
-    std::vector<Id> standing_;                        ///< vehicles that stand in the street
-    std::vector<std::array<int, 2>> stationaryLanes_; ///< derived directional occupancy, indexed by edge
-    Call call_;                                       ///< only while createIncident runs
-    Id goal_ = kNone;                                 ///< building that a crew is sent to, only while sendUnit runs
+    std::vector<Id> taken_, reserved_;                           ///< by space: the vehicle in it, and the vehicle it belongs to
+    std::vector<Id> standing_;                                   ///< vehicles that stand in the street
+    std::vector<std::array<int, 2>> stationaryLanes_;            ///< derived directional occupancy, indexed by edge
+    Call call_;                                                  ///< only while createIncident runs
+    mutable std::unordered_map<int64_t, std::vector<Id>> walls_; ///< buildings by 60 m square, for lines of sight
+    mutable size_t walled_ = 0;
+    Id goal_ = kNone; ///< building that a crew is sent to, only while sendUnit runs
     mutable std::vector<Id> prevEdge_;
     mutable std::vector<double> cost_, ahead_;
     mutable std::vector<uint32_t> stamp_;

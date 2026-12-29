@@ -51,6 +51,29 @@ std::map<int64_t, const char*> doings(const World& w) {
     }
     for (const auto& k : s.contacts) {
         if (k.stage == ContactStage::Over || k.stage == ContactStage::Transport) continue;
+        if (k.stage == ContactStage::Aid) {
+            for (const auto& v : k.views) officer(v.officer, v.officer == k.officer ? "treat" : "guard");
+            continue;
+        }
+        if (k.stage == ContactStage::Standoff) {
+            for (const auto& v : k.views) {
+                const Response r = v.response;
+                officer(v.officer, v.hurt                     ? "sit"
+                                   : v.sheltered              ? "shelter"
+                                   : r == Response::Talk      ? "talk"
+                                   : r == Response::Defend    ? "defend"
+                                   : r == Response::AskHelp   ? "radio"
+                                   : r == Response::Aid       ? "treat"
+                                   : r == Response::Apprehend ? "approach"
+                                   : v.danger > 0.3           ? "ready"
+                                                              : "guard");
+            }
+            resident(k.civilian, k.stance == Stance::Yielding                                    ? "surrender"
+                                 : k.stance == Stance::Menacing || k.stance == Stance::Attacking ? "threaten"
+                                 : k.shown                                                       ? "hold"
+                                                                                                 : "stand");
+            continue;
+        }
         const bool talk = k.stage == ContactStage::Talk, turn = w.now / 6 % 2;
         const bool fight = k.stage == ContactStage::Struggle, restrain = k.stage == ContactStage::Restrain;
         resident(k.civilian, talk                                          ? (turn ? "talk" : "listen")

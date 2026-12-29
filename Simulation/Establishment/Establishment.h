@@ -77,10 +77,22 @@ class Establishment {
     void branchChanged(Id person);                         ///< a transfer ends membership of a division that does other work
     double crewFactor(const Incident& inc, const Unit& u); ///< equipment and specialist support, around 1
     /// Somebody complains about how an officer used force. Whether it was right is for the inquiry to find out.
-    void complaint(Id agency, Id person, double severity, const std::string& text) {
-        openCase("use_of_force", agency, person, severity, 0.75, text);
+    void sustained(Id agency, double weight) { institution(at(w.agencies, agency)).sustained += weight; }
+    /// Extraordinary review, unless there was one within `pause`.
+    bool reviewLeadership(Agency& ag, SimTime pause) {
+        const auto& past = institution(ag).reviews;
+        if (e.schema == 0 || (!past.empty() && w.now - past.back().t < pause)) return false;
+        annualReview(ag, true);
+        return true;
     }
-    void injured(Id person, double harm, const Incident& inc) { hurt(person, harm, true, &inc); }
+    void injured(Id person, double harm, const Incident& inc, bool aid = true) { hurt(person, harm, aid, &inc); }
+    double protectionOf(Id person);
+    bool recorded(Id person); ///< a working body camera
+    /// Equipment that this member could defend somebody with; the mildest that fits.
+    Id meansOf(Id person, bool firm);
+    std::string toolOf(Id item) const; ///< name of the category
+    /// Enters the use of it, with wear. Returns its effect, 0..1.
+    double used(Id person, Id item, const Incident& inc, double x, double y, const std::string& text);
     void contact(Incident& inc, double peril);    ///< peril is 1 for an average scene and less for a calm one
     void maintainStock(Agency& ag, double money); ///< pays into the equipment accounts and restates the store
     int extraApplicants(const Agency& ag) const {
