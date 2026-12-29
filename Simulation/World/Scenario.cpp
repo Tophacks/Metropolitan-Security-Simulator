@@ -178,6 +178,11 @@ std::string loadScenario(const std::string& scenarioText, const std::string& inc
         types("regional_incident_types", regional);
         out.incidentTypes.insert(out.incidentTypes.end(), regional.begin(), regional.end());
     }
+    if (out.society) {
+        std::vector<IncidentTypeDef> more;
+        types("society_incident_types", more);
+        out.incidentTypes.insert(out.incidentTypes.end(), more.begin(), more.end());
+    }
     if (!types.ok()) return "incident catalogue: " + types.error;
     if (!reader.ok()) return "scenario: " + reader.error;
     return validate(out);

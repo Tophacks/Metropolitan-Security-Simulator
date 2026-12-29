@@ -515,5 +515,32 @@
         }
       ]
     }
+  ],
+  "society_incident_types": [
+    {
+      "key": "public_disturbance",
+      "label": "public disturbance",
+      "rate_per_day": 0,
+      "severity_min": 0.05,
+      "severity_max": 0.6,
+      "scene_minutes": 12,
+      "scene_minutes_severe": 20,
+      "detect_minutes": 5,
+      "report_noise": 0.15,
+      "confidence_cost": 0.003,
+      "investigation_chance": 0.1,
+      "needs": [{"capability": "patrol", "base": 1, "per_severity": 0.5}]
+    },
+    {
+      "key": "arrest_operation",
+      "label": "planned arrest",
+      "rate_per_day": 0,
+      "severity_min": 0.1,
+      "severity_max": 0.6,
+      "scene_minutes": 25,
+      "detect_minutes": 1,
+      "report_noise": 0,
+      "needs": [{"capability": "patrol", "base": 1, "per_severity": 0.8}]
+    }
   ]
 }

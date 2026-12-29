@@ -51,7 +51,8 @@ TravelMode Simulation::chooseMode(const Body& b, const Place& from, const Place&
     const bool bus = !near && r.chance(0.28);
     if (b.car != kNone) {
         const Vehicle& c = at(w.vehicles, b.car);
-        if (c.status == VehicleStatus::Available && c.mover == kNone && c.condition > 0.1 &&
+        const bool gone = std::count(w.society.stolen.begin(), w.society.stolen.end(), b.car) > 0; // and nobody knows where
+        if (!gone && c.status == VehicleStatus::Available && c.mover == kNone && c.condition > 0.1 &&
             (c.place.kind == PlaceKind::Space || c.place.kind == PlaceKind::Point)) {
             // Whoever came by car goes home by car.
             const bool out = goal.is(PlaceKind::Building, c.home) && !atBase(c);

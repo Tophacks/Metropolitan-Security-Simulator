@@ -440,7 +440,8 @@ void Simulation::contactResident(Id person) {
     Id met = kNone;
     for (int k = 0; k < 24 && met == kNone; ++k) {
         const Civilian& c = at(w.civilians, o.rng.index(sizeOf(w.civilians)));
-        if (c.state == CivilianState::Hospital || at(w.nodes, c.node).district != place) continue;
+        if (c.state == CivilianState::Hospital || c.state >= CivilianState::Errand || at(w.nodes, c.node).district != place)
+            continue;
         met = c.id;
     }
     if (met == kNone) return; // nobody about

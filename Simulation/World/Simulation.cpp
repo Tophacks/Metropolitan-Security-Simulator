@@ -50,6 +50,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     est::Establishment(*this).found();
     settle();
     regionalFound();
+    societyFound();
     w.today.day = 0;
 
     schedule(0, EventType::HourTick);
@@ -284,6 +285,37 @@ void Simulation::process(const Event& e) {
     case EventType::TowNext:
         towNext(e.a);
         break;
+    case EventType::ContactStep:
+        contactStep(e.a);
+        break;
+    case EventType::CrowdStep:
+        crowdStep(e.a);
+        break;
+    case EventType::OffenceStep:
+        offenceStep(e.a);
+        break;
+    case EventType::OffenceKnown:
+        offenceKnown(e.a);
+        break;
+    case EventType::CustodyStep:
+        custodyStep(e.a);
+        break;
+    case EventType::CareStep:
+        careStep(e.a);
+        break;
+    case EventType::MeetingEnd:
+        meetingEnd(e.a);
+        break;
+    case EventType::ErrandOver:
+        if (at(w.civilians, e.a).state == CivilianState::Errand && soul(e.a).errand == Errand::Flee && !inContact(e.a))
+            goHome(e.a);
+        break;
+    case EventType::NetworkActs:
+        offend(static_cast<OffenceKind>(e.b), at(w.regional.networks, e.a).district, w.society.rng.range(0.2, 0.75), e.a);
+        break;
+    case EventType::AssemblyCalled:
+        assemblyCalled(e.a, static_cast<Cause>(e.b));
+        break;
     case EventType::WorksReturn:
     case EventType::Count:
         break;
@@ -300,6 +332,7 @@ void Simulation::hourTick() {
     incidentsHour();
     accountabilityHour();
     regionalHour();
+    societyHour();
     schedule(w.now + kHour, EventType::HourTick);
 }
 
@@ -331,6 +364,7 @@ void Simulation::dayTick() {
     est::Establishment(*this).day();
     investigationsDay();
     regionalDay();
+    societyDay();
     trafficDay();
     recoveryDay();
     economyDay();

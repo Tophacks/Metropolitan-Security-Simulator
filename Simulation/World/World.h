@@ -4,6 +4,7 @@
 #pragma once
 #include "Core/Json.h"
 #include "Core/Rng.h"
+#include "World/Society.h"
 #include "World/Basics.h"
 #include "Establishment/State.h"
 #include "World/Enums.h"
@@ -33,6 +34,16 @@ enum class EventType : int {
     VehicleServiced,
     OfficerMoves, ///< an officer looks whether to be somewhere else
     TowNext,
+    ContactStep, ///< one officer and one resident
+    CrowdStep,
+    OffenceStep,
+    OffenceKnown, ///< somebody tells the police
+    CustodyStep,
+    CareStep,
+    MeetingEnd,
+    ErrandOver,
+    NetworkActs,
+    AssemblyCalled,
     Count
 };
 struct Event {
@@ -1203,6 +1214,7 @@ struct World {
     OfficerModel officerModel;
     OfficerStats officerStats;
     RegionalLife regional;
+    Society society;
     est::State establishment; ///< officials' profiles, divisions, equipment and accountability; see Establishment/
 };
 inline void io(auto& a, World& v) {
@@ -1272,6 +1284,7 @@ inline void io(auto& a, World& v) {
     a("officer_stats", v.officerStats);
     a("establishment", v.establishment);
     a("regional", v.regional);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.society.enabled) a("society", v.society);
 }
 
 } // namespace metro

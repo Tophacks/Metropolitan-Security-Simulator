@@ -396,6 +396,7 @@ struct Scenario {
     std::shared_ptr<const CityMap> layout; ///< that map while a city is built from it, never saved
     /// Whole regions have crime networks, fraud and the other regional incidents.
     bool regional() const { return key == "metropolitan_region" || !map.empty(); }
+    bool society = false; ///< residents are characters who offend, witness, assemble and are cared for; see World/Society.h
     int civilians = 500;
     std::vector<DistrictDef> districts;
     std::vector<LinkDef> links;
@@ -413,6 +414,7 @@ template <class A> void io(A& a, Scenario& v) {
     a("key", v.key);
     a("name", v.name);
     if (A::kReading || !v.map.empty()) a("map", v.map);
+    if (A::kReading || v.society) a("society", v.society);
     a("civilians", v.civilians);
     a("districts", v.districts);
     a("links", v.links);

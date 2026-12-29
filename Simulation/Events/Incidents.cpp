@@ -62,7 +62,16 @@ void Simulation::incidentsHour() {
             const double rate = hazard(k, at(w.districts, d)) / 24;
             const double u = r.uniform(), v = r.uniform(); // drawn even when the rate is zero, so streams stay aligned
             if (rate <= 0 || u >= 1 - std::exp(-rate)) continue;
-            createIncident(t, d, lerp(k.severityMin, k.severityMax, v * v)); // small incidents are more common than large ones
+            const double severity = lerp(k.severityMin, k.severityMax, v * v); // small incidents are more common than large ones
+            if (!w.society.enabled) {
+                createIncident(t, d, severity);
+            } else if (personal(k)) {
+                temptationHour(k, d, severity); // conditions tempt, a person decides
+            } else if (k.lawful) {
+                planAssembly(d, grievance(d));
+            } else if (k.key != "civil_disturbance") { // which only people can cause
+                createIncident(t, d, severity);
+            }
         }
 }
 
@@ -122,6 +131,13 @@ Id Simulation::createIncident(Id type, Id district, double severity, Id parent, 
         if (at(w.nodes, inc.node).district != district && at(w.nodes, at(w.edges, inc.edge).to).district == district)
             inc.node = at(w.edges, inc.edge).to;
     }
+    if (call_.active) {
+        inc.node = call_.place.id;
+        if (inc.building == kNone) inc.building = building;
+        if (inc.edge == kNone && !at(w.nodes, inc.node).edges.empty()) inc.edge = at(w.nodes, inc.node).edges[0];
+        if (call_.agency != kNone) inc.lead = call_.agency;
+        w.society.spots.push_back({inc.id, call_.place});
+    }
     for (const auto& n : t.needs)
         inc.work.push_back(unitsNeeded(n, inc.severity) * (t.sceneMinutes + t.sceneMinutesSevere * inc.severity));
 
@@ -131,24 +147,38 @@ Id Simulation::createIncident(Id type, Id district, double severity, Id parent, 
     if (r.chance(t.mistakenChance)) inc.reportedType = typeIndex(t.mistakenFor), inc.certainty *= 0.6;
     inc.reported = w.now + std::max<SimTime>(30, static_cast<SimTime>(r.exponential(t.detectMinutes * 60)));
 
-    reactToIncident(inc);
-    if (t.blocksRoad && inc.edge != kNone && inc.severity > 0.25) {
+    if (call_.active) { // somebody has already noticed, or the crews chose the time
+        inc.reported = w.now + r.between(20, 60);
+        if (call_.clock != kNone) {
+            inc.reported = w.now - w.now % kDay + call_.clock;
+            while (inc.reported <= w.now + 30 * kMinute) inc.reported += kDay;
+        }
+    }
+
+    if (!call_.active || call_.clock == kNone) reactToIncident(inc);
+    if (t.blocksRoad && !(w.society.enabled && (t.lawful || personal(t) || t.key == "civil_disturbance")) && inc.edge != kNone &&
+        inc.severity > 0.25) {
         inc.blocking = true;
         closeEdge(inc.edge);
     }
     w.incidents.push_back(std::move(inc));
     Incident& stored = w.incidents.back();
     w.activeIncidents.push_back(stored.id);
-    if (r.chance(t.damageChance * (0.4 + stored.severity))) incidentDamage(stored);
-    if (t.casualtyChance > 0 && !(w.regional.enabled && t.key == "traffic_collision")) {
+    // Where residents are characters, what is broken and who is hurt follows from what each of them did.
+    const bool individual = w.society.enabled && (personal(t) || t.key == "civil_disturbance");
+    if (r.chance(t.damageChance * (0.4 + stored.severity)) && !individual) incidentDamage(stored);
+    if (t.casualtyChance > 0 && !individual && !(w.society.enabled && t.key == "medical_emergency") &&
+        !(w.regional.enabled && t.key == "traffic_collision")) {
         int hurt = 0;
         for (int i = 0; i < 1 + static_cast<int>(stored.severity * 4); ++i)
             hurt += r.chance(t.casualtyChance * (0.3 + stored.severity));
         if (hurt) injureCivilians(stored, hurt);
     }
-    regionalIncident(stored);
-    schedule(stored.reported, EventType::IncidentReport, stored.id);
-    return stored.id;
+    const Id made = stored.id;
+    const SimTime reported = stored.reported;
+    regionalIncident(stored); // may create another one, for somebody hurt in this
+    schedule(reported, EventType::IncidentReport, made);
+    return made;
 }
 
 void Simulation::incidentDamage(Incident& inc) {
@@ -203,7 +233,9 @@ void Simulation::incidentReport(Id id) {
         inc.status = IncidentStatus::Reported;
         inc.reported = w.now;
         const auto claims = jurisdictionFor(inc);
-        inc.lead = claims.empty() ? 0 : claims[0].agency;
+        const bool planned =
+            w.society.enabled && at(w.scenario.incidentTypes, inc.type).key == "arrest_operation" && inc.lead != kNone;
+        if (!planned) inc.lead = claims.empty() ? 0 : claims[0].agency;
         const IncidentTypeDef& shown = at(w.scenario.incidentTypes, inc.reportedType);
         log(LogCategory::Incident,
             inc.severity > 0.6   ? 2
@@ -217,7 +249,7 @@ void Simulation::incidentReport(Id id) {
             inc.lead, id);
 
         // Two primary mandates of equal weight are contested. Cooperation and trust between the agencies decide how that ends.
-        if (inc.severity > 0.3 && claims.size() > 1 && claims[1].primary && claims[0].score - claims[1].score < 0.5) {
+        if (!planned && inc.severity > 0.3 && claims.size() > 1 && claims[1].primary && claims[0].score - claims[1].score < 0.5) {
             Rng& r = rng(Stream::Dispatch);
             const Id a = claims[0].agency, b = claims[1].agency;
             const double cooperation = at(at(w.agencies, a).cooperation, b);
@@ -271,6 +303,7 @@ void Simulation::dispatch(Incident& inc) {
         const double caution = 0.15 * (effectOf(lead, Policy::Preparedness) - 0.5);
         int missing = unitsNeeded(n, clamp01((inc.arrived ? inc.severity : inc.reportedSeverity) + caution));
         if (const Scene* s = i == 0 ? sceneOf(inc.id) : nullptr) missing += s->requests; // asked for by the crew on scene
+        if (w.society.enabled && cap == Capability::Medical) missing = std::max(missing, std::min(3, waitingPatients(inc.id)));
         for (Id u : inc.units)
             if (provides(at(w.vehicles, at(w.units, u).vehicle).kind, cap) && at(w.agencies, at(w.units, u).agency).can[idx(cap)])
                 --missing;
@@ -326,6 +359,13 @@ void Simulation::dispatch(Incident& inc) {
 void Simulation::incidentUpdate(Id id) {
     if (at(w.incidents, id).status != IncidentStatus::Reported && at(w.incidents, id).status != IncidentStatus::OnScene) return;
     Rng& r = rng(Stream::Events);
+    bool held = false;
+    if (w.society.enabled) {
+        patientsWait(id);
+        for (Id u : std::vector<Id>(at(w.incidents, id).units))
+            if (at(w.units, u).status == UnitStatus::OnScene) crewLooks(u);
+        held = assemblyHolds(at(w.incidents, id));
+    }
     {
         Incident& inc = at(w.incidents, id);
         const IncidentTypeDef& t = def(inc);
@@ -357,6 +397,7 @@ void Simulation::incidentUpdate(Id id) {
             inc.work[i] -= pace * power * static_cast<double>(kUpdate) / 60;
             finished &= inc.work[i] <= 0;
         }
+        finished &= !held;
         if (present && inc.certainty < 1) { // the first crew corrects the picture
             if (inc.reportedType != inc.type)
                 log(LogCategory::Incident, 1,
@@ -398,13 +439,13 @@ void Simulation::incidentUpdate(Id id) {
         if (unserved && !t.lawful)
             inc.severity =
                 clamp01(inc.severity + t.escalationPerHour * static_cast<double>(kUpdate) / static_cast<double>(kHour));
-        if (w.now - inc.reported > kGiveUp) {
+        if (w.now - inc.reported > kGiveUp && !held) {
             closeIncident(inc, IncidentStatus::Expired, "ended without an adequate response");
             return;
         }
         // Crews can be hurt when an incident is violent. Equipment, training and restraint decide how that ends, and a calmer
         // scene is a safer one.
-        if (present && !t.lawful) {
+        if (present && !t.lawful && !personal(t)) { // those between two people have their own rules, see contactStep
             const Scene* scene = sceneOf(id);
             est::Establishment(*this).contact(inc, !scene                              ? 1
                                                    : scene->approach == Approach::Hold ? 0.3
@@ -422,7 +463,13 @@ void Simulation::incidentUpdate(Id id) {
     double p = t.escalatesChance * static_cast<double>(kUpdate) / static_cast<double>(kHour) * (0.3 + inc.severity);
     p *= t.lawful ? 1.6 - 1.2 * effectOf(lead, Policy::ForceRestraint) - 0.4 * at(w.districts, inc.district).confidence : 1.0;
     if (const Scene* s = sceneOf(id)) p *= 0.3 + 1.6 * s->tension; // how the officers handle it matters
-    if (w.regional.enabled && t.lawful) {
+    if (w.society.enabled) {
+        if (personal(t)) return;
+        const Id assembly = assemblyOf(id);
+        if (assembly == kNone || !at(w.society.assemblies, assembly).disorder || at(w.society.assemblies, assembly).reported)
+            return;
+        at(w.society.assemblies, assembly).reported = true;
+    } else if (w.regional.enabled && t.lawful) {
         const auto found = std::find_if(w.regional.gatherings.begin(), w.regional.gatherings.end(),
                                         [&](const Gathering& g) { return g.incident == id; });
         if (found == w.regional.gatherings.end() || found->disorderReported ||
@@ -442,7 +489,10 @@ void Simulation::incidentUpdate(Id id) {
         at(w.scenario.incidentTypes, type).label + " develops near the " + t.label + " in " + at(w.districts, district).name +
             ".",
         inc.lead, id);
+    const Place* spot = w.society.enabled ? spotOf(id) : nullptr;
+    if (spot) call_.active = true, call_.place = *spot;
     createIncident(type, district, severity, id, edge, building);
+    call_ = {};
 }
 
 void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::string& outcome) {
@@ -452,6 +502,15 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
     inc.closed = w.now;
     regionalCrowd(inc, true);
     regionalCare(inc, true);
+    if (w.society.enabled) {
+        patientsLeft(inc.id);
+        operationOver(inc.id);
+        auto& spots = w.society.spots;
+        spots.erase(std::remove_if(spots.begin(), spots.end(), [&](const Spot& s) { return s.incident == inc.id; }), spots.end());
+        if (t.key == "missing_person")
+            for (const auto& c : w.civilians)
+                if (soul(c.id).errand == Errand::Missing && soul(c.id).task == inc.id) goHome(c.id);
+    }
     w.activeIncidents.erase(std::remove(w.activeIncidents.begin(), w.activeIncidents.end(), inc.id), w.activeIncidents.end());
     if (inc.blocking) openEdge(inc.edge), inc.blocking = false;
 
@@ -476,7 +535,8 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
     std::vector<Id> units;
     units.swap(inc.units);
     const Id id = inc.id;
-    const bool rough = !t.lawful && inc.severity > 0.35 && t.confidenceCost > 0;
+    const bool rough =
+        !t.lawful && !(w.society.enabled && t.needs[0].capability == "medical") && inc.severity > 0.35 && t.confidenceCost > 0;
     for (Id u : units) {
         const int reports = inc.severity > 0.4 ? 2 : 1;
         at(w.units, u).reports += reports;
@@ -548,7 +608,7 @@ void Simulation::regionalDay() {
             group.influence = clamp01(group.influence - 0.18);
         }
     }
-    if (w.scenario.tuning.incidentRate <= 0) return;
+    if (w.scenario.tuning.incidentRate <= 0 || w.society.enabled) return; // characters make their own plans, see networksDay
     const Id financial = typeIndex("financial_crime");
     for (Id id = 0; id < sizeOf(region.networks); ++id) {
         auto& group = at(region.networks, id);
@@ -556,7 +616,7 @@ void Simulation::regionalDay() {
         int available = 0;
         for (Id member : group.members) {
             const auto& c = at(w.civilians, member);
-            available += c.state != CivilianState::Hospital && c.state != CivilianState::AwaitingCare;
+            available += atLarge(c);
         }
         group.influence = clamp01(group.influence + 0.006 * (1 - district.confidence));
         const double activity = group.influence * available / std::max(1, sizeOf(group.members));
@@ -571,7 +631,7 @@ void Simulation::regionalIncident(Incident& inc) {
     if (!region.enabled) return;
     const auto& t = def(inc);
     Rng& r = region.rng;
-    if (t.key == "property_crime") {
+    if (t.key == "property_crime" && !w.society.enabled) {
         for (Id i = 0; i < sizeOf(region.networks); ++i) {
             const auto& group = at(region.networks, i);
             if (group.district == inc.district && r.chance(0.6 * group.influence)) {
@@ -580,7 +640,29 @@ void Simulation::regionalIncident(Incident& inc) {
             }
         }
     }
-    if (t.lawful) {
+    if (w.society.enabled && !call_.active) {
+        if (t.key == "medical_emergency") {
+            const Id incident = inc.id;
+            const double severity = inc.severity;
+            if (const Id ill = fallsIll(inc.district); ill != kNone) {
+                const Id patient = newPatient(ill, severity, incident);
+                if (patient == kNone) return;
+                Incident& stored = at(w.incidents, incident);
+                const Place where = at(w.civilians, ill).body.at;
+                stored.node = where.id, stored.edge = at(w.nodes, where.id).edges[0];
+                w.society.spots.push_back({incident, where});
+            }
+            return;
+        }
+        if (t.key == "missing_person") {
+            const Id lost = fallsIll(inc.district);
+            const auto& local = at(w.districts, inc.district).buildings;
+            if (lost != kNone && !local.empty())
+                setOut(lost, doorstep(at(local, r.index(sizeOf(local)))), Errand::Missing, inc.id);
+            return;
+        }
+    }
+    if (t.lawful && !w.society.enabled) {
         Gathering gathering;
         gathering.incident = inc.id;
         const Node& node = at(w.nodes, inc.node);
@@ -632,6 +714,15 @@ void Simulation::regionalIncident(Incident& inc) {
     addDamage(TargetKind::Vehicle, vehicle, std::max(0.08, inc.severity * 0.85), inc.id);
     strand(vehicle);
     region.collisions.push_back({inc.id, vehicle, c.id, 0, hurt, false});
+    if (w.society.enabled) {
+        const Place where = at(w.vehicles, vehicle).place;
+        if (where.kind == PlaceKind::Point) w.society.spots.push_back({inc.id, where}), inc.node = where.id;
+        if (hurt)
+            newPatient(c.id, 0.85 * inc.severity, inc.id);
+        else
+            goHome(c.id);
+        return;
+    }
     if (hurt) {
         c.state = CivilianState::AwaitingCare;
         c.body.health = std::max(0.15, 1 - inc.severity * 0.85);
@@ -685,7 +776,7 @@ bool Simulation::regionalCrowd(Incident& inc, bool ending) {
 
 void Simulation::regionalCare(Incident& inc, bool ending) {
     auto& region = w.regional;
-    if (!region.enabled) return;
+    if (!region.enabled || w.society.enabled) return; // patients there are cared for one by one
     bool medical = false;
     for (Id uid : inc.units) {
         const Unit& u = at(w.units, uid);

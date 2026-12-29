@@ -2,6 +2,7 @@
     "key": "town12",
     "name": "Harrowgate Metropolitan Area",
     "map": "town12",
+    "society": true,
     "civilians": 3000,
     "districts": [
         {
@@ -108,7 +109,9 @@
                         "traffic_collision",
                         "missing_person",
                         "infrastructure_failure",
-                        "storm_damage"
+                        "storm_damage",
+                        "public_disturbance",
+                        "financial_crime"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -116,7 +119,8 @@
                 },
                 {
                     "incidents": [
-                        "security_threat"
+                        "security_threat",
+                        "arrest_operation"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -279,7 +283,9 @@
                         "missing_person",
                         "infrastructure_failure",
                         "storm_damage",
-                        "security_threat"
+                        "security_threat",
+                        "public_disturbance",
+                        "arrest_operation"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -548,7 +554,9 @@
                         "property_crime",
                         "violent_crime",
                         "armed_incident",
-                        "civil_disturbance"
+                        "civil_disturbance",
+                        "arrest_operation",
+                        "public_disturbance"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -779,7 +787,9 @@
                 {
                     "incidents": [
                         "security_threat",
-                        "armed_incident"
+                        "armed_incident",
+                        "financial_crime",
+                        "arrest_operation"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -1049,7 +1059,8 @@
                 {
                     "incidents": [
                         "property_crime",
-                        "violent_crime"
+                        "violent_crime",
+                        "public_disturbance"
                     ],
                     "district_kinds": [
                         "downtown"

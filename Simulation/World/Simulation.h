@@ -3,6 +3,7 @@
 // folder of its subsystem. Nothing here depends on rendering, wall-clock time or Unreal Engine.
 #pragma once
 #include "Physics/Fracture.h"
+#include "World/Street.h"
 #include "World/World.h"
 
 #include <memory>
@@ -10,6 +11,9 @@
 namespace metro {
 
 class CognitionProvider;
+namespace physics {
+struct Walker;
+}
 namespace est {
 class Establishment;
 }
@@ -366,6 +370,94 @@ class Simulation {
     void incidentDamage(Incident& inc);
     const IncidentTypeDef& def(const Incident& inc) const { return at(w.scenario.incidentTypes, inc.type); }
 
+    // Residents as characters (Events/Society.cpp). The rest of the simulation asks `w.society.enabled` first.
+    struct Call { ///< what is already known about the incident that is being created
+        bool active = false;
+        Id offence = kNone, agency = kNone, patient = kNone;
+        Place place;
+        SimTime clock = kNone; ///< time of the day at which the crews set out
+    };
+    Character& soul(Id civilian) { return at(w.society.people, civilian); }
+    void societyFound();
+    void societyHour();
+    void societyDay();
+    void recallPerson(Id civilian, RecallKind kind, Id other, double weight);
+    Place doorstep(Id building, double aside = 0) const;
+    RoadSpot streetSpot(Id edge, double along, double right, bool fromKerb = false) const;
+    Place kerbBeside(const Place& p, double size, double clear = 0) const;
+    const Place* spotOf(Id incident) const;
+    bool atLarge(const Civilian& c) const;
+    bool idle(const Civilian& c) const;
+    void returnCar(Id civilian);
+    void stepOut(Civilian& c, const Place& where);
+    void setOut(Id civilian, const Place& goal, Errand errand, Id task);
+    void goHome(Id civilian);
+    void errandArrived(Id civilian);
+    void meetingArrived(Id meeting);
+    void meetingEnd(Id meeting);
+    bool personal(const IncidentTypeDef& t) const;
+    void temptationHour(const IncidentTypeDef& t, Id district, double severity);
+    Id offend(OffenceKind kind, Id district, double severity, Id network);
+    void offenceAct(Id offence);
+    void sightings(Offence& o);
+    void offenceStep(Id offence);
+    void offenceKnown(Id offence);
+    void networksDay();
+    void assessmentsDay();
+
+    // Police and residents (Events/Justice.cpp)
+    bool engaged(Id unit) const;
+    bool inContact(Id civilian) const;
+    void crewFree(Id unit);
+    Id startContact(Id unit, Id civilian, Purpose purpose, Id incident, Id offence, Id file = kNone);
+    void endContact(PoliceContact& k, const std::string& outcome);
+    void contactStep(Id contact);
+    void carryAway(Id unit, Id building);
+    void workDone(Incident& inc, const Unit& gone);
+    void delivered(Id unit);
+    void dropTask(Id unit);
+    void crewLooks(Id unit);
+    Id caseOf(Id incident) const;
+    void openFile(const Investigation& v);
+    double weightOf(const Case& f, Id person) const;
+    Id lookalike(Id person);
+    void hearWitness(Case& f, Id civilian);
+    bool caseDay(Investigation& v, Id file, double gain);
+    void seekArrest(Case& f);
+    void operationOver(Id incident);
+    void takeIn(const PoliceContact& k, Id building);
+    void custodyStep(Id custody);
+    void solved(const Case& f);
+    void vehicleFound(Id vehicle);
+
+    // Casualties (Events/Care.cpp)
+    Id newPatient(Id civilian, double harm, Id incident);
+    void careFor(Id unit);
+    int waitingPatients(Id incident) const;
+    void patientsWait(Id incident);
+    void careStep(Id patient);
+    void admit(Patient& p);
+    void lose(Patient& p);
+    void patientsLeft(Id incident);
+    Id fallsIll(Id district);
+
+    // Assemblies (Events/Assembly.cpp)
+    void planAssembly(Id district, Cause cause);
+    Cause grievance(Id district);
+    Id assemblyOf(Id incident) const;
+    void assemblyCalled(Id district, Cause cause);
+    Place standing(const Assembly& a, int i) const;
+    RoadSpot routeSpot(const Assembly& a, double metres, double aside, Id* node = nullptr, Id* edge = nullptr) const;
+    void assemblyArrived(Id assembly, Id civilian);
+    void assemblyLost(Id assembly, Id civilian);
+    void leaveAssembly(Assembly& a, Attendee& m);
+    void crowdStep(Id assembly);
+    void walkCrowd(Assembly& a, std::vector<physics::Walker>& crowd, const std::vector<int>& who);
+    void march(Assembly& a);
+    void moods(Id assembly);
+    void unlawfulAct(Id assembly, Id civilian, OffenceKind kind);
+    bool assemblyHolds(Incident& inc);
+
     // Recovery and economy
     Id strike(TargetKind kind, Id target, double severity, double impulse, Id incident, DamageCause cause, int cell);
     int likelyCell(TargetKind kind, Id target, DamageCause cause, Rng r) const;
@@ -391,6 +483,8 @@ class Simulation {
     std::vector<Id> taken_, reserved_;                ///< by space: the vehicle in it, and the vehicle it belongs to
     std::vector<Id> standing_;                        ///< vehicles that stand in the street
     std::vector<std::array<int, 2>> stationaryLanes_; ///< derived directional occupancy, indexed by edge
+    Call call_;                                       ///< only while createIncident runs
+    Id goal_ = kNone;                                 ///< building that a crew is sent to, only while sendUnit runs
     mutable std::vector<Id> prevEdge_;
     mutable std::vector<double> cost_, ahead_;
     mutable std::vector<uint32_t> stamp_;

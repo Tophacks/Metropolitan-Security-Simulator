@@ -76,8 +76,13 @@ class Establishment {
     bool seated(Id person, Id vehicle) const;              ///< whether the vehicle belongs to the person's division
     void branchChanged(Id person);                         ///< a transfer ends membership of a division that does other work
     double crewFactor(const Incident& inc, const Unit& u); ///< equipment and specialist support, around 1
-    void contact(Incident& inc, double peril);             ///< peril is 1 for an average scene and less for a calm one
-    void maintainStock(Agency& ag, double money);          ///< pays into the equipment accounts and restates the store
+    /// Somebody complains about how an officer used force. Whether it was right is for the inquiry to find out.
+    void complaint(Id agency, Id person, double severity, const std::string& text) {
+        openCase("use_of_force", agency, person, severity, 0.75, text);
+    }
+    void injured(Id person, double harm, const Incident& inc) { hurt(person, harm, true, &inc); }
+    void contact(Incident& inc, double peril);    ///< peril is 1 for an average scene and less for a calm one
+    void maintainStock(Agency& ag, double money); ///< pays into the equipment accounts and restates the store
     int extraApplicants(const Agency& ag) const {
         return e.schema && at(e.agencies, ag.id).recruitPush > 0 ? 3 + ag.authorisedStrength / 40 : 0;
     }

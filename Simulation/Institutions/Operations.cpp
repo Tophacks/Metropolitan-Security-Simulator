@@ -325,6 +325,7 @@ void Simulation::deskShift(Agency& ag, const std::vector<Id>& staff, int crews) 
 void Simulation::standDown(Id unit) {
     Unit& u = at(w.units, unit);
     Vehicle& v = at(w.vehicles, u.vehicle);
+    dropTask(unit);
     u.incident = kNone;
     if (atBase(v)) {
         haltVehicle(v.id);
@@ -451,6 +452,12 @@ void Simulation::sendUnit(Id unit, Id node, UnitStatus status) {
     Place to{PlaceKind::Node, node};
     if (status == UnitStatus::Returning && !isVessel(v.kind))
         if (const Id s = findSpace(v, v.home, homeNode(v), true); s != kNone) to = {PlaceKind::Space, s};
+    if (goal_ != kNone) {
+        to = kerbBeside(doorstep(goal_), vehicleLength(v.kind));
+    } else if (status == UnitStatus::Responding && u.incident != kNone && !isVessel(v.kind)) {
+        if (const Place* spot = spotOf(u.incident))
+            to = kerbBeside(*spot, vehicleLength(v.kind), assemblyOf(u.incident) != kNone ? 18 : 0);
+    }
     board(u);
     const Id mover = startMover(MoverKind::Unit, unit, v.place, to, TravelMode::Drive, urgent ? 1.8 : 1.0, urgent, delay, v.id);
     at(w.units, unit).mover = mover;
@@ -606,6 +613,7 @@ void Simulation::unitArrived(Id unit) {
         u.status = UnitStatus::Station;
         return disband(u);
     }
+    if (u.status == UnitStatus::Transporting) return delivered(unit);
     if (u.status != UnitStatus::Patrolling || u.duty == Duty::Community) alight(u);
     if (u.status == UnitStatus::Responding && u.incident != kNone) {
         u.status = UnitStatus::OnScene;
@@ -622,6 +630,7 @@ void Simulation::unitArrived(Id unit) {
             }
         }
         if (minds()) crewArrived(unit);
+        if (w.society.enabled) crewLooks(unit);
         return;
     }
     if (u.status == UnitStatus::Returning) {
@@ -647,6 +656,11 @@ void Simulation::unitArrived(Id unit) {
 
 void Simulation::releaseUnit(Id unit) {
     Unit& u = at(w.units, unit);
+    if (w.society.enabled && engaged(unit)) { // first they finish with the person they are with
+        auto& waiting = w.society.releaseAfter;
+        if (!std::count(waiting.begin(), waiting.end(), unit)) waiting.push_back(unit);
+        return;
+    }
     u.incident = kNone;
     const Vehicle& v = at(w.vehicles, u.vehicle);
     // Crews kept past the end of their shift, and crews of a vehicle that is now damaged, go off duty.

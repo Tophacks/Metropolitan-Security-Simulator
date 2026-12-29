@@ -51,6 +51,7 @@ void Simulation::openInvestigation(const Incident& inc) {
         v.title =
             "Conflicting assessments: " + at(w.agencies, inc.lead).shortName + " and " + at(w.agencies, inc.subject).shortName;
     w.investigations.push_back(std::move(v));
+    openFile(w.investigations.back());
 }
 
 void Simulation::assignInvestigator(Investigation& v) {
@@ -143,6 +144,7 @@ void Simulation::investigationsDay() {
     Rng& r = rng(Stream::Institutions);
     for (auto& v : w.investigations) {
         if (!v.open) continue;
+        const double before = v.progress;
         if (v.oversight) {
             v.progress += (0.3 + 1.4 * w.oversight.funding) * std::min(1.0, (1 + 10 * w.oversight.funding) / held);
         } else {
@@ -156,14 +158,22 @@ void Simulation::investigationsDay() {
             const double focus = 0.4 + 1.2 * effectOf(ag, Policy::InvestigationFocus);
             v.progress += focus * (0.55 + 0.75 * commandOf(ag, Branch::Investigation)) * (0.7 + 0.5 * skill) * at(pace, ag.id);
         }
-        if (v.progress < v.effort) continue;
+        // Where residents are characters, a case is not a matter of time but of what points to whom.
+        const Id file = w.society.enabled && !v.accountability ? caseOf(v.incident) : kNone;
+        if (file != kNone ? !caseDay(v, file, std::min(2.0, v.progress - before)) : v.progress < v.effort) continue;
 
         v.open = false;
         v.closed = w.now;
         Incident& inc = at(w.incidents, v.incident);
         const std::string& key = def(inc).key;
         const bool individual = minds() && key == "misconduct" && conductFinding(v, inc);
-        if (!individual) v.substantiated = r.chance(clamp01(0.15 + 0.75 * v.evidence));
+        if (file != kNone) {
+            const Case& f = at(w.society.cases, file);
+            v.substantiated = f.stage == CaseStage::Charged;
+            v.evidence = f.suspect == kNone ? 0.1 : weightOf(f, f.suspect);
+        } else if (!individual) {
+            v.substantiated = r.chance(clamp01(0.15 + 0.75 * v.evidence));
+        }
         District& d = at(w.districts, inc.district);
         if (v.oversight && v.substantiated) {
             ++w.oversight.findings;
