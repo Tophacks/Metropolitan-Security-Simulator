@@ -508,7 +508,7 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
 // Regional activity uses its own deterministic stream. No ministerial command drives these systems.
 void Simulation::regionalFound() {
     auto& region = w.regional;
-    if (w.scenario.key != "metropolitan_region" || typeIndex("financial_crime") == kNone) return;
+    if (!w.scenario.regional() || typeIndex("financial_crime") == kNone) return;
     region.enabled = true;
     region.rng.state = w.seed ^ 0x726567696f6e616cull;
     std::vector<std::vector<Id>> residents(w.districts.size());

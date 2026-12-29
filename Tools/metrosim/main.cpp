@@ -101,6 +101,15 @@ int town12Route(const Options& options) {
     return 0;
 }
 
+/// Reads the map of a scenario that has one, from the folder "maps" beside the scenario files.
+std::string findMap(const std::string& folder, Scenario& scenario) {
+    if (scenario.map.empty()) return {};
+    const std::string file = folder + "maps/" + scenario.map + ".json";
+    std::string text;
+    if (!readFile(file, text)) return "cannot read " + file;
+    return attachMap(text, scenario);
+}
+
 std::string open(const Options& o, Simulation& sim) {
     if (const std::string path = o.get("load", ""); !path.empty()) {
         std::string text;
@@ -115,6 +124,7 @@ std::string open(const Options& o, Simulation& sim) {
     if (!readFile(folder + "incident_types.json", types)) return "cannot read " + folder + "incident_types.json";
     Scenario scenario;
     if (std::string problem = loadScenario(scenarioText, types, scenario); !problem.empty()) return problem;
+    if (std::string problem = findMap(folder, scenario); !problem.empty()) return problem;
     scenario.civilians = std::atoi(o.get("civilians", std::to_string(scenario.civilians)).c_str());
     return sim.create(scenario, std::strtoull(o.get("seed", "1").c_str(), nullptr, 10), o.get("officers", "on") != "off");
 }
@@ -681,6 +691,8 @@ int main(int argc, char** argv) {
     }
     if (command == "replay") {
         Simulation again;
+        if (std::string problem = findMap(o.get("data", "Simulation/Data/"), sim.w.scenario); !problem.empty())
+            return fail(problem);
         if (std::string problem = again.rebuild(sim.w); !problem.empty()) return fail(problem);
         const bool same = again.stateHash() == sim.stateHash();
         std::printf("%s: %zu commands, %s\n", same ? "identical" : "DIFFERENT", sim.w.commands.size(),

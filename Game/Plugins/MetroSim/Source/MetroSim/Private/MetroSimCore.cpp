@@ -33,6 +33,7 @@
 #include "Simulation/Transportation/Traffic.cpp"
 #include "Simulation/World/Entities.cpp"
 #include "Simulation/World/Map.cpp"
+#include "Simulation/World/Roads.cpp"
 #include "Simulation/World/Scenario.cpp"
 #include "Simulation/World/Simulation.cpp"
 #include "Simulation/World/View.cpp"

@@ -30,3 +30,4 @@ Saved/
 # Local saves
 *.save.json
 /saves/
+obj/

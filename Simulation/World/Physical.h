@@ -6,6 +6,7 @@
 #include "World/Basics.h"
 
 #include <cmath>
+#include <string>
 #include <vector>
 
 namespace metro {
@@ -75,7 +76,39 @@ constexpr const char* kSpaceKindNames[] = {"driveway", "residents", "staff",    
 
 struct Point2 {
     double x = 0, y = 0;
+    double z = 0; ///< only on imported maps, which have relief
 };
+/// Street furniture of an imported map that can be damaged. `model` names the piece in the map's asset pack.
+struct RoadProp {
+    std::string asset;
+    double x = 0, y = 0, z = 0, heading = 0;
+    int model = -1;
+};
+inline void io(auto& a, RoadProp& v) {
+    a("asset", v.asset);
+    a("x", v.x);
+    a("y", v.y);
+    a("z", v.z);
+    a("h", v.heading);
+    a("model", v.model);
+}
+
+/// A marked parking space at the kerb of an imported map.
+struct Lot {
+    Id edge = kNone;
+    double x = 0, y = 0, z = 0, heading = 0, along = 0;
+    int side = 1;
+};
+inline void io(auto& a, Lot& v) {
+    a("e", v.edge);
+    a("x", v.x);
+    a("y", v.y);
+    a("z", v.z);
+    a("h", v.heading);
+    a("at", v.along);
+    a("side", v.side);
+}
+
 /// One marked parking space. Spaces follow from the map, so saves hold only who stands in them.
 struct Space {
     SpaceKind kind = SpaceKind::Roadside;
@@ -86,6 +119,7 @@ struct Space {
     Point2 way[2]; ///< from the space to the mouth of its lane on the street
     int ways = 0;
     double along = 0; ///< metres from Edge::from to that mouth
+    double z = 0;
 };
 struct Parking {
     std::vector<Space> spaces;

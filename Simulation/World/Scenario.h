@@ -5,6 +5,9 @@
 #include "Physics/DamageModel.h"
 #include "Establishment/State.h"
 #include "World/Enums.h"
+#include "World/Physical.h"
+
+#include <memory>
 
 namespace metro {
 
@@ -317,8 +320,82 @@ template <class A> void io(A& a, DamageModelDef& v) {
     a("debris_per_site", v.debrisPerSite);
 }
 
+/// A city with real streets and buildings, made by Tools/town12 from map data. Documentation/MAPS.md describes the file. It gives
+/// the layout; the scenario still decides districts' characters, agencies and rules.
+struct CityMap {
+    struct Junction {
+        double x = 0, y = 0, z = 0;
+        std::string control = "open", district;
+    };
+    struct Road {
+        int a = 0, b = 0;
+        std::string name, kind = "street", district;
+        double speed = 11;
+        std::array<int, 2> lanes{1, 1};
+        std::vector<double> course;
+        std::vector<RoadProp> props;
+    };
+    struct House {
+        std::string kind = "house", name, district, facility;
+        double x = 0, y = 0, z = 0, heading = 0, width = 10, depth = 10, doorX = 0, doorY = 0;
+        int floors = 1, road = 0, model = -1;
+    };
+    std::string key, pack; ///< `pack` names the asset pack that shows this map
+    std::vector<Junction> junctions;
+    std::vector<Road> roads;
+    std::vector<House> buildings;
+    std::vector<Lot> spaces;
+};
+template <class A> void io(A& a, CityMap::Junction& v) {
+    a("x", v.x);
+    a("y", v.y);
+    a("z", v.z);
+    a("control", v.control);
+    a("district", v.district);
+}
+template <class A> void io(A& a, CityMap::Road& v) {
+    a("a", v.a);
+    a("b", v.b);
+    a("name", v.name);
+    a("kind", v.kind);
+    a("district", v.district);
+    a("speed", v.speed);
+    a("lanes", v.lanes);
+    a("course", v.course);
+    a("props", v.props);
+}
+template <class A> void io(A& a, CityMap::House& v) {
+    a("kind", v.kind);
+    a("name", v.name);
+    a("district", v.district);
+    a("facility", v.facility);
+    a("x", v.x);
+    a("y", v.y);
+    a("z", v.z);
+    a("h", v.heading);
+    a("w", v.width);
+    a("d", v.depth);
+    a("door_x", v.doorX);
+    a("door_y", v.doorY);
+    a("floors", v.floors);
+    a("road", v.road);
+    a("model", v.model);
+}
+template <class A> void io(A& a, CityMap& v) {
+    a("key", v.key);
+    a("pack", v.pack);
+    a("junctions", v.junctions);
+    a("roads", v.roads);
+    a("buildings", v.buildings);
+    a("spaces", v.spaces);
+}
+
 struct Scenario {
     std::string key, name;
+    std::string map;                       ///< key of the imported map, or empty for a generated city
+    std::shared_ptr<const CityMap> layout; ///< that map while a city is built from it, never saved
+    /// Whole regions have crime networks, fraud and the other regional incidents.
+    bool regional() const { return key == "metropolitan_region" || !map.empty(); }
     int civilians = 500;
     std::vector<DistrictDef> districts;
     std::vector<LinkDef> links;
@@ -335,6 +412,7 @@ struct Scenario {
 template <class A> void io(A& a, Scenario& v) {
     a("key", v.key);
     a("name", v.name);
+    if (A::kReading || !v.map.empty()) a("map", v.map);
     a("civilians", v.civilians);
     a("districts", v.districts);
     a("links", v.links);
@@ -351,5 +429,7 @@ template <class A> void io(A& a, Scenario& v) {
 
 /// Checks names and cross references. Returns an empty string when the scenario is usable, otherwise the first problem.
 std::string validate(const Scenario& s);
+/// Reads a map file and gives it to the scenario that names it. Returns an empty string or what is wrong with the file.
+std::string attachMap(const std::string& mapText, Scenario& s);
 
 } // namespace metro

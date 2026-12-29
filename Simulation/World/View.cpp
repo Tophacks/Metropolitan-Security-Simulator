@@ -166,7 +166,7 @@ std::vector<AgentView> visibleAgents(const Simulation& sim, double ox, double oy
         a.kind = m.kind;
         a.owner = m.owner;
         a.mover = i;
-        sim.moverPosition(m, a.x, a.y, a.heading);
+        sim.moverPosition(m, a.x, a.y, a.heading, &a.z);
         order.push_back({std::hypot(a.x - ox, a.y - oy), agents.size()});
         agents.push_back(a);
     }
@@ -248,11 +248,14 @@ SiteView siteView(const Simulation& sim, Id id) {
         const Building& b = at(w.buildings, d.target);
         const physics::Facade f = sim.facade(b);
         const double height = b.floors * kStorey;
+        v.z = b.z;
         constexpr double kNormal[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
         for (size_t i = 0; i < d.hits.size(); ++i) {
             const Hit& h = d.hits[i];
             const physics::Panel p = physics::panelOf(f, h.cell);
-            const double nx = kNormal[p.side][0], ny = kNormal[p.side][1], length = p.side % 2 ? b.depth : b.width;
+            const double cx = b.heading == 0 ? 1 : std::cos(b.heading), sx = b.heading == 0 ? 0 : std::sin(b.heading);
+            const double nx = kNormal[p.side][0] * cx - kNormal[p.side][1] * sx,
+                         ny = kNormal[p.side][0] * sx + kNormal[p.side][1] * cx, length = p.side % 2 ? b.depth : b.width;
             // Along the ring the wall runs to the left of its outward normal.
             const double along = ((p.u0 + p.u1) / 2 - 0.5) * length, out = (p.side % 2 ? b.width : b.depth) / 2;
             CellView c;
@@ -272,7 +275,7 @@ SiteView siteView(const Simulation& sim, Id id) {
         }
     } else if (d.kind == TargetKind::Vehicle) {
         double heading; // wherever the vehicle itself is
-        sim.vehiclePosition(at(w.vehicles, d.target), v.x, v.y, heading);
+        sim.vehiclePosition(at(w.vehicles, d.target), v.x, v.y, heading, &v.z);
         for (size_t i = 0; i < d.hits.size(); ++i) {
             CellView c;
             c.cell = d.hits[i].cell;
@@ -283,18 +286,18 @@ SiteView siteView(const Simulation& sim, Id id) {
         }
     } else {
         const Edge& e = at(w.edges, d.target);
-        const Node &a = at(w.nodes, e.from), &b = at(w.nodes, e.to);
         for (size_t i = 0; i < d.hits.size(); ++i) {
             const Hit& h = d.hits[i];
             const bool prop = d.kind == TargetKind::Prop;
-            const StreetPoint p = prop ? propPlace(a, b, e.kind, h.cell) : roadCell(a, b, e.kind, h.cell);
+            const StreetPoint p = prop ? propPlace(w, e, h.cell) : roadCell(w, e, h.cell);
             CellView c;
             c.cell = h.cell;
             c.x = p.x;
             c.y = p.y;
             c.heading = p.heading;
             c.width = prop ? 1 : e.length / physics::kRoadGrid.around;
-            c.height = prop ? 1 : roadWidth(e.kind) / 2;
+            c.height = prop ? 1 : roadWidth(e) / 2;
+            v.z = p.z;
             c.skin = h.skin;
             c.body = h.body;
             c.repaired = hitRepaired(sim, d, i);
@@ -313,7 +316,9 @@ int cellNear(const Simulation& sim, TargetKind kind, Id target, double x, double
     if (kind == TargetKind::Building && target < sizeOf(w.buildings)) {
         const Building& b = at(w.buildings, target);
         const physics::Facade f = sim.facade(b);
-        const double dx = (x - b.x) / b.width, dy = (y - b.y) / b.depth; // -0.5..0.5 inside the building
+        const double cx = b.heading == 0 ? 1 : std::cos(b.heading), sx = b.heading == 0 ? 0 : std::sin(b.heading);
+        const double dx = ((x - b.x) * cx + (y - b.y) * sx) / b.width,
+                     dy = ((y - b.y) * cx - (x - b.x) * sx) / b.depth; // -0.5..0.5 inside the building
         const int side = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0;
         const double u = side == 0 ? dx : side == 1 ? dy : side == 2 ? -dx : -dy;
         int first = 0, count = 1;
@@ -323,13 +328,12 @@ int cellNear(const Simulation& sim, TargetKind kind, Id target, double x, double
     }
     if ((kind != TargetKind::Road && kind != TargetKind::Prop) || target >= sizeOf(w.edges)) return kNone;
     const Edge& e = at(w.edges, target);
-    const Node &a = at(w.nodes, e.from), &b = at(w.nodes, e.to);
-    const int cells = kind == TargetKind::Prop ? kPropSlotCount : physics::kRoadGrid.cells();
+    const int cells = sim.cellsOf(kind, target);
     int best = kNone;
     double nearest = 0;
     for (int c = 0; c < cells; ++c) {
-        if (kind == TargetKind::Prop && !hasProp(e.kind, c)) continue;
-        const StreetPoint p = kind == TargetKind::Prop ? propPlace(a, b, e.kind, c) : roadCell(a, b, e.kind, c);
+        if (kind == TargetKind::Prop && !hasProp(e, c)) continue;
+        const StreetPoint p = kind == TargetKind::Prop ? propPlace(w, e, c) : roadCell(w, e, c);
         const double away = std::hypot(p.x - x, p.y - y);
         if (best == kNone || away < nearest) best = c, nearest = away;
     }
@@ -382,6 +386,7 @@ std::string sitesJson(const Simulation& sim, double x, double y, const SiteBudge
         if (d.kind == TargetKind::Vehicle) o.str("vehicle", nameOf(kVehicleKindNames, at(w.vehicles, d.target).kind));
         o.num("x", v.x, 2);
         o.num("y", v.y, 2);
+        if (v.z != 0) o.num("z", v.z, 2);
         o.num("debris", v.debris);
         o.num("fire", v.effects.fire);
         o.num("smoke", v.effects.smoke);
@@ -456,6 +461,7 @@ std::string mapJson(const Simulation& sim) {
     {
         Obj j(out);
         j.str("name", w.scenario.name);
+        if (!w.scenario.map.empty()) j.str("map", w.scenario.map);
         list(j.key("districts"), w.districts, [&](const District& d) {
             Obj o(out);
             o.integer("id", d.id);
@@ -475,6 +481,10 @@ std::string mapJson(const Simulation& sim) {
             o.num("y1", a.y, 0);
             o.num("x2", b.x, 0);
             o.num("y2", b.y, 0);
+            if (e.points.empty()) return;
+            o.flag("one_way", e.oneWay());
+            list(o.key("lanes"), e.lanes, [&](int n) { out += std::to_string(n); });
+            list(o.key("course"), e.course, [&](double v) { appendNumber(out, v); });
         });
         list(j.key("traffic_signals"), w.nodes, [&](const Node& n) {
             const Id id = static_cast<Id>(&n - w.nodes.data());
@@ -496,6 +506,7 @@ std::string mapJson(const Simulation& sim) {
             o.num("w", b.width, 1);
             o.num("d", b.depth, 1);
             o.integer("floors", b.floors);
+            if (b.street != kNone) o.num("h", b.heading), o.num("z", b.z, 2), o.integer("model", b.model);
             const Point2 door = sim.doorOf(b);
             o.num("door_x", door.x, 1);
             o.num("door_y", door.y, 1);
@@ -505,17 +516,20 @@ std::string mapJson(const Simulation& sim) {
             if (s.level < 0 || s.kind == SpaceKind::EngineBay || s.kind == SpaceKind::Roadside) return;
             out += '[';
             for (double v : {s.x, s.y, s.heading}) appendNumber(out, std::round(v * 100) / 100 + 0.0), out += ',';
-            out += std::to_string(static_cast<int>(s.kind)) + ']';
+            out += std::to_string(static_cast<int>(s.kind));
+            if (s.z != 0) out += ',', appendNumber(out, std::round(s.z * 100) / 100);
+            out += ']';
         });
         // Street furniture: road, slot, x, y, heading. The slot names the model.
         list(j.key("prop_slots"), kPropSlots, [&](const PropSlot& s) { appendQuoted(out, s.asset); });
         j.key("props") += '[';
         bool first = true;
         for (Id e = 0; e < sizeOf(w.edges); ++e)
-            for (int s = 0; s < kPropSlotCount; ++s) {
+            for (int s = 0; at(w.edges, e).points.empty() && s < kPropSlotCount;
+                 ++s) { // an asset pack shows an imported map's own
                 const Edge& road = at(w.edges, e);
-                if (!hasProp(road.kind, s)) continue;
-                const StreetPoint p = propPlace(at(w.nodes, road.from), at(w.nodes, road.to), road.kind, s);
+                if (!hasProp(road, s)) continue;
+                const StreetPoint p = propPlace(w, road, s);
                 out += (first ? "[" : ",[") + std::to_string(e) + ',' + std::to_string(s);
                 first = false;
                 for (double v : {p.x, p.y, p.heading}) out += ',', appendNumber(out, std::round(v * 100) / 100 + 0.0);

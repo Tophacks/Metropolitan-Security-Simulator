@@ -40,7 +40,9 @@ int Simulation::cellsOf(TargetKind kind, Id target) const {
     case TargetKind::Road:
         return physics::kRoadGrid.cells();
     default:
-        return at(w.edges, target).kind == RoadKind::Water ? 0 : kPropSlotCount;
+        return at(w.edges, target).kind == RoadKind::Water ? 0
+               : at(w.edges, target).points.empty()        ? kPropSlotCount
+                                                           : sizeOf(at(w.edges, target).props);
     }
 }
 
@@ -56,6 +58,7 @@ physics::Material Simulation::materialOf(TargetKind kind, Id target) const {
 }
 
 Id Simulation::streetInFront(const Building& b) const {
+    if (b.street != kNone) return b.street;
     Id best = kNone;
     double nearest = 1e18;
     for (Id id : at(w.nodes, b.node).edges) {
@@ -101,7 +104,12 @@ int Simulation::likelyCell(TargetKind kind, Id target, DamageCause cause, Rng r)
     if (const Id street = streetInFront(b); street != kNone && cause != DamageCause::Weather) {
         const Edge& e = at(w.edges, street);
         const Node &p = at(w.nodes, e.from), &q = at(w.nodes, e.to);
-        side = std::abs(q.x - p.x) > std::abs(q.y - p.y) ? (p.y < b.y ? 0 : 2) : (p.x > b.x ? 1 : 3);
+        if (b.street != kNone) { // the wall with the door, in the building's own frame
+            const double dx = b.doorX - b.x, dy = b.doorY - b.y, c = std::cos(b.heading), s = std::sin(b.heading);
+            const double u = (dx * c + dy * s) / b.width, v = (-dx * s + dy * c) / b.depth;
+            side = std::abs(u) > std::abs(v) ? (u > 0 ? 1 : 3) : v > 0 ? 2 : 0;
+        } else
+            side = std::abs(q.x - p.x) > std::abs(q.y - p.y) ? (p.y < b.y ? 0 : 2) : (p.x > b.x ? 1 : 3);
     }
     int first = 0, count = 1;
     physics::columnsOf(f, side, first, count);
@@ -124,8 +132,7 @@ void Simulation::shatter(Damage& d, double impulse) const {
         vehiclePosition(at(w.vehicles, d.target), d.x, d.y, heading);
     } else {
         const Edge& e = at(w.edges, d.target);
-        const Node &a = at(w.nodes, e.from), &b = at(w.nodes, e.to);
-        const StreetPoint p = d.kind == TargetKind::Prop ? propPlace(a, b, e.kind, d.cell) : roadCell(a, b, e.kind, d.cell);
+        const StreetPoint p = d.kind == TargetKind::Prop ? propPlace(w, e, d.cell) : roadCell(w, e, d.cell);
         d.x = p.x;
         d.y = p.y;
     }
@@ -216,16 +223,18 @@ Id Simulation::strike(TargetKind kind, Id target, double severity, double impuls
     if (kind == TargetKind::Vehicle && at(w.vehicles, target).status >= VehicleStatus::AwaitingRepair)
         return kNone; // already out of service
     if (kind == TargetKind::Prop) {
-        const RoadKind road = at(w.edges, target).kind;
-        if (road == RoadKind::Water) return kNone;
+        const Edge& road = at(w.edges, target);
+        if (road.kind == RoadKind::Water || (!road.points.empty() && road.props.empty())) return kNone;
         if (cell == kNone) { // whatever still stands nearest to a random point
             const double f = r.range(0.2, 0.8);
             double best = 1e9;
-            for (int s = 0; s < kPropSlotCount; ++s) {
+            const int slots = cellsOf(kind, target);
+            for (int s = 0; s < slots; ++s) {
                 double ruined = 0;
                 for (const auto& o : w.damages)
                     if (o.kind == kind && o.target == target && o.cell == s && isOpen(o)) ruined = std::max(ruined, o.severity);
-                const double score = std::abs(kPropSlots[s].along - f) + ruined;
+                const double along = road.points.empty() ? kPropSlots[s].along : (s + 0.5) / slots;
+                const double score = std::abs(along - f) + ruined;
                 if (hasProp(road, s) && score < best) best = score, cell = s;
             }
         }

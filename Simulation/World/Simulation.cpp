@@ -34,8 +34,10 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     for (const auto& c : scenario.contractors)
         w.contractors.push_back({c.name, c.crews, 0, 0, c.crews, c.productivity, c.roads, c.buildings, c.vehicles});
 
+    if (!scenario.map.empty() && !scenario.layout) return "the map '" + scenario.map + "' of this city is not loaded";
     est::Establishment(*this).seed();
     buildMap();
+    w.scenario.layout = nullptr; // the world now holds all of it
     createAgencies();
     createOfficials();
     for (auto& ag : w.agencies) {
@@ -103,6 +105,7 @@ std::string Simulation::load(const std::string& text) {
     if (loaded.officers.size() != (loaded.individualOfficers ? loaded.people.size() : 0))
         return "save file: officers are missing";
     w = std::move(loaded);
+    layRoads(w);
     stamp_.clear();
     if (w.saveVersion >= 4) layoutParking();
     migrate(root);
@@ -132,8 +135,8 @@ void Simulation::migrate(const Json& root) {
                 const Edge& e = at(w.edges, d.target);
                 double nearest = 1e18;
                 for (int s = 0; s < kPropSlotCount; ++s) {
-                    if (!hasProp(e.kind, s)) continue;
-                    const StreetPoint p = propPlace(at(w.nodes, e.from), at(w.nodes, e.to), e.kind, s);
+                    if (!hasProp(e, s)) continue;
+                    const StreetPoint p = propPlace(w, e, s);
                     if (const double away = std::hypot(p.x - d.x, p.y - d.y); away < nearest) nearest = away, d.cell = s;
                 }
             }
@@ -510,7 +513,7 @@ std::string Simulation::apply(Command c) {
         if (c.b < 0 || c.b >= count) return "unknown target";
         const int cells = cellsOf(kind, c.b);
         if (c.c < kNone || (c.c != kNone && c.c >= cells)) return "unknown part of the target";
-        if (kind == TargetKind::Prop && (cells == 0 || (c.c != kNone && !hasProp(at(w.edges, c.b).kind, c.c))))
+        if (kind == TargetKind::Prop && (cells == 0 || (c.c != kNone && !hasProp(at(w.edges, c.b), c.c))))
             return "there is no street furniture there";
         const bool blow = c.type == CommandType::ReportImpact;
         if (blow && !(c.x >= 0 && c.x <= 1e6)) return "an impulse must be between 0 and a million";

@@ -99,7 +99,7 @@ std::vector<Road> City::roads() const {
     for (size_t i = 0; i < w.edges.size(); ++i) {
         const metro::Edge& e = w.edges[i];
         const metro::Node &a = metro::at(w.nodes, e.from), &b = metro::at(w.nodes, e.to);
-        out.push_back({static_cast<int>(i), metro::kRoadKindNames[static_cast<size_t>(e.kind)], a.x, a.y, b.x, b.y, metro::roadWidth(e.kind), e.closures > 0});
+        out.push_back({static_cast<int>(i), metro::kRoadKindNames[static_cast<size_t>(e.kind)], a.x, a.y, b.x, b.y, metro::roadWidth(e), e.closures > 0});
     }
     return out;
 }
@@ -161,13 +161,13 @@ std::vector<Fixture> City::fixtures() const {
     const metro::World& w = impl_->sim.w;
     std::vector<char> broken(w.edges.size() * metro::kPropSlotCount);
     for (const metro::Damage& d : w.damages)
-        if (d.kind == metro::TargetKind::Prop && d.stage < metro::RecoveryStage::Inspection) broken[static_cast<size_t>(d.target) * metro::kPropSlotCount + static_cast<size_t>(d.cell)] = 1;
+        if (d.kind == metro::TargetKind::Prop && d.cell < metro::kPropSlotCount && d.stage < metro::RecoveryStage::Inspection) broken[static_cast<size_t>(d.target) * metro::kPropSlotCount + static_cast<size_t>(d.cell)] = 1;
     std::vector<Fixture> out;
     for (size_t i = 0; i < w.edges.size(); ++i)
         for (int slot = 0; slot < metro::kPropSlotCount; ++slot) {
             const metro::Edge& e = w.edges[i];
-            if (!metro::hasProp(e.kind, slot)) continue;
-            const metro::StreetPoint p = metro::propPlace(metro::at(w.nodes, e.from), metro::at(w.nodes, e.to), e.kind, slot);
+            if (!e.points.empty() || !metro::hasProp(e, slot)) continue;
+            const metro::StreetPoint p = metro::propPlace(w, e, slot);
             const bool gone = broken[i * metro::kPropSlotCount + static_cast<size_t>(slot)] != 0;
             out.push_back({std::string(metro::kPropSlots[slot].asset) + (gone ? "_broken" : ""), p.x, p.y, p.heading});
         }

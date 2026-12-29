@@ -43,7 +43,7 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
         e.id = v.id;
         e.vehicle = v.id;
         e.agency = v.agency;
-        sim.vehiclePosition(v, e.x, e.y, e.heading);
+        sim.vehiclePosition(v, e.x, e.y, e.heading, &e.z);
         if (!near(e)) continue;
         e.moving = driving || (at_.kind == PlaceKind::Vehicle && at(w.vehicles, at_.id).mover != kNone);
         e.unit = v.unit;
@@ -64,7 +64,7 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
         e.key = 4 * int64_t{id} + kind;
         e.id = id;
         e.moving = moving;
-        sim.bodyPosition(b, e.x, e.y, e.heading);
+        sim.bodyPosition(b, e.x, e.y, e.heading, &e.z);
         if (near(e)) people.push_back(e);
     };
     for (const auto& c : w.civilians) person(c.body, 1, c.id);
@@ -98,6 +98,7 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             o.num("x", e.x, 2);
             o.num("y", e.y, 2);
             o.num("h", e.heading, 3);
+            if (e.z != 0) o.num("z", e.z, 2);
             o.num("condition", v.condition, 2);
             if (e.moving) o.integer("moving", 1);
             if (v.agency != kNone) o.integer("agency", v.agency);
@@ -127,6 +128,7 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             o.num("x", e.x, 2);
             o.num("y", e.y, 2);
             o.num("h", e.heading, 3);
+            if (e.z != 0) o.num("z", e.z, 2);
             o.integer("build", who.build);
             o.integer("clothes", who.clothes);
             if (b.health < 1) o.num("health", b.health, 2);

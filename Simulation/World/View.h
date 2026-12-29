@@ -17,7 +17,7 @@ struct FidelityBudget {
 struct AgentView {
     MoverKind kind = MoverKind::Civilian;
     Id owner = kNone, mover = kNone;
-    double x = 0, y = 0, heading = 0;
+    double x = 0, y = 0, heading = 0, z = 0;
     Fidelity fidelity = Fidelity::Abstract;
 };
 
@@ -29,7 +29,7 @@ struct EntityView {
     int64_t key = 0; ///< for life: vehicles 4 * id, residents 4 * id + 1, officers 4 * id + 2
     bool person = false, officer = false, moving = false;
     Id id = kNone, vehicle = kNone, agency = kNone, unit = kNone;
-    double x = 0, y = 0, heading = 0;
+    double x = 0, y = 0, heading = 0, z = 0;
 };
 struct EntityBudget {
     double radius = 700;
@@ -61,6 +61,7 @@ struct FireView {
 struct SiteView {
     Id damage = kNone;
     double x = 0, y = 0;
+    double z = 0;      ///< height of the ground, from which the cells and pieces are measured
     double debris = 1; ///< share not yet cleared
     FireView effects;
     std::vector<CellView> cells;

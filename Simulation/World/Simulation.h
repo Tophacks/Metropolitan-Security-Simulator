@@ -64,10 +64,11 @@ class Simulation {
     void closeEdge(Id edge);
     void openEdge(Id edge);
     /// Physical position now, in the lane or on the pavement that the trip follows.
-    void moverPosition(const Mover& m, double& x, double& y, double& heading) const;
-    void vehiclePosition(const Vehicle& v, double& x, double& y, double& heading) const;
-    void bodyPosition(const Body& b, double& x, double& y, double& heading) const;
-    void placePosition(const Place& p, double& x, double& y, double& heading) const;
+    /// `z`, when asked for, is the height of the ground there; it is 0 everywhere in a generated city.
+    void moverPosition(const Mover& m, double& x, double& y, double& heading, double* z = nullptr) const;
+    void vehiclePosition(const Vehicle& v, double& x, double& y, double& heading, double* z = nullptr) const;
+    void bodyPosition(const Body& b, double& x, double& y, double& heading, double* z = nullptr) const;
+    void placePosition(const Place& p, double& x, double& y, double& heading, double* z = nullptr) const;
     Id nodeOf(const Place& p) const;
     Point2 doorOf(const Building& b) const;
     const Parking& parking() const { return *parking_; }
@@ -134,6 +135,7 @@ class Simulation {
     void process(const Event& e);
     void log(LogCategory c, int level, std::string text, Id agency = kNone, Id incident = kNone);
     void buildMap();
+    void importMap();
     void hourTick();
     void dayTick();
     void monthTick();
@@ -141,8 +143,7 @@ class Simulation {
     // Transportation
     struct Access;
     struct Track {
-        Point2 p[12];
-        int count = 0;
+        std::vector<Point2> p;
         double length() const;
     };
     Access accessOf(const Place& p) const;
@@ -165,6 +166,7 @@ class Simulation {
     void haltVehicle(Id vehicle);
     void scrap(Id vehicle);
     void layoutParking();
+    void importedParking(std::shared_ptr<Parking> made);
     void indexVehicles();
     void addStanding(const Vehicle& v);
     void removeStanding(const Vehicle& v);

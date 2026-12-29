@@ -27,9 +27,9 @@ Body& Simulation::bodyOf(MoverKind kind, Id id) {
     return kind == MoverKind::Officer ? at(w.people, id).body : at(w.civilians, id).body;
 }
 
-void Simulation::bodyPosition(const Body& b, double& x, double& y, double& heading) const {
-    if (b.mover != kNone) return moverPosition(at(w.movers, b.mover), x, y, heading);
-    placePosition(b.at, x, y, heading);
+void Simulation::bodyPosition(const Body& b, double& x, double& y, double& heading, double* z) const {
+    if (b.mover != kNone) return moverPosition(at(w.movers, b.mover), x, y, heading, z);
+    placePosition(b.at, x, y, heading, z);
 }
 
 bool Simulation::worksAt(MoverKind kind, Id id, Id building) const {
@@ -284,10 +284,14 @@ void Simulation::settle() {
         ++at(staff, p.station);
     }
     for (const auto& v : w.vehicles) at(staff, v.home) += 3;
-    for (auto& b : w.buildings) // what the plot itself cannot hold goes underground
-        b.garage = b.kind == BuildingKind::House       ? 0
-                   : b.kind == BuildingKind::Apartment ? std::max(0, at(cars, b.id) - 8)
-                                                       : std::max(0, at(staff, b.id) / 2 - 6);
+    for (auto& b : w.buildings)      // what the plot itself cannot hold goes underground
+        b.garage = b.street != kNone // an imported plot has no marked spaces of its own, but its streets have
+                       ? (b.kind == BuildingKind::House ? 2
+                          : b.agency != kNone           ? at(staff, b.id) / 2 + 4
+                                                        : (at(cars, b.id) + at(staff, b.id) / 2 + 1) / 2)
+                       : b.kind == BuildingKind::House       ? 0
+                         : b.kind == BuildingKind::Apartment ? std::max(0, at(cars, b.id) - 8)
+                                                             : std::max(0, at(staff, b.id) / 2 - 6);
     layoutParking();
 
     for (auto& v : w.vehicles) { // so far only the agencies' own

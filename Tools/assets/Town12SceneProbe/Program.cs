@@ -126,7 +126,7 @@ try{
                     var m=materialCache.ReadParameters(material,depth);
                     var pbr=materialCache.ResolveMaterial(material,depth);
                     materials.Add(new{resolved=true,source=material.GetPathName(),
-                        texture_parameters=m.Textures.Select(x=>new{parameter=x.Key,source=x.Value.ResolvedObject?.GetPathName()}).ToArray(),
+                        texture_parameters=m.Textures.Select(x=>new{parameter=x.Key,source=(x.Value as FPackageIndex)?.ResolvedObject?.GetPathName()}).ToArray(),
                         base_color=pbr.BaseColorTexture?.GetPathName(),normal=pbr.NormalTexture?.GetPathName(),orm=pbr.OrmTexture?.GetPathName(),
                         emissive=pbr.EmissiveTexture?.GetPathName()});
                 }catch(Exception me){materials.Add(new{resolved=false,error=me.GetType().Name,message=me.Message});}

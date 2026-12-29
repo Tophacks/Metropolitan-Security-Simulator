@@ -91,6 +91,13 @@ if(METRO_NATIVE_JOLT)
   set_tests_properties(world.clearance PROPERTIES ENVIRONMENT "METRO_EXPECT_JOLT=1")
 endif()
 
+# A city laid out from an imported map (Documentation/MAPS.md).
+add_executable(metrosim_map_tests Tests/simulation/map_tests.cpp)
+target_link_libraries(metrosim_map_tests PRIVATE metrosim_core)
+foreach(group layout streets ground week refusals)
+  add_test(NAME map.${group} COMMAND metrosim_map_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
+endforeach()
+
 add_executable(metrosim_establishment_tests Tests/simulation/establishment_tests.cpp)
 find_package(Threads REQUIRED)
 target_link_libraries(metrosim_establishment_tests PRIVATE metrosim_core Threads::Threads)

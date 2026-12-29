@@ -21,6 +21,7 @@ void appendQuoted(std::string& out, std::string_view s) {
 }
 
 void appendNumber(std::string& out, double v) {
+    if (v == 0) v = 0;   // "-0" would be read back as 0, and a loaded city must equal the saved one
     if (!(v - v == 0)) { // NaN and infinities have no JSON form
         out += "null";
         return;

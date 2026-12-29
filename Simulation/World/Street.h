@@ -45,6 +45,7 @@ constexpr double roadWidth(RoadKind k) {
 /// Fixed-time traffic control at arterial junctions; no signals on the regional or water network.
 /// Axis 0 is predominantly east/west, axis 1 north/south. Opposite approaches share the same phase.
 inline bool signalised(const World& w, Id node) {
+    if (const Control c = w.nodes[static_cast<size_t>(node)].control; c != Control::Rule) return c == Control::Signals;
     int streets = 0;
     bool arterial = false;
     for (Id id : w.nodes[static_cast<size_t>(node)].edges) {
@@ -56,6 +57,7 @@ inline bool signalised(const World& w, Id node) {
 }
 inline int signalAxis(const Node& a, const Node& b) { return std::abs(a.x - b.x) >= std::abs(a.y - b.y) ? 0 : 1; }
 constexpr SimTime kSignalCycle = 40, kSignalGreen = 17, kTrafficHeadway = 3;
+constexpr SimTime kStopSeconds = 2; ///< at a stop sign; one vehicle after another then crosses in the order of arrival
 /// Node offsets are fixed and deterministic. Three seconds of clearance separate both green phases.
 inline SimTime nextSignalGreen(Id node, int axis, SimTime ready) {
     const SimTime phase =
@@ -72,9 +74,14 @@ inline SimTime reserveTrafficRelease(World& w, Id edge, Id from, SimTime ready) 
     const size_t direction = e.from == from ? 0 : 1;
     const Id to = direction == 0 ? e.to : e.from;
     SimTime release = std::max(ready, e.trafficNext[direction]);
-    if ((e.kind == RoadKind::Street || e.kind == RoadKind::Arterial) && signalised(w, to)) {
+    const bool imported = !e.points.empty();
+    if (Node& junction = w.nodes[static_cast<size_t>(to)]; junction.control == Control::Stop) {
+        release = std::max(release + kStopSeconds, junction.signalNext[0]);
+        junction.signalNext[0] = release + kStopSeconds;
+    }
+    if ((imported || e.kind == RoadKind::Street || e.kind == RoadKind::Arterial) && signalised(w, to)) {
         Node& junction = w.nodes[static_cast<size_t>(to)];
-        const int axis = signalAxis(w.nodes[static_cast<size_t>(from)], junction);
+        const int axis = imported ? e.axis[direction] : signalAxis(w.nodes[static_cast<size_t>(from)], junction);
         SimTime& next = junction.signalNext[static_cast<size_t>(axis)];
         release = nextSignalGreen(to, axis, std::max(release, next));
         next = release + kTrafficHeadway;
@@ -99,7 +106,7 @@ constexpr bool hasProp(RoadKind k, int slot) {
 }
 
 struct StreetPoint {
-    double x = 0, y = 0, heading = 0;
+    double x = 0, y = 0, heading = 0, z = 0;
 };
 /// Heading: the direction in which its front faces, toward the road.
 inline StreetPoint propPlace(const Node& a, const Node& b, RoadKind kind, int slot) {
@@ -114,6 +121,33 @@ inline StreetPoint roadCell(const Node& a, const Node& b, RoadKind kind, int cel
     const double dx = b.x - a.x, dy = b.y - a.y, length = std::hypot(dx, dy);
     const double along = (cell % 8 + 0.5) / 8, off = roadWidth(kind) / 4 * (cell / 8 ? -1 : 1);
     return {a.x + dx * along - dy / length * off, a.y + dy * along + dx / length * off, std::atan2(dy, dx)};
+}
+
+// --- Roads of imported maps (Roads.cpp) ----------------------------------------------------------------------------------------
+
+void layRoads(World& w); ///< after building or loading a world
+struct RoadSpot {
+    double x = 0, y = 0, z = 0, heading = 0; ///< heading of travel from Edge::from to Edge::to
+};
+/// A point `along` metres down a road that has a course, `right` metres toward side 0.
+RoadSpot roadSpot(const Edge& e, double along, double right);
+double roadColumn(const Edge& e, double along, bool kerb, int side); ///< RoadPoint::kerb or RoadPoint::lane there
+struct RoadFoot {
+    double along = 0, away = 1e18;
+};
+RoadFoot roadFoot(const World& w, const Edge& e, double x, double y); ///< closest point of the centre line, on any map
+
+// The same questions for any road.
+inline bool hasProp(const Edge& e, int slot) {
+    return e.points.empty() ? hasProp(e.kind, slot) : slot >= 0 && slot < static_cast<int>(e.props.size());
+}
+inline const char* propAsset(const Edge& e, int slot) {
+    return e.points.empty() ? kPropSlots[slot].asset : e.props[static_cast<size_t>(slot)].asset.c_str();
+}
+StreetPoint propPlace(const World& w, const Edge& e, int slot);
+StreetPoint roadCell(const World& w, const Edge& e, int cell);
+inline double roadWidth(const Edge& e) {
+    return e.points.empty() ? roadWidth(e.kind) : e.points[e.points.size() / 2].kerb[0] + e.points[e.points.size() / 2].kerb[1];
 }
 
 } // namespace metro
