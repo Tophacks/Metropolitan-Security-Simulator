@@ -140,7 +140,7 @@ function law(l) {
     l.breaches.length > 0 && h('h3', {}, 'Found contrary to the law'),
     l.breaches.length > 0 && h('ul', { class: 'list' }, l.breaches.slice(0, 6).map(b => h('li', {},
       h('div', {}, `The ${short(b.agency)} ${b.text}.`), h('div', { class: 'muted' }, `${b.section}. ${day(b.at)}, found on ${day(b.found).toLowerCase()}.`)))),
-    ...map.legislation.map(act => h('details', {}, h('summary', {}, `${act.title} (version ${act.version})`),
+    ...map.legislation.map(act => h('details', { 'data-key': 'act:' + act.title }, h('summary', {}, `${act.title} (version ${act.version})`),
       h('ul', { class: 'list' }, act.sections.map(s => h('li', {}, h('b', {}, `${s.id} ${s.title}`), h('div', { class: 'muted' }, s.text + (s.value ? ` In force: ${s.value < 1 ? pct(s.value) : s.value}.` : ''))))))),
   ];
 }
@@ -172,7 +172,7 @@ function safety(p) {
     p.operations.length ? h('ul', { class: 'list' }, p.operations.slice(0, 6).map(o => h('li', {},
       h('div', { class: 'line' }, h('span', {}, `${S.agencies[o.agency].short}${o.district < 0 ? '' : ', ' + map.districts[o.district].name}`), h('b', {}, words(o.stage === 'over' ? o.result : o.stage))),
       h('div', { class: 'muted' }, `Case ${o.file}. Evidence ${pct(o.evidence)}, expected risk ${o.risk < 0.25 ? 'low' : o.risk < 0.5 ? 'moderate' : 'high'}.${o.commander ? ` Commander: ${o.commander}.` : ''}`),
-      h('details', {}, h('summary', {}, 'Course of events'), h('ul', {}, o.notes.map(n => h('li', {}, `Day ${Math.floor(n.at / 86400) + 1}, ${String(Math.floor(n.at / 3600) % 24).padStart(2, '0')}:${String(Math.floor(n.at / 60) % 60).padStart(2, '0')}: ${n.text}`))))))) : h('p', {}, 'None yet.'),
+      h('details', { 'data-key': 'operation:' + o.id }, h('summary', {}, 'Course of events'), h('ul', {}, o.notes.map(n => h('li', {}, `Day ${Math.floor(n.at / 86400) + 1}, ${String(Math.floor(n.at / 3600) % 24).padStart(2, '0')}:${String(Math.floor(n.at / 60) % 60).padStart(2, '0')}: ${n.text}`))))))) : h('p', {}, 'None yet.'),
     h('h3', {}, 'Threats faced by officers'),
     h('div', { class: 'brief-section' },
       item('Possible threats assessed', p.standoffs), item('People who gave up', p.gave_up), item('Turned out to be unarmed', p.mistaken_threats),
@@ -181,7 +181,7 @@ function safety(p) {
       h('div', { class: 'line' }, h('span', {}, `${S.agencies[e.agency].short}, ${map.districts[e.district].name}`), h('b', {}, e.outcome ? words(e.outcome) : 'Going on now')),
       h('div', { class: 'muted' }, `Day ${Math.floor(e.at / 86400) + 1}, ${hms(e.at)}. ${{ none: 'No response team asked for.', refused: 'The duty officer refused a response team.', on_the_way: 'Response team sent.', arrived: 'A response team was there.', went_forward: 'A response team went forward.' }[e.team]} ${after(e)}`),
       h('a', { href: `observer.html?follow=${e.outcome ? 'replay' : 'encounter'}:${e.id}`, target: '_blank' }, e.outcome ? 'See it again' : 'Watch'),
-      h('details', {}, h('summary', {}, 'Course of events'), h('ul', {}, e.moments.map(m => h('li', {}, `${hms(m.t)}  ${told(m)}`)))))))] : []),
+      h('details', { 'data-key': 'encounter:' + e.id }, h('summary', {}, 'Course of events'), h('ul', {}, e.moments.map(m => h('li', {}, `${hms(m.t)}  ${told(m)}`)))))))] : []),
     ...(p.clashes.length ? [h('h3', {}, 'Fights between groups'), h('ul', { class: 'list' }, p.clashes.map(c => h('li', {},
       h('div', { class: 'line' }, h('span', {}, map.districts[c.district].name), h('b', {}, c.outcome ? words(c.outcome) : 'Going on now')),
       h('div', { class: 'muted' }, `Day ${Math.floor(c.at / 86400) + 1}, ${hms(c.at)}. ${c.people} people, ${c.hurt} hurt${c.shots ? ', shots were fired' : ''}.`),
@@ -361,7 +361,7 @@ const panels = {
     const H = S.history;
     if (H.length < 2) return [h('p', { class: 'muted' }, 'Daily figures appear after two full days.')];
     const charts = [['Public confidence', 1, v => pct(v), [0, 1]], ['Average response', 2, v => v.toFixed(1) + ' min'], ['Incidents per day', 3, v => String(Math.round(v))], ['Open damage records', 4, v => String(Math.round(v))], ['Roads closed', 6, v => String(Math.round(v))], ['Staff morale', 7, v => pct(v), [0, 1]]];
-    return [...charts.map(c => chart(H, ...c)), h('details', {}, h('summary', {}, 'Show as a table'), h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Day'), charts.map(c => h('th', { class: 'r' }, c[0])))), h('tbody', {}, [...H].reverse().slice(0, 60).map(r => h('tr', {}, h('td', {}, String(r[0] + 1)), charts.map(c => h('td', { class: 'r' }, c[2](r[c[1]]))))))))];
+    return [...charts.map(c => chart(H, ...c)), h('details', { 'data-key': 'table' }, h('summary', {}, 'Show as a table'), h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Day'), charts.map(c => h('th', { class: 'r' }, c[0])))), h('tbody', {}, [...H].reverse().slice(0, 60).map(r => h('tr', {}, h('td', {}, String(r[0] + 1)), charts.map(c => h('td', { class: 'r' }, c[2](r[c[1]]))))))))];
   },
 };
 
@@ -658,7 +658,7 @@ async function poll(force) {
     if (!r.state) throw 0;
     interval = received ? Math.min(1500, Math.max(200, performance.now() - received)) : 500;
     S = r.state; received = performance.now(); lastSpeed = r.speed; remember(); header(r.speed); feed();
-    if ((force || frame++ % 3 === 0) && !editing()) { const top = $('panel').scrollTop, focus = document.activeElement && $('panel').contains(document.activeElement) ? [...$('panel').querySelectorAll('button,input,summary')].indexOf(document.activeElement) : -1, details = !!$('panel').querySelector('details[open]'); render(); $('panel').scrollTop = top; if (details && $('panel').querySelector('details')) $('panel').querySelector('details').open = true; if (focus >= 0) [...$('panel').querySelectorAll('button,input,summary')][focus]?.focus({ preventScroll: true }); }
+    if ((force || frame++ % 3 === 0) && !editing()) { const top = $('panel').scrollTop, focus = document.activeElement && $('panel').contains(document.activeElement) ? [...$('panel').querySelectorAll('button,input,summary')].indexOf(document.activeElement) : -1, open = new Set([...$('panel').querySelectorAll('details[open]')].map(d => d.dataset.key)); render(); for (const d of $('panel').querySelectorAll('details')) if (open.has(d.dataset.key)) d.open = true; $('panel').scrollTop = top; if (focus >= 0) [...$('panel').querySelectorAll('button,input,summary')][focus]?.focus({ preventScroll: true }); }
   } catch { say('The simulation server does not answer. Is it still running?'); } finally { busy = false; }
 }
 async function start() {

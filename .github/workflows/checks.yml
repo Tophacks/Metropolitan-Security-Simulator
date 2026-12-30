@@ -37,7 +37,7 @@ jobs:
       - if: matrix.name == 'gcc'
         run: node --test Tests/command_centre/briefing.test.mjs
       - if: matrix.name == 'gcc'
-        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && node Tests/command_centre/browser.mjs && METRO_REGION=1 node Tests/command_centre/browser.mjs
+        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && node Tests/command_centre/browser.mjs && METRO_REGION=1 node Tests/command_centre/browser.mjs && node Tests/command_centre/records.mjs
         env: {METROSIM: "${{ github.workspace }}/build/metrosim"}
   windows:
     name: simulation (msvc)
