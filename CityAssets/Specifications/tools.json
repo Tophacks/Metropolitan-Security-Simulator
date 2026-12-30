@@ -1,0 +1,9 @@
+{
+  "about": "Tools that people hold. They attach to the grip_r bone without an offset.",
+  "bases": {},
+  "assets": [
+    {"id": "tool_pickaxe", "name": "Pickaxe", "category": "tool", "generator": "pickaxe", "agency": "public_works", "geometry": {"behind": 0.30, "reach": 0.52, "head": 0.50}},
+    {"id": "tool_sledgehammer", "name": "Sledgehammer", "category": "tool", "generator": "sledgehammer", "agency": "public_works", "geometry": {"behind": 0.30, "reach": 0.50, "head": 0.16}, "livery": {"paint": "works_yellow"}},
+    {"id": "tool_radio", "name": "Hand-held radio", "category": "tool", "generator": "handheld_radio", "geometry": {"width": 0.056, "depth": 0.032, "height": 0.120, "aerial": 0.105}, "livery": {"paint": "works_yellow"}}
+  ]
+}

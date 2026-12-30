@@ -171,7 +171,14 @@ class Simulation {
     void monthTick();
 
     // Transportation
-    struct Access;
+    /// How a place joins the street: `out` runs from the place toward the mouth, which is `along` metres down `edge`.
+    struct Access {
+        Id edge = kNone;
+        double along = 0;
+        int side = 0;
+        Point2 out[3];
+        int count = 1;
+    };
     struct Track {
         std::vector<Point2> p;
         double length() const;
@@ -179,11 +186,35 @@ class Simulation {
     Access accessOf(const Place& p) const;
     Track trackOf(const Mover& m) const;
     double distanceAlong(const Mover& m, double trackLength) const;
+    const Crash* crashing(Id vehicle) const; ///< the collision that this vehicle is in at this moment
     void recordTravel(const Mover& m);
     Id startMover(MoverKind kind, Id owner, const Place& from, const Place& to, TravelMode mode, double speedFactor,
                   bool emergency, SimTime delay = 0, Id vehicle = kNone);
-    SimTime strollSeconds(const Mover& m) const;
+    void lanePosition(const Mover& m, const Track& t, double& x, double& y, double& heading, double* z) const;
     void carry(Mover& m, Id edge);
+    // Emergency/RightOfWay.cpp
+    double surface() const;                  ///< share of the dry grip that the weather leaves
+    double cornerPace(const Mover& m) const; ///< speed at which the driver takes the next junction
+    void planStroll(Mover& m);               ///< motion and end of a stretch off the network
+    void driveEdge(Id mover, double seconds);
+    /// What makes a driver on a road change plans.
+    struct Order {
+        Id mover = kNone;
+        SimTime notBefore = 0; ///< the junction ahead is taken until then
+        double halt = -1;      ///< metres along the stretch where they stop, if at all
+        double resume = 0;     ///< when they go on from there
+        std::vector<Swerve> swerves;
+    };
+    std::vector<Id> onStretch(Id edge, Id from) const; ///< drivers on one side of a road, the first to leave it first
+    void restream(Id edge, Id from, const std::vector<Order>& orders);
+    void makeWay(Id unit);                              ///< everybody ahead lets a crew with blue lights pass
+    void clearJunction(Id node, Id edge, SimTime when); ///< nobody else crosses while such a crew does
+    void brakeFor(Id vehicle, Id edge, Id from);        ///< drivers behind a vehicle that has stopped in the road
+    bool overtake(Id mover, SimTime ready);
+    // Emergency/Crash.cpp
+    void collide(Incident& inc, Id mover);
+    void crashSettled(Id incident);
+    void emergencyFound();
     void proceed(Id mover);
     void enterEdge(Id mover);
     void approach(Id mover);

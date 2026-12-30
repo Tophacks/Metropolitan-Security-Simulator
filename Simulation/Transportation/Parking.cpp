@@ -356,8 +356,7 @@ std::vector<std::pair<Id, int>> Simulation::stationaryLanes(const Vehicle& v) co
 }
 
 void Simulation::addStanding(const Vehicle& v) {
-    // By number and not by arrival, so that a city that was loaded goes through them in the same order.
-    standing_.insert(std::lower_bound(standing_.begin(), standing_.end(), v.id), v.id);
+    standing_.insert(std::lower_bound(standing_.begin(), standing_.end(), v.id), v.id); // the same order after loading
     for (const auto& [edge, dir] : stationaryLanes(v)) ++at(stationaryLanes_, edge)[static_cast<size_t>(dir)];
 }
 
@@ -532,6 +531,16 @@ Point2 Simulation::doorOf(const Building& b) const {
 
 void Simulation::vehiclePosition(const Vehicle& v, double& x, double& y, double& heading, double* z) const {
     if (v.mover != kNone) return moverPosition(at(w.movers, v.mover), x, y, heading, z);
+    if (const Crash* c = crashing(v.id)) { // still on its way to where it comes to rest
+        placePosition(v.place, x, y, heading, z);
+        for (const auto& p : c->parties) {
+            if (p.vehicle != v.id) continue;
+            const double t = static_cast<double>(w.now - c->t) * 10;
+            const size_t k = 5 * static_cast<size_t>(t);
+            if (k + 5 <= p.track.size()) x = p.track[k], y = p.track[k + 1], heading = p.track[k + 2];
+        }
+        return;
+    }
     placePosition(v.place, x, y, heading, z);
 }
 

@@ -20,7 +20,7 @@ jobs:
           # groups passing. Separate disjoint suites; both are release gates.
           - {name: sanitizers-simulation, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(unreal|simulation)[.]"}
           - {name: sanitizers-world, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(world|establishment)[.]"}
-          - {name: sanitizers-town, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(society|map|town12)[.]"}
+          - {name: sanitizers-town, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(society|map|town12|emergency)[.]"}
     name: simulation (${{ matrix.name }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90 # allow slow runners to complete long multi-year tests
@@ -123,7 +123,7 @@ jobs:
         run: |
           $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress }
-          & $nsis /V2 "/DSTAGE=$PWD\dist\preview" "/DOUT=$PWD\dist\MetropolitanSecurityPreview-Setup.exe" /DVERSION=0.1.0 Packaging\windows\installer.nsi
+          & $nsis /V2 "/DSTAGE=$PWD\dist\preview" "/DOUT=$PWD\dist\MetropolitanSecurityPreview-Setup.exe" "/DVERSION=0.1.1-ci.${{ github.run_number }}.${{ github.run_attempt }}" Packaging\windows\installer.nsi
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-FileHash dist\*.exe | Format-List
       - uses: actions/setup-node@v4
@@ -133,8 +133,29 @@ jobs:
       - name: Install, use and uninstall it
         shell: pwsh
         run: |
-          Start-Process dist\MetropolitanSecurityPreview-Setup.exe /S -Wait
+          $setup = Resolve-Path dist\MetropolitanSecurityPreview-Setup.exe
+          $first = Start-Process $setup /S -Wait -PassThru
+          if ($first.ExitCode -ne 0) { throw "Initial install failed: $($first.ExitCode)" }
           $home_ = "$env:LOCALAPPDATA\Programs\MetropolitanSecurityPreview"
+          $userHome = "$env:LOCALAPPDATA\MetropolitanSecurity"
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MetropolitanSecurityPreview'
+          # Emulate an existing preview with outdated program files and older registration.
+          Set-Content "$home_\obsolete-preview-file.txt" 'obsolete'
+          Set-Content "$home_\COMMIT.txt" 'old commit'
+          Set-ItemProperty $key DisplayVersion '0.1.0'
+          foreach ($folder in 'saves','town12-saves','region-saves') {
+            New-Item -ItemType Directory -Force "$userHome\$folder" | Out-Null
+            Set-Content "$userHome\$folder\upgrade-test.save.json" '{"preserve":true}'
+          }
+          $upgrade = Start-Process $setup /S -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "Upgrade failed: $($upgrade.ExitCode)" }
+          if (Test-Path "$home_\obsolete-preview-file.txt") { throw 'Upgrade left obsolete program files' }
+          if ((Get-Content "$home_\COMMIT.txt").Trim() -ne (git rev-parse HEAD)) { throw 'Upgrade did not replace the old build' }
+          if ((Get-ItemProperty $key).DisplayVersion -eq '0.1.0') { throw 'Upgrade did not update registration' }
+          if ((Test-Path "$home_.installing") -or (Test-Path "$home_.previous")) { throw 'Upgrade left temporary program directories' }
+          foreach ($folder in 'saves','town12-saves','region-saves') {
+            if ((Get-Content "$userHome\$folder\upgrade-test.save.json") -ne '{"preserve":true}') { throw "Upgrade changed $folder" }
+          }
           python Packaging/windows/try_installed.py $home_
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $wshell = New-Object -ComObject WScript.Shell
@@ -149,5 +170,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Start-Process "$home_\uninstall.exe" "/S _?=$home_" -Wait
           if (Test-Path "$home_\build") { throw 'the uninstaller left files behind' }
+          foreach ($folder in 'saves','town12-saves','region-saves') {
+            if ((Get-Content "$userHome\$folder\upgrade-test.save.json") -ne '{"preserve":true}') { throw "Uninstall changed $folder" }
+          }
       - uses: actions/upload-artifact@v4
         with: {name: MetropolitanSecurityPreview-Setup, path: dist/MetropolitanSecurityPreview-Setup.exe, if-no-files-found: error}

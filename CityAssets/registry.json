@@ -729,7 +729,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "civilian_b",
@@ -796,7 +796,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "civilian_c",
@@ -863,7 +863,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "civilian_d",
@@ -929,7 +929,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "suspect",
@@ -997,7 +997,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "municipal_officer",
@@ -1067,7 +1067,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "provincial_officer",
@@ -1137,7 +1137,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "federal_guard",
@@ -1206,7 +1206,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "investigative_agent",
@@ -1274,7 +1274,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "paramedic",
@@ -1343,7 +1343,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "firefighter",
@@ -1412,7 +1412,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "construction_worker",
@@ -1483,7 +1483,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "government_official",
@@ -1551,7 +1551,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "traffic_officer",
@@ -1621,7 +1621,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "response_officer",
@@ -1689,7 +1689,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "public_order_officer",
@@ -1757,7 +1757,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "canine_officer",
@@ -1826,7 +1826,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "flight_officer",
@@ -1894,7 +1894,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "marine_officer",
@@ -1963,7 +1963,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "hazard_officer",
@@ -2031,7 +2031,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "rescue_officer",
@@ -2100,7 +2100,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "forensic_officer",
@@ -2168,7 +2168,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "fracture_masonry",
@@ -4165,6 +4165,110 @@
   "bones": 0
  },
  {
+  "id": "tool_pickaxe",
+  "name": "Pickaxe",
+  "category": "tool",
+  "agency": "public_works",
+  "source": "tools.json",
+  "generator": "pickaxe",
+  "size_m": [
+   0.5,
+   0.06,
+   0.85
+  ],
+  "lods": [
+   {
+    "triangles": 376,
+    "digest": "50220c930d4bfef8"
+   },
+   {
+    "triangles": 228,
+    "digest": "3fa02716be855fbd"
+   },
+   {
+    "triangles": 36,
+    "digest": "b9aa571a58f5d639"
+   }
+  ],
+  "parts": [
+   "tool"
+  ],
+  "sockets": [
+   "grip_l",
+   "tip"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "tool_sledgehammer",
+  "name": "Sledgehammer",
+  "category": "tool",
+  "agency": "public_works",
+  "source": "tools.json",
+  "generator": "sledgehammer",
+  "size_m": [
+   0.16,
+   0.06,
+   0.84
+  ],
+  "lods": [
+   {
+    "triangles": 368,
+    "digest": "0f38001492270851"
+   },
+   {
+    "triangles": 164,
+    "digest": "6df5703f5f3b8087"
+   },
+   {
+    "triangles": 28,
+    "digest": "f0091403a03e353b"
+   }
+  ],
+  "parts": [
+   "tool"
+  ],
+  "sockets": [
+   "grip_l",
+   "tip"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "tool_radio",
+  "name": "Hand-held radio",
+  "category": "tool",
+  "agency": null,
+  "source": "tools.json",
+  "generator": "handheld_radio",
+  "size_m": [
+   0.06,
+   0.03,
+   0.23
+  ],
+  "lods": [
+   {
+    "triangles": 720,
+    "digest": "9379681853283e8a"
+   },
+   {
+    "triangles": 232,
+    "digest": "d5b570b587e43a42"
+   },
+   {
+    "triangles": 32,
+    "digest": "cf78727596b105ca"
+   }
+  ],
+  "parts": [
+   "tool"
+  ],
+  "sockets": [
+   "microphone"
+  ],
+  "bones": 0
+ },
+ {
   "id": "metropolitan_administrative",
   "name": "Metropolitan Police, administrative uniform",
   "category": "character",
@@ -4230,7 +4334,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "metropolitan_formal",
@@ -4299,7 +4403,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "metropolitan_response",
@@ -4369,7 +4473,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "provincial_administrative",
@@ -4437,7 +4541,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "provincial_formal",
@@ -4506,7 +4610,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "provincial_response",
@@ -4576,7 +4680,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "guard_administrative",
@@ -4645,7 +4749,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "guard_formal",
@@ -4714,7 +4818,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "guard_response",
@@ -4784,7 +4888,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "bureau_administrative",
@@ -4852,7 +4956,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "bureau_formal",
@@ -4921,7 +5025,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "bureau_response",
@@ -4991,7 +5095,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "marine_patrol",
@@ -5061,7 +5165,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "marine_administrative",
@@ -5129,7 +5233,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "marine_formal",
@@ -5198,7 +5302,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "marine_response",
@@ -5268,7 +5372,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "coast_guard_patrol",
@@ -5338,7 +5442,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "coast_guard_administrative",
@@ -5406,7 +5510,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "coast_guard_formal",
@@ -5475,7 +5579,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "coast_guard_response",
@@ -5545,7 +5649,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "transit_patrol",
@@ -5615,7 +5719,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "transit_administrative",
@@ -5683,7 +5787,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "transit_formal",
@@ -5752,7 +5856,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "transit_response",
@@ -5822,7 +5926,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "protective_patrol",
@@ -5891,7 +5995,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "protective_administrative",
@@ -5959,7 +6063,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "protective_formal",
@@ -6028,7 +6132,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "protective_response",
@@ -6098,7 +6202,7 @@
    "shoulder_l",
    "sternum"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "sedan",

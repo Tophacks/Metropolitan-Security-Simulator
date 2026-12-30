@@ -6,6 +6,7 @@
 #include "Core/Rng.h"
 #include "World/Society.h"
 #include "World/Basics.h"
+#include "Emergency/State.h"
 #include "Establishment/State.h"
 #include "World/Enums.h"
 #include "World/Officer.h"
@@ -49,6 +50,7 @@ enum class EventType : int {
     OperationStep, ///< a planned arrest
     IndoorStep,    ///< who goes to which room
     Arises,        ///< conditions of a district bring about something: incident type, district
+    CrashSettled,  ///< everything stands after a collision: incident
     ClashPlanned,  ///< two groups call their people: feud
     ClashStep,
     Count
@@ -646,6 +648,16 @@ inline void io(auto& a, TrafficKnot& v) {
 }
 
 /// A trip in progress. Slots are reused, because a trip is not an entity; `generation` invalidates events of an earlier one.
+/// A stretch on which a vehicle leaves the middle of its lane, `aside` metres to the right.
+struct Swerve {
+    double from = 0, to = 0, aside = 0;
+};
+inline void io(auto& a, Swerve& v) {
+    a("f", v.from);
+    a("t", v.to);
+    a("a", v.aside);
+}
+
 struct Mover {
     MoverKind kind = MoverKind::Civilian;
     Id owner = kNone;
@@ -665,6 +677,10 @@ struct Mover {
     SimTime obstructionDelay = 0;           ///< additional travel time assigned at admission for stationary obstructions
     std::vector<TrafficKnot> trafficMotion; ///< planned continuous motion for the current land-road network stretch
     bool distancePrepaid = true;            ///< old saves charged the planned route at departure; do not charge those trips again
+    double pace = 0;                        ///< m/s at the end of the present stretch
+    bool priority = false;                  ///< blue lights: others make way, and signals are passed with care
+    std::vector<Swerve> swerves;            ///< on the present stretch
+    double swervesOver = 0;                 ///< length of that stretch
 };
 inline void io(auto& a, Mover& v) {
     a("k", v.kind);
@@ -688,6 +704,10 @@ inline void io(auto& a, Mover& v) {
     a("obstruction_delay", v.obstructionDelay);
     a("traffic_motion", v.trafficMotion);
     a("distance_prepaid", v.distancePrepaid);
+    a("pace", v.pace);
+    a("priority", v.priority);
+    a("swerves", v.swerves);
+    a("swerves_over", v.swervesOver);
 }
 
 struct ServiceVehicle { ///< the working day of a bus, delivery van, vessel or recovery truck
@@ -1245,6 +1265,7 @@ struct World {
     RegionalLife regional;
     Society society;
     LawState law;
+    EmergencyState emergency;
     est::State establishment; ///< officials' profiles, divisions, equipment and accountability; see Establishment/
 };
 inline void io(auto& a, World& v) {
@@ -1313,6 +1334,7 @@ inline void io(auto& a, World& v) {
     a("officer_model", v.officerModel);
     a("officer_stats", v.officerStats);
     a("establishment", v.establishment);
+    a("emergency", v.emergency);
     a("regional", v.regional);
     if (std::remove_cvref_t<decltype(a)>::kReading || v.society.enabled) a("society", v.society);
     if (std::remove_cvref_t<decltype(a)>::kReading || v.law.enabled) a("law", v.law);
