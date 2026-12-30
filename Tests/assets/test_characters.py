@@ -10,12 +10,12 @@ import numpy as np
 import pytest
 
 from CityAssets.core.mesh import Mesh
-from CityAssets.core.skeleton import ANIMATIONS, HANDS, hand_pose
+from CityAssets.core.skeleton import ANIMATIONS, HANDLE, HANDS, SECOND_GRIP, grip_frame, grounded, hand_pose
 from CityAssets.core.texture import TILES, strands, tile
 from CityAssets.people import evaluate, insignia
 from CityAssets.people.anatomy import body, pack
 from CityAssets.people.hair import STYLES, hair_parts
-from CityAssets.people.hands import Hand, hands
+from CityAssets.people.hands import RADIUS, Hand, hands
 from CityAssets.people.head import GENES, Head, genes
 from CityAssets.people.skin import hairline
 from CityAssets.people.wardrobe import TOPS
@@ -234,6 +234,81 @@ def test_palms_face_the_body(officer):
         knuckle, tip, thumb, little = at(f"middle_01_{s}", sk.head), at(f"middle_03_{s}", sk.tail), at(f"thumb_03_{s}", sk.tail), at(f"pinky_01_{s}", sk.head)
         assert sign * tip[1] < sign * knuckle[1] - 0.02
         assert thumb[0] > little[0] + 0.03
+
+
+def _wrist(sk, mats, side):
+    """Degrees between forearm and hand."""
+    way = lambda b: mats[b][:3, :3] @ (np.array(sk.tail[b]) - np.array(sk.head[b])) / np.linalg.norm(np.array(sk.tail[b]) - np.array(sk.head[b]))
+    return np.degrees(np.arccos(np.clip(way(f"lowerarm_{side}") @ way(f"hand_{side}"), -1, 1)))
+
+
+@pytest.mark.parametrize("person", sorted(PEOPLE))
+def test_both_hands_stay_on_the_tool(person):
+    """In the working swing the left hand holds the handle exactly where it should, and no wrist bends further than a wrist can."""
+    sk = body(PEOPLE[person]["physique"]).skeleton
+    before = None
+    for t in np.arange(0, 1, 1 / 24):
+        pose = grounded(sk, "work", t)
+        mats = sk.matrices(pose)
+        at, along, palm = grip_frame(sk, mats)
+        other, way, _ = grip_frame(sk, mats, "l")
+        assert np.linalg.norm(other - (at - along * SECOND_GRIP)) < 0.002 and way @ along > 0.999
+        assert abs(at[1]) < 0.03 and palm[1] > 0.99, "the tool leaves the plane of the swing"
+        assert max(_wrist(sk, mats, s) for s in "lr") < 60
+        assert before is None or np.linalg.norm(at - before) < 0.40, "the hands jump"
+        before = at
+    mats = sk.matrices(grounded(sk, "work", 0.0))
+    at, along, _ = grip_frame(sk, mats)
+    assert (at + along * 0.5)[2] < 0.32 * sk.head["head"][2], "the tool comes down"
+
+
+@pytest.mark.parametrize("person", ("civilian_b", "municipal_officer", "paramedic", "firefighter"))
+def test_the_radio_is_held_before_the_mouth(person):
+    sk = body(PEOPLE[person]["physique"]).skeleton
+    for t in (0.0, 0.3, 0.7):
+        mats = sk.matrices(grounded(sk, "radio", t))
+        at, along, palm = grip_frame(sk, mats)
+        ahead = mats["head"][:3, :3] @ np.array((1.0, 0, 0))
+        mouth = (mats["head"] @ np.append(np.array(sk.head["head"]) + (0.10, 0, 0.045), 1))[:3]
+        assert 0.03 < np.linalg.norm(at - mouth) < 0.16
+        assert palm @ ahead < -0.9 and along[2] > 0.6 and _wrist(sk, mats, "r") < 60
+
+
+@pytest.mark.parametrize("pose,shape", (("grip", "rod"), ("hold", "box")))
+def test_fingers_close_on_what_they_hold(pose, shape):
+    """Every finger touches the handle or the radio, within a few millimetres of skin."""
+    bd = body({})
+    hand, sk = Hand(bd), bd.skeleton
+    mats = sk.matrices(hand_pose(pose, "l"))
+    at, along, palm = grip_frame(sk, mats, "l")
+    side = np.cross(palm, along)
+    radio = SPECS["tool_radio"]["geometry"]
+    for f in ("index", "middle", "ring", "pinky"):
+        near = []
+        for i in (1, 2, 3):
+            b = f"{f}_0{i}_l"
+            a, c = ((mats[b] @ np.append(p, 1))[:3] for p in (sk.head[b], sk.tail[b]))
+            p = a + (c - a) * np.linspace(0, 1, 20)[:, None] - at
+            if shape == "rod":
+                d = np.linalg.norm(p - np.outer(p @ along, along), axis=1) - HANDLE
+            else:
+                q = np.abs(np.stack((p @ side, p @ palm), 1)) - np.array((radio["width"], radio["depth"])) / 2
+                d = np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0)
+            near.append(d.min() - RADIUS[f] * hand.lean * hand.L * (1, 0.94, 0.90)[i - 1])
+        assert -0.004 < min(near) < 0.002, (f, near)
+
+
+def test_tools_fit_the_hand():
+    """The origin of a tool is the grip: the shaft there has the radius the hand is posed for, and reaches past the second hand."""
+    for i in ("tool_pickaxe", "tool_sledgehammer"):
+        for lod in (0, 1, 2):
+            a = generate(SPECS[i], lod)
+            v = np.array(a.parts[0].verts)
+            assert v[:, 2].min() < -SECOND_GRIP - 0.05
+            assert a.sockets["grip_l"] == (0, 0, -SECOND_GRIP)
+            shaft = v[np.abs(v[:, 0]) < 0.022]
+            shaft = shaft[(shaft[:, 2] > -0.22) & (shaft[:, 2] < 0.15)]
+            assert len(shaft) == 0 or abs(np.linalg.norm(shaft[:, :2], axis=1).mean() - HANDLE) < 0.002
 
 
 @pytest.mark.parametrize("clip", sorted(ANIMATIONS))

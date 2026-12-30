@@ -27,3 +27,11 @@ Add yourself to [CONTRIBUTORS.md](CONTRIBUTORS.md) in your first pull request, w
 By contributing you agree that your code is licensed under Apache-2.0 and your assets under CC BY 4.0, and you confirm that you have the right to give them. Do not paste code or models from elsewhere without naming the source and licence in the pull request. Never commit Unreal Engine, City Sample or NVIDIA files.
 
 Say so in the pull request if a tool generated a substantial part of the work. You remain responsible for it.
+
+## Provenance and sign-off
+
+Submit only work you created or are authorized to contribute. Identify upstream sources, exact revisions, licenses and modifications in the pull request. Identify substantial AI assistance and verify the output and its inputs. Do not include confidential material.
+
+A Signed-off-by line may be used to certify the Developer Certificate of Origin 1.1 at https://developercertificate.org/. A sign-off does not transfer copyright. Do not sign for another person. Existing contributions retain their existing rights. Contact maintainers privately if ownership or an employer agreement is unclear.
+
+See IP_POLICY.md and Documentation/IP/LICENSE_COMPLIANCE.md for distribution guidance.

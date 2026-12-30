@@ -17,7 +17,7 @@ This is an early prototype. The integrated regional alpha candidate is described
 | Command centre (browser) | Works. Policy, leadership searches, officers, budgets, agency files, map, incidents, repairs, history, saves |
 | 3D observer (browser, WebGL) | Works. Eleven cameras, animated people in their issued equipment, vehicles, broken windows and walls, debris, fire, smoke and worksites |
 | [Physical layer](Documentation/PHYSICAL.md) (browser) | Works. Walk, drive and interact on foot, in the city or a training yard. Frame rate not yet measured on a graphics card |
-| Asset library | 145 original assets at 3 levels of detail; [CARLA Town12](CityAssets/Town12/LICENSE.md) streets, buildings, plants and street furniture (CC BY 4.0). The patrol car is CARLA's [police car](Documentation/CARLA_ASSETS.md); all other vehicles and the people are original |
+| Asset library | 148 original assets at 3 levels of detail; [CARLA Town12](CityAssets/Town12/LICENSE.md) streets, buildings, plants and street furniture (CC BY 4.0). The patrol car is CARLA's [police car](Documentation/CARLA_ASSETS.md); all other vehicles and the people are original |
 | Unreal Engine 5.8 project | **Written, but never compiled or run in Unreal.** Its engine-free half is built and tested |
 | City Sample, NVIDIA features | Not started. See [Unreal setup](Documentation/UNREAL.md) and [NVIDIA](Integrations/NVIDIA.md) |
 

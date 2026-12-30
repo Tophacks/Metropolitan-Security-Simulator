@@ -6,4 +6,4 @@ Suggested credit: "City assets from Metropolitan Security Simulator, CC BY 4.0".
 
 The generator code itself is Apache-2.0, like the rest of the source. Insignia and liveries are fictional; do not use them to suggest a connection with a real organisation.
 
-Optional imported CARLA vehicle models retain their verified upstream licences and credits, recorded per file in the import manifest and exported provenance sidecars. They are not covered by the original-generator attribution above. See [CARLA asset import](../Documentation/CARLA_ASSETS.md). No CARLA files are included at the time this notice was added.
+Optional imported CARLA vehicle models retain their verified upstream licences and credits, recorded per file in the import manifest and exported provenance sidecars. They are not covered by the original-generator attribution above. See [CARLA asset import](../Documentation/CARLA_ASSETS.md). The converted vehicle and Town12 map are included. See CityAssets/Town12/LICENSE.md for Town12 attribution and changes.

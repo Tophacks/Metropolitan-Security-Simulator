@@ -4,6 +4,8 @@
 Unicode true
 !include MUI2.nsh
 !define NAME "Metropolitan Security Simulator Preview"
+!define STAGED_SUFFIX ".installing"
+!define BACKUP_SUFFIX ".previous"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\MetropolitanSecurityPreview"
 Name "${NAME}"
 OutFile "${OUT}"
@@ -32,13 +34,57 @@ FunctionEnd
 
 Function .onInit
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\MetropolitanSecurityPreview" ; ignores /D= on the command line
+  System::Call 'kernel32::CreateMutexW(p 0, i 0, w "Local\MetropolitanSecurityPreviewInstaller") p.r0 ?e'
+  Pop $1
+  StrCmp $0 0 busy
+  StrCmp $1 183 busy ready
+  busy:
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Another preview installation is running. Try again when it finishes." /SD IDOK
+    SetErrorLevel 1
+    Quit
+  ready:
 FunctionEnd
 
 Section
-  RMDir /r "$INSTDIR"
-  SetOutPath "$INSTDIR"
+  ; Stage the complete new package beside the current installation first.
+  ; Never delete the active version before extraction succeeds.
+  SetOutPath "$LOCALAPPDATA\Programs"
+  IfFileExists "$INSTDIR${BACKUP_SUFFIX}\." 0 prepare
+  IfFileExists "$INSTDIR\." cleanup_previous
+  ClearErrors
+  Rename "$INSTDIR${BACKUP_SUFFIX}" "$INSTDIR"
+  IfErrors failed
+  Goto prepare
+  cleanup_previous:
+  ClearErrors
+  RMDir /r "$INSTDIR${BACKUP_SUFFIX}"
+  IfErrors failed
+  prepare:
+  ClearErrors
+  RMDir /r "$INSTDIR${STAGED_SUFFIX}"
+  IfFileExists "$INSTDIR${STAGED_SUFFIX}\." failed
+  SetOutPath "$INSTDIR${STAGED_SUFFIX}"
+  ClearErrors
   File /r "${STAGE}\*"
-  WriteUninstaller "$INSTDIR\uninstall.exe"
+  IfErrors failed
+  WriteUninstaller "$INSTDIR${STAGED_SUFFIX}\uninstall.exe"
+  IfErrors failed
+  SetOutPath "$LOCALAPPDATA\Programs"
+
+  ; The old installation is still intact if this rename fails (e.g. it is in use).
+  IfFileExists "$INSTDIR\." 0 activate
+  IfFileExists "$INSTDIR\uninstall.exe" existing
+  IfFileExists "$INSTDIR\COMMIT.txt" existing failed
+  existing:
+  ClearErrors
+  Rename "$INSTDIR" "$INSTDIR${BACKUP_SUFFIX}"
+  IfErrors failed
+  activate:
+  ClearErrors
+  Rename "$INSTDIR${STAGED_SUFFIX}" "$INSTDIR"
+  IfErrors rollback
+  RMDir /r "$INSTDIR${BACKUP_SUFFIX}"
+  SetOutPath "$INSTDIR"
   CreateDirectory "$SMPROGRAMS\${NAME}"
   CreateShortCut "$SMPROGRAMS\${NAME}\Command centre.lnk" "$INSTDIR\runtime\python.exe" '${TOWN_ARGUMENTS}'
   CreateShortCut "$SMPROGRAMS\${NAME}\Greater Harrowgate (generated city).lnk" "$INSTDIR\runtime\python.exe" '${REGION_ARGUMENTS}'
@@ -51,6 +97,21 @@ Section
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegDWORD HKCU "${KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
+  WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
+  Goto done
+
+  rollback:
+    ; Keep the original installation available if activation fails. If recovery
+    ; itself fails, the next installer restores the .previous directory.
+    IfFileExists "$INSTDIR${BACKUP_SUFFIX}\." 0 failed
+    Rename "$INSTDIR${BACKUP_SUFFIX}" "$INSTDIR"
+  failed:
+    SetOutPath "$LOCALAPPDATA\Programs"
+    RMDir /r "$INSTDIR${STAGED_SUFFIX}"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Setup could not replace the preview. Close the simulator and try again. Existing saved cities have not been removed." /SD IDOK
+    SetErrorLevel 1
+    Quit
+  done:
 SectionEnd
 
 Section "Uninstall"
