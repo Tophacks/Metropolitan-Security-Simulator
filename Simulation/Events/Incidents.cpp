@@ -253,10 +253,12 @@ std::vector<Simulation::Claim> Simulation::jurisdictionFor(const Incident& inc) 
             if (!j.incidents.empty() && !contains(j.incidents, type)) continue;
             if (!j.districtKinds.empty() && !contains(j.districtKinds, district)) continue;
             if (!j.roadKinds.empty() && !contains(j.roadKinds, road)) continue;
+            // A service may claim a matter for itself only where the law lets it lead.
+            const bool primary = j.primary && (!w.law.enabled || section("leads", type, &ag));
             // A narrower mandate outranks a general one.
-            const double score = (j.primary ? 10 : 0) + (j.incidents.empty() ? 0 : 1) + (j.districtKinds.empty() ? 0 : 2) +
+            const double score = (primary ? 10 : 0) + (j.incidents.empty() ? 0 : 1) + (j.districtKinds.empty() ? 0 : 2) +
                                  (j.roadKinds.empty() ? 0 : 2);
-            if (score > best.score) best.score = score, best.primary = j.primary;
+            if (score > best.score) best.score = score, best.primary = primary;
         }
         if (best.score >= 0) claims.push_back(best);
     }
@@ -271,8 +273,8 @@ void Simulation::incidentReport(Id id) {
         inc.status = IncidentStatus::Reported;
         inc.reported = w.now;
         const auto claims = jurisdictionFor(inc);
-        const bool planned =
-            w.society.enabled && at(w.scenario.incidentTypes, inc.type).key == "arrest_operation" && inc.lead != kNone;
+        const bool planned = w.society.enabled && inc.lead != kNone &&
+                             (at(w.scenario.incidentTypes, inc.type).key == "arrest_operation" || caseOf(id) != kNone);
         if (!planned) inc.lead = claims.empty() ? 0 : claims[0].agency;
         const IncidentTypeDef& shown = at(w.scenario.incidentTypes, inc.reportedType);
         log(LogCategory::Incident,
@@ -342,11 +344,14 @@ void Simulation::dispatch(Incident& inc) {
         const double caution = 0.15 * (effectOf(lead, Policy::Preparedness) - 0.5);
         const double seems = inc.arrived ? inc.severity : inc.reportedSeverity;
         int missing = w.society.enabled ? unitsJudged(inc, n, seems) : unitsNeeded(n, clamp01(seems + caution));
+        const Operation* op = w.law.enabled ? operationAt(inc.id) : nullptr;
+        if (op) missing = cap == Capability::Tactical ? op->specialists : op->crews;     // the commander has decided that
         if (const Scene* s = i == 0 ? sceneOf(inc.id) : nullptr) missing += s->requests; // asked for by the crew on scene
         if (w.society.enabled && cap == Capability::Medical) missing = std::max(missing, std::min(3, waitingPatients(inc.id)));
         for (Id u : inc.units)
             if (provides(at(w.vehicles, at(w.units, u).vehicle).kind, cap) && at(w.agencies, at(w.units, u).agency).can[idx(cap)])
                 --missing;
+        int help = 0;
         while (missing-- > 0) {
             Id best = kNone;
             double bestScore = -1e18;
@@ -362,8 +367,9 @@ void Simulation::dispatch(Incident& inc) {
                     bool claimant = false;
                     for (const auto& c : claims) claimant |= c.agency == ag.id;
                     const double cooperation = at(lead.cooperation, ag.id);
-                    if (!claimant && cooperation * (0.5 + effectOf(ag, Policy::MutualAid)) < 0.3)
+                    if (!claimant && !w.law.enabled && cooperation * (0.5 + effectOf(ag, Policy::MutualAid)) < 0.3)
                         continue; // no agreement strong enough
+                    if (w.law.enabled && !mayAssist(inc, ag, cap, claimant)) continue;
                     penalty = claimant ? 2 : 10 - 6 * cooperation;
                 }
                 double x, y, heading;
@@ -377,12 +383,22 @@ void Simulation::dispatch(Incident& inc) {
                                             : u.duty == Duty::Briefing ? 1.0
                                             : u.duty == Duty::Standby  ? 0
                                                                        : 0.4;
-                const double score =
+                double score =
                     -metres / 1000 - penalty - interruption + 2 * skill / crew - 1.5 * fatigue / crew; // roughly minutes
+                if (op && std::count(op->units.begin(), op->units.end(), u.id)) score += 1000;
                 if (score > bestScore) bestScore = score, best = u.id;
             }
-            if (best == kNone) break;
+            if (best == kNone) {
+                // Nobody of their own: the duty officer picks up the telephone, once for each kind of crew.
+                if (!w.law.enabled || !lead.can[idx(cap)] || help++ || !askAssistance(lead.id, &inc, cap)) break;
+                ++missing;
+                continue;
+            }
             Unit& u = at(w.units, best);
+            if (w.law.enabled && u.agency != lead.id) {
+                if (Plea* p = agreementFor(inc, u.agency)) ++p->crews;
+                if (emergency()) ++w.law.emergencies.back().crews;
+            }
             u.incident = inc.id;
             if (u.duty == Duty::Briefing) u.briefing *= 0.6; // they leave before the end of it
             setDuty(u, Duty::Response);
@@ -404,7 +420,7 @@ void Simulation::incidentUpdate(Id id) {
         patientsWait(id);
         for (Id u : std::vector<Id>(at(w.incidents, id).units))
             if (at(w.units, u).status == UnitStatus::OnScene) crewLooks(u);
-        held = assemblyHolds(at(w.incidents, id));
+        held = assemblyHolds(at(w.incidents, id)) || operationHolds(at(w.incidents, id));
     }
     {
         Incident& inc = at(w.incidents, id);
@@ -602,7 +618,10 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
         t.label + " in " + d.name + " " + outcome + (inc.casualties ? " (" + std::to_string(inc.casualties) + " injured)" : "") +
             ".",
         inc.lead, id);
-    if (t.key == "financial_crime" || r.chance(t.investigationChance * (0.4 + inc.severity))) openInvestigation(inc);
+    if (w.law.enabled && caseOf(id) != kNone) {
+        // the file is open already
+    } else if (t.key == "financial_crime" || r.chance(t.investigationChance * (0.4 + inc.severity)))
+        openInvestigation(inc);
     if (Official* o = chief(lead); o && inc.severity > 0.6)
         remember(*o, good ? "crisis_resolved" : "crisis_lost", good ? 0.35 : -0.6, inc.severity);
     est::Establishment(*this).incidentClosed(inc, good);

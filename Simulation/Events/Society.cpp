@@ -388,6 +388,8 @@ void Simulation::societyDay() {
     }
     networksDay();
     assessmentsDay();
+    shareAssessments();
+    ownEnquiries();
     inquiriesDay();
 }
 
@@ -744,7 +746,8 @@ void Simulation::offenceStep(Id id) {
 }
 
 /// The call reaches the control room. From here on there is an incident, and it holds only what the caller said.
-void Simulation::offenceKnown(Id id) {
+/// Somebody reported it, or `finder` came across it in its own work.
+void Simulation::offenceKnown(Id id, Id finder) {
     if (at(w.society.offences, id).incident != kNone) return;
     const Offence o = at(w.society.offences, id);
     const char* key = o.kind == OffenceKind::Robbery && o.severity > 0.6 ? "armed_incident" : ruleOf(o.kind).incident;
@@ -752,6 +755,7 @@ void Simulation::offenceKnown(Id id) {
     if (type == kNone) return;
     call_ = {};
     call_.offence = id;
+    call_.agency = finder;
     call_.place = o.place;
     call_.active = true;
     const Id street = o.building != kNone ? streetInFront(at(w.buildings, o.building)) : kNone;
@@ -760,7 +764,7 @@ void Simulation::offenceKnown(Id id) {
     call_ = {};
     Offence& stored = at(w.society.offences, id);
     stored.incident = incident;
-    ++w.society.stats.reported;
+    if (finder == kNone) ++w.society.stats.reported;
     if (o.kind == OffenceKind::FalseReport) ++w.society.stats.falseReports;
     if (o.network != kNone) w.regional.links.push_back({incident, o.network});
 }

@@ -73,6 +73,34 @@ Point2 Simulation::aroundCars(const Place& from, const Place& to) const {
     return {p.x, p.y, p.z};
 }
 
+bool Simulation::clearOfCars(double x, double y) const {
+    const auto hits = [&](Id vehicle) {
+        const Vehicle& v = at(w.vehicles, vehicle);
+        double a, b, h;
+        vehiclePosition(v, a, b, h);
+        const double dx = x - a, dy = y - b;
+        return v.mover == kNone && std::abs(dx * std::cos(h) + dy * std::sin(h)) < vehicleLength(v.kind) / 2 + 0.1 &&
+               std::abs(dy * std::cos(h) - dx * std::sin(h)) < 1.05;
+    };
+    for (Id v : standing_)
+        if (const Place& p = at(w.vehicles, v).place; std::abs(p.x - x) < 8 && std::abs(p.y - y) < 8 && hits(v)) return false;
+    for (size_t s = 0; s < parking_->spaces.size(); ++s)
+        if (taken_[s] != kNone && std::abs(parking_->spaces[s].x - x) < 8 && std::abs(parking_->spaces[s].y - y) < 8 &&
+            hits(taken_[s]))
+            return false;
+    return true;
+}
+
+Point2 Simulation::beside(const Place& them, double angle, double reach) const {
+    for (const double r : {reach, reach + 0.6, reach + 1.2})
+        for (int n = 0; n < 12; ++n) {
+            const double turn = angle + (n % 2 ? -1 : 1) * 0.5235987755982988 * ((n + 1) / 2);
+            const Point2 spot{them.x + r * std::cos(turn), them.y + r * std::sin(turn)};
+            if (clearOfCars(spot.x, spot.y)) return spot;
+        }
+    return {them.x + reach * std::cos(angle), them.y + reach * std::sin(angle)};
+}
+
 /// Somebody has called the police and waits for them: the driver of the car, or a resident who comes out for it.
 void Simulation::callerWaits(const Incident& inc) {
     Society& s = w.society;
@@ -269,7 +297,7 @@ void Simulation::beatStep(Id person) {
             beats.erase(found);
             return;
         }
-    } else if (engaged(b.unit) && (person == u.crew[0] || (u.crew.size() > 1 && person == u.crew[1]))) {
+    } else if (atDoor(b.unit) || (engaged(b.unit) && (person == u.crew[0] || (u.crew.size() > 1 && person == u.crew[1])))) {
         again = 4; // with somebody; afterwards the work goes on from there
         b.there = true, b.goal = me, b.until = w.now;
         b.chore = Chore::Look;
@@ -308,7 +336,7 @@ SimTime Simulation::walkBack(Id unit) {
         const Place here = at(w.people, p).body.at;
         if (here.kind != PlaceKind::Point || atBase(v)) continue;
         const double away = std::hypot(here.x - x, here.y - y);
-        if (away < 2 || away > 200) continue;
+        if (away < 2 || away > 600) continue;
         out.push_back({p, here});
         furthest = std::max(furthest, away);
     }

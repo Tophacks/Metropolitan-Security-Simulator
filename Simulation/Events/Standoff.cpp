@@ -665,9 +665,10 @@ void Simulation::aidStep(PoliceContact& k) {
     Place& me = at(w.people, k.officer).body.at;
     const Place& them = at(w.civilians, k.civilian).body.at;
     me.id = them.id;
-    const double left = std::hypot(me.x - them.x, me.y - them.y) - 0.8;
-    if (left > 0.1)
-        stepToward(me, them.x, them.y, std::min(3.5, left));
+    const Point2 goal = beside(them, std::atan2(me.y - them.y, me.x - them.x), 0.8);
+    const double left = std::hypot(me.x - them.x, me.y - them.y);
+    if (left > 1.6 || !clearOfCars(me.x, me.y))
+        stepToward(me, goal.x, goal.y, 3.5);
     else if (p->stage == CareStage::Waiting)
         p->harm = std::max(0.2, p->harm - 0.0002);
     schedule(w.now + 1, EventType::ContactStep, k.id);

@@ -191,6 +191,9 @@ struct Case {
     SimTime next = 0; ///< no further attempt to arrest before then
     int attempts = 0;
     bool wrong = false; ///< an innocent person was held; known once they are cleared
+    Id partner = kNone; ///< service that investigates jointly
+    bool known = false; ///< the investigators have settled whether it is a federal matter
+    bool withheld = false, asked = false;
 };
 inline void io(auto& a, Case& v) {
     a("id", v.id);
@@ -204,6 +207,10 @@ inline void io(auto& a, Case& v) {
     a("next", v.next);
     a("try", v.attempts);
     a("wrong", v.wrong);
+    a("with", v.partner);
+    a("known", v.known);
+    a("kept", v.withheld);
+    a("asked", v.asked);
 }
 
 /// One officer and one resident face to face.
@@ -333,6 +340,7 @@ struct Custody {
     CustodyStage stage = CustodyStage::Held;
     SimTime since = 0, until = 0;
     std::string outcome;
+    int extended = 0; ///< how often the investigators asked for more time
 };
 inline void io(auto& a, Custody& v) {
     a("c", v.civilian);
@@ -344,6 +352,7 @@ inline void io(auto& a, Custody& v) {
     a("t", v.since);
     a("e", v.until);
     a("out", v.outcome);
+    a("ext", v.extended);
 }
 
 enum class CareStage : int { Waiting, Reaching, Treating, Loading, Riding, Over, Count };
@@ -445,7 +454,8 @@ struct Assessment {
     Id agency = kNone, district = kNone, network = kNone; ///< network is kNone for a false trail; no view ever shows it
     bool external = false;
     double confidence = 0.2;
-    int members = 0; ///< estimated
+    int members = 0;          ///< estimated
+    std::vector<Id> shared{}; ///< agencies that have been told
 };
 inline void io(auto& a, Assessment& v) {
     a("t", v.t);
@@ -455,6 +465,7 @@ inline void io(auto& a, Assessment& v) {
     a("ext", v.external);
     a("conf", v.confidence);
     a("n", v.members);
+    a("to", v.shared);
 }
 
 /// What an act really was, or what an inquiry found it to be. An honest mistake is no misconduct.
@@ -462,9 +473,9 @@ enum class Nature : int { NoFault, Mistake, Negligence, Deliberate, Unresolved, 
 constexpr const char* kNatureNames[] = {"no_fault", "honest_mistake", "negligence", "deliberate_misconduct", "unresolved"};
 constexpr const char* kNatureLabels[] = {"within professional standards", "an honest mistake", "negligence",
                                          "deliberate misconduct", "not settled, the accounts conflict"};
-enum class About : int { Force, Detention, Withdrawal, Count };
-constexpr const char* kAboutNames[] = {"use_of_force", "detention", "withdrawal"};
-constexpr const char* kAboutLabels[] = {"a use of force", "a detention", "a withdrawal"};
+enum class About : int { Force, Detention, Withdrawal, Entry, Count };
+constexpr const char* kAboutNames[] = {"use_of_force", "detention", "withdrawal", "entry"};
+constexpr const char* kAboutLabels[] = {"a use of force", "a detention", "a withdrawal", "an entry into a home"};
 enum class Source : int { Officer, Colleague, Complainant, Bystander, Recording, Record, Expert, Count };
 constexpr const char* kSourceNames[] = {"officer", "colleague", "complainant", "bystander", "recording", "case_file", "expert"};
 struct Account {
@@ -575,6 +586,78 @@ inline void io(auto& a, Beat& v) {
     a("e", v.next);
 }
 
+/// A planned arrest, from the application to a magistrate until its results are in the file. It belongs to a case, and it can go
+/// wrong like everything that rests on what people believe.
+enum class OpStage : int { Applied, Preparing, Briefing, Travel, Encounter, Searching, Over, Count };
+constexpr const char* kOpStageNames[] = {
+    "authorisation_requested", "preparing", "briefing", "travel", "encounter", "searching", "over"};
+enum class OpResult : int {
+    None,
+    Arrested,
+    Surrendered,
+    Escaped,
+    NobodyThere,
+    WrongAddress,
+    Cancelled,
+    Refused,
+    BrokenOff,
+    PersonHurt,
+    Count
+};
+constexpr const char* kOpResultNames[] = {"none",          "arrested",  "surrendered", "escaped",    "nobody_there",
+                                          "wrong_address", "cancelled", "refused",     "broken_off", "person_hurt"};
+struct OpNote {
+    SimTime t = 0;
+    std::string text;
+};
+inline void io(auto& a, OpNote& v) {
+    a("t", v.t);
+    a("x", v.text);
+}
+struct Operation {
+    Id id = kNone, file = kNone, incident = kNone, agency = kNone, commander = kNone, investigator = kNone, suspect = kNone;
+    Id building = kNone, contact = kNone; ///< the address on file; the contact at the door
+    OpStage stage = OpStage::Applied;
+    OpResult result = OpResult::None;
+    double evidence = 0, risk = 0; ///< as presented to the magistrate; as believed by the commander
+    int crews = 1, specialists = 0, delays = 0, found = 0;
+    bool overstated = false, wrongAddress = false; ///< the truth, which nobody at the briefing knows
+    bool answered = false, inside = false;         ///< the person spoke through the door; the crews went in
+    SimTime asked = 0, granted = 0, planned = 0, since = 0, closed = 0;
+    std::vector<Id> units; ///< at the briefing
+    std::vector<OpNote> notes;
+};
+inline void io(auto& a, Operation& v) {
+    a("id", v.id);
+    a("f", v.file);
+    a("i", v.incident);
+    a("ag", v.agency);
+    a("cmd", v.commander);
+    a("inv", v.investigator);
+    a("s", v.suspect);
+    a("b", v.building);
+    a("k", v.contact);
+    a("st", v.stage);
+    a("res", v.result);
+    a("ev", v.evidence);
+    a("risk", v.risk);
+    a("n", v.crews);
+    a("sp", v.specialists);
+    a("del", v.delays);
+    a("fo", v.found);
+    a("over", v.overstated);
+    a("wa", v.wrongAddress);
+    a("ans", v.answered);
+    a("in", v.inside);
+    a("t0", v.asked);
+    a("t1", v.granted);
+    a("t2", v.planned);
+    a("t", v.since);
+    a("t3", v.closed);
+    a("u", v.units);
+    a("notes", v.notes);
+}
+
 /// Totals. Those above the line are known to the authorities; the others are the truth, for tests only.
 struct SocietyStats {
     int reported = 0, opened = 0, charged = 0, unsolved = 0, contacts = 0, arrests = 0, released = 0, wrongful = 0, escaped = 0;
@@ -654,6 +737,7 @@ struct Society {
     std::vector<Inquiry> inquiries;
     std::vector<Evacuation> evacuations;
     std::vector<Beat> beats;
+    std::vector<Operation> operations;
     double cabinet = 0.6; ///< confidence of the government in the ministry
 };
 inline void io(auto& a, Society& v) {
@@ -678,6 +762,7 @@ inline void io(auto& a, Society& v) {
     a("evacuations", v.evacuations);
     a("cabinet", v.cabinet);
     a("beats", v.beats);
+    a("operations", v.operations);
 }
 
 } // namespace metro

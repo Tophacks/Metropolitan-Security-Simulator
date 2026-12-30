@@ -150,7 +150,7 @@
                 "transparency": 0.55
             },
             "legal_authority": [
-                "Acts under the fictional Metropolitan Security Act",
+                "Acts under the Metropolitan Policing Act",
                 "General policing in every city district"
             ],
             "legal_limits": [
@@ -305,7 +305,7 @@
                 "visible_patrol": 0.45
             },
             "legal_authority": [
-                "Acts under the fictional Metropolitan Security Act",
+                "Acts under the Metropolitan Policing Act",
                 "Policing of arterial roads and highways",
                 "Major-case support to municipal services"
             ],
@@ -426,7 +426,7 @@
                 "mutual_aid": 0.7
             },
             "legal_authority": [
-                "Acts under the fictional Metropolitan Security Act",
+                "Acts under the Metropolitan Policing Act",
                 "Command of fire and rescue scenes"
             ],
             "legal_limits": [
@@ -541,19 +541,6 @@
                         "property_crime",
                         "violent_crime",
                         "armed_incident",
-                        "civil_disturbance"
-                    ],
-                    "district_kinds": [
-                        "civic"
-                    ],
-                    "road_kinds": [],
-                    "primary": true
-                },
-                {
-                    "incidents": [
-                        "property_crime",
-                        "violent_crime",
-                        "armed_incident",
                         "civil_disturbance",
                         "arrest_operation",
                         "public_disturbance"
@@ -575,11 +562,11 @@
                 "investigation_focus": 0.65
             },
             "legal_authority": [
-                "Acts under the fictional Metropolitan Security Act",
+                "Acts under the Federal Security Act",
                 "Federal offences and threats that cross jurisdictions"
             ],
             "legal_limits": [
-                "Local offences only at the request of the local service"
+                "Local offences only at the request of the local service, in every district"
             ],
             "organisation": {
                 "tier": "federal",
@@ -696,7 +683,7 @@
                 "force_restraint": 0.65
             },
             "legal_authority": [
-                "Acts under the fictional Metropolitan Security Act",
+                "Acts under the Federal Security Act",
                 "Assists civil authorities when they ask for it"
             ],
             "legal_limits": [
@@ -807,7 +794,7 @@
                 "transparency": 0.45
             },
             "legal_authority": [
-                "Acts under the fictional Metropolitan Security Act",
+                "Acts under the Federal Security Act",
                 "Complex and institutional investigations"
             ],
             "legal_limits": [
@@ -902,7 +889,7 @@
                 "investigation_focus": 0.7
             },
             "legal_authority": [
-                "Acts under the fictional Metropolitan Security Act",
+                "Acts under the Federal Security Act",
                 "Threat assessment for the government"
             ],
             "legal_limits": [
@@ -999,7 +986,7 @@
             },
             "policies": {},
             "legal_authority": [
-                "Acts under the fictional Metropolitan Security Act",
+                "Acts under the Federal Security Act",
                 "Inspection at ports of entry"
             ],
             "legal_limits": [
@@ -1087,7 +1074,7 @@
                 "community_engagement": 0.6
             },
             "legal_authority": [
-                "Acts under the fictional Metropolitan Security Act",
+                "Acts under the Metropolitan Policing Act",
                 "Policing of stations, buses and rail"
             ],
             "legal_limits": [
@@ -1168,7 +1155,7 @@
                 "force_restraint": 0.7
             },
             "legal_authority": [
-                "Acts under the fictional Metropolitan Security Act",
+                "Acts under the Federal Security Act",
                 "Protection of officials and public buildings"
             ],
             "legal_limits": [
@@ -1244,7 +1231,7 @@
                 "transparency": 0.4
             },
             "legal_authority": [
-                "Acts under the fictional Metropolitan Security Act",
+                "Acts under the Metropolitan Policing Act",
                 "Custody ordered by a court"
             ],
             "legal_limits": [
@@ -1445,5 +1432,275 @@
             "agency": ""
         }
     ],
-    "oversight_name": "Independent Security Oversight Commission"
+    "oversight_name": "Independent Security Oversight Commission",
+    "legislation": [
+        {
+            "key": "MPA",
+            "title": "Metropolitan Policing Act",
+            "version": 1,
+            "sections": [
+                {
+                    "id": "MPA 1",
+                    "title": "Local crime and public safety",
+                    "text": "Municipal police lead in matters of local crime and public safety in every district, government districts included.",
+                    "rule": "leads",
+                    "matters": [
+                        "property_crime",
+                        "violent_crime",
+                        "civil_disturbance",
+                        "peaceful_demonstration",
+                        "public_disturbance",
+                        "false_alarm",
+                        "storm_damage"
+                    ],
+                    "tiers": [
+                        "municipal"
+                    ]
+                },
+                {
+                    "id": "MPA 2",
+                    "title": "Shared matters",
+                    "text": "Municipal and provincial police may both lead in armed incidents, searches for missing persons, traffic and damage to infrastructure.",
+                    "rule": "leads",
+                    "matters": [
+                        "armed_incident",
+                        "missing_person",
+                        "traffic_collision",
+                        "infrastructure_failure",
+                        "storm_damage"
+                    ],
+                    "tiers": [
+                        "municipal",
+                        "provincial"
+                    ]
+                },
+                {
+                    "id": "MPA 3",
+                    "title": "Transit",
+                    "text": "The transit police lead in offences and disturbances in the centre, where the network is.",
+                    "rule": "leads",
+                    "matters": [
+                        "property_crime",
+                        "violent_crime",
+                        "public_disturbance"
+                    ],
+                    "agencies": [
+                        "transit_police"
+                    ]
+                },
+                {
+                    "id": "MPA 4",
+                    "title": "Financial crime",
+                    "text": "Municipal police, provincial police and the investigative bureau may lead in financial crime.",
+                    "rule": "leads",
+                    "matters": [
+                        "financial_crime"
+                    ],
+                    "tiers": [
+                        "municipal",
+                        "provincial"
+                    ],
+                    "agencies": [
+                        "investigative_bureau"
+                    ]
+                },
+                {
+                    "id": "MPA 5",
+                    "title": "Fire and rescue",
+                    "text": "The fire and ambulance service leads where lives are saved and not where offences are investigated.",
+                    "rule": "leads",
+                    "matters": [
+                        "fire",
+                        "medical_emergency",
+                        "storm_damage"
+                    ],
+                    "agencies": [
+                        "fire_ems"
+                    ]
+                },
+                {
+                    "id": "MPA 6",
+                    "title": "Power to detain",
+                    "text": "Only members of a police service may detain a person.",
+                    "rule": "arrest_powers",
+                    "agencies": [
+                        "metropolitan_police",
+                        "provincial_police",
+                        "federal_police",
+                        "transit_police",
+                        "border_services",
+                        "protective_services"
+                    ]
+                },
+                {
+                    "id": "MPA 13",
+                    "title": "Planned arrests",
+                    "text": "A planned arrest in a home needs the authorisation of a magistrate, who grants it when the evidence is at least this strong.",
+                    "rule": "arrest_evidence",
+                    "value": 0.45
+                },
+                {
+                    "id": "MPA 14",
+                    "title": "Validity",
+                    "text": "Such an authorisation is void after this number of days.",
+                    "rule": "authorisation_days",
+                    "value": 6
+                },
+                {
+                    "id": "MPA 7",
+                    "title": "Length of detention",
+                    "text": "A person who is not charged within this number of hours must be released.",
+                    "rule": "detention_hours",
+                    "value": 24
+                },
+                {
+                    "id": "MPA 8",
+                    "title": "Assemblies",
+                    "text": "Everybody at an assembly may be told to leave only when at least this share of them acts unlawfully. The message of an assembly is never a reason.",
+                    "rule": "dispersal_share",
+                    "value": 0.12
+                },
+                {
+                    "id": "MPA 9",
+                    "title": "Requests for assistance",
+                    "text": "A service that cannot cope may ask another one for crews. Assistance ends after this number of hours unless it is asked for again.",
+                    "rule": "request_hours",
+                    "value": 12
+                },
+                {
+                    "id": "MPA 10",
+                    "title": "Standing assistance",
+                    "text": "Standing assistance may be asked for once a service works at this share of its limit.",
+                    "rule": "request_strain",
+                    "value": 0.5
+                },
+                {
+                    "id": "MPA 11",
+                    "title": "Immediate danger",
+                    "text": "Where there is immediate danger, the nearest crew of any service may act without a request.",
+                    "rule": "immediate_danger",
+                    "value": 0.6
+                },
+                {
+                    "id": "MPA 12",
+                    "title": "Joint investigations",
+                    "text": "Two services may investigate a serious matter together when the one that holds it asks.",
+                    "rule": "joint_severity",
+                    "value": 0.45
+                }
+            ]
+        },
+        {
+            "key": "FSA",
+            "title": "Federal Security Act",
+            "version": 1,
+            "sections": [
+                {
+                    "id": "FSA 1",
+                    "title": "Federal leadership",
+                    "text": "Federal police lead in threats to national security.",
+                    "rule": "leads",
+                    "matters": [
+                        "security_threat"
+                    ],
+                    "agencies": [
+                        "federal_police"
+                    ]
+                },
+                {
+                    "id": "FSA 2",
+                    "title": "Federal offences",
+                    "text": "Smuggling across the border and the work of outside powers are federal offences. The service that finds one hands it over. That an offence is serious, or happens near a government building, does not make it federal.",
+                    "rule": "federal_offence",
+                    "matters": [
+                        "smuggling",
+                        "surveillance"
+                    ],
+                    "agencies": [
+                        "federal_police",
+                        "investigative_bureau"
+                    ]
+                },
+                {
+                    "id": "FSA 3",
+                    "title": "Shared threats",
+                    "text": "Federal services, the police of protected places and the provincial police may join in a threat to national security without a request.",
+                    "rule": "concurrent",
+                    "matters": [
+                        "security_threat"
+                    ]
+                },
+                {
+                    "id": "FSA 4",
+                    "title": "Sharing of intelligence",
+                    "text": "An assessment may be shared with the police once it is at least this well founded.",
+                    "rule": "share_intelligence",
+                    "value": 0.35
+                }
+            ]
+        },
+        {
+            "key": "EMA",
+            "title": "Emergency Management Act",
+            "version": 1,
+            "sections": [
+                {
+                    "id": "EMA 1",
+                    "title": "When institutions fail",
+                    "text": "The services may apply for a declaration when at least this number of calls has gone unanswered for more than a quarter of an hour.",
+                    "rule": "emergency_calls",
+                    "value": 6
+                },
+                {
+                    "id": "EMA 2",
+                    "title": "Persistence",
+                    "text": "The condition must have lasted for this number of hours.",
+                    "rule": "emergency_hours",
+                    "value": 2
+                },
+                {
+                    "id": "EMA 3",
+                    "title": "Expiry",
+                    "text": "Every authority under a declaration ends after this number of days, or earlier when the services cope again.",
+                    "rule": "emergency_days",
+                    "value": 3
+                },
+                {
+                    "id": "EMA 4",
+                    "title": "Oversight",
+                    "text": "The oversight commission reports within this number of days whether the declaration was justified.",
+                    "rule": "emergency_review_days",
+                    "value": 10
+                }
+            ]
+        },
+        {
+            "key": "PAA",
+            "title": "Police Accountability Act",
+            "version": 1,
+            "sections": [
+                {
+                    "id": "PAA 1",
+                    "title": "Independent inquiry",
+                    "text": "The commission and not the service itself inquires when the harm to a person is above this level.",
+                    "rule": "independent_harm",
+                    "value": 0.3
+                },
+                {
+                    "id": "PAA 2",
+                    "title": "Time limit",
+                    "text": "A complaint is decided within this number of days.",
+                    "rule": "inquiry_days",
+                    "value": 30
+                },
+                {
+                    "id": "PAA 3",
+                    "title": "Leadership",
+                    "text": "The leadership of a service answers for this number of grave findings within four months.",
+                    "rule": "leadership_findings",
+                    "value": 3
+                }
+            ]
+        }
+    ]
 }

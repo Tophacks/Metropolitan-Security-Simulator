@@ -92,6 +92,11 @@ class Simulation {
         bool primary = false;
     };
     std::vector<Claim> jurisdictionFor(const Incident& inc) const;
+    /// The section with this rule that covers the matter and the agency, or null (Institutions/Law.cpp).
+    const SectionDef* section(std::string_view rule, const std::string& matter = "", const Agency* ag = nullptr) const;
+    double lawful(std::string_view rule, double otherwise) const; ///< its value, or `otherwise` where no Act says anything
+    bool emergency() const;
+    double freeShare(Id agency, Capability cap) const;
     const Official* chief(const Agency& ag) const;
     Official* chief(const Agency& ag);
     int headcount(const Agency& ag) const;
@@ -413,8 +418,22 @@ class Simulation {
     void offenceAct(Id offence);
     void sightings(Offence& o);
     void offenceStep(Id offence);
-    void offenceKnown(Id offence);
+    void offenceKnown(Id offence, Id finder = kNone);
     void networksDay();
+    // Legislation (Institutions/Law.cpp)
+    void lawFound();
+    void lawHour();
+    void lawDay();
+    void breach(std::string_view rule, Id agency, Id person, Id incident, std::string text);
+    void breachFound(Breach& b);
+    Plea* agreementFor(const Incident& inc, Id helper);
+    bool mayAssist(const Incident& inc, const Agency& helper, Capability cap, bool claimant);
+    bool askAssistance(Id agency, const Incident* inc, Capability cap);
+    void emergencyDecided(const Request& r, bool approve, const std::string& by);
+    void caseHolder(Investigation& v, Case& f, const Offence& o);
+    bool sharedWith(const Assessment& a, const Case& f) const;
+    void shareAssessments();
+    void ownEnquiries();
     void assessmentsDay();
 
     // Police and residents (Events/Justice.cpp)
@@ -445,6 +464,8 @@ class Simulation {
     void nextChore(Beat& b);
     SimTime walkBack(Id unit); ///< the crew returns to its vehicle; how long that takes
     Point2 aroundCars(const Place& from, const Place& to) const;
+    Point2 beside(const Place& them, double angle, double reach) const; ///< the nearest clear spot next to somebody
+    bool clearOfCars(double x, double y) const;                         ///< nobody can stand where a car is parked
     // Fires in buildings (Events/Evacuation.cpp)
     void fireAlarm(Id incident);
     void alarmStep(Id evacuation);
@@ -468,6 +489,20 @@ class Simulation {
     bool caseDay(Investigation& v, Id file, double gain);
     void seekArrest(Case& f);
     void operationOver(Id incident);
+    // Planned arrests (Events/PlannedArrest.cpp)
+    void applyForArrest(Case& f);
+    void operationStep(Id operation);
+    void operationPlanned(Operation& op);
+    void operationBriefing(Operation& op);
+    void operationDeparts(Operation& op);
+    void operationEncounter(Operation& op);
+    void operationPositions(Operation& op, const std::vector<Id>& crews);
+    void operationEnds(Operation& op, OpResult result, const std::string& note);
+    void postpone(Operation& op, const std::string& why);
+    void noteOn(Operation& op, std::string text) { op.notes.push_back({w.now, std::move(text)}); }
+    Operation* operationAt(Id incident);
+    bool operationHolds(Incident& inc);
+    bool atDoor(Id unit) const;
     void takeIn(const PoliceContact& k, Id building);
     void custodyStep(Id custody);
     void solved(const Case& f);

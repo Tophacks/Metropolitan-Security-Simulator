@@ -118,6 +118,27 @@ function weeklyReview(w) {
   ];
 }
 /** Crime, justice, care, gatherings and intelligence, as the agencies report them. */
+// What the Acts say, how the services use them, and what was found to be contrary to them.
+function law(l) {
+  if (!l) return [];
+  const day = t => `Day ${Math.floor(t / 86400) + 1}`, short = a => a < 0 ? 'the government' : S.agencies[a].short;
+  const state = { asked: 'Waiting', granted: 'Agreed', refused: 'Declined', ended: 'Ended' };
+  return [
+    h('h3', {}, 'Law and cooperation'),
+    l.emergency && h('p', { class: 'sev high' }, `State of emergency until ${day(l.emergency_until)} at the latest. Services may help each other without a request.`),
+    ...l.emergencies.filter(e => e.review).slice(-2).map(e => h('p', { class: 'muted' }, `The declaration of ${day(e.since)} by ${e.by} was ${e.review}, according to the ${S.oversight.name}.`)),
+    h('p', { class: 'muted' }, 'Requests between services. They decide these themselves.'),
+    l.requests.length ? h('ul', { class: 'list' }, l.requests.slice(0, 8).map(r => h('li', {},
+      h('div', { class: 'line' }, h('span', {}, `${words(r.kind)}: ${short(r.from)} to ${short(r.to)}`), h('b', {}, state[r.state])),
+      h('div', { class: 'muted' }, `${day(r.at)}, ${r.section}. ${words(r.reason)}.${r.crews ? ` ${r.crews} ${r.crews === 1 ? 'crew' : 'crews'} sent.` : ''}`)))) : h('p', {}, 'None yet.'),
+    l.breaches.length > 0 && h('h3', {}, 'Found contrary to the law'),
+    l.breaches.length > 0 && h('ul', { class: 'list' }, l.breaches.slice(0, 6).map(b => h('li', {},
+      h('div', {}, `The ${short(b.agency)} ${b.text}.`), h('div', { class: 'muted' }, `${b.section}. ${day(b.at)}, found on ${day(b.found).toLowerCase()}.`)))),
+    ...map.legislation.map(act => h('details', {}, h('summary', {}, `${act.title} (version ${act.version})`),
+      h('ul', { class: 'list' }, act.sections.map(s => h('li', {}, h('b', {}, `${s.id} ${s.title}`), h('div', { class: 'muted' }, s.text + (s.value ? ` In force: ${s.value < 1 ? pct(s.value) : s.value}.` : ''))))))),
+  ];
+}
+
 function safety(p) {
   if (!p) return [];
   const item = (label, value) => h('div', { class: 'line' }, h('span', {}, label), h('b', {}, String(value)));
@@ -130,6 +151,12 @@ function safety(p) {
       item('Charged', p.charged), item('Closed unsolved', p.unsolved),
       item('Arrests', p.arrests), item('Suspects who got away', p.escaped), item('Held and later cleared', p.cleared),
       item('In custody now', p.held + p.remanded), item('Force used', p.force_used)),
+    h('h3', {}, 'Planned arrests'),
+    h('p', { class: 'muted' }, 'A magistrate authorises them and a commander of the service answers for them.'),
+    p.operations.length ? h('ul', { class: 'list' }, p.operations.slice(0, 6).map(o => h('li', {},
+      h('div', { class: 'line' }, h('span', {}, `${S.agencies[o.agency].short}${o.district < 0 ? '' : ', ' + map.districts[o.district].name}`), h('b', {}, words(o.stage === 'over' ? o.result : o.stage))),
+      h('div', { class: 'muted' }, `Case ${o.file}. Evidence ${pct(o.evidence)}, expected risk ${o.risk < 0.25 ? 'low' : o.risk < 0.5 ? 'moderate' : 'high'}.${o.commander ? ` Commander: ${o.commander}.` : ''}`),
+      h('details', {}, h('summary', {}, 'Course of events'), h('ul', {}, o.notes.map(n => h('li', {}, `Day ${Math.floor(n.at / 86400) + 1}, ${String(Math.floor(n.at / 3600) % 24).padStart(2, '0')}:${String(Math.floor(n.at / 60) % 60).padStart(2, '0')}: ${n.text}`))))))) : h('p', {}, 'None yet.'),
     h('h3', {}, 'Threats faced by officers'),
     h('div', { class: 'brief-section' },
       item('Possible threats assessed', p.standoffs), item('People who gave up', p.gave_up), item('Turned out to be unarmed', p.mistaken_threats),
@@ -263,9 +290,10 @@ const panels = {
       h('h2', {}, 'Requests from agencies'),
       S.requests.length ? h('ul', { class: 'list' }, S.requests.map(r => h('li', {},
         h('div', {}, h('b', {}, S.agencies[r.agency].short), ' asks for ', r.text, r.amount ? ` (${money(r.amount)})` : '', '.'),
-        h('div', { class: 'muted' }, `Lapses in ${r.days_left} days`),
+        h('div', { class: 'muted' }, r.kind === 'emergency' ? 'The vice-minister decides within two hours if you do not.' : `Lapses in ${r.days_left} days`),
         h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('decide_request', { a: r.id, b: 1 }, 'Approved.') }, 'Approve'), h('button', { onclick: () => order('decide_request', { a: r.id, b: 0 }, 'Declined.') }, 'Decline'))))) : h('p', { class: 'muted' }, 'No request is waiting.'),
       ...inst.concerns(),
+      ...law(S.law),
       h('h3', {}, 'Conduct findings to review'),
       reviews.length ? h('ul', { class: 'list' }, reviews.map(v => h('li', {}, h('b', {}, v.title), h('div', { class: 'muted' }, v.finding || investigates(v)), h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => order('review_investigation', { a: v.id }, 'Finding published.') }, 'Review and publish'))))) : h('p', { class: 'muted' }, 'No finding is waiting.'),
       h('h3', {}, S.oversight.name),

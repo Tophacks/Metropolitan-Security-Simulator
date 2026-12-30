@@ -5,6 +5,7 @@
 #include "Physics/DamageModel.h"
 #include "Establishment/State.h"
 #include "World/Enums.h"
+#include "World/Law.h"
 #include "World/Physical.h"
 
 #include <memory>
@@ -409,6 +410,7 @@ struct Scenario {
     std::vector<est::Supplier> suppliers;  ///< replaces the default suppliers when not empty
     Tuning tuning;
     DamageModelDef damageModel;
+    std::vector<ActDef> legislation; ///< the Acts in force; without them agencies go by their own mandates
 };
 template <class A> void io(A& a, Scenario& v) {
     a("key", v.key);
@@ -427,6 +429,7 @@ template <class A> void io(A& a, Scenario& v) {
     a("suppliers", v.suppliers);
     a("tuning", v.tuning);
     a("damage_model", v.damageModel);
+    if (A::kReading || !v.legislation.empty()) a("legislation", v.legislation);
 }
 
 /// Checks names and cross references. Returns an empty string when the scenario is usable, otherwise the first problem.

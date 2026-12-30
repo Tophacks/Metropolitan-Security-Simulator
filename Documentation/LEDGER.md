@@ -17,6 +17,16 @@ Implemented means that the code runs in the one simulation. Verified names what 
 | 7 Performance | Three graphics settings; population by `--civilians`; the observer names the physics backend in use | Table below | Native Jolt has not been measured in Town12. No real graphics card was available |
 | 8 Alpha week | Town12 with seed 7, no command given | `test_alpha_playthrough.py`: a week over the player's own interface, twice from a save in the middle, and again with other decisions | Nobody has yet played the installed package by hand on Windows |
 
+## Advanced autonomous policing: steps
+
+Done in the order that was asked for. A step that is not in this table has not been started.
+
+| Step | Implemented | Verified by | Missing |
+|---|---|---|---|
+| 1 Law and jurisdiction | Four Acts as data that the engine reads ([LEGISLATION.md](LEGISLATION.md)): who may lead, assistance, joint cases, transfers, shared assessments, limits of detention and dispersal, emergencies with an end, breaches that may stay undiscovered. The Federal Police no longer lead ordinary crime in the Parliament Quarter | `society.law`, `society.emergency` | Courts are one decision by a magistrate or prosecutor. There is no appeal |
+| 2a Planned arrests | An operation belongs to a case: application, magistrate, commander, assessment of risk, crews that exist, briefing, journey, the door, search, result. It can be refused, postponed, overtaken, sent to a wrong address or meet nobody ([POLICE_OPERATIONS.md](POLICE_OPERATIONS.md)) | `society.operation`: four towns for 16 days, with a save at the door | The search is not shown room by room, because there are no rooms yet |
+| 2b Tactical behaviour | Crews place themselves around the house, talk, wait, go in or leave. Everything after the door opens uses the existing contacts and standoffs | `society.standoff`: nine towns | Nobody shoots back from cover, and no specialised team moves as a team |
+
 ### Town12, headless, one core of a shared four-core cloud machine
 
 | Residents simulated | Seconds for one day | Times real time | Peak memory | Save | Load |
@@ -84,6 +94,8 @@ Implemented means that the code runs in the one simulation. Verified names what 
 | `establishment.equipment` | Mean over four cities instead of one city, same margin of 0.1; each city must also show the effect | The gap in one city varies from 0.09 to 0.19. Over 12 seeds it is 0.129 before and 0.128 after this change, above 0.1 in 10 of 12 both times |
 | `simulation.careers` | Follows every patrol recruit of two years instead of the first one; the same conditions for each | The one recruit resigned. Resignations as a whole are unchanged: 93 against 90 in eight cities over two years |
 | `simulation.effects_90` | Twelve cities instead of four, all conditions and margins as before | Public confidence after 90 days differs by up to 0.25 between cities; its mean gain is 0.029 before and 0.026 after this change |
+| `society.standoff` | Nine towns instead of three, the numbers asked for are three times as high, "more give up than meet force" as before. The save is taken after nine seconds or later, not only at exactly nine | Three towns have about 25 standoffs, which is chance. Ten towns had 52 of 97 give up before and 47 of 92 after this change |
+| `society.scene` | Two towns instead of one, twice the numbers | The one town had a quiet day with four calls. Before, the test did not see that paramedics could stand in a parked car; that is mended |
 
 `simulation.effects_365` was not changed. It failed twice during this work. The first time its claim that able leaders save money in every city turned out to hold for the four seeds tested but only for 8 of 12 before. Weak leaders now also misspend money, which the overhaul asks for; it holds in 10 of 12, on average by 122,000. The second time it pointed to a real fault: a vehicle that came home after the shift change stood unused for the next eight hours. Members left without a vehicle now take it over.
 

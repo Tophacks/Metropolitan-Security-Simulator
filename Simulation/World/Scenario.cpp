@@ -157,6 +157,20 @@ std::string validate(const Scenario& s) {
         if (!(x.quality >= 0 && x.quality <= 1) || !(x.training >= 0 && x.training <= 1))
             return "equipment '" + x.key + "' has a rating outside 0..1";
     }
+    for (const auto& act : s.legislation)
+        for (const auto& k : act.sections) {
+            const std::string where = "section '" + k.id + "' ";
+            if (std::none_of(std::begin(kLawRules), std::end(kLawRules), [&](const char* r) { return k.rule == r; }))
+                return where + "has unknown rule '" + k.rule + "'";
+            if (act.version < 1 || !(k.value >= 0)) return where + "has a bad version or value";
+            for (const auto& matter : k.matters)
+                if (k.rule == "federal_offence" ? indexOfName(kOffenceNames, matter) < 0 : !hasKey(s.incidentTypes, matter))
+                    return where + "names unknown matter '" + matter + "'";
+            for (const auto& t : k.tiers)
+                if (indexOfName(kAgencyTierNames, t) < 0) return where + "names unknown tier '" + t + "'";
+            for (const auto& a : k.agencies)
+                if (!hasKey(s.agencies, a)) return where + "names unknown agency '" + a + "'";
+        }
     for (const auto& u : s.suppliers)
         if (!(u.price > 0) || !(u.leadDays >= 1) || !(u.reliability >= 0 && u.reliability <= 1))
             return "supplier '" + u.name + "' has a bad price, lead time or reliability";

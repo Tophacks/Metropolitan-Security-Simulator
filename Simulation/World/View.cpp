@@ -562,6 +562,19 @@ std::string mapJson(const Simulation& sim) {
             o.strings("incidents", incidents);
             o.strings("roads", roads);
         });
+        list(j.key("legislation"), w.scenario.legislation, [&](const ActDef& act) {
+            Obj o(out);
+            o.str("key", act.key);
+            o.str("title", act.title);
+            o.integer("version", act.version);
+            list(o.key("sections"), act.sections, [&](const SectionDef& s) {
+                Obj q(out);
+                q.str("id", s.id);
+                q.str("title", s.title);
+                q.str("text", s.text);
+                q.num("value", s.value, 2);
+            });
+        });
         const auto names = [&](const char* key, const auto& table) {
             list(j.key(key), table, [&](const char* s) { appendQuoted(out, s); });
         };
@@ -793,6 +806,31 @@ std::string stateJson(const Simulation& sim) {
                 o.str("outcome", d->outcome);
                 o.str("finding", d->finding);
             });
+            // Planned arrests as they are reported upwards: no names, and nothing that the crews do not know themselves.
+            std::vector<const Operation*> planned;
+            for (auto o = y.operations.rbegin(); o != y.operations.rend() && planned.size() < 12; ++o) planned.push_back(&*o);
+            list(s.key("operations"), planned, [&](const Operation* v) {
+                Obj o(out);
+                o.integer("id", v->id);
+                o.integer("agency", v->agency);
+                o.integer("file", v->file);
+                o.integer("incident", v->incident);
+                o.str("commander", v->commander == kNone ? "" : at(w.people, v->commander).name);
+                o.integer("district", v->building == kNone ? kNone : at(w.buildings, v->building).district);
+                o.str("stage", nameOf(kOpStageNames, v->stage));
+                o.str("result", nameOf(kOpResultNames, v->result));
+                o.num("evidence", v->evidence, 2);
+                o.num("risk", v->risk, 2);
+                o.integer("crews", sizeOf(v->units));
+                o.integer("delays", v->delays);
+                o.integer("asked", v->asked);
+                o.integer("planned", v->planned);
+                list(o.key("notes"), v->notes, [&](const OpNote& n) {
+                    Obj m(out);
+                    m.integer("at", n.t);
+                    m.str("text", n.text);
+                });
+            });
             s.num("government_confidence", y.cabinet, 2);
             // Accounts and official findings. Whether a finding is right is something nobody can look up.
             std::vector<const Inquiry*> recent;
@@ -940,7 +978,8 @@ std::string stateJson(const Simulation& sim) {
             o.str("kind", nameOf(kRequestKindNames, r.kind));
             o.str("text", r.text);
             o.num("amount", r.amount, 0);
-            o.integer("days_left", std::max<SimTime>(0, 14 - (w.now - r.created) / kDay));
+            o.integer("days_left",
+                      std::max<SimTime>(0, (r.kind == RequestKind::Emergency ? 0 : 14) - (w.now - r.created) / kDay));
         });
         const size_t from = w.investigations.size() > 40 ? w.investigations.size() - 40 : 0;
         list(j.key("investigations"), w.investigations, [&](const Investigation& v) {
@@ -976,6 +1015,47 @@ std::string stateJson(const Simulation& sim) {
                 q.str("status", nameOf(kAdviceStatusNames, r.status));
                 q.str("why", r.text);
             });
+        }
+        if (w.law.enabled) { // breaches that nobody has found are not mentioned
+            const LawState& l = w.law;
+            Obj s(j.key("law"));
+            s.flag("emergency", sim.emergency());
+            if (sim.emergency()) s.integer("emergency_until", l.emergencies.back().until);
+            list(s.key("emergencies"), l.emergencies, [&](const Emergency& e) {
+                Obj o(out);
+                o.integer("since", e.since);
+                o.integer("until", e.until);
+                o.str("by", e.by);
+                o.integer("calls", e.calls);
+                o.integer("crews", e.crews);
+                o.str("review", !e.reviewed ? "" : e.justified ? "justified" : "not justified");
+            });
+            std::vector<const Plea*> recent;
+            for (auto p = l.pleas.rbegin(); p != l.pleas.rend() && recent.size() < 20; ++p) recent.push_back(&*p);
+            list(s.key("requests"), recent, [&](const Plea* p) {
+                Obj o(out);
+                o.str("kind", nameOf(kPleaKindNames, p->kind));
+                o.str("state", nameOf(kPleaStateNames, p->state));
+                o.integer("from", p->from);
+                o.integer("to", p->to);
+                o.integer("at", p->asked);
+                o.str("section", p->section);
+                o.str("reason", p->reason);
+                o.integer("crews", p->crews);
+                o.flag("standing", p->incident == kNone);
+            });
+            std::vector<const Breach*> found;
+            for (auto b = l.breaches.rbegin(); b != l.breaches.rend() && found.size() < 12; ++b)
+                if (b->found) found.push_back(&*b);
+            list(s.key("breaches"), found, [&](const Breach* b) {
+                Obj o(out);
+                o.integer("agency", b->agency);
+                o.integer("at", b->t);
+                o.integer("found", b->found);
+                o.str("section", b->section);
+                o.str("text", b->text);
+            });
+            list(s.key("workload"), l.strain, [&](double x) { appendNumber(out, std::round(100 * x) / 100); });
         }
         list(j.key("protocols"), w.protocols, [&](const Protocol& p) {
             if (p.until <= w.now) return;

@@ -228,8 +228,8 @@ constexpr const char* kRecoveryStageNames[] = {"occurred",   "recorded",       "
 enum class Weather : int { Clear, Rain, Storm, Snow, Heat, Count };
 constexpr const char* kWeatherNames[] = {"clear", "rain", "storm", "snow", "heat"};
 
-enum class RequestKind : int { Funding, Reform, Vehicles, Count };
-constexpr const char* kRequestKindNames[] = {"funding", "reform", "vehicles"};
+enum class RequestKind : int { Funding, Reform, Vehicles, Emergency, Count };
+constexpr const char* kRequestKindNames[] = {"funding", "reform", "vehicles", "emergency"};
 
 enum class LogCategory : int {
     Incident,

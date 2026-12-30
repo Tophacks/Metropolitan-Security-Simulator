@@ -483,6 +483,15 @@ void Simulation::moods(Id id) {
             const double restraint = effectOf(at(w.agencies, inc.lead), Policy::ForceRestraint);
             const Official* o = chief(at(w.agencies, inc.lead));
             a.orderedToLeave = r.chance(clamp01(0.75 - 0.6 * restraint + (o ? 0.2 * (0.5 - o->crisis) : 0)));
+            if (w.law.enabled && a.orderedToLeave) {
+                // The commander estimates how many take part in it. Not every one of them asks what the law says.
+                const double least = lawful("dispersal_share", 0), share = static_cast<double>(unlawful) / std::max(1, here);
+                const double seems = share * std::exp(w.law.rng.normal(0.1, 0.35)), heeds = w.law.rng.uniform();
+                if (seems < least && heeds < 0.55 + 0.45 * (o ? o->integrity : 0.5)) a.orderedToLeave = false;
+                if (a.orderedToLeave && share < least)
+                    breach("dispersal_share", inc.lead, kNone, a.incident,
+                           "told a whole assembly to leave because of a few of those at it");
+            }
             log(LogCategory::Incident, 1,
                 at(w.agencies, inc.lead).shortName +
                     (a.orderedToLeave ? " asks everybody at the assembly in "

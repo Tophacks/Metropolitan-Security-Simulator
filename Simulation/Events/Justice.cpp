@@ -19,6 +19,15 @@ constexpr SimTime kSearch = 4 * kMinute; ///< a crew looks no longer for somebod
 
 // --- Contacts -----------------------------------------------------------------------------------------------------------------
 
+/// Around a house where an arrest is planned, until somebody comes out of it.
+bool Simulation::atDoor(Id unit) const {
+    for (const auto& o : w.society.operations)
+        if (o.stage == OpStage::Encounter && o.contact == kNone && o.incident != kNone &&
+            at(w.units, unit).incident == o.incident && at(w.units, unit).status == UnitStatus::OnScene)
+            return true;
+    return false;
+}
+
 bool Simulation::engaged(Id unit) const {
     for (const auto& c : w.society.contacts)
         if (c.stage != ContactStage::Over && (c.unit == unit || std::count(c.helpers.begin(), c.helpers.end(), unit)))
@@ -51,6 +60,7 @@ Id Simulation::startContact(Id unit, Id civilian, Purpose purpose, Id incident, 
     Society& s = w.society;
     const Unit& u = at(w.units, unit);
     Civilian& c = at(w.civilians, civilian);
+    if (purpose == Purpose::Arrest && w.law.enabled && !section("arrest_powers", "", &at(w.agencies, u.agency))) return kNone;
     if (u.crew.empty() || engaged(unit) || !atLarge(c) || at(w.people, u.crew[0]).status != PersonStatus::Active) return kNone;
     for (const auto& k : s.contacts)
         if (k.civilian == civilian && k.stage != ContactStage::Over) return kNone;
@@ -145,10 +155,20 @@ void Simulation::contactStep(Id id) {
         Place& b = at(w.people, second).body.at;
         if (b.kind != PlaceKind::Point) return;
         b.id = me.id;
-        if (std::hypot(b.x - me.x, b.y - me.y) > 2.2)
-            stepToward(b, me.x - behind * std::cos(me.heading) - 1.1 * std::sin(me.heading),
-                       me.y - behind * std::sin(me.heading) + 1.1 * std::cos(me.heading), 2.4);
-        else
+        const bool near = std::hypot(b.x - me.x, b.y - me.y) <= 2.2;
+        if (!near || (k.stage == ContactStage::Talk && !clearOfCars(b.x, b.y))) {
+            Point2 goal{me.x - behind * std::cos(me.heading) - 1.1 * std::sin(me.heading),
+                        me.y - behind * std::sin(me.heading) + 1.1 * std::cos(me.heading)};
+            if (k.stage == ContactStage::Talk) // where no car stands
+                for (const double turn : {0.0, 3.3, 0.6, 2.7, 1.2, 2.1, 1.65})
+                    if (const Point2 spot{me.x + 1.4 * std::cos(me.heading + 1.65 + turn),
+                                          me.y + 1.4 * std::sin(me.heading + 1.65 + turn)};
+                        clearOfCars(spot.x, spot.y)) {
+                        goal = spot;
+                        break;
+                    }
+            stepToward(b, goal.x, goal.y, 2.4);
+        } else
             b.heading = std::atan2(them.y - b.y, them.x - b.x);
     };
     const auto enterStage = [&](ContactStage next, SimTime length) { k.stage = next, k.since = w.now, k.until = w.now + length; };
@@ -182,11 +202,17 @@ void Simulation::contactStep(Id id) {
         const double left = direct ? walkTo(me, them, 1.6) : std::hypot(me.x - them.x, me.y - them.y);
         partner(1.0);
         if (left < 1.3) {
-            them.heading = std::atan2(me.y - them.y, me.x - them.x);
+            const double facing = std::atan2(me.y - them.y, me.x - them.x);
+            them.heading = facing;
+            for (const double turn : {0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3.1})
+                if (clearOfCars(them.x + 1.2 * std::cos(facing + turn), them.y + 1.2 * std::sin(facing + turn))) {
+                    them.heading = facing + turn;
+                    break;
+                }
             me.x = them.x + 1.2 * std::cos(them.heading), me.y = them.y + 1.2 * std::sin(them.heading);
             me.heading = them.heading + 3.14159265358979;
             enterStage(ContactStage::Talk, k.purpose == Purpose::Interview ? r.between(60, 200) : r.between(35, 130));
-        } else if (w.now - k.since > 10 * kMinute) {
+        } else if (w.now - k.since > 10 * kMinute || std::hypot(me.x - v.place.x, me.y - v.place.y) > 190) {
             return homeward("not reached");
         }
         // Somebody with a reason to go sees them coming.
@@ -435,6 +461,10 @@ void Simulation::crewLooks(Id unit) {
     const Unit& u = at(w.units, unit);
     if (u.incident == kNone || u.crew.empty()) return;
     const Id incident = u.incident;
+    if (Operation* op = operationAt(incident); op && !provides(at(w.vehicles, u.vehicle).kind, Capability::Medical)) {
+        if (op->stage == OpStage::Travel) schedule(w.now + 1, EventType::OperationStep, op->id);
+        return;
+    }
     if (provides(at(w.vehicles, u.vehicle).kind, Capability::Medical) && at(w.agencies, u.agency).can[idx(Capability::Medical)]) {
         careFor(unit);
         return;
@@ -556,12 +586,14 @@ bool Simulation::caseDay(Investigation& v, Id file, double gain) {
     Case& f = at(s.cases, file);
     f.agency = v.agency;
     if (f.stage == CaseStage::Charged || f.stage == CaseStage::Unsolved) return true;
-    if (f.stage == CaseStage::Held || f.stage == CaseStage::WarrantSought) return false;
+    if (f.stage == CaseStage::Held || (f.stage == CaseStage::WarrantSought && !w.law.enabled)) return false;
     Offence* o = nullptr;
     for (auto& k : s.offences)
         if (k.incident == f.incident) o = &k;
     if (!o) return true;
     const Incident& inc = at(w.incidents, f.incident);
+    caseHolder(v, f, *o);
+    if (f.partner != kNone) gain *= 1.35;
     for (auto& k : o->witnesses)
         if (!k.heard && r.chance(0.4 * gain)) hearWitness(f, k.civilian);
     const auto have = [&](ClueKind k) {
@@ -579,7 +611,7 @@ bool Simulation::caseDay(Investigation& v, Id file, double gain) {
         if (have(ClueKind::Records) < 3 && r.chance(0.14 * gain)) add(ClueKind::Records, r.range(0.25, 0.5), 0.93);
     if (o->network != kNone)
         for (const auto& a : s.assessments)
-            if (a.network == o->network && a.confidence > 0.4 && !have(ClueKind::Intelligence) &&
+            if (a.network == o->network && a.confidence > 0.4 && sharedWith(a, f) && !have(ClueKind::Intelligence) &&
                 r.chance(0.15 * a.confidence * gain))
                 add(ClueKind::Intelligence, 0.2 + 0.4 * a.confidence, 0.85);
     // Somebody who knows the offender may talk.
@@ -588,6 +620,7 @@ bool Simulation::caseDay(Investigation& v, Id file, double gain) {
             if (r.chance(0.02 * gain * at(w.civilians, t.other).trust * (1.2 - t.close) * soul(t.other).civic))
                 add(ClueKind::Tip, r.range(0.2, 0.45), 1);
 
+    if (f.stage == CaseStage::WarrantSought) return false; // what was learnt today may change the plan, see operationBriefing
     Id suspect = kNone;
     double best = 0;
     for (const auto& c : f.clues)
@@ -612,6 +645,7 @@ bool Simulation::caseDay(Investigation& v, Id file, double gain) {
 void Simulation::seekArrest(Case& f) {
     const Id type = typeIndex("arrest_operation"), file = f.id;
     if (type == kNone) return;
+    if (w.law.enabled) return applyForArrest(f);
     const Id home = at(w.civilians, f.suspect).home;
     const Id district = at(w.buildings, home).district;
     ++f.attempts;
@@ -629,6 +663,13 @@ void Simulation::seekArrest(Case& f) {
 
 /// The operation is over. If nobody was detained, the investigators try again later.
 void Simulation::operationOver(Id incident) {
+    if (Operation* op = operationAt(incident)) {
+        if (op->stage == OpStage::Searching)
+            operationEnds(*op, op->result, "the crews leave");
+        else
+            operationEnds(*op, OpResult::BrokenOff, "broken off");
+        return;
+    }
     for (auto& f : w.society.cases)
         if (f.operation == incident && f.stage == CaseStage::WarrantSought) {
             f.stage = CaseStage::Open;
@@ -653,6 +694,7 @@ void Simulation::takeIn(const PoliceContact& k, Id building) {
     h.building = building;
     h.since = w.now;
     h.until = w.now + s.rng.between(3 * 60, 9 * 60) * kMinute;
+    h.until = std::min(h.until, w.now + static_cast<SimTime>(lawful("detention_hours", 24) * kHour));
     h.file = k.file;
     if (h.file == kNone) h.file = caseOf(k.incident);
     if (h.file == kNone) { // taken at the scene: the file starts with them
@@ -695,11 +737,37 @@ void Simulation::custodyStep(Id id) {
             Case& f = at(s.cases, h.file);
             const double evidence = weightOf(f, h.civilian);
             grounds = evidence;
-            if (did && r.chance(0.2 + 0.35 * p.conscience + 0.35 * evidence))
+            // Whatever the person had to say, they have said once.
+            const bool spoke = std::any_of(f.clues.begin(), f.clues.end(), [&](const Clue& k) {
+                return k.points == h.civilian && k.t >= h.since && (k.kind == ClueKind::Statement || k.kind == ClueKind::Alibi);
+            });
+            if (spoke) {
+            } else if (did && r.chance(0.2 + 0.35 * p.conscience + 0.35 * evidence))
                 f.clues.push_back({ClueKind::Statement, h.civilian, 0.7, w.now});
             else if (!did && r.chance(0.82))
                 f.clues.push_back({ClueKind::Alibi, h.civilian, -r.range(0.6, 0.95), w.now});
             weight = weightOf(f, h.civilian);
+        }
+        // Not enough to charge, too much to let go: the investigators want more time. The law gives them some of it.
+        if (w.law.enabled && weight > 0.3 && weight < 0.62 && h.file != kNone) {
+            const SimTime limit = h.since + static_cast<SimTime>(lawful("detention_hours", 24) * kHour);
+            const Agency& ag = at(w.agencies, h.agency);
+            const double wish = r.uniform();
+            if (w.now < limit - kHour && wish < 0.7) {
+                ++h.extended;
+                h.until = std::min(limit, w.now + r.between(4, 9) * kHour);
+                return schedule(h.until, EventType::CustodyStep, id);
+            }
+            const Id detective = at(w.investigations, at(s.cases, h.file).investigation).investigator;
+            const double care = 0.5 * ag.culture + 0.5 * (detective == kNone ? 0.5 : at(w.people, detective).integrity);
+            if (w.now >= limit - kHour && h.extended < 100 && wish < 0.5 * (1.1 - care)) { // they do not let go
+                h.extended = 100;
+                h.until = limit + r.between(5, 20) * kHour;
+                breach("detention_hours", h.agency, detective, at(s.cases, h.file).incident,
+                       "held a person without charge for longer than the law allows");
+                c.trust = clamp01(c.trust - 0.15);
+                return schedule(h.until, EventType::CustodyStep, id);
+            }
         }
         if (weight < 0.62) {
             ++s.stats.released;
@@ -711,6 +779,10 @@ void Simulation::custodyStep(Id id) {
                 f.next = w.now + 3 * kDay;
                 f.wrong |= !did && weight < 0.2;
                 if (!did && weight < 0.2) ++s.stats.wrongful, detentionReview(h, grounds, false);
+                const bool objects = h.extended >= 100 && r.chance(0.3 + 0.5 * p.civic);
+                if (objects) // the person knows how long it was, and a lawyer knows what the law says
+                    for (auto& b : w.law.breaches)
+                        if (b.incident == f.incident && b.agency == h.agency) breachFound(b);
             }
             log(LogCategory::Incident, 0,
                 "A person held by the " + at(w.agencies, h.agency).shortName + " is released without charge.", h.agency);

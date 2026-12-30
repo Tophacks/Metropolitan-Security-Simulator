@@ -108,9 +108,9 @@ void Simulation::openInquiry(Inquiry q, const PoliceContact* k) {
     const double told = 0.6 * looked + 0.35 * (1 - c.trust) + 0.25 * (q.harm > 0) + r.normal(0, 0.12);
     if (q.about != About::Withdrawal) account(Source::Complainant, q.civilian, told, 0.35);
 
-    q.independent = q.harm > 0.3 && w.oversight.funding > 0.05;
+    q.independent = q.harm > lawful("independent_harm", 0.3) && w.oversight.funding > 0.05;
     const double days = q.independent ? r.range(12, 24) * (1.5 - w.oversight.funding) : r.range(4, 11);
-    q.due = w.now + static_cast<SimTime>(days * kDay);
+    q.due = w.now + static_cast<SimTime>(std::min(days, lawful("inquiry_days", days)) * kDay);
     if (q.complaint) ++at(w.people, q.officer).complaints, ++s.stats.complaints;
     if (minds() && q.complaint) remember(q.officer, MemoryKind::Complaint, -0.3, 0.4, kNone);
     log(LogCategory::Accountability, 0,
@@ -268,7 +268,8 @@ void Simulation::leadershipAnswers(Agency& ag) {
     for (const auto& q : w.society.inquiries)
         if (q.agency == ag.id && q.closed && w.now - q.closed < kMemoryOfFaults)
             recent += grave(q.finding) + (q.reopened && grave(q.finding));
-    if (recent < 3 || !est::Establishment(*this).reviewLeadership(ag, 90 * kDay)) return;
+    for (const auto& b : w.law.breaches) recent += b.agency == ag.id && b.found && w.now - b.found < kMemoryOfFaults;
+    if (recent < lawful("leadership_findings", 3) || !est::Establishment(*this).reviewLeadership(ag, 90 * kDay)) return;
     ++w.society.stats.leadership;
     const Id chief = ag.positions[0].holder;
     const double integrity = chief == kNone ? 0.4 : at(w.officials, chief).integrity;

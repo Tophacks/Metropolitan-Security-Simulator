@@ -540,7 +540,7 @@
       "scene_minutes": 25,
       "detect_minutes": 1,
       "report_noise": 0,
-      "needs": [{"capability": "patrol", "base": 1, "per_severity": 0.8}]
+      "needs": [{"capability": "patrol", "base": 1, "per_severity": 0.8}, {"capability": "tactical", "base": 0, "per_severity": 0}]
     }
   ]
 }

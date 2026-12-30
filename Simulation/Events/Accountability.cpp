@@ -23,6 +23,8 @@ void Simulation::openInvestigation(const Incident& inc) {
     double score = -1e9;
     for (const auto& ag : w.agencies) {
         if (!ag.can[idx(Capability::Investigation)] && !ag.can[idx(Capability::Intelligence)]) continue;
+        // An offence is investigated by a service that may lead in such a matter.
+        if (w.law.enabled && !t.administrative && section("leads", t.key) && !section("leads", t.key, &ag)) continue;
         const double s = (ag.id == inc.lead ? 1 : 0) + effectOf(ag, Policy::InvestigationFocus) -
                          (t.administrative && ag.id == inc.subject ? 5 : 0);
         if (s > score) score = s, best = ag.id;

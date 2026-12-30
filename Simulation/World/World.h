@@ -44,8 +44,9 @@ enum class EventType : int {
     ErrandOver,
     NetworkActs,
     AssemblyCalled,
-    AlarmStep, ///< a building on fire is being left
-    BeatStep,  ///< a member of a crew on foot
+    AlarmStep,     ///< a building on fire is being left
+    BeatStep,      ///< a member of a crew on foot
+    OperationStep, ///< a planned arrest
     Count
 };
 struct Event {
@@ -1217,6 +1218,7 @@ struct World {
     OfficerStats officerStats;
     RegionalLife regional;
     Society society;
+    LawState law;
     est::State establishment; ///< officials' profiles, divisions, equipment and accountability; see Establishment/
 };
 inline void io(auto& a, World& v) {
@@ -1287,6 +1289,7 @@ inline void io(auto& a, World& v) {
     a("establishment", v.establishment);
     a("regional", v.regional);
     if (std::remove_cvref_t<decltype(a)>::kReading || v.society.enabled) a("society", v.society);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.law.enabled) a("law", v.law);
 }
 
 } // namespace metro

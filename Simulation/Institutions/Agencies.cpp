@@ -220,6 +220,7 @@ void Simulation::resolveRequest(Request& r, bool approve, const std::string& by)
     r.open = false;
     r.resolution = (approve ? "approved by " : "declined by ") + by;
     if (approve && r.kind == RequestKind::Funding) ag.balance += r.amount;
+    if (r.kind == RequestKind::Emergency) emergencyDecided(r, approve, by);
     if (approve && r.kind == RequestKind::Reform) {
         if (std::string problem = startReform(ag, static_cast<Reform>(r.detail)); !problem.empty())
             r.resolution += " (" + problem + ")";

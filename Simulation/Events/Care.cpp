@@ -132,19 +132,26 @@ void Simulation::careStep(Id id) {
         if (x != p.medic && at(w.people, x).body.at.kind == PlaceKind::Point && !other)
             other = &at(w.people, x).body.at, other->id = them.id;
     SimTime again = 1;
+    bool slow = false; // the second one is still on the way
     switch (p.stage) {
-    case CareStage::Reaching:
-        if (other) stepToward(*other, them.x - 0.9, them.y + 0.4, 1.7);
-        if (stepToward(me, them.x + 0.7, them.y, 1.8) > 0.1 && w.now < p.until) break;
+    case CareStage::Reaching: {
+        const Point2 near = beside(them, 0, 0.7), far = beside(them, 2.72, 1.0);
+        if (other) stepToward(*other, far.x, far.y, 1.7);
+        if (stepToward(me, near.x, near.y, 1.8) > 0.1 && w.now < p.until) break;
         me.heading = std::atan2(them.y - me.y, them.x - me.x);
         p.stage = CareStage::Treating;
         p.reached = p.since = w.now;
         p.until = w.now + static_cast<SimTime>(r.range(150, 300) + 500 * p.harm);
         break;
+    }
     case CareStage::Treating: {
-        if (other) other->heading = std::atan2(them.y - other->y, them.x - other->x);
+        if (other) {
+            if (const Point2 far = beside(them, 2.72, 1.0); std::hypot(other->x - far.x, other->y - far.y) > 0.1)
+                stepToward(*other, far.x, far.y, 1.7), again = 1, slow = true;
+            other->heading = std::atan2(them.y - other->y, them.x - other->x);
+        }
         if (w.now < p.until) {
-            again = std::min<SimTime>(10, p.until - w.now);
+            if (!slow) again = std::min<SimTime>(10, p.until - w.now);
             break;
         }
         if (p.harm > 0.86 && r.chance(std::min(0.85, 4 * (p.harm - 0.86) * (1.4 - m.skill)))) return lose(p);

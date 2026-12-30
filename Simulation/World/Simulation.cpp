@@ -51,6 +51,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     settle();
     regionalFound();
     societyFound();
+    lawFound();
     w.today.day = 0;
 
     schedule(0, EventType::HourTick);
@@ -288,6 +289,9 @@ void Simulation::process(const Event& e) {
     case EventType::AlarmStep:
         alarmStep(e.a);
         break;
+    case EventType::OperationStep:
+        operationStep(e.a);
+        break;
     case EventType::BeatStep:
         beatStep(e.a);
         break;
@@ -339,6 +343,7 @@ void Simulation::hourTick() {
     accountabilityHour();
     regionalHour();
     societyHour();
+    lawHour();
     schedule(w.now + kHour, EventType::HourTick);
 }
 
@@ -371,6 +376,7 @@ void Simulation::dayTick() {
     investigationsDay();
     regionalDay();
     societyDay();
+    lawDay();
     trafficDay();
     recoveryDay();
     economyDay();
