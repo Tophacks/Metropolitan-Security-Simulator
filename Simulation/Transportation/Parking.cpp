@@ -410,6 +410,7 @@ void Simulation::putVehicle(Vehicle& v, const Place& place) {
     v.stood = w.now;
     if (place.kind == PlaceKind::Space) at(taken_, place.id) = v.id;
     if (place.kind == PlaceKind::Point) addStanding(v);
+    if (place.kind == PlaceKind::Space || place.kind == PlaceKind::Point) stepAside(v);
 }
 
 /// Gives a vehicle a space of its own at its home building. Later vehicles share the open spaces when there is none left.

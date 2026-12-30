@@ -29,7 +29,7 @@ void Simulation::trap(Id patient, Id incident, TrapKind kind, Id vehicle, Id bui
     if (kind == TrapKind::Vehicle)
         here = {PlaceKind::Vehicle, vehicle};
     else if (building != kNone)
-        here = {PlaceKind::Point, at(w.buildings, building).node, at(w.buildings, building).x, at(w.buildings, building).y, 0};
+        here = doorstep(building), here.x -= 3.5 * std::cos(here.heading), here.y -= 3.5 * std::sin(here.heading); // not far in
     w.emergency.trapped.push_back(k);
     ++w.emergency.stats.trapped;
 }

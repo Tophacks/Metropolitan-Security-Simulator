@@ -598,12 +598,13 @@ bool Simulation::sceneChore(Beat& b) {
         b.goal = {PlaceKind::Point, node, p.x, p.y, p.heading + (high ? 0 : 3.14159265358979)};
         b.lasts = 90 + 20 * (b.step % 3);
         ++b.step;
-        // Not where a vehicle stands: past its end, on the inner side of the barrier.
-        if (!clearOfCars(b.goal.x, b.goal.y)) {
-            const Point2 clear = beside(b.goal, p.heading + (high ? 3.14159265358979 : 0), 2);
-            b.goal.x = clear.x, b.goal.y = clear.y;
+        // Not where a vehicle or somebody else stands: rather further in from the barrier.
+        const double in = high ? -1 : 1;
+        for (int k = 0; k < 8; ++k) {
+            b.goal.x = p.x + in * k * 1.5 * std::cos(p.heading), b.goal.y = p.y + in * k * 1.5 * std::sin(p.heading);
+            giveRoom(b);
+            if (clearOfCars(b.goal.x, b.goal.y)) break;
         }
-        giveRoom(b);
         return true;
     }
     return false;

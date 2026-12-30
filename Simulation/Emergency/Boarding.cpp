@@ -16,6 +16,22 @@ constexpr SimTime kBoardingKept = 20; ///< seconds for which a camera may still 
 constexpr double kBreakdown = 4e-8;   ///< for every metre with a vehicle in good order
 } // namespace
 
+void Simulation::stepAside(const Vehicle& v) {
+    if (w.society.beats.empty()) return;
+    double x, y, h;
+    placePosition(v.place, x, y, h);
+    const double length = vehicleLength(v.kind) / 2 + 0.3, width = vehicleWidth(v.kind) / 2 + 0.3;
+    for (auto& b : w.society.beats) {
+        if (b.chore == Chore::Return) continue;
+        const double dx = b.goal.x - x, dy = b.goal.y - y;
+        const double along = dx * std::cos(h) + dy * std::sin(h), across = dy * std::cos(h) - dx * std::sin(h);
+        if (std::abs(along) > length || std::abs(across) > width) continue;
+        const double more = (across < 0 ? -1 : 1) * (width + 0.4) - across;
+        b.goal.x -= more * std::sin(h), b.goal.y += more * std::cos(h);
+        b.there = false;
+    }
+}
+
 /// Crews sit in the order of their crew, the driver first; whoever they take along sits behind them.
 int Simulation::seatOf(Id vehicle, int64_t who) const {
     const Vehicle& v = at(w.vehicles, vehicle);

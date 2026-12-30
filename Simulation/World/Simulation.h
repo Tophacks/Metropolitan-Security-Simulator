@@ -241,6 +241,7 @@ class Simulation {
     void rescueStep(Id incident);
     void rescueDone(Beat& b, size_t task);
     void carried(const Beat& b);
+    void stepAside(const Vehicle& v); ///< officers at work leave the spot where a vehicle comes to stand
     void emergencyArises(Id incident);
     // Emergency/Search.cpp
     SearchEffort* searchFor(Id incident);

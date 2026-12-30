@@ -14,6 +14,7 @@ namespace metro {
 namespace {
 constexpr SimTime kCrossingSeconds = 6; ///< that somebody on foot needs for a road
 constexpr double kGap = 2;              ///< metres between two vehicles in a queue
+constexpr double kResponseTop = 42;     ///< m/s on blue lights, however clear the avenue
 VehicleKind kindOf(const World& w, const Mover& m) {
     return m.vehicle == kNone ? VehicleKind::Sedan : at(w.vehicles, m.vehicle).kind;
 }
@@ -74,7 +75,7 @@ double Simulation::cornerPace(const Mover& m) const {
     const Point2 a = wayAt(w, e, m.node, false), b = wayAt(w, next, far, true);
     const double c = std::clamp(a.x * b.x + a.y * b.y, -1.0, 1.0);
     const physics::VehicleSpec s = vehicleSpec(kindOf(w, m));
-    const double free = std::min(next.speed * m.speedFactor, s.top);
+    const double free = std::min({next.speed * m.speedFactor, s.top, m.priority ? kResponseTop : s.top});
     if (c > 0.97) return free;
     const double radius = 9 / std::sqrt((1 - c) / std::max(0.05, 1 + c));
     // Nobody drives at the limit with passengers or a load. A crew in a hurry goes closer to it.
@@ -98,7 +99,8 @@ void Simulation::planStroll(Mover& m) {
     const physics::VehicleSpec s = vehicleSpec(kindOf(w, m));
     Stretch drive;
     drive.start = m.stage == Stage::Arrive ? std::min(m.pace, pace * 1.3) : 0;
-    drive.cruise = std::min(pace * 1.3, s.top * 0.9); // makes up for getting going and slowing down
+    drive.cruise =
+        std::min({pace * 1.3, s.top * 0.9, m.priority ? kResponseTop : s.top}); // makes up for getting going and slowing down
     drive.end = m.stage == Stage::Depart ? std::min(pace, drive.cruise) : 0;
     drive.gain = s.drive * (m.priority ? 0.9 : 0.6), drive.brake = s.brake;
     const double begin = static_cast<double>(m.entered);
@@ -129,7 +131,7 @@ void Simulation::driveEdge(Id mover, double seconds) {
 
     Stretch drive;
     drive.start = m.pace;
-    drive.cruise = std::min(length / std::max(1.0, seconds), s.top * 0.9);
+    drive.cruise = std::min({length / std::max(1.0, seconds), s.top * 0.9, m.priority ? kResponseTop : s.top});
     drive.gain = s.drive * (m.priority ? 0.9 : 0.6);
     drive.brake = std::min(s.brake * (m.priority ? 1.4 : 1.0), s.emergency * surface() * 0.8);
     double end = cornerPace(m);

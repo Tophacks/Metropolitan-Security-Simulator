@@ -64,6 +64,10 @@ std::string worthWatching(const Simulation& sim, const std::string& key, Id inci
             if (u.incident != incident || u.status != UnitStatus::Responding || u.vehicle == kNone) continue;
             const Id mover = at(w.vehicles, u.vehicle).mover;
             if (mover == kNone || !at(w.movers, mover).priority) continue;
+            const Mover& m = at(w.movers, mover);
+            double ahead = 0; // far enough from the scene to be watched for a while
+            for (Id k = m.step; k < sizeOf(m.path); ++k) ahead += at(w.edges, at(m.path, k)).length;
+            if (m.stage != Stage::Network || ahead < (w.now - at(w.incidents, incident).reported < kHour ? 500 : 150)) continue;
             double x, y, h;
             sim.vehiclePosition(at(w.vehicles, u.vehicle), x, y, h);
             int others = 0;

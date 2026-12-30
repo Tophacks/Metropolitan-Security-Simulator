@@ -208,7 +208,7 @@ bool overlapping(const Simulation& s, const Vehicle& a, const Vehicle& b, double
 
 void driving() {
     std::atomic<int> jumps = 0, sharp = 0, looks = 0, responses = 0;
-    std::atomic<long> yields = 0, passed = 0, walkers = 0, overtakings = 0, reroutes = 0;
+    std::atomic<int64_t> yields = 0, passed = 0, walkers = 0, overtakings = 0, reroutes = 0;
     each({7, 21, 43}, [&](uint64_t seed) {
         Simulation s = city(seed, 160);
         s.advanceTo(kDay + 7 * kHour);
@@ -264,8 +264,9 @@ void driving() {
     });
     std::printf("  %d observations: %d jumps, %d changes of speed beyond the tyres; seconds with a crew passing traffic %d\n",
                 +looks, +jumps, +sharp, +responses);
-    std::printf("  made way %ld, red lights passed %ld, stops for people on foot %ld, overtakings %ld, queues avoided %ld\n",
-                +yields, +passed, +walkers, +overtakings, +reroutes);
+    std::printf("  made way %d, red lights passed %d, stops for people on foot %d, overtakings %d, queues avoided %d\n",
+                static_cast<int>(yields), static_cast<int>(passed), static_cast<int>(walkers), static_cast<int>(overtakings),
+                static_cast<int>(reroutes));
     CHECK(looks > 10000 && jumps == 0 && sharp < looks / 200);
     CHECK(yields > 0 && passed > 0 && walkers > 0 && responses > 0);
 }
