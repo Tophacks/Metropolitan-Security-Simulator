@@ -160,6 +160,12 @@ void Simulation::indoorStep() {
     for (const auto& c : w.civilians)
         if (c.state == CivilianState::Hospital && c.body.at.kind == PlaceKind::Building)
             put(4 * int64_t{c.id} + 1, {c.body.at.id, roomFor(interior(c.body.at.id), RoomKind::Ward, c.id), Lie, 0});
+    for (const auto& p : s.patients) // officers, too
+        if (p.officer != kNone && p.stage == CareStage::Over && p.until > w.now)
+            if (const Place& ward = at(w.people, p.officer).body.at; ward.kind == PlaceKind::Building)
+                put(4 * int64_t{p.officer} + 2, {ward.id, roomFor(interior(ward.id), RoomKind::Ward, p.officer), Lie, 0});
+    for (const auto& o : s.operations)
+        if (operationInside(o.entrant) == &o) put(4 * int64_t{o.suspect} + 1, {o.building, o.hides, Wait, 0});
     for (const auto& p : w.people) {
         if (p.body.mover != kNone || p.body.at.kind != PlaceKind::Building || p.status != PersonStatus::Active) continue;
         const Id b = p.body.at.id;
@@ -173,6 +179,10 @@ void Simulation::indoorStep() {
                 if (plan.rooms[i].floor < 2 && plan.rooms[i].kind != RoomKind::Hall && plan.rooms[i].kind != RoomKind::Stairs)
                     rooms.push_back(static_cast<int>(i));
             if (!rooms.empty()) put(4 * int64_t{p.id} + 2, {b, rooms[turn % rooms.size()], Search, 0});
+            continue;
+        }
+        if (const Operation* op = p.unit == kNone ? nullptr : operationInside(p.unit); op && op->building == b) {
+            put(4 * int64_t{p.id} + 2, {b, op->room, Search, 0});
             continue;
         }
         if (!service(at(w.buildings, b).kind) || !indoorWish(p, kind, choice, act)) continue;
@@ -201,6 +211,14 @@ void Simulation::indoorStep() {
     }
     s.stays = std::move(next);
     schedule(w.now + kMinute, EventType::IndoorStep);
+}
+
+/// The entry in which a crew looks for somebody at the moment.
+const Operation* Simulation::operationInside(Id unit) const {
+    if (unit == kNone) return nullptr;
+    for (const auto& o : w.society.operations)
+        if (o.entrant == unit && o.inside && o.stage == OpStage::Encounter && o.contact == kNone && o.room != kNone) return &o;
+    return nullptr;
 }
 
 const Operation* Simulation::operationSearching(Id unit) const {
@@ -238,7 +256,36 @@ std::string interiorJson(const Simulation& sim, Id building) {
         if (officer && (body.mover != kNone || body.at.kind != PlaceKind::Building || body.at.id != building)) continue;
         known.insert(s.who);
         police |= officer;
-        people.push_back({s.who, indoorAt(plan, s, w.now), kIndoorActNames[s.act], poseOf(s)});
+        const bool sweeps = officer && s.act == Search && home(b.kind); // from room to room, nobody sits down
+        people.push_back(
+            {s.who, indoorAt(plan, s, w.now), sweeps ? "sweep" : kIndoorActNames[s.act], sweeps ? "stand" : poseOf(s)});
+    }
+    // An encounter in one of the rooms.
+    std::vector<const Moment*> lately;
+    for (const auto& k : w.society.contacts) {
+        if (k.building != building || k.stage == ContactStage::Over) continue;
+        const auto show = [&](int64_t who, const Place& there, const char* act) {
+            IndoorSpot spot;
+            spot.floor = k.floor;
+            plan.toPlan(there.x, there.y, spot.p, spot.q);
+            const double c = std::cos(there.heading), v = std::sin(there.heading);
+            spot.heading = std::atan2(c * plan.qx + v * plan.qy, c * plan.px + v * plan.py);
+            spot.moving = k.stage == ContactStage::Escort;
+            known.insert(who);
+            people.push_back({who, spot, act, "stand"});
+        };
+        const bool fight = k.stage == ContactStage::Struggle;
+        show(4 * int64_t{k.civilian} + 1, at(w.civilians, k.civilian).body.at, fight ? "struggle" : "held");
+        for (Id x : at(w.units, k.unit).crew)
+            if (const Place& there = at(w.people, x).body.at; there.kind == PlaceKind::Point)
+                show(4 * int64_t{x} + 2, there,
+                     x != k.officer                      ? "guard"
+                     : fight                             ? "struggle"
+                     : k.stage == ContactStage::Restrain ? "handcuff"
+                                                         : "escort");
+        police = true;
+        for (auto m = w.society.moments.rbegin(); m != w.society.moments.rend() && w.now - m->t < 60; ++m)
+            if (m->contact == k.id) lately.insert(lately.begin(), &*m);
     }
     const bool closed = home(b.kind) && !police;
     if (!closed)
@@ -328,6 +375,21 @@ std::string interiorJson(const Simulation& sim, Id building) {
                 i.num("w", s->iw, 2);
                 i.num("d", s->id, 2);
             });
+        });
+        list(j.key("moments"), lately, [&](const Moment* m) {
+            Obj o(out);
+            o.integer("t", m->t);
+            o.integer("contact", m->contact);
+            o.str("kind", kMomentNames[idx(m->kind)]);
+            o.integer("who", m->who);
+            o.integer("target", m->target);
+            double p, q;
+            plan.toPlan(m->x, m->y, p, q);
+            o.num("x", p, 2), o.num("y", q, 2);
+            plan.toPlan(m->tx, m->ty, p, q);
+            o.num("tx", p, 2), o.num("ty", q, 2);
+            o.flag("effect", m->effect);
+            if (!m->tool.empty()) o.str("tool", m->tool);
         });
         list(j.key("people"), people, [&](const Seen& s) {
             const bool officer = s.who % 4 == 2;

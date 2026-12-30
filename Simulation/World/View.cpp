@@ -846,6 +846,33 @@ std::string stateJson(const Simulation& sim) {
                 o.str("outcome", d->outcome);
                 o.str("finding", d->finding);
             });
+            // Encounters that became dangerous, second by second as cameras and witnesses saw them.
+            std::vector<const PoliceContact*> met;
+            for (auto k = y.contacts.rbegin(); k != y.contacts.rend() && met.size() < 8; ++k)
+                if (k->standoff) met.push_back(&*k);
+            list(s.key("encounters"), met, [&](const PoliceContact* k) {
+                static constexpr const char* team[] = {"none", "refused", "on_the_way", "arrived", "went_forward"};
+                Obj o(out);
+                o.integer("id", k->id);
+                o.integer("at", k->started);
+                o.integer("agency", at(w.units, k->unit).agency);
+                o.integer("district", at(w.incidents, k->incident).district);
+                o.str("team", team[idx(k->teamStage)]);
+                o.str("outcome", k->stage == ContactStage::Over ? k->outcome : "");
+                std::vector<const Moment*> course;
+                for (const auto& m : y.moments)
+                    if (m.contact == k->id && (course.empty() || m.kind != course.back()->kind || m.kind != MomentKind::Grapple))
+                        course.push_back(&m);
+                if (course.size() > 24) course.erase(course.begin() + 12, course.end() - 12);
+                list(o.key("moments"), course, [&](const Moment* m) {
+                    Obj n(out);
+                    n.integer("t", m->t);
+                    n.str("kind", kMomentNames[idx(m->kind)]);
+                    n.integer("who", m->who);
+                    n.flag("effect", m->effect);
+                    if (!m->tool.empty()) n.str("tool", m->tool);
+                });
+            });
             // Planned arrests as they are reported upwards: no names, and nothing that the crews do not know themselves.
             std::vector<const Operation*> planned;
             for (auto o = y.operations.rbegin(); o != y.operations.rend() && planned.size() < 12; ++o) planned.push_back(&*o);

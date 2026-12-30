@@ -117,7 +117,11 @@ void Simulation::endContact(PoliceContact& k, const std::string& outcome) {
     k.stage = ContactStage::Over;
     k.until = w.now;
     k.outcome = outcome;
-    std::vector<Id> free = std::move(k.helpers); // `k` may move while they are released
+    leaveHouse(k);
+    if (w.law.enabled)
+        for (const auto& v : k.views)
+            if (v.hurt && inCare(v.officer)) takenFromCrew(v.officer); // an ambulance is coming for them
+    std::vector<Id> free = std::move(k.helpers);                       // `k` may move while they are released
     free.push_back(k.unit);
     k.helpers.clear();
     k.views.clear();
@@ -187,12 +191,14 @@ void Simulation::contactStep(Id id) {
                 k.shown = true, k.stance = Stance::Holding;
             else if (k.carries == Carries::Harmless && u1 < 0.012)
                 k.shown = true, k.stance = Stance::Uneasy;
+            if (k.shown) moment(k, MomentKind::Show, k.officer, true);
         } else if (k.shown && k.carries == Carries::Harmless && u1 < 0.1) {
             k.shown = false;
         }
         if (perceive(k) && (k.stage != ContactStage::Chase || away < 20)) {
             if (!k.standoff) {
                 ++s.stats.standoffs;
+                moment(k, MomentKind::Call, k.officer, false);
             }
             k.standoff = true;
             enterStage(ContactStage::Standoff, 0);
@@ -224,7 +230,10 @@ void Simulation::contactStep(Id id) {
         // Somebody with a reason to go sees them coming.
         else if (k.purpose == Purpose::Arrest && left < 14 && p.errand != Errand::Assemble) {
             const double bolt = 0.1 * clamp01(0.5 * p.impulse + 0.35 * (1 - c.trust) + 0.3 * (p.arrests > 0) - 0.35 * tact);
-            if (r.chance(bolt)) k.ran = true, enterStage(ContactStage::Chase, kSearch);
+            if (r.chance(bolt)) {
+                k.ran = true, enterStage(ContactStage::Chase, kSearch);
+                moment(k, MomentKind::Flee, k.officer, true);
+            }
         }
         break;
     }
@@ -260,6 +269,7 @@ void Simulation::contactStep(Id id) {
         if (k.resistance > 0.2 && p.errand != Errand::Assemble && r.chance(0.35 * p.impulse)) {
             k.ran = true;
             enterStage(ContactStage::Chase, kSearch);
+            moment(k, MomentKind::Flee, k.officer, true);
         } else if (k.resistance > 0.3) {
             enterStage(ContactStage::Struggle, r.between(6, 24));
         } else {
@@ -302,6 +312,8 @@ void Simulation::contactStep(Id id) {
     case ContactStage::Struggle: {
         partner(0.6);
         stepToward(me, them.x, them.y, std::max(0.0, std::hypot(me.x - them.x, me.y - them.y) - 0.7));
+        if ((w.now - k.since) % 4 == 1) // it goes back and forth
+            moment(k, MomentKind::Grapple, k.officer, (w.now - k.since) / 4 % 2 == 1, k.resistance > 0.4);
         if (w.now < k.until) break;
         // What would be enough, and what the officer thinks is enough.
         const double need = k.resistance > 0.72 ? 2 : k.resistance > 0.3 ? 1 : 0;
@@ -318,6 +330,7 @@ void Simulation::contactStep(Id id) {
             k.hurt = true;
             c.body.health = std::max(0.3, c.body.health - r.range(0.05, k.force == 2 ? 0.3 : 0.15));
             ++c.injuries;
+            moment(k, MomentKind::Fall, k.officer, true, true);
         }
         k.disproportionate = k.force > need;
         s.stats.disproportionate += k.disproportionate; // the truth; what becomes known is another matter
@@ -344,6 +357,7 @@ void Simulation::contactStep(Id id) {
         partner(0.4);
         if (w.now < k.until) break;
         k.carries = Carries::Nothing, k.shown = false, k.stance = Stance::Calm; // searched
+        moment(k, MomentKind::Restrained, k.officer, false, true);
         ++s.stats.arrests;
         ++p.arrests;
         recallPerson(k.civilian, RecallKind::Arrested, kNone, 0.8);
@@ -354,6 +368,7 @@ void Simulation::contactStep(Id id) {
         enterStage(ContactStage::Escort, 10 * kMinute);
         break;
     case ContactStage::Escort: {
+        if (k.building != kNone && leadOut(k)) break;
         double x, y, h;
         vehiclePosition(v, x, y, h);
         const double gx = x + 1.5 * std::sin(h), gy = y - 1.5 * std::cos(h);
@@ -366,6 +381,7 @@ void Simulation::contactStep(Id id) {
         // Into the car and to the nearest station of the agency that has cells.
         k.stage = ContactStage::Transport;
         k.since = w.now;
+        moment(k, MomentKind::Board, k.officer, true, true);
         them = {PlaceKind::Vehicle, v.id};
         c.state = CivilianState::Custody;
         if (p.errand == Errand::Assemble) assemblyLost(p.task, k.civilian);

@@ -126,10 +126,15 @@ void Simulation::shiftChange() {
             const VehicleKind k = v.kind;
             size_t best = 0;
             int bestScore = -1;
+            const auto specialist = [&](Id p) { // where the law applies, response vehicles are for those trained for them
+                const Id d = p < sizeOf(w.establishment.members) ? at(w.establishment.members, p).division : kNone;
+                return d >= 0 && at(w.establishment.divisions, d).kind == est::DivisionKind::EmergencyResponse;
+            };
             for (size_t i = 0; i < crew.size(); ++i) {
                 if (!suits(crew[i], k, true) && !suits(crew[i], k, false)) continue;
                 const int score = 2 * suits(crew[i], k, true) + (at(w.people, crew[i]).district == district) +
                                   est::Establishment(*this).seated(crew[i], v.id) +
+                                  (w.law.enabled ? 6 * (specialist(crew[i]) == provides(k, Capability::Tactical)) : 0) +
                                   3 * at(w.people, crew[i]).body.at.is(PlaceKind::Building, v.home); // already here
                 if (score > bestScore) bestScore = score, best = i;
             }

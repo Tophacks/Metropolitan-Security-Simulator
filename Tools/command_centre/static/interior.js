@@ -2,6 +2,7 @@
 // Inside a building: rooms, furniture and doors from the plan that the simulation works out, and the people whom it says are there.
 // It has a scene of its own, so that the walls of the city need not be opened. Plan (p, q) maps to scene (x, z), a floor at a time.
 import * as T from './vendor/three.min.js';
+import { Encounters, once } from './encounter.js';
 
 const FLOOR = { hall: 0x8e8a80, stairs: 0x77756f, reception: 0x9a9486, briefing: 0x6f7c8a, equipment: 0x7b7f82, office: 0x8a8f96, investigation: 0x7d8794, dispatch: 0x59646f, garage: 0x5d5e60, staff: 0x9b8b72, custody: 0x85888a, interview: 0x84888d, command: 0x8b7a63, living: 0xa08a6a, kitchen: 0xb0aa9c, bedroom: 0x9a8f86, sales: 0xa9a69d, store: 0x77756e, workshop: 0x67686a, classroom: 0xa3987f, ward: 0xa7b3b3, treatment: 0xb3bfbf, meeting: 0x8a7f70 };
 const NAME = { equipment: 'Equipment room', investigation: 'Investigations', dispatch: 'Dispatch', staff: 'Staff room', custody: 'Custody', interview: 'Interview room', command: 'Command', briefing: 'Briefing room', meeting: 'Meeting room', sales: 'Shop floor' };
@@ -26,8 +27,8 @@ const THINGS = {
 };
 function chair(at, way = 1) { return [['cloth', 0.46, 0.08, 0.46, at, 0.45, 0], ['trim', 0.06, 0.42, 0.06, at, 0.22, 0], ['cloth', 0.06, 0.46, 0.44, at - 0.22 * way, 0.72, 0]]; }
 /** What people inside are doing, as clips. The pose of the furniture wins: somebody at a desk sits. */
-const CLIP = { listen: 'idle', brief: 'talk', equip: 'work', radio: 'radio', search: 'work', prepare: 'work', meet: 'talk', guard: 'guard', investigate: 'work', record: 'work' };
-const WORDS = { wait: 'waiting', listen: 'at a briefing', brief: 'giving a briefing', equip: 'collecting equipment', record: 'writing reports', radio: 'in dispatch', rest: 'on a break', investigate: 'working on a case', study: 'in training', held: 'in a cell', lie: 'in bed', guard: 'on guard', search: 'searching the home', prepare: 'preparing a vehicle', arrive: 'arriving', meet: 'talking with colleagues' };
+const CLIP = { listen: 'idle', brief: 'talk', equip: 'work', radio: 'radio', search: 'work', prepare: 'work', meet: 'talk', guard: 'guard', sweep: 'ready', struggle: 'shove', handcuff: 'work', escort: 'walk', investigate: 'work', record: 'work' };
+const WORDS = { sweep: 'going from room to room', struggle: 'in a struggle', handcuff: 'putting handcuffs on somebody', escort: 'leading somebody out', wait: 'waiting', listen: 'at a briefing', brief: 'giving a briefing', equip: 'collecting equipment', record: 'writing reports', radio: 'in dispatch', rest: 'on a break', investigate: 'working on a case', study: 'in training', held: 'in a cell', lie: 'in bed', guard: 'on guard', search: 'searching the home', prepare: 'preparing a vehicle', arrive: 'arriving', meet: 'talking with colleagues' };
 
 export class InteriorView {
   /** `tools` are the observer's own: figure(id, p) makes a person, play(a, clip) animates one, modelOf(p) names the model. */
@@ -39,12 +40,14 @@ export class InteriorView {
     Object.assign(this.sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 90 });
     this.scene.add(this.sky, this.sun, this.sun.target);
     this.people = new Map(); this.pending = new Set(); this.doors = []; this.floor = 0; this.view = 'overview'; this.data = null; this.key = ''; this.pick = 0;
+    this.fights = new Encounters({ scene: this.scene, actors: { get: k => this.people.get(+k.slice(2)) }, ground: () => 0, sound: tools.sound, onWords: tools.onWords });
   }
   /** A new reading of the simulation. */
   receive(d) {
     if (!this.data || this.data.building !== d.building) { this.floor = 0; this.clear(); this.pick = 0; }
     this.before = this.data?.building === d.building && this.data.now < d.now ? this.data : null;
     this.data = d; this.at = performance.now(); this.floor = Math.min(this.floor, d.floors - 1);
+    this.fights.receive(d.moments, d.now);
     const key = `${d.building}:${this.floor}:${this.view === 'overview'}`;
     if (key !== this.key) { this.key = key; this.build(); }
   }
@@ -104,9 +107,11 @@ export class InteriorView {
       const b = old.get(p.key), same = b && b.floor === p.floor && Math.hypot(b.p - p.p, b.q - p.q) < 6, x = same ? b.p + (p.p - b.p) * t : p.p, z = same ? b.q + (p.q - b.q) * t : p.q;
       const pace = same && speed > 0 ? Math.hypot(p.p - b.p, p.q - b.q) / 0.42 : 0, walks = p.moving && pace > 0.05, sits = !p.moving && p.pose === 'sit', lies = !p.moving && p.pose === 'lie';
       a.object.position.set(x, lies ? 0.6 : sits ? 0.03 : 0, z); a.object.rotation.y = -p.h; a.x = x; a.z = z; a.p = p;
-      this.tools.play(a, lies ? 'lie' : sits ? 'sit' : walks ? 'walk' : CLIP[p.act] || 'idle');
-      a.mixer.update(Math.min(dt, 0.1) * (speed ? 1 : 0));
+      this.tools.dress?.(a, q);
+      this.tools.play(a, once(a, dt * (speed ? 1 : 0)) || (lies ? 'lie' : sits ? 'sit' : walks ? 'walk' : CLIP[p.act] === 'walk' ? 'idle' : CLIP[p.act] || 'idle'));
+      a.mixer.update(Math.min(dt, 0.1) * (speed ? 1 : 0)); this.tools.pose?.(a, { ...p, doing: p.act });
     }
+    this.fights.frame(this.before ? this.before.now + (d.now - this.before.now) * t : d.now, dt);
     for (const [k, a] of this.people) if (!seen.has(k)) { this.live.remove(a.object); this.people.delete(k); }
     for (const o of this.doors) {
       const near = [...this.people.values()].some(a => Math.hypot(a.x - o.p, a.z - o.q) < 1.3); o.open += ((near ? 1 : 0) - o.open) * Math.min(1, dt * 6);

@@ -23,6 +23,7 @@
 #include "Simulation/Events/Assembly.cpp"
 #include "Simulation/Events/Care.cpp"
 #include "Simulation/Events/Conduct.cpp"
+#include "Simulation/Events/Entry.cpp"
 #include "Simulation/Events/Evacuation.cpp"
 #include "Simulation/Events/Incidents.cpp"
 #include "Simulation/Events/Indoors.cpp"

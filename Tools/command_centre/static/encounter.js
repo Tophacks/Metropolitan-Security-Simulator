@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: Apache-2.0
+// Encounters between officers and residents as the core records them, second by second. Every movement, effect and line of text made here
+// answers one recorded moment; without a moment nothing happens. The effects are stylised light and dust.
+import * as T from './vendor/three.min.js';
+import { words } from './encounter-words.js';
+export { words };
+
+/** Clips for the one who acts and for the other, [clip, seconds]. `hit` and `miss` tell whether it reached them. */
+export const ACTS = {
+  call: { who: ['talk', 2.2] },
+  attack_near: { who: ['strike', 0.6], hit: ['stagger', 0.6], miss: ['dodge', 0.7] },
+  attack_distant: { who: ['aim', 1.4], hit: ['stagger', 0.6], miss: ['crouch', 1.6] },
+  force_distant: { who: ['aim', 1.8], hit: ['stagger', 0.5], miss: ['dodge', 0.7] },
+  force_device: { who: ['present', 1.8], hit: ['stagger', 0.6], miss: ['dodge', 0.7] },
+  force_near: { who: ['strike', 0.6], hit: ['stagger', 0.6], miss: ['dodge', 0.7] },
+  fall: { who: ['fall', 1.2] },
+  grapple: { who: ['shove', 0.7], hit: ['stagger', 0.6], miss: ['shove', 0.7] },
+  restrained: { who: ['work', 1.8] },
+  cover: { who: ['crouch_walk', 1.3] },
+  ask_help: { who: ['radio', 3] },
+  team_here: { who: ['radio', 2] },
+  team_moves: { who: ['shield', 2] },
+  aid: { who: ['treat', 2] },
+};
+/** Which entry of ACTS a moment belongs to. */
+export function actOf(m) {
+  if (m.kind === 'attack') return 'attack_' + (m.tool === 'distant' ? 'distant' : 'near');
+  if (m.kind === 'force') return 'force_' + (/(pistol|rifle|carbine|shotgun)/.test(m.tool) ? 'distant' : /(device|spray)/.test(m.tool) ? 'device' : 'near');
+  return m.kind;
+}
+let round = null;
+/** A disc that fades toward its edge. */
+function soft() {
+  if (round) return round;
+  const n = 32, d = new Uint8Array(n * n * 4).fill(255);
+  for (let i = 0; i < n * n; i++) d[4 * i + 3] = 255 * Math.max(0, 1 - Math.hypot(i % n - 15.5, Math.floor(i / n) - 15.5) / 15.5) ** 1.5;
+  round = new T.DataTexture(d, n, n); round.needsUpdate = true;
+  return round;
+}
+const idOf = m => [m.t, m.contact, m.kind, m.who, m.target].join(':');
+
+export class Encounters {
+  /** `sound(tool, at)` makes a noise, `ground(x, z)` gives the height, `actors` holds the figures by "p:" + key. */
+  constructor({ scene, actors, ground, sound = () => {}, onWords = () => {} }) {
+    Object.assign(this, { scene, actors, ground, sound, onWords, waiting: [], done: new Set(), played: [], effects: [], now: null });
+    this.flashLight = new T.PointLight(0xffd9a0, 0, 14); scene.add(this.flashLight);
+  }
+  /** Moments of a new reading. Each is played once, when the picture reaches its second. */
+  receive(list, now) {
+    if (this.now !== null && now < this.now) { this.waiting = []; this.done.clear(); this.played = []; } // another save
+    const first = this.now === null; this.now = now;
+    for (const m of list || []) {
+      const id = idOf(m);
+      if (this.done.has(id)) continue;
+      this.done.add(id);
+      if (first && now - m.t > 5) { this.tell(m); continue; }
+      this.waiting.push(m);
+    }
+    if (this.done.size > 4000) this.done = new Set([...this.done].slice(-2000));
+  }
+  tell(m) { this.played.push(m); if (this.played.length > 60) this.played.shift(); this.onWords(m, words(m)); }
+  figure(key) { return this.actors.get('p:' + key); }
+  act(key, clip) { const a = clip && this.figure(key); if (a?.act?.[clip[0]]) a.once = { clip: clip[0], left: clip[1], fresh: true }; }
+  play(m) {
+    const act = ACTS[actOf(m)];
+    if (act) { this.act(m.who, act.who); this.act(m.target, m.effect ? act.hit : act.miss); }
+    const kind = actOf(m), a = this.figure(m.who)?.object.position, b = this.figure(m.target)?.object.position;
+    const from = new T.Vector3(a?.x ?? m.x, (a?.y ?? this.ground(m.x, m.y)) + 1.4, a?.z ?? m.y), to = new T.Vector3(b?.x ?? m.tx, (b?.y ?? this.ground(m.tx, m.ty)) + 1.2, b?.z ?? m.ty);
+    if (kind.endsWith('_distant') || kind === 'force_device') {
+      const way = to.clone().sub(from).normalize(); from.addScaledVector(way, 0.6);
+      if (!m.effect) { to.addScaledVector(new T.Vector3(-way.z, 0, way.x), m.t % 2 ? 0.8 : -0.8).addScaledVector(way, 2.5); to.y = this.ground(to.x, to.z) + 0.15; } // past them, into the ground
+      const device = kind === 'force_device', colour = device ? 0x9fd0ff : 0xffe2ae;
+      this.streak(from, to, colour, device ? 0.7 : 0.16, device);
+      this.puff(from, colour, 0.12, device ? 2 : 6, 0.14);
+      if (!device) { this.flashLight.position.copy(from); this.flashLight.intensity = 60; }
+      this.puff(to, m.effect ? 0xe8e4da : 0xb8a98c, 0.12, 5, 0.6, 0.5);
+      this.sound(device ? 'conducted_energy_device' : 'service_pistol', from);
+    } else if (act?.hit && kind !== 'grapple') { this.puff(to, 0xe8e4da, 0.1, 3, 0.35); this.sound('baton', to); }
+    if (m.kind === 'fall') { const g = a || new T.Vector3(m.x, this.ground(m.x, m.y), m.y); this.puff(new T.Vector3(g.x, g.y + 0.1, g.z), 0xb8a98c, 0.3, 3, 0.9, 0.2); }
+    if (m.kind === 'board') { const p = this.figure(m.who); if (p) p.boarding = { x: m.tx, z: m.ty }; }
+    this.tell(m);
+  }
+  mesh(geo, colour, opacity) { const o = new T.Mesh(geo, new T.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false })); this.scene.add(o); return o; }
+  puff(at, colour, size, grow, life, rise = 0) {
+    const o = new T.Sprite(new T.SpriteMaterial({ map: soft(), color: colour, transparent: true, opacity: 0.8, depthWrite: false }));
+    o.position.copy(at); this.scene.add(o); this.effects.push({ o, t: 0, life, grow, rise, size: size * 3 });
+  }
+  streak(from, to, colour, life, crooked) {
+    const n = crooked ? 9 : 1;
+    for (let i = 0; i < n; i++) {
+      const p = from.clone().lerp(to, i / n), q = from.clone().lerp(to, (i + 1) / n), off = k => 0.09 * Math.sin(k * 2.4);
+      if (crooked) { p.y += off(i); q.y += off(i + 1); }
+      const o = this.mesh(new T.CylinderGeometry(0.012, 0.012, p.distanceTo(q), 5), colour, 0.95);
+      o.position.copy(p).add(q).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.clone().sub(p).normalize());
+      this.effects.push({ o, t: 0, life, grow: 0, rise: 0 });
+    }
+  }
+  /** `view` is the simulated second the picture shows. */
+  frame(view, dt) {
+    if (view !== null) {
+      this.waiting.sort((a, b) => a.t - b.t);
+      while (this.waiting.length && this.waiting[0].t <= view) { const m = this.waiting.shift(); view - m.t < 20 ? this.play(m) : this.tell(m); }
+    }
+    this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 600);
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const f = this.effects[i]; f.t += dt; const u = f.t / f.life;
+      if (u >= 1) { this.scene.remove(f.o); if (!f.size) f.o.geometry.dispose(); f.o.material.dispose(); this.effects.splice(i, 1); continue; }
+      if (f.size) f.o.scale.setScalar(f.size * (1 + f.grow * u));
+      f.o.material.opacity = (f.size ? 0.6 : 0.9) * (1 - u); f.o.position.y += f.rise * dt;
+    }
+  }
+}
+/** The clip that a moment asks for at present, if any. */
+export function once(a, dt) {
+  if (!a.once) return null;
+  if (a.once.fresh) { a.once.fresh = false; a.playing = null; } // the same movement again starts from its beginning
+  a.once.left -= dt;
+  const clip = a.once.clip;
+  if (a.once.left <= 0) a.once = null;
+  return clip;
+}
+
+const HELD = { phone: [[0.02, 0.14, 0.07], 0x16191d], bar: [[0.03, 0.46, 0.03], 0x4a4f55], sidearm: [[0.17, 0.05, 0.03], 0x24272b] };
+/** What somebody has in the hand, as a camera would see it, and handcuffs behind the back. */
+export function hold(a, p) {
+  const kind = p.doing === 'held' ? 'cuffs' : p.holds;
+  if (a.holdsKind === kind) return;
+  a.holds?.removeFromParent(); a.holds = null; a.holdsKind = kind;
+  const hand = kind && a.object.getObjectByName('hand_r');
+  if (!hand) return;
+  const metal = new T.MeshStandardMaterial({ color: kind === 'cuffs' ? 0xc8cdd2 : HELD[kind]?.[1] ?? 0x333333, roughness: 0.4, metalness: 0.6 });
+  a.holds = new T.Mesh(kind === 'cuffs' ? new T.TorusGeometry(0.045, 0.01, 6, 16) : new T.BoxGeometry(...(HELD[kind]?.[0] || HELD.phone[0])), metal);
+  hand.updateWorldMatrix(true, false);
+  const s = hand.getWorldScale(new T.Vector3()).x || 1; a.holds.scale.setScalar(1 / s); a.holds.position.y = 0.09 / s; a.holds.castShadow = true;
+  hand.add(a.holds);
+}

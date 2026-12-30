@@ -2,6 +2,7 @@
 // Strategic dashboard. All state lives in the simulation; this page draws it and sends the Director's decisions as commands.
 import { institution } from './institution.js';
 import { briefing, ministerPolicies } from './briefing.js';
+import { words as told } from './encounter-words.js';
 const $ = id => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -46,6 +47,7 @@ async function order(type, fields, done) {
 }
 
 let map, S, previous, received = 0, interval = 500, tab = 'briefing', agency = null, selected = null;
+const hms = t => [t / 3600 % 24, t / 60 % 60, t % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':');
 const TABS = { briefing: 'Briefing', incidents: 'Incidents', agencies: 'Agencies', decisions: 'Decisions', recovery: 'Recovery', history: 'History' };
 
 // --- header ---------------------------------------------------------------------------------------------------------------------------
@@ -168,6 +170,11 @@ function safety(p) {
     h('div', { class: 'brief-section' },
       item('Possible threats assessed', p.standoffs), item('People who gave up', p.gave_up), item('Turned out to be unarmed', p.mistaken_threats),
       item('Defensive force', p.defensive_force), item('Attacks on crews from a distance', p.distant_attacks), item('Led by one officer on the spot', p.coordinated), item('Crews withdrew', p.withdrawals)),
+    ...(p.encounters.length ? [h('ul', { class: 'list' }, p.encounters.slice(0, 6).map(e => h('li', {},
+      h('div', { class: 'line' }, h('span', {}, `${S.agencies[e.agency].short}, ${map.districts[e.district].name}`), h('b', {}, e.outcome ? words(e.outcome) : 'Going on now')),
+      h('div', { class: 'muted' }, `Day ${Math.floor(e.at / 86400) + 1}, ${hms(e.at)}. ${{ none: 'No response team asked for.', refused: 'The duty officer refused a response team.', on_the_way: 'Response team sent.', arrived: 'A response team was there.', went_forward: 'A response team went forward.' }[e.team]}`),
+      e.outcome ? null : h('a', { href: `observer.html?follow=encounter:${e.id}`, target: '_blank' }, 'Watch'),
+      h('details', {}, h('summary', {}, 'Course of events'), h('ul', {}, e.moments.map(m => h('li', {}, `${hms(m.t)}  ${told(m)}`)))))))] : []),
     ...(p.decisions.length ? [h('ul', { class: 'list' }, p.decisions.slice(0, 5).map(d => h('li', {},
       h('div', { class: 'line' }, h('span', {}, `${d.officer}, ${S.agencies[d.agency].short}`), h('b', {}, words(d.response))),
       h('div', { class: 'muted' }, `Day ${Math.floor(d.at / 86400) + 1}. ${d.outcome ? d.outcome[0].toUpperCase() + d.outcome.slice(1) + '.' : 'Still going on.'} ${d.finding ? 'Review: ' + d.finding + '.' : 'Review pending.'}`))))] : []),
@@ -257,6 +264,7 @@ const panels = {
         h('div', { class: 'line' }, h('button', { class: 'link', onclick: () => { selected = { kind: 'incident', id: i.id }; centre(i.x, i.y); } }, i.type), h('span', { class: 'sev ' + c }, label)),
         h('div', { class: 'muted' }, `${map.districts[i.district].name}, ${S.agencies[i.lead].short} leads, ${i.units} ${i.units === 1 ? 'unit' : 'units'}, ${i.minutes} min`),
         h('div', { class: 'muted' }, [words(i.status), i.certainty < 1 ? 'details unconfirmed' : null, i.disputed ? 'jurisdiction disputed' : null, i.lawful ? 'lawful, to be protected' : null].filter(Boolean).join(', ')),
+        h('a', { href: `observer.html?follow=incident:${i.id}`, target: '_blank' }, 'Watch on camera'),
         i.assessment_sources !== undefined && h('button', { class: 'link', onclick: () => incidentBrief(i.id) }, `Agency assessments (${i.assessment_sources})`));
     }))];
   },

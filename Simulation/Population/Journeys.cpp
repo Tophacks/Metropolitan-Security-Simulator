@@ -160,7 +160,7 @@ bool Simulation::rostered(const Person& p, SimTime start) const {
 void Simulation::officerMoves(Id person) {
     Person& p = at(w.people, person);
     Body& b = p.body;
-    if (b.mover != kNone || p.home == kNone) return;
+    if (b.mover != kNone || p.home == kNone || (p.status == PersonStatus::Injured && inCare(person))) return;
     if (p.unit != kNone) {
         const Unit& u = at(w.units, p.unit);
         const Vehicle& v = at(w.vehicles, u.vehicle);

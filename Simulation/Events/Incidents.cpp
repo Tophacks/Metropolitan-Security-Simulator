@@ -349,16 +349,22 @@ void Simulation::dispatch(Incident& inc) {
     const auto claims = jurisdictionFor(inc);
     if (!inc.arrived && inc.units.empty() && w.now - inc.reported < 7 * kMinute && disrupted(inc.lead)) return;
     // Dispatchers act on what they believe. The true needs only show once a crew is on scene.
-    const auto& needs = inc.arrived ? t.needs : believed.needs;
+    auto needs = inc.arrived ? t.needs : believed.needs;
+    const bool team = w.law.enabled && teamWanted(inc.id); // a crew has asked for specialists
+    if (team) needs.push_back({kCapabilityNames[idx(Capability::Tactical)], 1, 0});
     for (size_t i = 0; i < needs.size(); ++i) {
         const NeedDef& n = needs[i];
-        if (inc.arrived && inc.work[i] <= 0) continue;
+        const bool asked = team && i + 1 == needs.size();
+        if (!asked && inc.arrived && inc.work[i] <= 0) continue;
         const Capability cap = capabilityOf(n);
         const double caution = 0.15 * (effectOf(lead, Policy::Preparedness) - 0.5);
         const double seems = inc.arrived ? inc.severity : inc.reportedSeverity;
         int missing = w.society.enabled ? unitsJudged(inc, n, seems) : unitsNeeded(n, clamp01(seems + caution));
         const Operation* op = w.law.enabled ? operationAt(inc.id) : nullptr;
-        if (op) missing = cap == Capability::Tactical ? op->specialists : op->crews;     // the commander has decided that
+        if (asked)
+            missing = 1;
+        else if (op)
+            missing = cap == Capability::Tactical ? op->specialists : op->crews;         // the commander has decided that
         if (const Scene* s = i == 0 ? sceneOf(inc.id) : nullptr) missing += s->requests; // asked for by the crew on scene
         if (w.society.enabled && cap == Capability::Medical) missing = std::max(missing, std::min(3, waitingPatients(inc.id)));
         for (Id u : inc.units)

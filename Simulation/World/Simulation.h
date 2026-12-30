@@ -82,7 +82,9 @@ class Simulation {
     Id nodeOf(const Place& p) const;
     Point2 doorOf(const Building& b) const;
     const Parking& parking() const { return *parking_; }
-    const Interior& interior(Id building) const;              ///< its rooms, worked out once
+    const Interior& interior(Id building) const; ///< its rooms, worked out once
+    /// The entry in which a crew looks for somebody in a house at the moment.
+    const Operation* operationInside(Id unit) const;
     Id parkedIn(Id space) const { return at(taken_, space); } ///< vehicle standing in a space or turning into it, or kNone
     bool atBase(const Vehicle& v) const;                      ///< stands on the premises of its home building
 
@@ -455,6 +457,12 @@ class Simulation {
     void standoffStep(PoliceContact& k);
     void subjectMoves(PoliceContact& k);
     void defend(PoliceContact& k, size_t view);
+    void moment(const PoliceContact& k, MomentKind kind, Id officer, bool byPerson, bool effect = false, std::string tool = {});
+    void officerDown(Id officer, double harm, Id incident);
+    void takenFromCrew(Id officer);
+    bool inCare(Id officer) const;
+    void teamStep(PoliceContact& k, const std::vector<size_t>& fit, size_t speaker, bool hurt);
+    bool teamWanted(Id incident) const;
     void aidStep(PoliceContact& k);
     void takeCover(PoliceContact& k);
     Response taskOf(const PoliceContact& k, const std::vector<size_t>& fit, size_t n, size_t speaker) const;
@@ -518,6 +526,18 @@ class Simulation {
 
     // Casualties (Events/Care.cpp)
     Id newPatient(Id civilian, double harm, Id incident);
+    // Entry.cpp: crews inside a building.
+    Stay* stayOf(int64_t who);
+    void walkInside(int64_t who, Id building, int room, int spot, SimTime from);
+    Place placeInside(Id building, const IndoorSpot& at_) const;
+    void goIn(Operation& op, Id unit);
+    bool nextRoom(Operation& op);
+    void crewOut(Id unit, Id building);
+    void entryStep(Operation& op, const std::vector<Id>& there);
+    bool leadOut(PoliceContact& k);
+    void leaveHouse(PoliceContact& k);
+    void slipOut(const Operation& op, PoliceContact& k, const std::vector<Id>& there, double luck);
+
     // Threats.cpp: groups that last, what they plan, and what it does to the city.
     void groupsFound();
     void arises(Id type, Id district);

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 
 namespace metro {
 
@@ -58,7 +59,10 @@ std::map<int64_t, const char*> doings(const World& w) {
         if (k.stage == ContactStage::Standoff) {
             for (const auto& v : k.views) {
                 const Response r = v.response;
-                officer(v.officer, v.hurt                     ? "sit"
+                officer(v.officer, v.hurt ? "hurt"
+                                   : v.unit == k.team && k.teamStage >= TeamStage::Formed && r != Response::Defend &&
+                                           r != Response::Aid && r != Response::Withdraw
+                                       ? (v.officer == k.teamLead ? "lead" : "column")
                                    : v.sheltered              ? "shelter"
                                    : r == Response::Talk      ? "talk"
                                    : r == Response::Defend    ? "defend"
@@ -68,7 +72,8 @@ std::map<int64_t, const char*> doings(const World& w) {
                                    : v.danger > 0.3           ? "ready"
                                                               : "guard");
             }
-            resident(k.civilian, k.stance == Stance::Yielding                                    ? "surrender"
+            resident(k.civilian, k.hurt                                                          ? "lie"
+                                 : k.stance == Stance::Yielding                                  ? "surrender"
                                  : k.stance == Stance::Menacing || k.stance == Stance::Attacking ? "threaten"
                                  : k.shown                                                       ? "hold"
                                                                                                  : "stand");
@@ -90,7 +95,8 @@ std::map<int64_t, const char*> doings(const World& w) {
     }
     for (const auto& p : s.patients) {
         if (p.stage == CareStage::Over || p.stage == CareStage::Riding) continue;
-        resident(p.civilian, p.harm > 0.3 || p.stage == CareStage::Loading ? "lie" : "sit");
+        const char* rests = p.harm > 0.3 || p.stage == CareStage::Loading ? "lie" : "sit";
+        p.officer != kNone ? officer(p.officer, rests) : resident(p.civilian, rests);
         if (p.stage == CareStage::Treating) officer(p.medic, "treat");
         if (p.stage == CareStage::Loading) officer(p.medic, "carry");
     }
@@ -122,7 +128,14 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
         e.unit = v.unit;
         vehicles.push_back(e);
     }
+    std::set<int64_t> indoors; // seen by the camera inside, not from the street
+    for (const auto& k : w.society.contacts)
+        if (k.building != kNone && k.stage != ContactStage::Over) {
+            indoors.insert(4 * int64_t{k.civilian} + 1);
+            for (Id c : at(w.units, k.unit).crew) indoors.insert(4 * int64_t{c} + 2);
+        }
     const auto person = [&](const Body& b, int kind, Id id) {
+        if (indoors.count(4 * int64_t{id} + kind)) return;
         bool moving = false;
         if (b.mover != kNone) {
             const Mover& m = at(w.movers, b.mover);
@@ -156,6 +169,10 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
     const World& w = sim.w;
     const std::vector<EntityView> all = visibleEntities(sim, x, y, budget);
     const std::map<int64_t, const char*> busy = doings(w);
+    std::map<Id, const char*> holds; // what a camera would see in somebody's hand
+    for (const auto& k : w.society.contacts)
+        if (k.stage != ContactStage::Over && k.stage != ContactStage::Transport && k.shown)
+            holds[k.civilian] = k.carries != Carries::Weapon ? "phone" : k.distant || k.tries <= 0 ? "sidearm" : "bar";
     std::map<Id, const Damage*> hurt;
     for (const auto& d : w.damages)
         if (d.kind == TargetKind::Vehicle && d.stage != RecoveryStage::Reopened) hurt[d.target] = &d;
@@ -208,6 +225,7 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             if (b.health < 1) o.num("health", b.health, 2);
             if (e.moving) o.integer("moving", 1);
             if (const auto what = busy.find(e.key); what != busy.end()) o.str("doing", what->second);
+            if (const auto h = holds.find(e.id); !e.officer && h != holds.end()) o.str("holds", h->second);
             if (!e.officer) return;
             const Person& p = at(w.people, e.id);
             o.integer("agency", p.agency);
@@ -217,6 +235,85 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
                 o.str("vehicle", nameOf(kVehicleKindNames, at(w.vehicles, at(w.units, p.unit).vehicle).kind));
             }
         });
+        std::vector<const Moment*> lately;
+        for (auto m = w.society.moments.rbegin(); m != w.society.moments.rend() && w.now - m->t < 60; ++m)
+            if (std::hypot(m->x - x, m->y - y) < budget.radius) lately.push_back(&*m);
+        std::reverse(lately.begin(), lately.end());
+        list(j.key("moments"), lately, [&](const Moment* m) {
+            Obj o(out);
+            o.integer("t", m->t);
+            o.integer("contact", m->contact);
+            o.str("kind", kMomentNames[idx(m->kind)]);
+            o.integer("who", m->who);
+            o.integer("target", m->target);
+            o.num("x", m->x, 2), o.num("y", m->y, 2), o.num("tx", m->tx, 2), o.num("ty", m->ty, 2);
+            o.flag("effect", m->effect);
+            if (!m->tool.empty()) o.str("tool", m->tool);
+        });
+        std::vector<const PoliceContact*> now;
+        for (const auto& k : w.society.contacts)
+            if (k.stage != ContactStage::Over && k.stage != ContactStage::Transport && k.purpose != Purpose::Interview)
+                now.push_back(&k);
+        // The gravest first: a standoff, then a struggle or a chase, then the others.
+        const auto grave = [](const PoliceContact* k) {
+            return k->stage == ContactStage::Standoff ? 2 : k->stage == ContactStage::Struggle || k->stage == ContactStage::Chase;
+        };
+        std::stable_sort(now.begin(), now.end(), [&](auto a, auto b) { return grave(a) > grave(b); });
+        list(j.key("encounters"), now, [&](const PoliceContact* k) {
+            static constexpr const char* said[] = {"Officers approach a person",
+                                                   "Officers talk with a person",
+                                                   "A person runs from officers",
+                                                   "A struggle",
+                                                   "A person is handcuffed",
+                                                   "A person is led away",
+                                                   "A person is driven away",
+                                                   "Over",
+                                                   "A standoff",
+                                                   "First aid after an encounter"};
+            Obj o(out);
+            double a, b, h;
+            sim.bodyPosition(at(w.civilians, k->civilian).body, a, b, h);
+            o.integer("id", k->id);
+            o.integer("person", 4 * int64_t{k->civilian} + 1);
+            if (k->officer != kNone) o.integer("officer", 4 * int64_t{k->officer} + 2);
+            if (k->building != kNone) o.integer("building", k->building), o.integer("floor", k->floor);
+            o.num("x", a, 2), o.num("y", b, 2);
+            o.str("words", k->teamStage >= TeamStage::Formed && k->stage == ContactStage::Standoff
+                               ? "A standoff with a response team"
+                               : said[idx(k->stage)]);
+            o.integer("officers", std::max(sizeOf(k->views), sizeOf(at(w.units, k->unit).crew)));
+            o.integer("bystanders", k->bystanders);
+        });
+        // Before the closing bracket: crews who look for somebody in a house, with a number of their own.
+        std::string searches;
+        for (const auto& op : w.society.operations) {
+            if (sim.operationInside(op.entrant) != &op) continue;
+            const Building& b = at(w.buildings, op.building);
+            Id lead = kNone;
+            for (Id c : at(w.units, op.entrant).crew)
+                if (lead == kNone && at(w.people, c).body.at.is(PlaceKind::Building, op.building)) lead = c;
+            {
+                Obj o(searches);
+                o.integer("id", -1 - op.id);
+                o.integer("person", 4 * int64_t{op.suspect} + 1);
+                if (lead != kNone) o.integer("officer", 4 * int64_t{lead} + 2);
+                o.integer("building", op.building);
+                int floor = 0; // where the first of them is now
+                for (const auto& s : w.society.stays)
+                    if (lead != kNone && s.who == 4 * int64_t{lead} + 2)
+                        floor = indoorAt(sim.interior(op.building), s, w.now).floor;
+                o.integer("floor", floor);
+                o.num("x", b.x, 2), o.num("y", b.y, 2);
+                o.str("words", "Officers search a house");
+                o.integer("officers", sizeOf(at(w.units, op.entrant).crew));
+                o.integer("bystanders", 0);
+            }
+            searches += ',';
+        }
+        if (!searches.empty()) {
+            searches.pop_back();
+            out.insert(out.size() - 1, (now.empty() ? "" : ",") + searches);
+        }
     }
     return out;
 }

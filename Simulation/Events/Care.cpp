@@ -60,14 +60,64 @@ Id Simulation::newPatient(Id civilian, double harm, Id incident) {
     return p.id;
 }
 
+/// An officer who cannot go on lies where it happened, until an ambulance crew takes them to hospital like everybody else.
+void Simulation::officerDown(Id officer, double harm, Id incident) {
+    Society& s = w.society;
+    Body& b = at(w.people, officer).body;
+    if (harm < 0.12 || inCare(officer)) return;
+    if (b.at.kind != PlaceKind::Point) {
+        double x, y, h;
+        bodyPosition(b, x, y, h);
+        b.at = {PlaceKind::Point, nodeOf(b.at), x, y, h};
+    }
+    Patient p;
+    p.id = sizeOf(s.patients), p.officer = officer, p.incident = incident;
+    p.harm = std::min(0.8, harm);
+    p.t = p.since = w.now;
+    const Place here = b.at;
+    s.patients.push_back(p);
+    const Call before = call_;
+    call_ = {};
+    call_.active = true, call_.place = here, call_.patient = p.id;
+    const Id called = createIncident(typeIndex("medical_emergency"), at(w.nodes, here.id).district, harm, incident);
+    call_ = before;
+    at(s.patients, p.id).incident = called;
+}
+
+/// Lying in the street, on the way to hospital, or a patient there.
+bool Simulation::inCare(Id officer) const {
+    return std::any_of(w.society.patients.rbegin(), w.society.patients.rend(),
+                       [&](const Patient& p) { return p.officer == officer && (p.stage != CareStage::Over || p.until > w.now); });
+}
+
+/// The others go on without somebody who is being cared for.
+void Simulation::takenFromCrew(Id officer) {
+    Person& p = at(w.people, officer);
+    if (p.unit == kNone) return;
+    const Id unit = p.unit;
+    auto& crew = at(w.units, unit).crew;
+    crew.erase(std::remove(crew.begin(), crew.end(), officer), crew.end());
+    p.unit = kNone, p.onDuty = false, p.equipped = false;
+    if (minds()) shiftEnd(officer);
+}
+
 /// A medical crew at an incident takes the next person who waits there.
 void Simulation::careFor(Id unit) {
     Society& s = w.society;
     const Unit& u = at(w.units, unit);
     if (u.incident == kNone || u.crew.empty() || engaged(unit)) return;
     Patient* next = nullptr;
+    const auto dangerous = [&](const Patient& p) { // they wait at a distance until somebody has ended it
+        const Place& there = p.officer != kNone ? at(w.people, p.officer).body.at : at(w.civilians, p.civilian).body.at;
+        return std::any_of(s.contacts.rbegin(), s.contacts.rend(), [&](const PoliceContact& k) {
+            const Place& risk = at(w.civilians, k.civilian).body.at;
+            return k.stage == ContactStage::Standoff && k.stance != Stance::Yielding && risk.kind == PlaceKind::Point &&
+                   std::hypot(risk.x - there.x, risk.y - there.y) < 60;
+        });
+    };
     for (auto& p : s.patients)
-        if (p.stage == CareStage::Waiting && p.incident == u.incident && (!next || p.harm > next->harm)) next = &p;
+        if (p.stage == CareStage::Waiting && p.incident == u.incident && (!next || p.harm > next->harm) && !dangerous(p))
+            next = &p;
     if (!next) return;
     next->unit = unit;
     next->medic = u.crew[0];
@@ -88,6 +138,10 @@ void Simulation::patientsWait(Id incident) {
     for (auto& p : w.society.patients) {
         if (p.incident != incident || p.stage != CareStage::Waiting) continue;
         p.harm = clamp01(p.harm + 0.012 * std::max(0.0, p.harm - 0.35));
+        if (p.officer != kNone) {
+            p.harm = std::min(p.harm, 0.85);
+            continue;
+        }
         at(w.civilians, p.civilian).body.health = std::max(0.05, 1 - p.harm);
         if (p.harm >= 0.995) lose(p);
     }
@@ -115,14 +169,15 @@ void Simulation::careStep(Id id) {
     Patient& p = at(s.patients, id);
     if (p.stage == CareStage::Over || p.stage == CareStage::Waiting || p.stage == CareStage::Riding) return;
     const Unit& u = at(w.units, p.unit);
-    Civilian& c = at(w.civilians, p.civilian);
+    Civilian* c = p.officer != kNone ? nullptr : &at(w.civilians, p.civilian);
+    Body& body = c ? c->body : at(w.people, p.officer).body;
     if (u.crew.empty() || u.status != UnitStatus::OnScene) {
         p.stage = CareStage::Waiting, p.unit = kNone;
         return;
     }
     if (std::find(u.crew.begin(), u.crew.end(), p.medic) == u.crew.end()) p.medic = u.crew[0];
     Person& m = at(w.people, p.medic);
-    Place &them = c.body.at, &me = m.body.at;
+    Place &them = body.at, &me = m.body.at;
     double vx, vy, vh;
     vehiclePosition(at(w.vehicles, u.vehicle), vx, vy, vh);
     if (me.kind != PlaceKind::Point) me = {PlaceKind::Point, them.id, vx + 2 * std::sin(vh), vy - 2 * std::cos(vh), vh};
@@ -141,6 +196,7 @@ void Simulation::careStep(Id id) {
         me.heading = std::atan2(them.y - me.y, them.x - me.x);
         p.stage = CareStage::Treating;
         p.reached = p.since = w.now;
+        if (!c) takenFromCrew(p.officer);
         p.until = w.now + static_cast<SimTime>(r.range(150, 300) + 500 * p.harm);
         break;
     }
@@ -154,18 +210,23 @@ void Simulation::careStep(Id id) {
             if (!slow) again = std::min<SimTime>(10, p.until - w.now);
             break;
         }
-        if (p.harm > 0.86 && r.chance(std::min(0.85, 4 * (p.harm - 0.86) * (1.4 - m.skill)))) return lose(p);
+        if (c && p.harm > 0.86 && r.chance(std::min(0.85, 4 * (p.harm - 0.86) * (1.4 - m.skill)))) return lose(p);
         ++s.stats.treated;
         p.harm = std::max(0.05, p.harm - 0.08 - 0.12 * m.skill);
-        c.body.health = 1 - p.harm;
-        recallPerson(p.civilian, RecallKind::Treated, p.medic, 0.5);
-        c.trust = clamp01(c.trust + 0.02);
+        if (c) {
+            c->body.health = 1 - p.harm;
+            recallPerson(p.civilian, RecallKind::Treated, p.medic, 0.5);
+            c->trust = clamp01(c->trust + 0.02);
+        }
         if (p.harm < kMinorHarm) {
             p.stage = CareStage::Over;
             p.outcome = "treated at the scene";
-            c.state = CivilianState::Errand;
-            goHome(p.civilian);
+            p.until = w.now;
             const Id unit = p.unit;
+            if (c)
+                c->state = CivilianState::Errand, goHome(p.civilian);
+            else
+                officerMoves(p.officer);
             if (at(w.units, unit).incident != kNone) careFor(unit);
             if (!engaged(unit)) crewFree(unit);
             return;
@@ -198,6 +259,17 @@ void Simulation::careStep(Id id) {
 }
 
 void Simulation::admit(Patient& p) {
+    if (p.officer != kNone) { // a few days on a ward; the rest of the time to recover is spent at home
+        Body& b = at(w.people, p.officer).body;
+        takenFromCrew(p.officer);
+        p.stage = CareStage::Over;
+        p.outcome = "admitted to hospital";
+        p.until = w.now + static_cast<SimTime>((0.4 + 6 * p.harm) * kDay);
+        if (const Id hospital = nearestHospital(nodeOf(b.at)); hospital != kNone) b.at = {PlaceKind::Building, hospital};
+        ++w.society.stats.admitted;
+        schedule(p.until, EventType::OfficerMoves, p.officer);
+        return;
+    }
     Civilian& c = at(w.civilians, p.civilian);
     p.stage = CareStage::Over;
     p.until = w.now;

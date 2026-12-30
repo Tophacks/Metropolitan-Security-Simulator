@@ -343,6 +343,7 @@ void Simulation::operationEncounter(Operation& op) {
         return schedule(w.now + r.between(6, 14) * kMinute, EventType::OperationStep, op.id);
     }
 
+    if (op.inside) return entryStep(op, there);
     if (there.empty()) return schedule(w.now + 30, EventType::OperationStep, op.id);
     std::stable_partition(there.begin(), there.end(),
                           [&](Id u) { return provides(at(w.vehicles, at(w.units, u).vehicle).kind, Capability::Patrol); });
@@ -406,10 +407,12 @@ void Simulation::operationEncounter(Operation& op) {
     int behind = 0;
     for (size_t n = 1; n < there.size(); ++n) behind += sizeOf(at(w.units, there[n]).crew);
     const double nerve = clamp01(0.3 + 0.35 * p.impulse + 0.3 * p.anger + 0.15 * (1 - c.trust) - 0.2 * p.conscience);
-    const double opens = 0.02 + 0.10 * (1 - nerve) * (0.5 + tact), bolts = 0.012 * p.impulse *
-                                                                           (behind == 0  ? 1.5
-                                                                            : behind < 3 ? 0.6
-                                                                                         : 0.2);
+    // The more somebody has against it, the longer they stay where they are; some never open.
+    const double opens = 0.0002 + 0.12 * (1 - nerve) * (0.5 + tact) * std::exp(-22 * std::max(0.0, nerve - 0.42)),
+                 bolts = 0.012 * p.impulse *
+                         (behind == 0  ? 1.0
+                          : behind < 3 ? 0.25
+                                       : 0.05);
     const double u = r.uniform(), v = r.uniform();
     const auto out = [&](const char* what) {
         noteOn(op, what);
@@ -426,19 +429,7 @@ void Simulation::operationEncounter(Operation& op) {
     if (u > 1 - bolts) { // through the back
         const Id contact = out("the person tries to get away");
         if (contact != kNone) {
-            PoliceContact& k = at(w.society.contacts, contact);
-            const Building& b = at(w.buildings, op.building);
-            Place& them = c.body.at;
-            const double side = v < 0.5 ? 1 : -1;
-            them.x = b.x + side * (b.width / 2 + 1) * std::cos(b.heading) + (b.depth / 2 + 1) * std::sin(b.heading);
-            them.y = b.y + side * (b.width / 2 + 1) * std::sin(b.heading) - (b.depth / 2 + 1) * std::cos(b.heading);
-            k.ran = true;
-            k.stage = ContactStage::Chase, k.since = w.now, k.until = w.now + 4 * kMinute;
-            // Whoever stands nearest runs after them.
-            double least = 1e9;
-            for (Id x : there)
-                if (const Place& a = at(w.people, at(w.units, x).crew[0]).body.at; std::hypot(a.x - them.x, a.y - them.y) < least)
-                    least = std::hypot(a.x - them.x, a.y - them.y), k.unit = x, k.officer = at(w.units, x).crew[0];
+            slipOut(op, at(w.society.contacts, contact), there, v);
             again();
         }
         return;
@@ -454,13 +445,11 @@ void Simulation::operationEncounter(Operation& op) {
         static_cast<SimTime>(static_cast<double>(kPatience) * (0.15 + 0.5 * calm + 0.35 * restraint) * (op.answered ? 1 : 0.4));
     if (waited < patience) return again();
     if (there.size() == 1 && op.risk > 0.45) return operationEnds(op, OpResult::BrokenOff, "too dangerous for one crew");
-    op.inside = true;
-    const Id contact = out("the crews go in");
-    if (contact != kNone) {
-        PoliceContact& k = at(w.society.contacts, contact);
-        k.nerve = clamp01(k.nerve + 0.12);
-        again();
-    }
+    Id unit = there[0]; // a response team, if there is one
+    for (Id x : there)
+        if (provides(at(w.vehicles, at(w.units, x).vehicle).kind, Capability::Tactical)) unit = x;
+    goIn(op, unit);
+    again();
 }
 
 /// An operation keeps its incident open for as long as somebody is at the door.

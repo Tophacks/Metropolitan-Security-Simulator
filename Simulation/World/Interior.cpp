@@ -277,7 +277,7 @@ IndoorSpot indoorAt(const Interior& plan, const Stay& s, SimTime now) {
         add(to.floor, to.doorP, to.aisle), add(to.floor, to.doorP, to.doorQ);
     }
     add(to.floor, goal.p, goal.q);
-    double left = static_cast<double>(now - s.since) * kStroll;
+    double left = static_cast<double>(std::max<SimTime>(0, now - s.since)) * kStroll;
     for (size_t i = 1; i < n; ++i) {
         const double dp = way[i].p - way[i - 1].p, dq = way[i].q - way[i - 1].q, length = std::hypot(dp, dq) + way[i].extra;
         if (left < length) {

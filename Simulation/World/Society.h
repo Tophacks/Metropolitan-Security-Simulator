@@ -223,6 +223,8 @@ inline void io(auto& a, Case& v) {
     a("asked", v.asked);
 }
 
+/// How far a response team has got. `Refused` is the decision of the duty officer.
+enum class TeamStage : int { None, Refused, Sent, Formed, Moving, Count };
 /// One officer and one resident face to face.
 enum class Purpose : int { Interview, Settle, Arrest, Count };
 constexpr const char* kPurposeNames[] = {"interview", "settle", "arrest"};
@@ -317,6 +319,15 @@ struct PoliceContact {
     int tries = 0;
     double hideX = 0, hideY = 0;
     Id coordinator = kNone; ///< the officer whom the others follow, if they do
+    // A response team: asked for by those who are there, sent or refused by their duty officer.
+    TeamStage teamStage = TeamStage::None;
+    Id team = kNone, teamLead = kNone; ///< its unit once it is there, and who leads it
+    SimTime teamAsked = 0;
+    SimTime rush = 0;    ///< since when the person has been running at somebody
+    Id building = kNone; ///< inside this one; the places are those in the world
+    int floor = 0, wayFloor = 0;
+    SimTime wayAt = 0; ///< when they set out for the door, and from where in the plan
+    double wayP = 0, wayQ = 0;
 };
 inline void io(auto& a, PoliceContact& v) {
     a("id", v.id);
@@ -353,6 +364,64 @@ inline void io(auto& a, PoliceContact& v) {
     a("hx", v.hideX);
     a("hy", v.hideY);
     a("co", v.coordinator);
+    a("ts", v.teamStage);
+    a("tu", v.team);
+    a("tl", v.teamLead);
+    a("tt", v.teamAsked);
+    a("rush", v.rush);
+    a("bu", v.building);
+    a("fl", v.floor);
+    a("wf", v.wayFloor);
+    a("wt", v.wayAt);
+    a("wp", v.wayP);
+    a("wq", v.wayQ);
+}
+/// Something that could be seen or heard during a contact, at the second when it happened. The observer draws these and nothing
+/// else, and together they are the history of the encounter. The kinds are abstract game events.
+enum class MomentKind : int {
+    Call,
+    Show,
+    PutDown,
+    GiveUp,
+    Attack,
+    Force,
+    Fall,
+    Grapple,
+    Restrained,
+    Board,
+    Cover,
+    Flee,
+    AskHelp,
+    TeamHere,
+    TeamMoves,
+    Aid,
+    HandOver,
+    Count
+};
+constexpr const char* kMomentNames[] = {"call",     "show",      "put_down",   "give_up", "attack",   "force",
+                                        "fall",     "grapple",   "restrained", "board",   "cover",    "flee",
+                                        "ask_help", "team_here", "team_moves", "aid",     "hand_over"};
+struct Moment {
+    SimTime t = 0;
+    Id contact = kNone;
+    MomentKind kind = MomentKind::Call;
+    int64_t who = 0, target = 0; ///< keys as in Stay
+    double x = 0, y = 0, tx = 0, ty = 0;
+    bool effect = false; ///< it reached the target
+    std::string tool;
+};
+inline void io(auto& a, Moment& v) {
+    a("t", v.t);
+    a("k", v.contact);
+    a("m", v.kind);
+    a("w", v.who);
+    a("to", v.target);
+    a("x", v.x);
+    a("y", v.y);
+    a("tx", v.tx);
+    a("ty", v.ty);
+    a("ok", v.effect);
+    a("by", v.tool);
 }
 
 enum class CustodyStage : int { Held, Remanded, Over, Count };
@@ -381,6 +450,7 @@ constexpr const char* kCareStageNames[] = {"waiting", "reaching", "treating", "l
 /// Somebody hurt or ill, from the event until they are in hospital or go home.
 struct Patient {
     Id id = kNone, civilian = kNone, incident = kNone, unit = kNone, medic = kNone;
+    Id officer = kNone; ///< instead of a resident
     CareStage stage = CareStage::Waiting;
     double harm = 0.3;
     SimTime t = 0, since = 0, until = 0, reached = 0;
@@ -398,6 +468,7 @@ inline void io(auto& a, Patient& v) {
     a("s", v.since);
     a("e", v.until);
     a("r", v.reached);
+    a("off", v.officer);
     a("out", v.outcome);
 }
 
@@ -669,7 +740,11 @@ struct Operation {
     bool overstated = false, wrongAddress = false; ///< the truth, which nobody at the briefing knows
     bool answered = false, inside = false;         ///< the person spoke through the door; the crews went in
     SimTime asked = 0, granted = 0, planned = 0, since = 0, closed = 0;
-    std::vector<Id> units; ///< at the briefing
+    Id entrant = kNone;               ///< the crew that went in
+    int room = kNone, hides = kNone;  ///< where they look now, and where the person is
+    SimTime entered = 0, reached = 0; ///< the house, and this room
+    std::vector<int> looked;          ///< rooms behind them
+    std::vector<Id> units;            ///< at the briefing
     std::vector<OpNote> notes;
 };
 inline void io(auto& a, Operation& v) {
@@ -694,6 +769,12 @@ inline void io(auto& a, Operation& v) {
     a("wa", v.wrongAddress);
     a("ans", v.answered);
     a("in", v.inside);
+    a("en", v.entrant);
+    a("ro", v.room);
+    a("hi", v.hides);
+    a("te", v.entered);
+    a("tr", v.reached);
+    a("lk", v.looked);
     a("t0", v.asked);
     a("t1", v.granted);
     a("t2", v.planned);
@@ -714,12 +795,16 @@ struct SocietyStats {
     int standoffs = 0, yielded = 0, defended = 0, withdrew = 0, mistaken = 0, joined = 0, reviewed = 0, faulted = 0;
     int complaints = 0, upheld = 0, unresolved = 0, overturned = 0, leadership = 0;
     int evacuated = 0, overcome = 0;
-    int callers = 0, accounts = 0, chats = 0; ///< residents who waited for the police at a scene, and those who were heard
+    int teams = 0, teamsRefused = 0, teamsMoved = 0; ///< response teams that came, were refused, and went forward
+    int callers = 0, accounts = 0, chats = 0;        ///< residents who waited for the police at a scene, and those who were heard
     // ---
     int committed = 0, abandoned = 0, meetings = 0, witnessed = 0, unnoticed = 0;
     int takenForFailure = 0, joinedGroups = 0, leftGroups = 0;
 };
 inline void io(auto& a, SocietyStats& v) {
+    a("teams", v.teams);
+    a("teams_no", v.teamsRefused);
+    a("teams_go", v.teamsMoved);
     a("reported", v.reported);
     a("opened", v.opened);
     a("charged", v.charged);
@@ -801,6 +886,7 @@ struct Society {
     std::vector<Id> releaseAfter; ///< crews who are free as soon as they have finished with a person
     Id external = kNone;          ///< index of the network that works for an outside power
     SocietyStats stats;
+    std::vector<Moment> moments;     ///< in the order of time, the most recent ones
     std::vector<Decision> decisions; ///< the most recent ones on record
     std::vector<Inquiry> inquiries;
     std::vector<Evacuation> evacuations;
@@ -834,6 +920,7 @@ inline void io(auto& a, Society& v) {
     a("outages", v.disruptions);
     a("stats", v.stats);
     a("decisions", v.decisions);
+    a("moments", v.moments);
     a("inquiries", v.inquiries);
     a("evacuations", v.evacuations);
     a("cabinet", v.cabinet);

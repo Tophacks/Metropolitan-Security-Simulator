@@ -72,7 +72,7 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
       seen = e.seq;
       recent.set(e.person, { until: performance.now() + SHOWN * 1000, encounter: e, unit: e.unit });
       // While the clock runs fast, contacts would flicker past; only what has just happened is staged.
-      if (S.now - e.t < 60 + speed() * 4 && Math.hypot(e.x - camera.position.x, e.y - camera.position.z) < 320) show(e);
+      if (S.now - e.t < 60 + speed() * 4 && Math.hypot(e.x - camera.position.x, e.y - camera.position.z) < 320 && !(S.public_safety && e.tool !== 'none')) show(e); // encounter.js plays those from their recorded moments
     }
   }
   const TINT = { conducted_energy_device: 0x9fd0ff, irritant_spray: 0xd9c9a0, service_pistol: 0xffd9a0 };
@@ -114,5 +114,5 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
     if (protectedHit) tone(0.03, 0.16, 240, 0.4);
     if (treated) { tone(0.9, 0.12, 880, 0.12); tone(1.1, 0.12, 1175, 0.12); } // radio chirp: help is on the way
   }
-  return { crew, stance, dress, watch, frame, toggleSound, show, known: id => { for (const c of crews.values()) for (const o of c.officers) if (o.id === id) return o; return null; } };
+  return { sound: (tool, at) => sound(tool, at, false, false), crew, stance, dress, watch, frame, toggleSound, show, known: id => { for (const c of crews.values()) for (const o of c.officers) if (o.id === id) return o; return null; } };
 }
