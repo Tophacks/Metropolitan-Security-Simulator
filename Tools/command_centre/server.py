@@ -86,6 +86,7 @@ class City:
 
 class Handler(BaseHTTPRequestHandler):
     experimental_adviser = False
+    sandbox = False  # engagements may be staged and stepped through; for development and demonstration only
     city: City | None = None  # None when only the training yard is served
     saves = SAVES
     protocol_version = "HTTP/1.1"
@@ -125,7 +126,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/state":
             with city.control:
                 state = city.ask({"op": "state"}, raw=True).strip()
-                snapshot = '{"speed":%d,"load":%.2f,"assets":%s,"state":%s}' % (city.speed, city.load_factor, "true" if EXPORTS.is_dir() else "false", state or "null")
+                snapshot = '{"speed":%d,"load":%.2f,"assets":%s,"sandbox":%s,"state":%s}' % (city.speed, city.load_factor, "true" if EXPORTS.is_dir() else "false", "true" if self.sandbox else "false", state or "null")
             return self.send(snapshot, status=200 if state else 503)
         if url.path == "/api/detail":
             return self.send(city.ask({"op": "detail", "kind": q.get("kind", ""), "id": int(q["id"]) if re.fullmatch(r"\d{1,9}", q.get("id", "")) else -1}))
@@ -133,11 +134,15 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"\d{1,7}", q.get("id", "")):
                 return self.send({"error": "id must be the number of a building"}, status=400)
             return self.send(city.ask({"op": "interior", "id": int(q["id"])}, raw=True).strip())
-        if url.path in ("/api/sites", "/api/entities"):
+        if url.path == "/api/engagement":
+            if not re.fullmatch(r"\d{1,7}", q.get("id", "")):
+                return self.send({"error": "id must be the number of an engagement"}, status=400)
+            return self.send(city.ask({"op": "engagement", "id": int(q["id"]), "ground": int(q.get("ground") == "1")}, raw=True).strip())
+        if url.path in ("/api/sites", "/api/entities", "/api/engagements"):
             at = {k: float(q[k]) for k in ("x", "y") if re.fullmatch(r"-?\d{1,6}(\.\d{1,3})?", q.get(k, ""))}
             if len(at) != 2:
                 return self.send({"error": "x and y must be coordinates in metres"}, status=400)
-            return self.send(city.ask({"op": url.path[5:], **at}, raw=True).strip())
+            return self.send(city.ask({"op": url.path[5:], "ground": int(q.get("ground") == "1"), "all": int(q.get("all") == "1"), **at}, raw=True).strip())
         if url.path == "/api/saves":
             return self.send(sorted(p.name.removesuffix(".save.json") for p in self.saves.glob("*.save.json")))
         path = unquote(url.path)
@@ -187,6 +192,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self.experimental_adviser or q.get("type") != "advise_officer":
                 return {"error": "experimental adviser is not enabled or command is not advice"}
             return city.ask({"op": "command", **{k: q[k] for k in ("type", "a", "b", "c", "x") if k in q}})
+        if path in ("/api/engagement/stage", "/api/engagement/step"):
+            return self.engagement(path, q)
         if path in ("/api/save", "/api/load"):
             name = q.get("name")
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,39}", name):
@@ -208,6 +215,29 @@ class Handler(BaseHTTPRequestHandler):
             return reply
         return {"error": "unknown action"}
 
+    def engagement(self, path, q):
+        """The sandbox: people who exist only there meet on the real ground of the city, and the page moves the clock itself."""
+        if not self.sandbox:
+            return {"error": "engagements can only be staged when the server was started with --sandbox"}
+        def whole(name, low, high):
+            v = q.get(name)
+            return v if isinstance(v, int) and not isinstance(v, bool) and low <= v <= high else None
+        if path.endswith("stage"):
+            v = [whole("scenario", 0, 5), whole("officers", 1, 16), whole("opponents", 1, 16), whole("bystanders", 0, 16), whole("seed", 0, 999999)]
+            if None in v:
+                return {"error": "scenario 0-5, officers and opponents 1-16, bystanders 0-16 and seed 0-999999 are needed"}
+            reply = self.city.ask({"op": "command", "type": "stage_engagement", "a": v[0], "b": v[1] + 100 * v[2] + 10000 * v[3], "c": v[4]})
+            if "error" in reply:
+                return reply
+            number, ground = -1, 1
+        else:
+            number, ground = whole("id", 0, 9999999), int(q.get("ground") is True)
+            if number is None or whole("seconds", 0, 10) is None:
+                return {"error": "id and seconds 0-10 are needed"}
+            for _ in range(q["seconds"]):  # one at a time: a view tells of the last second only
+                self.city.ask({"op": "advance", "seconds": 1})
+        return self.city.ask({"op": "engagement", "id": number, "ground": ground})
+
 
 def find_binary():
     names = [ROOT / d / (n + e) for d in ("build", "build/Release", "build/Debug") for n in ("metrosim",) for e in ("", ".exe")]
@@ -228,7 +258,10 @@ def main():
     ap.add_argument("--saves", type=Path, default=SAVES, help="folder for saved cities")
     ap.add_argument("--open", action="store_true", help="show the page in the default browser once the city runs")
     ap.add_argument("--experimental-adviser", action="store_true", help="enable developer-only officer advice endpoint")
+    ap.add_argument("--sandbox", action="store_true", help="allow engagements to be staged for demonstration (observer.html?camera=engagement)")
     a = ap.parse_args()
+    if a.sandbox and not (a.scenario or a.region):
+        a.town12 = True  # the city with legislation, streets and rooms
     Handler.experimental_adviser = a.experimental_adviser
     if not a.binary and not a.yard:
         sys.exit("metrosim is not built yet: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build")
@@ -236,6 +269,10 @@ def main():
     arguments = ["--scenario", scenario_file, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else [])
     if not a.yard:
         Handler.city = City(a.binary, arguments)
+        Handler.sandbox = a.sandbox
+        if a.sandbox:
+            Handler.city.set_speed(0)
+            Handler.city.ask({"op": "advance", "seconds": 10 * 3600})
     Handler.saves = a.saves
     server = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     server.daemon_threads = True

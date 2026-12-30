@@ -8,6 +8,8 @@ import { equipment, UNIFORM } from './equipment.js';
 import { SignalView, points } from './signals.js';
 import { Encounters, hold, once, words as told } from './encounter.js';
 import { InteriorView } from './interior.js';
+import { EngagementView } from './engagement.js';
+import { EngagementPanel } from './engagement-panel.js';
 import { Town } from './town.js';
 import { configureAvatar } from './physical/character-selection.js';
 
@@ -155,7 +157,7 @@ function breakFurniture() {
   if (town) {
     const gone = town.pack.props.filter(p => broken.has(p[0] + ':' + p[1]));
     for (const f of furniture) for (const m of f.meshes) { const list = gone.filter(p => p[2] === f.asset).slice(0, 200); m.count = list.length; list.forEach(([, , , , x, y, z, h], i) => m.setMatrixAt(i, matrix(x, y, z, -h))); m.instanceMatrix.needsUpdate = true; }
-    town.change({ hidden: new Set(gone.map(p => `p${p[0]}:${p[1]}`)) });
+    town.change({ hidden: new Set([...gone.map(p => `p${p[0]}:${p[1]}`), ...cutOpen.map(id => 'b' + id)]) });
     return;
   }
   for (const f of furniture) for (const m of f.meshes) { f.list.forEach(([e, slot, x, y, heading], i) => m.setMatrixAt(i, broken.has(e + ':' + slot) === f.broken ? matrix(x, 0.08, y, -heading) : matrix(x, 0, y, 0, 0))); m.instanceMatrix.needsUpdate = true; }
@@ -173,7 +175,12 @@ function nearestRoad(x, y) {
 
 // --- damage and worksites -------------------------------------------------------------------------------------------------------------
 // The simulation sends the damage around the camera; destruction.js draws it. Nothing about it is stored here.
-let burntKey = '', asked = 0;
+let burntKey = '', asked = 0, cutOpen = [];
+/** Houses that are drawn from inside do not show their own model. */
+function openHouses(ids) {
+  for (const g of buildingMeshes) g.list.forEach((b, i) => { if (cutOpen.includes(b.id) !== ids.includes(b.id)) for (const m of g.meshes) { m.setMatrixAt(i, ids.includes(b.id) ? matrix(0, 0, 0, 0, 0) : g.place[i]); m.instanceMatrix.needsUpdate = true; } });
+  cutOpen = ids; brokenKey = ''; breakFurniture();
+}
 const destruction = new Destruction(scene, {
   flat: async (id, lod) => typeof id === 'number' ? town.flat(id, lod) : flat(id, lod), instances, lod: () => Q.lod,
   get ground() { return town ? ground : null; },
@@ -201,7 +208,7 @@ function snapshot() {
   if (snaps.length && E.now < snaps.at(-1).now) { snaps.length = 0; viewTime = null; }
   const m = new Map(); // a vehicle keeps its key for life, and so does a person
   for (const v of E.vehicles) m.set('v:' + v.id, { ...v, up: v.z, z: v.y, vehicle: v.kind });
-  for (const p of E.people) m.set('p:' + p.key, { ...p, up: p.z, z: p.y, person: true, officer: p.agency !== undefined });
+  for (const p of E.people) if (!clash.keys.has('p:' + p.key)) m.set('p:' + p.key, { ...p, up: p.z, z: p.y, person: true, officer: p.agency !== undefined });
   if (snaps.length && E.now === snaps.at(-1).now) snaps.pop(); // the camera moved, the city did not
   snaps.push({ now: E.now, m });
   if (snaps.length > 5) snaps.shift();
@@ -424,6 +431,10 @@ function history() {
 }
 const clock = t => [t / 3600 % 24, t / 60 % 60, t % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':');
 
+// Encounters in which many people act at once, see engagement.js.
+const clash = new EngagementView({ scene, figure, model, modelOf, detail, point, limbs, ground: (x, z) => town ? ground(x, z) : 0.1, get buildings() { return map.buildings; }, sound: (tool, at) => gear.sound(tool, at), open: openHouses, stepped: () => panel.sandbox });
+const panel = new EngagementPanel(clash, { get, post: (url, body) => post(url, body).then(r => r.json()) });
+
 // Incident markers: a tall translucent column, red for danger and blue for a lawful assembly.
 const markers = new T.Group(); scene.add(markers);
 function mark() {
@@ -448,7 +459,7 @@ function daylight() {
 }
 
 // --- cameras --------------------------------------------------------------------------------------------------------------------------
-const MODES = { free: 'Free', street: 'Street', vehicle: 'Vehicle', person: 'Person', headquarters: 'Headquarters', worksite: 'Worksite', aerial: 'Aerial', foot: 'On foot', officer: 'Officer', commander: 'Commander', incident: 'Incident', encounter: 'Encounter', inside: 'Inside' };
+const MODES = { free: 'Free', street: 'Street', vehicle: 'Vehicle', person: 'Person', headquarters: 'Headquarters', worksite: 'Worksite', aerial: 'Aerial', foot: 'On foot', officer: 'Officer', commander: 'Commander', incident: 'Incident', encounter: 'Encounter', engagement: 'Engagement', inside: 'Inside' };
 let fight = null;
 /** The encounter that is on now, or stay with the one that has just ended. */
 function chooseFight() {
@@ -460,7 +471,7 @@ function chooseFight() {
   if (home !== null && fight.floor !== undefined && indoor.floor !== fight.floor && indoor.data?.building === home) indoor.set(fight.floor, 'follow');
   $('target').textContent = !fight ? 'No encounter at the moment. Officers are on patrol; this camera waits for the next one.' : `${fight.words}, ${fight.officers} ${fight.officers === 1 ? 'officer' : 'officers'}${fight.bystanders ? `, ${fight.bystanders} bystanders` : ''}`;
 }
-let mode = 'aerial', followed = null, following = null, pick = 0, yaw = 0.6, pitch = -0.5, spin = 0;
+let zoom = 1, mode = 'aerial', followed = null, following = null, pick = 0, yaw = 0.6, pitch = -0.5, spin = 0;
 const keys = new Set(), aerialDistrict = () => map.districts[pick % map.districts.length];
 for (const [k, name] of Object.entries(MODES)) $('cameras').append(Object.assign(document.createElement('button'), { textContent: name, onclick: () => setMode(k) }));
 const press = () => [...$('cameras').children].forEach((b, i) => b.setAttribute('aria-pressed', String(Object.keys(MODES)[i] === mode)));
@@ -552,6 +563,7 @@ $('floor').onchange = e => { indoor.set(+e.target.value, indoor.view); e.target.
 $('inview').onchange = e => { indoor.set(indoor.floor, e.target.value); e.target.blur(); };
 const incidents = () => [...S.incidents].sort((a, b) => b.units - a.units || b.severity - a.severity);
 function next(step = 1) {
+  if (mode === 'engagement') { if (step) clash.next(step); $('target').textContent = clash.one() ? 'Following one person' : 'Everybody'; return; }
   if (mode === 'inside') { if (step && indoor.view !== 'overview' && indoor.data) { indoor.next(); return; } pick += step; const all = enterable(); visit(all[pick % all.length].id); return; }
   pick += step; let text = '';
   if (mode === 'encounter') { // another one, the gravest first
@@ -585,6 +597,8 @@ function openAngle(x, z, angle, r, except) {
 }
 function steer(dt) {
   if (mode === 'foot') { walk?.update(dt); return; }
+  if (mode === 'engagement') { clash.steer(camera, dt, yaw, pitch, zoom); if (innerWidth > 1000 && !panel.root.hidden) camera.setViewOffset(innerWidth, innerHeight, 185, 0, innerWidth, innerHeight); return; }
+  if (camera.view?.enabled) camera.clearViewOffset();
   if (mode === 'inside') { indoor.steer(camera, yaw, pitch); return; }
   if (mode === 'free' || mode === 'street') {
     const v = (keys.has('ShiftLeft') ? 4 : 1) * (mode === 'street' ? 4 : 8 + Math.max(0, camera.position.y - ground(camera.position.x, camera.position.z)) * 0.8) * dt, f = +(keys.has('KeyW') || keys.has('ArrowUp')) - +(keys.has('KeyS') || keys.has('ArrowDown')), r = +(keys.has('KeyD') || keys.has('ArrowRight')) - +(keys.has('KeyA') || keys.has('ArrowLeft'));
@@ -652,7 +666,7 @@ let dragging = false;
 $('view').addEventListener('pointerdown', e => { dragging = true; $('view').setPointerCapture(e.pointerId); });
 $('view').addEventListener('pointerup', () => { dragging = false; });
 $('view').addEventListener('pointermove', e => { if (dragging) { yaw += e.movementX * 0.005 * (mode === 'free' || mode === 'street' ? -1 : 1); pitch = Math.max(-1.45, Math.min(1, pitch + e.movementY * 0.004)); } });
-$('view').addEventListener('wheel', e => { if (mode === 'free') { const up = ground(camera.position.x, camera.position.z, camera.position.y); camera.position.y = up + Math.max(1.6, (camera.position.y - up) * Math.exp(e.deltaY * 0.001)); } }, { passive: true });
+$('view').addEventListener('wheel', e => { if (mode === 'engagement') zoom = Math.max(0.35, Math.min(3, zoom * Math.exp(e.deltaY * 0.001))); if (mode === 'free') { const up = ground(camera.position.x, camera.position.z, camera.position.y); camera.position.y = up + Math.max(1.6, (camera.position.y - up) * Math.exp(e.deltaY * 0.001)); } }, { passive: true });
 addEventListener('keydown', e => { if (/SELECT|INPUT/.test(e.target.tagName)) return; keys.add(e.code); if (/^Digit[1-9]$/.test(e.code)) setMode(Object.keys(MODES)[+e.code[5] - 1]); if (e.code === 'KeyN' && mode !== 'foot') next(); if (e.code === 'KeyV' && mode === 'foot') setMode('street'); if (e.code.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 
@@ -667,7 +681,7 @@ function loop(now) {
   const dt = Math.min(0.25, (now - before) / 1000); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
-  motion(dt); fights.frame(viewTime, dt); gear.frame(dt); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); const inside = mode === 'inside' ? !!indoor.data : home !== null && indoor.data?.building === home; if (inside) indoor.frame(dt, speed); renderer.render(inside ? indoor.scene : scene, camera);
+  motion(dt); fights.frame(viewTime, dt); gear.frame(dt); clash.frame(dt, panel.sandbox ? panel.rate : speed > 0 ? 1 : 0, camera); panel.frame(mode === 'engagement' || (panel.sandbox && mode === 'free')); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); const inside = mode === 'inside' ? !!indoor.data : home !== null && indoor.data?.building === home; if (inside) indoor.frame(dt, speed); renderer.render(inside ? indoor.scene : scene, camera);
   for (const m of markers.children) m.visible = Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) > 45; // it would hide what happens there
   frames++;
   if (now - since > 1000) { $('nearby').textContent = mode === 'inside' ? indoor.text() : nearby(); $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws; vehicle contacts: ${map.physics || 'unknown'}`; frames = 0; since = now; }
@@ -677,7 +691,7 @@ async function poll() {
   if (polling) return; polling = true;
   try {
     if ((mode === 'inside' && house >= 0) || home !== null) await visit(home ?? house);
-    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); fights.receive(E.moments, E.now); if (mode === 'encounter') chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
+    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); fights.receive(E.moments, E.now); panel.sandbox = !!r.sandbox; if (!panel.sandbox) { const near = await get(`/api/engagements?x=${c(cx)}&y=${c(cz)}&ground=1${mode === 'engagement' ? '&all=1' : ''}`); clash.receive(near.engagements || [], near.past); } if (mode === 'encounter') chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
     [...$('speeds').children].forEach(b => b.setAttribute('aria-pressed', String(+b.value === speed)));
     await damage();
   } catch { /* the next poll tries again */ } finally { polling = false; }
@@ -704,7 +718,7 @@ async function start() {
   if (camera_ in MODES) setMode(camera_);
   if (new URLSearchParams(location.search).get('play') === '1') setMode('foot');
   setInterval(poll, 400); requestAnimationFrame(loop);
-  window.observer = { indoor, fights, fight: () => fight, visit, walk: () => walk, setMode, next, actors, gear, track, camera, destruction, renderer, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
+  window.observer = { clash, panel, aim: (z, y, p) => { zoom = z; if (y !== undefined) yaw = +y; if (p !== undefined) pitch = +p; }, indoor, fights, fight: () => fight, visit, walk: () => walk, setMode, next, actors, gear, track, camera, destruction, renderer, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
 }
 $('quality').value = Object.keys(QUALITY).find(k => QUALITY[k] === Q);
 start().catch(e => { $('message').textContent = 'The city could not be loaded: ' + e.message; });

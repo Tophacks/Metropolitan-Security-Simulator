@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // metrosim: headless runner. `metrosim help` lists the commands.
+#include "Combat/View.h"
 #include "Establishment/Establishment.h"
 #include "Establishment/View.h"
 #include "World/View.h"
@@ -388,7 +389,11 @@ int serve(Simulation& sim) {
                 problem("no such building");
             else
                 reply = interiorJson(sim, b);
-        } else if (op == "entities")
+        } else if (op == "engagements")
+            reply = engagementsJson(sim, number("x", 0), number("y", 0), number("all", 0) != 0 ? 1e9 : 400, number("ground", 0) != 0);
+        else if (op == "engagement") // without a number the latest
+            reply = engagementJson(sim, id("id") == kNone ? sizeOf(sim.w.engagements.list) - 1 : id("id"), number("ground", 0) != 0);
+        else if (op == "entities")
             reply = entitiesJson(sim, number("x", 0), number("y", 0), EntityBudget{});
         else if (op == "advance") {
             const double dt = number("seconds", 0);
