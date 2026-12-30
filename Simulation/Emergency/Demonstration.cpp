@@ -126,10 +126,18 @@ Staged stageDemonstration(Simulation& sim, const Demonstration& d, const std::fu
             c.b = i;
             break;
         }
-    out.incident = sizeOf(w.incidents);
-    if (!sim.apply(c).empty()) {
-        out.incident = kNone;
-        return out;
+    const auto wrecks = [&] {
+        return std::any_of(w.emergency.crashes.begin(), w.emergency.crashes.end(),
+                           [&](const auto& k) { return k.incident == out.incident && !k.parties.empty(); });
+    };
+    for (int tries = 0; tries < 12; ++tries) { // a recovery needs vehicles, and at times nobody drives there
+        if (tries) sim.advance(kMinute);
+        out.incident = sizeOf(w.incidents);
+        if (!sim.apply(c).empty()) {
+            out.incident = kNone;
+            return out;
+        }
+        if (std::string(d.key) != "recovery" || wrecks()) break;
     }
     for (const SimTime end = w.now + 4 * kHour; w.now < end && !out.reached;) {
         sim.advance(5);

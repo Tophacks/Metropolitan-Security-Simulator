@@ -82,20 +82,29 @@ The view never tells where a missing person is, how many are trapped but not fou
 - **Child figure**: plain shapes; the character pack has adults only.
 - **Hoses** run along the ground from the engine round the nearest corner to the crew; they do not collide with anything.
 - **Walking to a task** goes round parked cars where the street is known; somebody may still cut across the corner of a vehicle.
-- **Catching up in a queue**: the follower of a faster car takes over its pace until it reaches its own plan. A bus was seen at 29 m/s for six seconds with a top speed of 25 m/s, once in 1.1 million observations of moving vehicles.
+- **Cut off by closed roads**: crews are let through a barrier when there is no other way. Everybody else takes a detour outside the town for two hours, as before, and is not to be seen meanwhile.
+- **Hospitals on fire**: patients in bed are not evacuated.
 
 ## Measurements
 
-Release build with GCC, four cores, Town12, taken before the merge into `desktop-preview`.
+Release build with GCC, four cores, Town12, after merging `desktop-preview` at ef90b5639. In brackets: `desktop-preview` at 9aea04f73, without this work.
 
 | What | Result |
 |---|---|
-| Five simulated days, seeds 1 and 7 | 3.7 s and 3.2 s; before scenes, rescue and searches 3.3 s and 3.2 s |
-| Vehicles on the road, looked at every hour | 5,153 and 5,286; none had to wait 20 minutes or more |
-| Incidents open for more than a day | 0 of 157 and 0 of 175 |
-| Mean time to the first crew | 3.6 minutes in both |
+| Five simulated days, seeds 1 and 7 | 5.2 s and 4.5 s (5.5 s and 4.8 s) |
+| Vehicles on the road, looked at every hour | 5,213 and 5,370. In 3 and 7 looks a trip had 20 minutes or more ahead (4 and 2); those examined in an earlier run were detours round closed roads and one long walk, not queues |
+| Incidents open for more than a day | 0 of 174 and 0 of 165 |
+| Mean time to the first crew | 3.7 and 3.5 minutes (3.5 and 3.7) |
+| Vehicles above their top speed (`emergency.driving`, 2 % allowed) | 0 in 1.13 million looks |
 | Collisions (`emergency.crashes`) | every wreck comes to rest without overlapping the other |
-| Officers on foot inside the outline of a vehicle (`emergency.boarding`) | 230 of 75,439 officer seconds |
-| Native Jolt against the portable backend | `emergency.dynamics`, `impacts` and `crashes` and `world.clearance` pass with both |
+| Officers on foot inside the outline of a vehicle (`emergency.boarding`) | 27 of 81,682 officer seconds |
+| Native Jolt against the portable backend, before the merge | `emergency.dynamics`, `impacts` and `crashes` and `world.clearance` pass with both |
 
 Windows: the first milestone passed all `emergency.*` groups with MSVC on the preview branch. The later code compiles with MinGW; since the merge into `desktop-preview` the MSVC job of the checks builds and tests it. Nobody has played it on Windows yet.
+
+## For whoever merges this
+
+- The branch contains `desktop-preview` at 5ab39f66a. Enum values from there keep their numbers; the ones listed under Interfaces come behind them.
+- Regenerate instead of merging by hand: `Tests/simulation/reference_hashes.json`, `CityAssets/registry.json`, `ASSET_REGISTRY.md`.
+- `beatStep` moves the goal of somebody whose spot is taken to where they stand, up to 4.5 m away. Whatever compares a goal with a task has to allow for that (`kAtHand` in `SceneControl.cpp`).
+- `society.plots`, `society.assembly`, `society.factions`, `society.indoors` and `society.standoff` ask for rare events in a few towns and may miss them whenever anything changes the sequence.

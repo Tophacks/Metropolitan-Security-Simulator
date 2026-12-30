@@ -240,6 +240,11 @@ void driving() {
                     continue;
                 }
                 const Mover& m = at(s.w.movers, v.mover);
+                if (m.stage == Stage::Network && m.path.empty()) { // cut off: on a detour outside the town, and not to be seen
+                    CHECK(m.kind != MoverKind::Unit);
+                    was.erase(v.id);
+                    continue;
+                }
                 blue += m.priority && !m.swerves.empty();
                 double x, y, h;
                 s.vehiclePosition(v, x, y, h);
@@ -248,9 +253,7 @@ void driving() {
                 if (before != was.end() && before->second[3] == v.mover * 1e6 + m.path.size() * 0.0) {
                     speed = std::hypot(x - before->second[0], y - before->second[1]);
                     ++looks;
-                    // In a queue a heavy vehicle may catch up with a faster one ahead for some seconds
-                    // (Documentation/EMERGENCY.md).
-                    jumps += speed > 1.2 * vehicleSpec(v.kind).top;
+                    jumps += speed > 1.02 * vehicleSpec(v.kind).top;
                     sharp += speed - before->second[2] > 9 || before->second[2] - speed > 14;
                 } else if (before == was.end()) {
                     speed = 0;

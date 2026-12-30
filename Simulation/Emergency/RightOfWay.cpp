@@ -32,12 +32,19 @@ Point2 wayAt(const World& w, const Edge& e, Id from, bool leaving) {
     return d == 0 ? Point2{1, 0} : Point2{(q.x - p.x) / d, (q.y - p.y) / d};
 }
 /// Stretches the future part of a plan so that it ends at `release`; a longer wait becomes a stop at the end instead.
-void fitTo(std::vector<TrafficKnot>& plan, size_t first, double release, double& end, const auto& again) {
+/// `exact`: never squeezes it. The older cities keep the timing that they have always had.
+void fitTo(std::vector<TrafficKnot>& plan, size_t first, double release, double& end, const auto& again, bool exact) {
     const double begin = plan[first - 1].time;
     if (release - plan.back().time > 0.25 * (plan.back().time - begin) + 1 && end > 0) {
+        const std::vector<TrafficKnot> rolling = plan;
+        const double pace = end;
         plan.resize(first);
         end = 0;
         again();
+        if (exact && plan.back().time > release) { // no time to stop: rolls up more slowly
+            plan = rolling;
+            end = pace * (plan.back().time - begin) / (release - begin);
+        }
     }
     const double arrival = plan.back().time;
     if (end > 0 || release - arrival < 1) { // also a little sooner: stopping takes longer than rolling on
@@ -118,7 +125,7 @@ void Simulation::planStroll(Mover& m) {
     m.pace = driveTraffic(m.trafficMotion, metres, drive);
     m.leaves = m.entered + std::max<SimTime>(1, static_cast<SimTime>(std::ceil(m.trafficMotion.back().time - begin)));
     double end = 0;
-    fitTo(m.trafficMotion, 1, static_cast<double>(m.leaves), end, [] {});
+    fitTo(m.trafficMotion, 1, static_cast<double>(m.leaves), end, [] {}, w.society.enabled);
 }
 
 /// Plans the way along a road and books the crossing of the junction at its end.
@@ -202,7 +209,7 @@ void Simulation::driveEdge(Id mover, double seconds) {
     const SimTime free = ready;
     if (m.priority) {
         m.leaves = ready;
-        fitTo(m.trafficMotion, tail, static_cast<double>(m.leaves), end, plan);
+        fitTo(m.trafficMotion, tail, static_cast<double>(m.leaves), end, plan, w.society.enabled);
         m.trafficDelay = 0;
         m.pace = end;
         makeWay(mover);
@@ -213,7 +220,7 @@ void Simulation::driveEdge(Id mover, double seconds) {
     if (halt < 0 && overtake(mover, ready)) return;
     m.leaves = reserveTrafficRelease(w, edge, m.node, ready);
     m.trafficDelay = m.leaves - free;
-    fitTo(m.trafficMotion, tail, static_cast<double>(m.leaves), end, plan);
+    fitTo(m.trafficMotion, tail, static_cast<double>(m.leaves), end, plan, w.society.enabled);
     m.pace = end;
     Id& last = e.trafficTail[e.from == m.node ? 0 : 1];
     // Movers are recycled; validate that this is still the predecessor on this directed stretch.
@@ -311,7 +318,7 @@ void Simulation::restream(Id edge, Id from, const std::vector<Order>& orders) {
             release = std::max(release, w.now + 1);
             if (lights) release = nextSignalGreen(far, axis, release);
             if (plan.size() > first) {
-                fitTo(plan, first, static_cast<double>(release), end, rest);
+                fitTo(plan, first, static_cast<double>(release), end, rest, w.society.enabled);
             } else { // already at the line
                 end = 0;
                 if (plan.back().time < static_cast<double>(release)) plan.push_back({static_cast<double>(release), length});
@@ -491,7 +498,7 @@ bool Simulation::overtake(Id mover, SimTime ready) {
     const double length = m.trafficMotion.back().metres;
     std::vector<TrafficKnot> plan = m.trafficMotion;
     double end = 0;
-    fitTo(plan, 1, static_cast<double>(ready), end, [] {});
+    fitTo(plan, 1, static_cast<double>(ready), end, [] {}, w.society.enabled);
     for (Id id : lane) {
         if (id == mover) continue;
         const Mover& o = at(w.movers, id);

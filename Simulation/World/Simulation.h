@@ -54,7 +54,8 @@ class Simulation {
     std::string apply(Command c);
 
     // --- Transportation/ ----------------------------------------------------------------------------------------------------
-    std::vector<Id> findPath(Id from, Id to, bool water, bool emergency, bool landDriver = false) const;
+    /// `through`: also along closed roads, for crews that are let past the barrier.
+    std::vector<Id> findPath(Id from, Id to, bool water, bool emergency, bool landDriver = false, bool through = false) const;
     /// Stopped vehicles occupying the directed lane, excluding designated parking spaces.
     int stationaryObstructions(Id edge, Id from) const;
     SimTime obstructionDelay(Id edge, Id from) const;

@@ -27,7 +27,7 @@ double Simulation::edgeSeconds(const Edge& e) const {
     return t;
 }
 
-std::vector<Id> Simulation::findPath(Id from, Id to, bool water, bool emergency, bool landDriver) const {
+std::vector<Id> Simulation::findPath(Id from, Id to, bool water, bool emergency, bool landDriver, bool through) const {
     std::vector<Id> path;
     if (from == to || from == kNone || to == kNone) return path;
     if (stamp_.size() != w.nodes.size()) {
@@ -60,7 +60,7 @@ std::vector<Id> Simulation::findPath(Id from, Id to, bool water, bool emergency,
         if (f > base + at(ahead_, n) + 1e-9) continue; // superseded entry
         for (Id id : at(w.nodes, n).edges) {
             const Edge& e = at(w.edges, id);
-            if (e.closures > 0 || (e.kind == RoadKind::Water) != water) continue;
+            if ((e.closures > 0 && !through) || (e.kind == RoadKind::Water) != water) continue;
             if (landDriver && e.from != n && e.oneWay()) continue;
             const Id next = e.from == n ? e.to : e.from;
             const double c = base + (emergency ? e.length / e.speed * 0.55 : edgeSeconds(e)) +
@@ -361,9 +361,14 @@ void Simulation::proceed(Id mover) {
     m.obstructionDelay = 0;
     m.trafficMotion.clear();
     const bool emergency = m.kind == MoverKind::Unit && m.speedFactor > 1;
+    // Where every way is closed, crews are let through the barrier.
+    const bool passes = w.society.enabled && m.kind == MoverKind::Unit && m.mode == TravelMode::Drive && m.vehicle != kNone &&
+                        !isVessel(at(w.vehicles, m.vehicle).kind);
+    if (m.path.empty() && passes) m.path = findPath(m.node, m.target, false, emergency, true, true);
     if (!m.path.empty() && at(w.edges, at(m.path, m.step)).closures > 0) {
-        const std::vector<Id> path = findPath(m.node, m.target, at(w.edges, at(m.path, m.step)).kind == RoadKind::Water,
-                                              emergency, m.mode == TravelMode::Drive);
+        std::vector<Id> path = findPath(m.node, m.target, at(w.edges, at(m.path, m.step)).kind == RoadKind::Water, emergency,
+                                        m.mode == TravelMode::Drive);
+        if (path.empty() && passes) path = findPath(m.node, m.target, false, emergency, true, true);
         if (path.empty())
             m.path.clear(), m.step = 0;
         else

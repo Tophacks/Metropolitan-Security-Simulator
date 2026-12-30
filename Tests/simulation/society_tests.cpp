@@ -652,9 +652,9 @@ void alarm() {
     Id type = kNone, building = kNone;
     for (Id t = 0; t < sizeOf(w.scenario.incidentTypes); ++t)
         if (at(w.scenario.incidentTypes, t).key == "fire") type = t;
-    std::vector<int> inside(w.buildings.size());
+    std::vector<int> inside(w.buildings.size()); // patients in a hospital stay in bed
     for (const auto& c : w.civilians)
-        if (c.inside != kNone) ++inside[static_cast<size_t>(c.inside)];
+        if (c.inside != kNone && c.state == CivilianState::Home) ++inside[static_cast<size_t>(c.inside)];
     building = static_cast<Id>(std::max_element(inside.begin(), inside.end()) - inside.begin());
     const int before = inside[static_cast<size_t>(building)];
     std::set<Id> were;
@@ -698,7 +698,7 @@ void alarm() {
 void scene() {
     std::set<std::string> seen;
     size_t attendedAll = 0;
-    int onAll = 0, callers = 0;
+    int onAll = 0, callers = 0, accounts = 0;
     std::mutex sums;
     const auto shift = [&](uint64_t seed) {
         Simulation s = city(seed);
@@ -768,7 +768,7 @@ void scene() {
             attended.size(), t.callers, t.accounts, t.chats, on, idle, talking, jumps, inside, faraway);
         {
             const std::lock_guard<std::mutex> hold(sums);
-            attendedAll += attended.size(), onAll += on, callers += t.callers;
+            attendedAll += attended.size(), onAll += on, callers += t.callers, accounts += t.accounts;
         }
         CHECK(t.accounts * 2 >= t.callers);
         CHECK(idle * 50 < on);
@@ -789,9 +789,10 @@ void scene() {
                 CHECK(calling || inc.status == IncidentStatus::Reported || inc.status == IncidentStatus::OnScene);
             }
     };
-    std::thread other(shift, 8);
-    shift(7);
-    other.join();
+    std::vector<std::thread> towns;
+    for (uint64_t seed = 7; seed < 11; ++seed) towns.emplace_back(shift, seed);
+    for (auto& t : towns) t.join();
+    CHECK(accounts * 2 >= callers);
     CHECK(attendedAll > 10 && onAll > 10000 && callers > 6);
     CHECK(seen.size() == 6);
 }
@@ -1047,10 +1048,10 @@ void law() {
         sum.breaches += k.breaches, sum.found += k.found, sum.over += k.over, sum.held += k.held, sum.lent += k.lent;
     };
     std::vector<std::thread> towns;
-    for (uint64_t seed = 21; seed < 25; ++seed) towns.emplace_back(months, seed);
+    for (uint64_t seed = 21; seed < 27; ++seed) towns.emplace_back(months, seed);
     for (auto& t : towns) t.join();
     std::printf(
-        "  4 towns, 30 days: %d requests agreed, %d declined, %d cases handed over, %d joint, %d crews lent, %d breaches, %d "
+        "  6 towns, 30 days: %d requests agreed, %d declined, %d cases handed over, %d joint, %d crews lent, %d breaches, %d "
         "found; %d of %d held too long\n",
         sum.granted, sum.refused, sum.transfers, sum.joint, sum.lent, sum.breaches, sum.found, sum.over, sum.held);
     CHECK(sum.granted > 10 && sum.refused > 3 && sum.joint > 0);
