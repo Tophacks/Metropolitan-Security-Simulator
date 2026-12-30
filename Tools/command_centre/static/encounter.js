@@ -3,6 +3,7 @@
 // answers one recorded moment; without a moment nothing happens. The effects are stylised light and dust.
 import * as T from './vendor/three.min.js';
 import { words } from './encounter-words.js';
+import { stow } from './grip.js';
 export { words };
 
 /** Clips for the one who acts and for the other, [clip, seconds]. `hit` and `miss` tell whether it reached them. */
@@ -65,10 +66,10 @@ export class Encounters {
   }
   tell(m) { this.played.push(m); if (this.played.length > 60) this.played.shift(); this.onWords(m, words(m)); }
   figure(key) { return this.actors.get('p:' + key); }
-  act(key, clip) { const a = clip && this.figure(key); if (a?.act?.[clip[0]]) a.once = { clip: clip[0], left: clip[1], fresh: true }; }
+  act(key, clip, why) { const a = clip && this.figure(key); if (a?.act?.[clip[0]]) a.once = { clip: clip[0], left: clip[1], fresh: true, why }; }
   play(m) {
     const act = ACTS[actOf(m)];
-    if (act) { this.act(m.who, act.who); this.act(m.target, m.effect ? act.hit : act.miss); }
+    if (act) { this.act(m.who, act.who, m.kind); this.act(m.target, m.effect ? act.hit : act.miss); }
     const kind = actOf(m), a = this.figure(m.who)?.object.position, b = this.figure(m.target)?.object.position;
     const from = new T.Vector3(a?.x ?? m.x, (a?.y ?? this.ground(m.x, m.y)) + 1.4, a?.z ?? m.y), to = new T.Vector3(b?.x ?? m.tx, (b?.y ?? this.ground(m.tx, m.ty)) + 1.2, b?.z ?? m.ty);
     if (kind.endsWith('_distant') || kind === 'force_device') {
@@ -127,21 +128,13 @@ export function once(a, dt) {
   return clip;
 }
 
-/** The sidearm of an officer is in the holster or in the hand, as the core has it. */
-function arm(a, drawn) {
-  for (const o of a.worn?.values() || []) {
-    if (o.userData.category !== 'service_pistol') continue;
-    const socket = a.object.getObjectByName('SOCKET_' + (drawn ? 'hand_r' : o.userData.socket));
-    if (socket && o.parent !== socket) socket.add(o);
-  }
-}
 let load = null;
 /** Where real models of what people hold come from: id -> promise of a scene. Without it, plain shapes are shown. */
 export function modelsFrom(f) { load = f; }
 const HELD = { phone: [[0.02, 0.14, 0.07], 0x16191d], bar: [[0.03, 0.46, 0.03], 0x4a4f55], sidearm: [[0.17, 0.05, 0.03], 0x24272b] };
 /** What somebody has in the hand, as a camera would see it, and handcuffs behind the back. */
-export function hold(a, p) {
-  if (p.officer) arm(a, !!p.drawn);
+export function hold(a, p, clip = a.once?.clip) {
+  stow(a, p, clip);
   const kind = p.doing === 'held' ? 'cuffs' : p.holds;
   if (a.holdsKind === kind) return;
   a.holds?.removeFromParent(); a.holds = null; a.holdsKind = kind;

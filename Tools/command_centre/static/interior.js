@@ -3,6 +3,7 @@
 // It has a scene of its own, so that the walls of the city need not be opened. Plan (p, q) maps to scene (x, z), a floor at a time.
 import * as T from './vendor/three.min.js';
 import { Encounters, once } from './encounter.js';
+import { release } from './grip.js';
 
 const FLOOR = { hall: 0x8e8a80, stairs: 0x77756f, reception: 0x9a9486, briefing: 0x6f7c8a, equipment: 0x7b7f82, office: 0x8a8f96, investigation: 0x7d8794, dispatch: 0x59646f, garage: 0x5d5e60, staff: 0x9b8b72, custody: 0x85888a, interview: 0x84888d, command: 0x8b7a63, living: 0xa08a6a, kitchen: 0xb0aa9c, bedroom: 0x9a8f86, sales: 0xa9a69d, store: 0x77756e, workshop: 0x67686a, classroom: 0xa3987f, ward: 0xa7b3b3, treatment: 0xb3bfbf, meeting: 0x8a7f70 };
 const NAME = { equipment: 'Equipment room', investigation: 'Investigations', dispatch: 'Dispatch', staff: 'Staff room', custody: 'Custody', interview: 'Interview room', command: 'Command', briefing: 'Briefing room', meeting: 'Meeting room', sales: 'Shop floor' };
@@ -112,7 +113,7 @@ export class InteriorView {
       a.object.position.set(x, lies ? 0.6 : sits ? 0.03 : 0, z); a.object.rotation.y = -p.h; a.x = x; a.z = z; a.p = p;
       this.tools.dress?.(a, q);
       this.tools.play(a, once(a, dt * (speed ? 1 : 0)) || (lies ? 'lie' : sits ? 'sit' : walks ? 'walk' : CLIP[p.act] === 'walk' ? 'idle' : CLIP[p.act] || 'idle'));
-      a.v = walks ? 1.3 : 0; a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null;
+      a.v = walks ? 1.3 : 0; release(a); a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null;
       a.mixer.update(Math.min(dt, 0.1) * (speed ? 1 : 0)); this.tools.pose?.(a, { ...q, doing: p.act }, dt);
     }
     this.fights.frame(this.before ? this.before.now + (d.now - this.before.now) * t : d.now, dt);

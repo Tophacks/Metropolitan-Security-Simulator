@@ -109,6 +109,14 @@ void serviceRecord(const Simulation& sim, Id id, Obj& j, std::string& out) {
     j.str("uniform", uniformOf(sim, id));
 }
 
+void writeDrawn(const Simulation& sim, int64_t who, Obj& o) {
+    const Firearm* f = sim.firearmOf(who);
+    if (!f || !f->drawn) return;
+    o.integer("drawn", 1);
+    const State& e = sim.w.establishment;
+    if (f->item != kNone) o.str("weapon", nameOf(kCategoryNames, at(e.models, at(e.items, f->item).model).category));
+}
+
 const char* uniformOf(const Simulation& sim, Id person) {
     static constexpr const char* outfits[] = {"patrol", "traffic", "plain",    "response", "public_order", "patrol",
                                               "canine", "flight",  "marine",   "hazard",   "rescue",       "plain",

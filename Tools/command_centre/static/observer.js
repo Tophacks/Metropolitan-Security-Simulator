@@ -7,6 +7,7 @@ import { Destruction, dent } from './destruction.js';
 import { equipment, UNIFORM } from './equipment.js';
 import { SignalView, points } from './signals.js';
 import { Encounters, hold, once, words as told, modelsFrom } from './encounter.js';
+import { basis, grip, release } from './grip.js';
 import { InteriorView } from './interior.js';
 import { Angles } from './tactical.js';
 import { Town } from './town.js';
@@ -301,7 +302,7 @@ function limbs(a, p) {
   if (!board && a.board) { a.object.remove(a.board); a.board = null; }
   const book = !(a.v > 0.25) && (p.doing === 'record' || (p.officer && p.doing === 'listen'));
   if (!book && a.book) { a.object.remove(a.book); a.book = null; }
-  if (!board && !book && !['held', 'escort', 'surrender', 'threaten', 'hold', 'direct', 'lead', 'column'].includes(p.doing) && !(p.drawn && a.v > 0.25)) return;
+  if (!board && !book && !['held', 'escort', 'surrender', 'threaten', 'hold', 'direct', 'lead', 'column'].includes(p.doing)) return;
   if (!a.bones) { a.bones = {}; a.object.traverse(o => { if (o.isBone) a.bones[o.name] = o; }); }
   if (p.doing === 'held') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, -0.5, -1, side * 0.22); point(a, 'lowerarm_' + s, 'hand_' + s, -0.35, -0.6, side * -0.85); }
   if (p.doing === 'escort') { point(a, 'upperarm_l', 'lowerarm_l', 0.3, -1, -0.3); point(a, 'lowerarm_l', 'hand_l', 0.6, -0.1, -0.8); }
@@ -309,10 +310,6 @@ function limbs(a, p) {
   if (p.doing === 'lead') { // the shield before the body, also while walking
     point(a, 'upperarm_l', 'lowerarm_l', 0.75, -0.75, -0.1); point(a, 'lowerarm_l', 'hand_l', 0.55, 0.55, 0.6);
     point(a, 'upperarm_r', 'lowerarm_r', 0.35, -1, 0.25); point(a, 'lowerarm_r', 'hand_r', 1, 0.25, -0.25);
-  }
-  if (p.drawn && a.v > 0.25 && p.doing !== 'lead' && p.doing !== 'column') { // held out in front, a little down
-    point(a, 'upperarm_r', 'lowerarm_r', 0.75, -0.62, 0.18); point(a, 'lowerarm_r', 'hand_r', 1, -0.05, -0.28);
-    point(a, 'upperarm_l', 'lowerarm_l', 0.78, -0.58, -0.05); point(a, 'lowerarm_l', 'hand_l', 0.95, -0.02, 0.42);
   }
   if (p.doing === 'column') { // both hands before the chest, on what they carry
     point(a, 'upperarm_r', 'lowerarm_r', 0.1, -1, 0.35); point(a, 'lowerarm_r', 'hand_r', 0.9, 0.2, -0.4);
@@ -345,7 +342,7 @@ function limbs(a, p) {
   a.board.position.copy(a.object.worldToLocal(aim.p.setFromMatrixPosition(a.bones.hand_r.matrixWorld)));
 }
 /** How low somebody goes with a weapon in the hand: thighs forward, shins back (left, then right), the body forward, in radians. */
-const LOW = { prowl: [0.6, 0.6, 0.6, 0.6, 0.36], kneel: [1.3, 0.25, 0.3, 1.36, 0.12], duck: [1.45, 0.45, 0.45, 1.5, 0.62], none: [0, 0, 0, 0, 0] };
+const LOW = { prowl: [0.4, 0.42, 0.4, 0.42, 0.24], kneel: [1.3, 0.25, 0.3, 1.36, 0.12], duck: [1.45, 0.45, 0.45, 1.5, 0.62], none: [0, 0, 0, 0, 0] };
 const LEG = 0.43, bent = { q: new T.Quaternion(), w: new T.Quaternion(), side: new T.Vector3() };
 /** Out from behind the cover for some seconds, then down again; not all at the same moment. */
 const ducks = p => p.doing === 'cover' && (viewTime + p.id * 2.7) % 9 > 6.2;
@@ -431,8 +428,10 @@ function motion(dt) {
       const now = once(a, dt * (speed ? 1 : 0)), low = act === 'lie' || act === 'hurt';
       if (a.low && !low && a.act.rise_front && !now) a.once = { clip: 'rise_front', left: 1.5, fresh: true };
       a.low = low;
-      play(a, now || (low ? act : a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : act || (me >= 0 ? gear.stance(officers[me], officers, me) : 'idle')));
-      hold(a, p);
+      const reload = a.once?.why === 'reload'; // the hands do that, the body keeps its stance
+      hold(a, p, now);
+      play(a, now && !reload ? basis(a, now) : low ? act : a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : basis(a, reload ? 'ready' : act || (me >= 0 ? gear.stance(officers[me], officers, me) : 'idle')));
+      release(a);
       a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null; // the clips do not write bones that do not move in them
       const heldTool = a.playing === "radio" && p.doing === "radio" && !p.holds ? "tool_radio" :
         a.playing === "work" && a.id === "construction_worker" ? (p.id % 2 ? "tool_pickaxe" : "tool_sledgehammer") : null;
@@ -440,6 +439,7 @@ function motion(dt) {
       a.mixer.update(Math.min(dt, 0.1) * (a.playing === 'walk' ? Math.min(2, Math.max(0.6, a.v / 1.35)) : speed ? 1 : 0));
       if (!now) limbs(a, p);
       if (!low && !(now && now !== 'aim')) crouch(a, p, dt); else a.low5 = null;
+      if (!low) grip(a, p, dt * (speed ? 1 : 0), now, ducks(p));
       detail(a, Math.hypot(far, camera.position.y - floor));
     }
     if (a.wheels) for (const w of a.wheels) w.rotation.z -= Math.min(move, 1) / 0.36;
@@ -605,7 +605,7 @@ function nearby() {
   return [...count].sort(([a], [b]) => (b in MEETS) - (a in MEETS)).map(([k, n]) => `${n} ${n > 1 ? 'officers' : 'officer'} ${TASKS[k]}`).join(', ');
 }
 // --- inside ---------------------------------------------------------------------------------------------------------------------------
-const indoor = new InteriorView({ figure, modelOf, play, pose: (a, p, dt) => { hold(a, p); limbs(a, p); if (p.officer && !(a.once && a.once.clip !== 'aim')) crouch(a, p, dt); else a.low5 = null; }, dress: (a, p) => { const o = p.unit !== undefined && gear.crew(p.unit).find(o => o.id === p.id); if (o) gear.dress(a, o, a.id); }, onWords: () => history(), sound: (tool, at) => gear.sound(tool, at) });
+const indoor = new InteriorView({ figure, modelOf, play: (a, name) => play(a, basis(a, a.once?.why === 'reload' ? 'ready' : name)), pose: (a, p, dt) => { hold(a, p); limbs(a, p); if (p.officer && !(a.once && a.once.clip !== 'aim')) crouch(a, p, dt); else a.low5 = null; grip(a, p, dt * (speed ? 1 : 0), a.once?.clip, ducks(p)); }, dress: (a, p) => { const o = p.unit !== undefined && gear.crew(p.unit).find(o => o.id === p.id); if (o) gear.dress(a, o, a.id); }, onWords: () => history(), sound: (tool, at) => gear.sound(tool, at) });
 let home = null; // the building in which the encounter goes on that the camera follows
 let nearest = null, house = -1;
 /** Stations and other public buildings come first, the nearest of them at the top. Homes can be asked for by number only. */

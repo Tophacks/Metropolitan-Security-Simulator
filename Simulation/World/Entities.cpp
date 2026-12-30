@@ -264,7 +264,7 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             if (const auto what = busy.find(e.key); what != busy.end()) o.str("doing", what->second);
             if (const auto h = holds.find(e.id); !e.officer && h != holds.end()) o.str("holds", h->second);
             if (!e.officer) return;
-            if (const Firearm* f = sim.firearmOf(e.key); f && f->drawn) o.integer("drawn", 1);
+            est::writeDrawn(sim, e.key, o);
             const Person& p = at(w.people, e.id);
             o.integer("agency", p.agency);
             if (p.equipped) o.str("uniform", est::uniformOf(sim, p.id)); // off duty they wear their own clothes
