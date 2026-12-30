@@ -15,7 +15,7 @@ This is an early prototype.
 | Simulation core (C++20, no dependencies) | Works. Tested with GCC and Clang, and with address and undefined-behaviour sanitizers |
 | Command centre (browser) | Works. Policy, appointments, budgets, map, incidents, repairs, history, saves |
 | 3D observer (browser, WebGL) | Works. Seven cameras, animated people, vehicles, damage and worksites |
-| Asset library | 89 original assets at 3 levels of detail, generated and validated by script |
+| Asset library | 92 original assets at 3 levels of detail, generated and validated by script |
 | Unreal Engine 5.8 project | **Written, but never compiled or run in Unreal.** Its engine-free half is built and tested |
 | City Sample, NVIDIA features | Not started. See [Unreal setup](Documentation/UNREAL.md) and [NVIDIA](Integrations/NVIDIA.md) |
 

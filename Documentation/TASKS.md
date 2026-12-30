@@ -57,7 +57,7 @@ These tasks are independent unless "needs" says otherwise. Open an issue to clai
 | 30 | Damaged states for five buildings | L | used at repair stages |
 | 31 | Street furniture, trees and shops signs | M | placed in the observer |
 | 32 | Interiors for police headquarters | L | passes budget checks |
-| 41 | Tools and radios held in the closed hand | M | the work and radio clips no longer grip empty air |
+| 42 | Clips for carrying a toolbox and pointing | S | they use the `point` pose and a one-handed grip |
 | 38 | More base heads, so that faces are less alike | L | a reviewer cannot group portraits by generator |
 | 39 | Softer hairlines and partings, and hair that swings | M | renders reviewed; hair clears the shoulders in every clip |
 | 40 | Check that clothing layers do not pass through each other in motion | M | part of `python -m CityAssets people` |
