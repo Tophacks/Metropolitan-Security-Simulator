@@ -77,3 +77,17 @@ Not affiliated with or endorsed by NVIDIA, Epic Games or any public agency.
 ### Character playtest
 
 Choose any original character in the 3D observer or training yard. The optional [native Town12 police preview](Documentation/TOWN12_CHARACTER_PREVIEW.md) uses the official CARLA runtime separately; it is not the integrated Town12 alpha.
+
+## Disclaimer
+
+Metropolitan Security Simulator is a fictional game designed to provide a realistic simulation of metropolitan life, public safety, government institutions and emergency response.
+
+Although the game strives for realism, its characters, institutions, laws, jurisdictions and events are fictional.
+
+The developers do not endorse or condone violence of any kind, unlawful conduct, discrimination, misconduct or abuse of authority.
+
+The game takes no position on real-world policing controversies, allegations, investigations, misconduct or legal proceedings, whether past, present or future. It is not intended to comment on, criticize or endorse any real-world police service, government, military organization or individual.
+
+All gameplay outcomes exist within a fictional simulation and do not represent the political, personal or professional views of the developers.
+
+This game is intended for entertainment and does not constitute legal, professional or operational guidance.
