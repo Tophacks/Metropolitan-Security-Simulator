@@ -425,7 +425,9 @@ Response Simulation::taskOf(const PoliceContact& k, const std::vector<size_t>& f
     if (fit[n] == speaker) return v.yields ? Response::Count : Response::Talk;
     if (v.yields) return v.officer == k.officer ? Response::Apprehend : Response::Contain;
     if (v.officer == k.coordinator) return Response::Observe;
-    return v.danger > 0.6 ? Response::Shelter : Response::Contain;
+    if (w.now < v.hears) return v.response; // has not heard it yet
+    if (k.order == LeaderOrder::FallBack) return Response::Withdraw;
+    return k.order == LeaderOrder::TakeCover || v.danger > 0.6 ? Response::Shelter : Response::Contain;
 }
 
 void Simulation::noteDecision(const PoliceContact& k, const Impression& v, Response next, double distance, int colleagues) {
@@ -602,6 +604,7 @@ void Simulation::standoffStep(PoliceContact& k) {
         }
         ++w.society.stats.coordinated;
     }
+    leadStep(k, fit, sizeOf(k.views) - sizeOf(fit));
     if (k.building == kNone) teamStep(k, fit, speaker, hurt != kNone);
     if (k.stage != ContactStage::Standoff) return schedule(w.now + 1, EventType::ContactStep, k.id);
     size_t defender = k.views.size();
@@ -690,7 +693,14 @@ void Simulation::standoffStep(PoliceContact& k) {
         };
         if (distance > kNear && v.response != Response::Withdraw && v.response != Response::Aid) { // still on the way
             v.covers = v.sheltered = v.chosen = false;
-            walkTo(me, them, 3);
+            if (Point2 spot; formationSpot(k, fit, v.officer, spot)) { // with the others, whoever falls behind catches up
+                const Place slot{PlaceKind::Point, them.id, spot.x, spot.y, them.heading};
+                if (const double left = std::hypot(spot.x - me.x, spot.y - me.y); left > 0.3)
+                    walkTo(me, slot, std::min(3.6, left));
+                if (std::hypot(spot.x - me.x, spot.y - me.y) < 1) me.heading = at(w.people, k.coordinator).body.at.heading;
+            } else {
+                walkTo(me, them, v.officer == k.coordinator ? leadPace(k, fit) : 3);
+            }
             continue;
         }
         // Whoever expects a weapon goes from one thing that gives cover to the next, and looks again as the person moves.
@@ -724,8 +734,11 @@ void Simulation::standoffStep(PoliceContact& k) {
         case Response::Contain: // spread out, each on a side of their own
             if (v.chosen) {
                 gx = v.x, gy = v.y, pace = 3;
-            } else if (k.coordinator != kNone) { // each has a side of their own
-                const double mine = 6.283185307179586 * static_cast<double>(n) / static_cast<double>(fit.size());
+            } else if (k.coordinator != kNone) { // each has a side of their own, and nobody stands behind the person from another
+                const Place& lead = at(w.people, k.coordinator).body.at;
+                const double row = static_cast<double>(n / 2 + 1) * (fit.size() > 4 ? 0.55 : 0.8);
+                const double mine = std::atan2(lead.y - them.y, lead.x - them.x) +
+                                    (v.officer == k.coordinator ? 0 : std::min(row, 1.7) * (n % 2 ? 1 : -1));
                 const double turn = std::remainder(mine - std::atan2(dy, dx), 6.283185307179586);
                 ring(14, std::clamp(turn, -0.12, 0.12));
             } else {
@@ -801,7 +814,10 @@ void Simulation::standoffStep(PoliceContact& k) {
             continue;
         }
         if (left > 0.25 && inSight(me.x, me.y, gx, gy)) stride(me, gx, gy, std::min(pace, left));
-        if (left < 1.5 || v.response == Response::Talk) me.heading = std::atan2(them.y - me.y, them.x - me.x);
+        // Whoever has the weapon in the hand keeps looking at the person, and goes sideways or backwards if need be.
+        const Firearm* f = firearmOf(4 * int64_t{v.officer} + 2);
+        if (left < 1.5 || v.response == Response::Talk || (f && f->drawn && pace <= 3.2 && v.sees))
+            me.heading = std::atan2(them.y - me.y, them.x - me.x);
         v.sheltered = column || (v.response == Response::Shelter || v.chosen ? left < 1.5 : v.sheltered && left < 0.3);
     }
     if (away == sizeOf(fit)) {

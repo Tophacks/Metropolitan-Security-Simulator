@@ -26,6 +26,7 @@ export const ACTS = {
   holster: { who: ['work', 0.8] },
   reload: { who: ['work', 3] },
   wounded: { who: ['stagger', 0.9] },
+  order: { who: ['radio', 1.6] },
   meet: {},
 };
 /** Which entry of ACTS a moment belongs to. */

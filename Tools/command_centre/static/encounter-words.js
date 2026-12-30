@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // What happened at one moment of an encounter, in a sentence. People with a key of the form 4n + 2 are officers.
+const ORDER = { move_up: 'move up together', surround: 'spread out around the person', take_cover: 'take cover', arrest: 'go and take hold of the person', fall_back: 'fall back' };
 const SAY = {
+  order: m => `The leading officer tells the others to ${ORDER[m.tool] || 'wait'}`,
   call: () => 'An officer calls on a person to show their hands', show: () => 'The person has something in their hand', put_down: () => 'The person puts down what they held', give_up: () => 'The person gives up',
   attack: m => (m.tool === 'distant' ? 'The person fires' : 'The person lashes out') + (m.effect ? (m.target % 4 === 2 ? ' and an officer is hit' : ' and somebody is hit') : ', nobody is hit'), force: m => `An officer uses a ${(m.tool || 'baton').replaceAll('_', ' ')}` + (m.effect ? '' : ', without effect'),
   fall: m => (m.who % 4 === 2 ? 'An officer goes down' : 'The person goes down'), grapple: () => 'They struggle', restrained: () => 'The person is handcuffed', board: () => 'The person is put into the vehicle', cover: () => 'The person goes behind a corner',

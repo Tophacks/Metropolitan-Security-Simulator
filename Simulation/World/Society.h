@@ -243,6 +243,12 @@ constexpr const char* kResponseNames[] = {"observe",  "negotiate",       "protec
                                           "withdraw", "defensive_force", "apprehend",           "give_aid"};
 constexpr size_t kResponseCount = idx(Response::Count);
 
+/// What the officer whom the others follow has said last, and the shape in which they go there.
+enum class LeaderOrder : int { None, MoveUp, Surround, TakeCover, Arrest, FallBack, Count };
+constexpr const char* kLeaderOrderNames[] = {"none", "move_up", "surround", "take_cover", "arrest", "fall_back"};
+enum class Formation : int { Loose, Line, Column, Staggered, Spread, Perimeter, Count };
+constexpr const char* kFormationNames[] = {"loose", "line", "column", "staggered", "spread", "perimeter"};
+
 /// What one officer believes about the person in front of them.
 struct Impression {
     Id officer = kNone, unit = kNone;
@@ -254,6 +260,7 @@ struct Impression {
     bool covers = false; ///< stands still and watches while a colleague moves
     bool chosen = false; ///< has picked something to stand behind, with the spot in x and y
     double x = 0, y = 0;
+    SimTime hears = 0; ///< when the last order of the leader reaches them
 };
 inline void io(auto& a, Impression& v) {
     a("o", v.officer);
@@ -272,6 +279,7 @@ inline void io(auto& a, Impression& v) {
     a("cy", v.y);
     a("r", v.response);
     a("n", v.next);
+    a("hr", v.hears);
 }
 
 /// A decision of one officer as it went on record: what was perceived, what was chosen, what came of it, and the review.
@@ -336,6 +344,9 @@ struct PoliceContact {
     SimTime wayAt = 0; ///< when they set out for the door, and from where in the plan
     double wayP = 0, wayQ = 0;
     double wound = 0; ///< of the person, who has not gone down
+    LeaderOrder order = LeaderOrder::None;
+    Formation formation = Formation::Loose;
+    SimTime leadNext = 0; ///< when the leader thinks again
 };
 inline void io(auto& a, PoliceContact& v) {
     a("id", v.id);
@@ -384,6 +395,9 @@ inline void io(auto& a, PoliceContact& v) {
     a("wp", v.wayP);
     a("wq", v.wayQ);
     a("wo", v.wound);
+    a("or", v.order);
+    a("fm", v.formation);
+    a("ln", v.leadNext);
 }
 /// Something that could be seen or heard during a contact, at the second when it happened. The observer draws these and nothing
 /// else, and together they are the history of the encounter. The kinds are abstract game events.
@@ -410,11 +424,13 @@ enum class MomentKind : int {
     Reload,
     Wounded, ///< and still on their feet
     Meet,    ///< two groups face each other
+    Order,   ///< the officer whom the others follow says what to do
     Count
 };
-constexpr const char* kMomentNames[] = {
-    "call", "show",     "put_down",  "give_up",    "attack", "force",     "fall", "grapple", "restrained", "board",   "cover",
-    "flee", "ask_help", "team_here", "team_moves", "aid",    "hand_over", "draw", "holster", "reload",     "wounded", "meet"};
+constexpr const char* kMomentNames[] = {"call",     "show",      "put_down",   "give_up", "attack",    "force",
+                                        "fall",     "grapple",   "restrained", "board",   "cover",     "flee",
+                                        "ask_help", "team_here", "team_moves", "aid",     "hand_over", "draw",
+                                        "holster",  "reload",    "wounded",    "meet",    "order"};
 struct Moment {
     SimTime t = 0;
     Id contact = kNone;
@@ -990,6 +1006,7 @@ struct SocietyStats {
         falseReports = 0;
     int warnings = 0, vehiclesFound = 0;
     int homicides = 0, disruptions = 0, contradictions = 0; ///< contradictions between assessments of two services
+    int orders = 0;                                         ///< of officers who led others in a standoff
     int distant = 0, coordinated = 0; ///< attacks from a distance; standoffs in which one officer led the others
     int standoffs = 0, yielded = 0, defended = 0, withdrew = 0, mistaken = 0, joined = 0, reviewed = 0, faulted = 0;
     int complaints = 0, upheld = 0, unresolved = 0, overturned = 0, leadership = 0;
@@ -1049,6 +1066,7 @@ inline void io(auto& a, SocietyStats& v) {
     a("withdrew", v.withdrew);
     a("distant", v.distant);
     a("coordinated", v.coordinated);
+    a("orders", v.orders);
     a("mistaken", v.mistaken);
     a("joined", v.joined);
     a("reviewed", v.reviewed);

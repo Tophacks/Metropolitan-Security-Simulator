@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from '../../Tools/command_centre/static/vendor/three.min.js';
-import { HOLDS, armed, basis, grip, measure, release, stow, wayOf } from '../../Tools/command_centre/static/grip.js';
+import { HOLDS, armed, astride, basis, grip, measure, release, stepAside, stow, wayOf } from '../../Tools/command_centre/static/grip.js';
 
 /** The bones, sockets and clips of an exported file, without its surface: that needs no picture. */
 function skeleton(name) {
@@ -56,6 +56,19 @@ test('arms keep their length, and the clip has its own pose back afterwards', ()
   a.object.updateMatrixWorld(true); const before = ['l', 'r'].map(s => length(a, s)); show(a, p, 'aim'); ['l', 'r'].forEach((s, i) => assert.ok(Math.abs(length(a, s) - before[i]) < 1e-4));
   show(a, { officer: true }, 'walk', 3); show(plain, { officer: true }, 'walk', 3);
   for (const n of ['hand_l', 'hand_r', 'index_03_r', 'head']) assert.ok(where(a, n).distanceTo(where(plain, n)) < 1e-3, n);
+});
+test('the legs go sideways and backwards while the weapon stays on the target', () => {
+  const p = { officer: true, drawn: 1, weapon: 'tactical_carbine' };
+  for (const [way, back, turn] of [[0, false, 0], [1, false, 1], [-1.4, false, -1.1], [Math.PI, true, 0], [2.6, true, 2.6 - Math.PI], [-2.6, true, Math.PI - 2.6]]) {
+    const o = astride(way); assert.equal(o.back, back, `${way}`); assert.ok(Math.abs(o.turn - turn) < 1e-9, `${way}: ${o.turn}`);
+    const a = skeleton('response_officer'); carry(a, 'tactical_carbine'); a.v = 1.4; show(a, p, 'walk');
+    const hips = () => where(a, 'thigh_r').sub(where(a, 'thigh_l')).setY(0).normalize(), chest = () => where(a, 'upperarm_r').sub(where(a, 'upperarm_l')).setY(0).normalize();
+    release(a); a.object.updateMatrixWorld(true); const h = hips(), c = chest(); stepAside(a, o.turn); a.object.updateMatrixWorld(true);
+    const turned = Math.atan2(h.x * hips().z - h.z * hips().x, h.dot(hips())); assert.ok(Math.abs(turned - o.turn) < 0.02, `${way}: hips turn ${turned.toFixed(2)}`);
+    assert.ok(chest().dot(c) > 0.99, `${way}: the chest stays`); grip(a, p, 0, undefined, false); a.object.updateMatrixWorld(true);
+    assert.ok(barrel(a).dot(facing(a)) > 0.5 && onto(a, 'SOCKET_hand_r').length() < 0.01, `${way}: the weapon stays`);
+    release(a); a.object.updateMatrixWorld(true); assert.ok(hips().dot(h) > 0.9999, 'and the clip has its own pose back');
+  }
 });
 test('somebody who comes into view while time stands still holds the weapon already', () => {
   const a = skeleton('municipal_officer'), p = { officer: true, drawn: 1, doing: 'defend' }; carry(a, 'service_pistol'); stow(a, p); a.act.present.play(); a.mixer.update(0);
