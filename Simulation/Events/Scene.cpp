@@ -435,7 +435,8 @@ void Simulation::beatStep(Id person) {
             beats.erase(found);
             return;
         }
-    } else if (atDoor(b.unit) || (engaged(b.unit) && (person == u.crew[0] || (u.crew.size() > 1 && person == u.crew[1])))) {
+    } else if (atDoor(b.unit) || facesSomebody(person) ||
+               (engaged(b.unit) && (person == u.crew[0] || (u.crew.size() > 1 && person == u.crew[1])))) {
         again = 4; // with somebody; afterwards the work goes on from there
         b.there = true, b.goal = me, b.until = w.now;
         b.chore = Chore::Look;

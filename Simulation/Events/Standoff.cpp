@@ -20,6 +20,7 @@ constexpr SimTime kRadioDelay = 12; ///< until a request has been passed on and 
 constexpr size_t kDecisionsKept = 600, kMomentsKept = 4000;
 constexpr double kSafeDistance = 36;
 constexpr double kRoundHouses = 250; ///< up to this distance people find the way between the houses, beyond it by the streets
+constexpr double kBehindCover = 60;  ///< from there on somebody in cover need not come closer
 constexpr double kNear = 45;         ///< whoever is further away than this comes closer before anything else
 
 int64_t squareAt(double x, double y) {
@@ -691,7 +692,8 @@ void Simulation::standoffStep(PoliceContact& k) {
             const double angle = std::atan2(dy, dx) + turn;
             gx = them.x + radius * std::cos(angle), gy = them.y + radius * std::sin(angle);
         };
-        if (distance > kNear && v.response != Response::Withdraw && v.response != Response::Aid) { // still on the way
+        const double near = v.response == Response::Shelter ? kBehindCover : kNear;
+        if (distance > near && v.response != Response::Withdraw && v.response != Response::Aid) { // still on the way
             v.covers = v.sheltered = v.chosen = false;
             if (Point2 spot; formationSpot(k, fit, v.officer, spot)) { // with the others, whoever falls behind catches up
                 const Place slot{PlaceKind::Point, them.id, spot.x, spot.y, them.heading};
@@ -755,6 +757,7 @@ void Simulation::standoffStep(PoliceContact& k) {
             gx = vx + 2.1 * bx / far - (n % 2 ? 0.9 : -0.9) * by / far,
             gy = vy + 2.1 * by / far + (n % 2 ? 0.9 : -0.9) * bx / far;
             if (std::hypot(gx - me.x, gy - me.y) > 30) ring(distance + 5, 0);
+            if (std::hypot(gx - them.x, gy - them.y) > near) gx = me.x, gy = me.y; // not back to where they would come from again
             break;
         }
         case Response::Withdraw:

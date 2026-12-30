@@ -539,6 +539,7 @@ void standoff() {
         std::map<std::pair<Id, Id>, std::set<Response>> each;
         std::set<Response> chosen;
         std::set<Formation> formed;
+        std::map<Id, Seen> leaders;
         int slots = 0, near = 0;
         double quick = 0;
         int kept = 0;
@@ -570,6 +571,12 @@ void standoff() {
                 }
                 together |= !k.helpers.empty();
                 formed.insert(k.formation);
+                if (k.order == LeaderOrder::MoveUp && k.coordinator != kNone) { // whoever says so goes as well
+                    const Place& me = at(w.people, k.coordinator).body.at;
+                    Seen& was = leaders[k.coordinator];
+                    if (!was.t || w.now - was.t > 40 || std::hypot(me.x - was.x, me.y - was.y) > 1) was = {me.x, me.y, w.now};
+                    CHECK(w.now - was.t < 25);
+                }
                 CHECK(k.coordinator != kNone || k.order == LeaderOrder::None); // nobody gives orders without a leader
                 std::vector<size_t> fit;
                 for (size_t n = 0; n < k.views.size(); ++n)
@@ -1145,6 +1152,14 @@ void plots() {
                 if (o.stage == OffenceStage::Planned && o.kind == OffenceKind::Assault) o.severity = 1;
             const bool busy = !y.disruptions.empty() && y.disruptions.back().until > w.now;
             s.advance(busy ? kMinute : 10 * kMinute - w.now % (10 * kMinute));
+            const auto known = [&](const Place& p) {
+                return p.kind != PlaceKind::Point || (p.id >= 0 && p.id < sizeOf(w.nodes));
+            };
+            for (const auto& c : w.civilians) CHECK(known(c.body.at));
+            for (const auto& p : w.people) CHECK(known(p.body.at));
+            for (const auto& p : y.patients) // nobody gets up from the stretcher because the shift is over
+                if (p.officer != kNone && p.stage != CareStage::Over && p.stage != CareStage::Riding)
+                    CHECK(at(w.people, p.officer).body.at.kind == PlaceKind::Point);
             for (Id id : w.activeIncidents) {
                 const Incident& i = at(w.incidents, id);
                 bool out = false;
@@ -1490,6 +1505,9 @@ void tactics() {
             for (size_t i = old; i < all.size(); ++i) busy |= all[i].stage == ContactStage::Standoff;
             const int before = w.society.stats.distant;
             const SimTime was = w.now;
+            std::set<std::pair<Id, Id>> present; // whoever comes in the same second has yet to hear of it
+            for (size_t i = old; i < all.size(); ++i)
+                for (const auto& v : all[i].views) present.insert({all[i].id, v.officer});
             s.advance(busy ? 1 : 30);
             const auto fired = [&](Id contact) { // there can be two such encounters at the same time
                 return std::any_of(w.society.moments.begin(), w.society.moments.end(), [&](const Moment& m) {
@@ -1508,6 +1526,7 @@ void tactics() {
                 }
                 if (w.now - k.since < 600 && fired(k.id))
                     for (const auto& v : k.views) {
+                        if (!present.count({k.id, v.officer})) continue;
                         ++known;
                         CHECK(v.hurt || k.tries == 3 || v.armed > 0.5); // they all know now
                     }
