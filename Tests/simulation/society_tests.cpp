@@ -962,6 +962,8 @@ void law() {
                                  p.state != PleaState::Refused && p.crews > 0 && (p.incident == kNone || p.incident == i);
                     for (const auto& p : w.protocols) basis |= p.lead == inc.lead && p.other == a;
                     for (const auto& j : w.jointOperations) basis |= j.a == inc.lead || j.b == inc.lead;
+                    for (const auto& c : w.society.contacts)
+                        basis |= c.incident == i && c.asked; // an officer there called for help
                     CHECK(basis); // nobody works in another service's matter without a reason in the law
                     ++k.lent;
                 }
