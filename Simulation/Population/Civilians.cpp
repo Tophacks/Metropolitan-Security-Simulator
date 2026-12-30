@@ -166,17 +166,17 @@ void Simulation::injureCivilians(Incident& inc, int count) {
     const Node& n = at(w.nodes, inc.node);
     if (w.society.enabled) { // only those who really are there
         Rng& r = w.society.rng;
-        const Id incident = inc.id;
-        const double severity = inc.severity, reach = inc.building != kNone ? at(w.buildings, inc.building).width / 2 + 60 : 60;
+        const Id incident = inc.id, house = inc.building; // `inc` can move with every patient
+        const double severity = inc.severity, reach = house != kNone ? at(w.buildings, house).width / 2 + 60 : 60;
         double cx = n.x, cy = n.y, h;
-        if (inc.building != kNone) placePosition({PlaceKind::Building, inc.building}, cx, cy, h);
+        if (house != kNone) placePosition({PlaceKind::Building, house}, cx, cy, h);
         int left = count;
         for (const auto& c : w.civilians) {
             if (left <= 0) break;
             if (!atLarge(c) || (c.mover != kNone && at(w.movers, c.mover).mode != TravelMode::Walk)) continue;
             double x, y;
             bodyPosition(c.body, x, y, h);
-            const bool in = inc.building != kNone && c.inside == inc.building;
+            const bool in = house != kNone && c.inside == house;
             if ((!in && (c.inside != kNone || std::hypot(x - cx, y - cy) > reach)) || !r.chance(0.4)) continue;
             --left;
             newPatient(c.id, std::max(0.1, severity * r.range(0.3, 1.0)), incident);

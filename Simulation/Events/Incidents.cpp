@@ -190,7 +190,9 @@ Id Simulation::createIncident(Id type, Id district, double severity, Id parent, 
     }
     w.incidents.push_back(std::move(inc));
     Incident& stored = w.incidents.back();
-    w.activeIncidents.push_back(stored.id);
+    const Id made = stored.id;
+    const SimTime reported = stored.reported;
+    w.activeIncidents.push_back(made);
     // Where residents are characters, what is broken and who is hurt follows from what each of them did.
     const bool individual = w.society.enabled && (personal(t) || t.key == "civil_disturbance");
     if (r.chance(t.damageChance * (0.4 + stored.severity)) && !individual) incidentDamage(stored);
@@ -201,10 +203,9 @@ Id Simulation::createIncident(Id type, Id district, double severity, Id parent, 
             hurt += r.chance(t.casualtyChance * (0.3 + stored.severity));
         if (hurt) injureCivilians(stored, hurt);
     }
-    if (w.society.enabled && t.key == "fire" && stored.building != kNone) fireAlarm(stored.id);
-    const Id made = stored.id;
-    const SimTime reported = stored.reported;
-    regionalIncident(stored); // may create another one, for somebody hurt in this
+    // Somebody hurt may need an ambulance of their own: another incident, which can move `stored`.
+    if (w.society.enabled && t.key == "fire" && at(w.incidents, made).building != kNone) fireAlarm(made);
+    regionalIncident(at(w.incidents, made)); // may create another one, for somebody hurt in this
     emergencyArises(made);
     schedule(reported, EventType::IncidentReport, made);
     return made;
