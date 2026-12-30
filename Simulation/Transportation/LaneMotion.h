@@ -50,6 +50,79 @@ inline std::vector<TrafficKnot> freeTrafficMotion(double entered, double ready, 
     return out;
 }
 
+/// Metres to the right of the lane's middle at a point of a stretch. Drivers move over within twelve metres.
+inline double asideAt(const std::vector<Swerve>& all, double along, double* slope = nullptr) {
+    constexpr double kEase = 12;
+    double most = 0;
+    if (slope) *slope = 0;
+    for (const auto& s : all) {
+        const double in = (along - s.from) / kEase, out = (s.to - along) / kEase, f = clamp01(std::min(in, out));
+        const double here = s.aside * f * f * (3 - 2 * f);
+        if (std::abs(here) <= std::abs(most)) continue;
+        most = here;
+        if (slope) *slope = f < 1 ? s.aside * 6 * f * (1 - f) / kEase * (in < out ? 1 : -1) : 0;
+    }
+    return most;
+}
+
+/// Speed at a moment of a motion plan.
+inline double trafficSpeed(const std::vector<TrafficKnot>& points, double now) {
+    const auto it =
+        std::upper_bound(points.begin(), points.end(), now, [](double t, const TrafficKnot& p) { return t < p.time; });
+    if (it == points.begin() || it == points.end()) return 0;
+    const auto& a = *std::prev(it);
+    return (it->metres - a.metres) / (it->time - a.time);
+}
+
+/// The moment at which a motion plan reaches a distance.
+inline double trafficTime(const std::vector<TrafficKnot>& points, double metres) {
+    for (size_t i = 1; i < points.size(); ++i)
+        if (points[i].metres >= metres) {
+            const double step = points[i].metres - points[i - 1].metres;
+            return step > 0 ? lerp(points[i - 1].time, points[i].time, (metres - points[i - 1].metres) / step)
+                            : points[i - 1].time;
+        }
+    return points.empty() ? 0 : points.back().time;
+}
+
+/// What a driver does with a stretch: from one speed to another within what the vehicle can do.
+struct Stretch {
+    double start = 0, cruise = 10, end = 0; ///< m/s
+    double gain = 2, brake = 3;             ///< m/s²
+};
+/// Appends the motion over `length` metres and returns the speed at its end, which can differ from the one asked for where the
+/// stretch is too short.
+inline double driveTraffic(std::vector<TrafficKnot>& out, double length, Stretch s) {
+    if (length < 0.05) return s.start;
+    double t = out.back().time, x = out.back().metres;
+    const size_t first = out.size();
+    const double origin = x;
+    s.start = std::max(0.0, s.start), s.cruise = std::max(0.5, s.cruise);
+    s.end = std::min({s.end, s.cruise, std::sqrt(s.start * s.start + 2 * s.gain * length)});
+    if (s.start * s.start - s.end * s.end > 2 * s.brake * length) s.brake = (s.start * s.start - s.end * s.end) / (2 * length);
+    double peak =
+        std::sqrt((2 * s.gain * s.brake * length + s.brake * s.start * s.start + s.gain * s.end * s.end) / (s.gain + s.brake));
+    peak = std::max({std::min(peak, s.cruise), s.end, 0.5});
+    const auto change = [&](double from, double to, double rate) {
+        const double time = std::abs(to - from) / rate;
+        if (time < 0.05) return;
+        for (int i = 1; i <= 4; ++i) {
+            const double f = i / 4.0, v = lerp(from, to, f);
+            out.push_back({t + time * f, x + (from + v) / 2 * time * f});
+        }
+        t += time, x += (from + to) / 2 * time;
+    };
+    // Whoever is already faster than they want to be slows down first.
+    change(s.start, peak, s.start > peak ? s.brake : s.gain);
+    const double left = length - (x - origin) - (peak * peak - s.end * s.end) / (2 * s.brake);
+    if (left > 0.01) t += left / peak, x += left, out.push_back({t, x});
+    change(peak, s.end, s.brake);
+    if (out.size() == first) out.push_back({t + length / peak, 0});
+    out.back().metres = origin + length;
+    for (size_t i = out.size() - 1; i-- > first && out[i].metres > origin + length;) out[i].metres = origin + length;
+    return s.end;
+}
+
 /// Constrain the follower to the preceding vehicle's longitudinal envelope.
 /// The lane endpoint is shared; track starts may differ because of turns.
 /// After the lead crosses the stop line its virtual clearance extends for the

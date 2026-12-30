@@ -53,6 +53,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     regionalFound();
     societyFound();
     lawFound();
+    emergencyFound();
     w.today.day = 0;
 
     schedule(0, EventType::HourTick);
@@ -112,6 +113,7 @@ std::string Simulation::load(const std::string& text) {
     stamp_.clear();
     if (w.saveVersion >= 4) layoutParking();
     migrate(root);
+    if (w.emergency.schema == 0) emergencyFound();
     return {};
 }
 
@@ -289,6 +291,9 @@ void Simulation::process(const Event& e) {
         break;
     case EventType::AlarmStep:
         alarmStep(e.a);
+        break;
+    case EventType::CrashSettled:
+        crashSettled(e.a);
         break;
     case EventType::Arises:
         arises(e.a, e.b);

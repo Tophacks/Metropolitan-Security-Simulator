@@ -265,6 +265,18 @@ function detail(a, distance) {
   }
   if (a.near?.parts.length && a.near.shown !== near) { a.near.shown = near; const worn = o => !a.hidden?.has(o.name); a.near.parts.forEach(o => { o.visible = near && worn(o); }); a.near.light.forEach(o => { o.visible = !near && worn(o); }); }
 }
+/** Put a tool in the right hand. Its model is built in the frame of the grip bone, so it needs no offset. */
+async function equip(a, id) {
+  if ((a.tool || null) === (id || null)) return;
+  a.tool = id; a.held?.removeFromParent(); a.held = null;
+  const bone = id && a.object.getObjectByName('grip_r');
+  if (!bone) return;
+  const g = await model(id, 1);
+  if (a.tool !== id) return;
+  a.held = g.scene.clone();
+  a.held.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  bone.add(a.held);
+}
 function play(a, name) { if (a.playing === name || !a.act[name]) return; const next = a.act[name].reset().play(); if (a.playing) next.crossFadeFrom(a.act[a.playing], 0.25); a.playing = name; }
 
 /** What the simulation says two people are doing with each other, as clips. Those with several differ from person to person. */
@@ -372,6 +384,9 @@ function motion(dt) {
       a.low = low;
       play(a, now || (low ? act : a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : act || (me >= 0 ? gear.stance(officers[me], officers, me) : 'idle')));
       hold(a, p);
+      const heldTool = a.playing === "radio" && p.doing === "radio" && !p.holds ? "tool_radio" :
+        a.playing === "work" && a.id === "construction_worker" ? (p.id % 2 ? "tool_pickaxe" : "tool_sledgehammer") : null;
+      equip(a, heldTool).catch(() => {});
       a.mixer.update(Math.min(dt, 0.1) * (a.playing === 'walk' ? Math.min(2, Math.max(0.6, a.v / 1.35)) : speed ? 1 : 0));
       if (!now) limbs(a, p);
       detail(a, Math.hypot(far, camera.position.y - floor));

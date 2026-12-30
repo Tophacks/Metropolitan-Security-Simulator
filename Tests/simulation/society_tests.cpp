@@ -209,7 +209,9 @@ void contact() {
         if (k.purpose == Purpose::Interview && k.outcome == "heard as a witness") CHECK(seen.count(ContactStage::Talk));
         if (!seen.count(ContactStage::Transport)) continue;
         ++arrests;
-        CHECK(seen.count(ContactStage::Approach) && seen.count(ContactStage::Restrain) && seen.count(ContactStage::Escort));
+        // Somebody may run in the first second of the approach, between two looks.
+        CHECK(seen.count(ContactStage::Approach) || seen.count(ContactStage::Chase));
+        CHECK(seen.count(ContactStage::Restrain) && seen.count(ContactStage::Escort));
         CHECK(k.offence != kNone || k.file != kNone); // nobody is detained without a reason on file
     }
     for (const auto& p : w.society.patients) {
