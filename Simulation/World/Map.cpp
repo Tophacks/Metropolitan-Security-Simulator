@@ -172,6 +172,37 @@ void Simulation::importMap() {
         w.buildings.push_back(std::move(b));
     }
     w.lots = map.spaces;
+    openDoors();
+}
+
+/// Where the next house stands right before the main door, the door is put where somebody can come out: in the front as well or
+/// in a side wall, as near to the street as possible.
+void Simulation::openDoors() {
+    for (auto& b : w.buildings) {
+        const double c = std::cos(b.heading), s = std::sin(b.heading), hu = b.width / 2, hv = b.depth / 2;
+        const auto world = [&](double u, double v) { return Point2{b.x + u * c - v * s, b.y + u * s + v * c}; };
+        const auto free = [&](double u, double v, double nu, double nv) {
+            for (const double out : {0.6, 1.2, 1.8})
+                if (const Point2 p = world(u + out * nu, v + out * nv); !outside(p.x, p.y)) return false;
+            return true;
+        };
+        const double dx = b.doorX - b.x, dy = b.doorY - b.y, u0 = dx * c + dy * s, v0 = dy * c - dx * s;
+        const bool ends = std::abs(u0) / hu > std::abs(v0) / hv; // which wall the door is in
+        if (free(u0, v0, ends ? std::copysign(1, u0) : 0, ends ? 0 : std::copysign(1, v0))) continue;
+        const Edge& street = at(w.edges, b.street);
+        const double middle = roadFoot(w, street, b.x, b.y).away;
+        double least = middle + 0.99;
+        for (int wall = 0; wall < 4; ++wall) {
+            const double sign = wall % 2 ? 1 : -1, half = wall < 2 ? hv : hu;
+            for (double along = 1 - half; along <= half - 1; along += 0.5) {
+                const double u = wall < 2 ? sign * hu : along, v = wall < 2 ? along : sign * hv;
+                if (!free(u, v, wall < 2 ? sign : 0, wall < 2 ? 0 : sign)) continue;
+                const Point2 p = world(u, v);
+                if (const double away = roadFoot(w, street, p.x, p.y).away; away < least)
+                    least = away, b.doorX = p.x, b.doorY = p.y;
+            }
+        }
+    }
 }
 
 void Simulation::buildMap() {

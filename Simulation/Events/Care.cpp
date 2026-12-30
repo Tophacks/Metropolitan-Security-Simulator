@@ -28,6 +28,13 @@ Id Simulation::newPatient(Id civilian, double harm, Id incident) {
         const Point2 p = beside(here, here.heading + 1.5707963267949, 1.3);
         here.x = p.x, here.y = p.y;
     }
+    const bool found = std::any_of(s.contacts.begin(), s.contacts.end(), [&](const PoliceContact& k) {
+        return k.civilian == civilian && k.stage != ContactStage::Over && k.building != kNone;
+    });
+    if (!found) { // hurt in the street: not within a wall
+        const Point2 p = freeGround(here.x, here.y);
+        here.x = p.x, here.y = p.y;
+    }
     if (soul(civilian).errand == Errand::Assemble) assemblyLost(soul(civilian).task, civilian);
     stepOut(c, here);
     soul(civilian).errand = Errand::None, soul(civilian).task = kNone;
@@ -83,7 +90,7 @@ void Simulation::officerDown(Id officer, double harm, Id incident) {
     p.t = p.since = w.now;
     const Place here = b.at;
     for (const auto& k : s.contacts)
-        if (k.building != kNone && k.stage != ContactStage::Over &&
+        if (k.building != kNone && k.stage != ContactStage::Over && houseAt(here.x, here.y) == k.building &&
             std::any_of(k.views.begin(), k.views.end(), [&](const Impression& v) { return v.officer == officer; }))
             p.in.building = k.building, p.in.floor = p.in.from = k.floor;
     s.patients.push_back(p);
@@ -213,7 +220,7 @@ void Simulation::careStep(Id id) {
         if (p.in.building != kNone) {
             for (Id x : u.crew)
                 if (x != p.medic) reachInside(p, x, -1);
-            if (!reachInside(p, p.medic, 1) && w.now < p.until) break;
+            if (!reachInside(p, p.medic, 1) && w.now < p.until + 15 * kMinute) break; // still on the stairs
             p.stage = CareStage::Treating;
             p.reached = p.since = w.now;
             if (!c) takenFromCrew(p.officer);
@@ -221,8 +228,14 @@ void Simulation::careStep(Id id) {
             break;
         }
         const Point2 near = beside(them, 0, 0.7), far = beside(them, 2.72, 1.0);
-        if (other) stride(*other, far.x, far.y, 1.7);
-        if (stride(me, near.x, near.y, 1.8) > 0.1 && w.now < p.until) break;
+        const auto go = [&](Place& who, const Point2& spot, double pace) { // by the streets when a house is in between
+            Place goal = them;
+            goal.x = spot.x, goal.y = spot.y;
+            return walkTo(who, goal, pace);
+        };
+        if (other) go(*other, far, 1.7);
+        const double enough = outside(near.x, near.y) ? 0.1 : 2.5; // against a wall: from the free side
+        if (const double left = go(me, near, 1.8); left > enough && w.now < p.until + (left > 3 ? 15 * kMinute : 0)) break;
         me.heading = std::atan2(them.y - me.y, them.x - me.x);
         p.stage = CareStage::Treating;
         p.reached = p.since = w.now;

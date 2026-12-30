@@ -213,7 +213,7 @@ void Simulation::alight(const Unit& u) {
         Body& b = at(w.people, p).body;
         if (atBase(v)) {
             b.at = {PlaceKind::Building, v.home};
-        } else {
+        } else if (!w.society.enabled || b.at.kind != PlaceKind::Point) { // whoever is out on foot already stays there
             // With parked cars beside the vehicle there is only room next to its doors: the driver's on the left, the others
             // right.
             const bool doors = w.society.enabled;

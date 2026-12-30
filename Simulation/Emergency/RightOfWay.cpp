@@ -14,9 +14,12 @@ namespace metro {
 namespace {
 constexpr SimTime kCrossingSeconds = 6; ///< that somebody on foot needs for a road
 constexpr double kGap = 2;              ///< metres between two vehicles in a queue
+constexpr double kResponseTop = 42;     ///< m/s on blue lights, however clear the avenue
 VehicleKind kindOf(const World& w, const Mover& m) {
     return m.vehicle == kNone ? VehicleKind::Sedan : at(w.vehicles, m.vehicle).kind;
 }
+/// The older cities keep the pace that they have always had.
+double hurry(const World& w, const Mover& m, double top) { return m.priority && w.society.enabled ? kResponseTop : top; }
 /// The direction of travel at an end of a road, as a unit vector.
 Point2 wayAt(const World& w, const Edge& e, Id from, bool leaving) {
     const bool back = e.from != from;
@@ -74,7 +77,7 @@ double Simulation::cornerPace(const Mover& m) const {
     const Point2 a = wayAt(w, e, m.node, false), b = wayAt(w, next, far, true);
     const double c = std::clamp(a.x * b.x + a.y * b.y, -1.0, 1.0);
     const physics::VehicleSpec s = vehicleSpec(kindOf(w, m));
-    const double free = std::min(next.speed * m.speedFactor, s.top);
+    const double free = std::min({next.speed * m.speedFactor, s.top, hurry(w, m, s.top)});
     if (c > 0.97) return free;
     const double radius = 9 / std::sqrt((1 - c) / std::max(0.05, 1 + c));
     // Nobody drives at the limit with passengers or a load. A crew in a hurry goes closer to it.
@@ -129,7 +132,7 @@ void Simulation::driveEdge(Id mover, double seconds) {
 
     Stretch drive;
     drive.start = m.pace;
-    drive.cruise = std::min(length / std::max(1.0, seconds), s.top * 0.9);
+    drive.cruise = std::min({length / std::max(1.0, seconds), s.top * 0.9, hurry(w, m, s.top)});
     drive.gain = s.drive * (m.priority ? 0.9 : 0.6);
     drive.brake = std::min(s.brake * (m.priority ? 1.4 : 1.0), s.emergency * surface() * 0.8);
     double end = cornerPace(m);

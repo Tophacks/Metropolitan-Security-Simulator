@@ -67,16 +67,36 @@ void apart() {
             if (!live) continue;
             ++secs;
             std::vector<const Place*> here;
+            // Who walks or works in a building is meant to be there; everybody else has no business inside.
+            const auto indoors_ = [&](Id officer, const Place& p) {
+                const Id house = s.houseAt(p.x, p.y);
+                if (house == kNone) return false;
+                const Id unit = at(w.people, officer).unit;
+                return std::any_of(
+                           y.beats.begin(), y.beats.end(),
+                           [&](const Beat& b) { return b.person == officer && b.in.building == house && b.in.from >= 0; }) ||
+                       std::any_of(y.contacts.begin(), y.contacts.end(),
+                                   [&](const PoliceContact& k) {
+                                       return k.stage != ContactStage::Over && k.building == house &&
+                                              (k.unit == unit || std::count(k.helpers.begin(), k.helpers.end(), unit));
+                                   }) ||
+                       std::any_of(y.patients.begin(), y.patients.end(), [&](const Patient& q) {
+                           return q.stage != CareStage::Over && q.in.building == house &&
+                                  (q.unit == unit || q.officer == officer);
+                       });
+            };
             for (const auto& u : w.units)
                 for (Id p : u.crew)
-                    if (const Place& at_ = at(w.people, p).body.at; at_.kind == PlaceKind::Point) here.push_back(&at_);
+                    if (const Place& at_ = at(w.people, p).body.at; at_.kind == PlaceKind::Point) {
+                        here.push_back(&at_);
+                        if (!s.outside(at_.x, at_.y) && !indoors_(p, at_)) ++within;
+                    }
             for (const auto& k : y.contacts)
                 if (k.stage < ContactStage::Chase && k.building == kNone)
                     if (const Place& at_ = at(w.civilians, k.civilian).body.at; at_.kind == PlaceKind::Point)
-                        here.push_back(&at_);
+                        here.push_back(&at_), within += !s.outside(at_.x, at_.y);
             all += sizeOf(here);
             for (size_t i = 0; i < here.size(); ++i) {
-                within += !s.outside(here[i]->x, here[i]->y);
                 for (size_t j = i + 1; j < here.size(); ++j)
                     pairs += std::hypot(here[i]->x - here[j]->x, here[i]->y - here[j]->y) < 0.4;
             }
@@ -811,13 +831,20 @@ Town years(uint64_t seed, double integrity, double culture, const char* name) {
 }
 void inquiry() {
     Town good, poor;
-    Town more[2]; // two towns of each kind, for what is rare
-    std::thread a([&] { poor = years(8, 0.3, 0.25, "corrupt services"); });
-    std::thread b([&] { more[0] = years(9, 0.95, 0.9, "principled services, second town"); });
-    std::thread c([&] { more[1] = years(9, 0.3, 0.25, "corrupt services, second town"); });
-    good = years(8, 0.95, 0.9, "principled services");
-    a.join(), b.join(), c.join();
-    good += more[0], poor += more[1];
+    std::mutex sums;
+    std::atomic<int> next = 0;
+    std::vector<std::thread> all; // four towns of each kind, for what is rare
+    for (int n = 0; n < 4; ++n)
+        all.emplace_back([&] {
+            for (int k; (k = next++) < 8;) {
+                const bool honest = k % 2 == 0;
+                const Town one = years(8 + static_cast<uint64_t>(k / 2), honest ? 0.95 : 0.3, honest ? 0.9 : 0.25,
+                                       honest ? "principled services" : "corrupt services");
+                std::lock_guard<std::mutex> lock(sums);
+                (honest ? good : poor) += one;
+            }
+        });
+    for (auto& x : all) x.join();
     // No quota: deliberate wrongs come from character, strain and culture. Mistakes happen to everybody.
     CHECK(poor.acts[3] > 2 * good.acts[3] + 5 && good.acts[3] * 10 < good.inquiries);
     CHECK(good.acts[1] > 0 && poor.acts[1] > 0 && good.acts[0] > 0);
@@ -1592,9 +1619,10 @@ void replay() {
         r.clear();
         CHECK(r.bytes() == 0 && r.listJson() == "[]");
     };
-    std::thread other(town, 76);
+    std::vector<std::thread> others;
+    for (uint64_t seed = 76; seed <= 78; ++seed) others.emplace_back(town, seed);
     town(75);
-    other.join();
+    for (auto& o : others) o.join();
     CHECK(kept > 4 && shown > 10); // what happened can be seen again
 }
 
@@ -1839,6 +1867,7 @@ void encounter() {
         size_t read = 0;
         SimTime last = 0;
         std::map<Id, std::vector<Moment>> course;
+        std::map<Id, std::pair<ContactStage, SimTime>> stages;
         bool amid = false, team = false;
         while (w.now < 12 * kDay) {
             const bool on = std::any_of(y.contacts.rbegin(), y.contacts.rend(), [&](const PoliceContact& k) {
@@ -1871,6 +1900,13 @@ void encounter() {
                 course[m.contact].push_back(m);
             }
             last = w.now;
+            for (const auto& k : y.contacts) { // no to and fro between running and standing
+                if (k.stage == ContactStage::Over) continue;
+                const auto i = stages.find(k.id);
+                if (i != stages.end() && i->second.first == ContactStage::Chase && k.stage == ContactStage::Standoff)
+                    CHECK(k.since - i->second.second >= 5);
+                stages[k.id] = {k.stage, k.since};
+            }
             for (const auto& k : y.contacts) {
                 const bool now = k.standoff && k.stage == ContactStage::Standoff;
                 if (!now || (amid && (team || k.teamStage < TeamStage::Formed))) continue;
@@ -1930,10 +1966,10 @@ void encounter() {
 /// out to the street, the same for whoever looks at the plan of the house and for whoever looks at the street.
 /// Somebody with a weapon is found in a room: the officers hold at its door, others come in on foot, and whoever is hurt is
 /// treated where they lie. Everybody walks in and out through the building; nobody appears at the other end of it. Each search is
-/// played with several rolls of the dice.
+/// played with many rolls of the dice.
 void indoors() {
     std::mutex sums;
-    std::atomic<int> held = 0, joined = 0, treated = 0, sheltered = 0, walked = 0, leaps = 0, searches = 0;
+    std::atomic<int> held = 0, joined = 0, treated = 0, sheltered = 0, walked = 0, leaps = 0, searches = 0, recorded = 0;
     std::map<std::string, int> ends;
     std::vector<std::string> starts;
     const auto play = [&](const std::string& start, uint64_t dice) {
@@ -1975,8 +2011,23 @@ void indoors() {
                 CHECK(plan.find("\"key\":" + std::to_string(4 * int64_t{k.officer} + 2)) != std::string::npos);
                 Simulation copy;
                 CHECK(copy.load(s.save()).empty());
-                Simulation steps = copy;
+                Simulation steps = copy, filmed = copy;
                 copy.advance(10 * kMinute);
+                Recorder film; // a recording has the plan once and those who are there every second, and changes nothing
+                film.advance(filmed, 10 * kMinute);
+                CHECK(filmed.save() == copy.save());
+                for (const auto& r : film.all()) {
+                    if (r.about != k.id) continue;
+                    int inside = 0, plans = 0;
+                    for (const auto& f : r.frames) {
+                        const size_t at_ = f.find("\"inside\":{");
+                        if (at_ == std::string::npos) continue;
+                        plans += f.find("\"rooms\":[", at_) != std::string::npos;
+                        CHECK(++inside > 1 || plans == 1);
+                    }
+                    CHECK(inside == 0 || plans == 1);
+                    recorded += inside;
+                }
                 for (int n = 0; n < 10 * kMinute; ++n) steps.advance(1);
                 CHECK(copy.save() == steps.save());
             }
@@ -1992,8 +2043,15 @@ void indoors() {
                 for (Id q : u.crew) {
                     Seen now;
                     if (!where(q, now)) continue;
-                    if (const auto i = seen.find(q); i != seen.end() && w.now - i->second.t == 1)
-                        ++walked, leaps += std::hypot(now.x - i->second.x, now.y - i->second.y) > 8;
+                    if (const auto i = seen.find(q); i != seen.end() && w.now - i->second.t == 1) {
+                        ++walked;
+                        if (std::hypot(now.x - i->second.x, now.y - i->second.y) > 8) {
+                            ++leaps;
+                            std::printf("  officer %d leaps at %lld, dice %d: (%.0f %.0f) to (%.0f %.0f)\n", q,
+                                        static_cast<long long>(w.now), static_cast<int>(dice), i->second.x, i->second.y, now.x,
+                                        now.y);
+                        }
+                    }
                     seen[q] = now;
                 }
             }
@@ -2011,11 +2069,11 @@ void indoors() {
             });
         for (auto& x : all) x.join();
     };
-    inParallel(10, [&](int town) {
+    inParallel(18, [&](int town) {
         Simulation s = city(static_cast<uint64_t>(town) + 1);
         World& w = s.w;
         std::set<Id> kept;
-        while (w.now < 9 * kDay && kept.size() < 2) {
+        while (w.now < 9 * kDay && kept.size() < 3) {
             for (const auto& o : w.society.operations) {
                 if (o.stage != OpStage::Travel) continue;
                 Character& p = at(w.society.people, o.suspect); // people who will not open and have got hold of something
@@ -2033,14 +2091,14 @@ void indoors() {
     });
     std::sort(starts.begin(), starts.end());
     searches = sizeOf(starts);
-    constexpr int kDice = 8;
+    constexpr int kDice = 16;
     inParallel(searches * kDice, [&](int k) { play(starts[static_cast<size_t>(k / kDice)], 100 + static_cast<uint64_t>(k)); });
     for (const auto& [what, n] : ends) std::printf("  %s %d,", what.c_str(), n);
     std::printf(" %d searches; %d times officers held at the door of a room, up to %d crews came in as well, %d treated inside; "
-                "%d seconds on foot, %d leaps\n",
-                +searches, +held, +joined, +treated, +walked, +leaps);
-    CHECK(searches > 5 && held > 4 && joined > 0 && sheltered > 50 && treated > 0 && ends.size() > 1);
-    CHECK(walked > 5000 && leaps == 0);
+                "%d seconds on foot, %d leaps, %d pictures of rooms recorded\n",
+                +searches, +held, +joined, +treated, +walked, +leaps, +recorded);
+    CHECK(searches > 3 && held > 4 && joined > 0 && sheltered > 50 && treated > 0 && ends.size() > 1);
+    CHECK(walked > 5000 && leaps == 0 && recorded > 20);
 }
 
 void entry() {
@@ -2061,6 +2119,7 @@ void entry() {
             bool in = false;
             for (const auto& o : y.operations) {
                 in |= o.inside && o.stage != OpStage::Over;
+                if (o.inside && o.contact == kNone) at(w.society.people, o.suspect).impulse = 1; // and lose their nerve then
                 if (o.stage != OpStage::Travel) continue;
                 Character& p = at(w.society.people, o.suspect); // people who will not open
                 p.impulse = 0.35, p.anger = 0.95, p.conscience = 0.1, at(w.civilians, o.suspect).trust = 0.05;

@@ -256,7 +256,7 @@ void Simulation::clashMoment(const Clash& c, MomentKind kind, Id who, Id target,
 /// People who live or walk there see it. Some call the police when the two groups stand there, more when it can be heard.
 void Simulation::clashHeard(Clash& c, bool loud) {
     Society& s = w.society;
-    if (c.offence != kNone && (c.loud || !loud)) return;
+    if (c.loud || (c.offence != kNone && !loud && at(s.offences, c.offence).incident != kNone)) return;
     if (c.offence == kNone) {
         Id by = kNone;
         for (const auto& x : c.fighters)
@@ -278,7 +278,7 @@ void Simulation::clashHeard(Clash& c, bool loud) {
     c.loud |= loud;
     Offence& o = at(s.offences, c.offence);
     if (loud) o.severity = 0.9;
-    double soonest = loud ? 200 : 1e18; // it can be heard streets away
+    double soonest = loud ? 75 : 1e18; // it can be heard streets away
     for (auto& k : o.witnesses) {
         const double will = s.plots.uniform(), delay = s.plots.range(10, 70);
         if (k.heard || will > (loud ? 0.9 : 0.7) * (0.45 + 0.6 * at(w.civilians, k.civilian).trust)) continue;
@@ -465,7 +465,7 @@ void Simulation::clashStep(Id id) {
             if (fights(f)) calm += (1 - f.nerve) / (here[0] + here[1]);
         const double words = r.uniform();
         if (w.now - c->since > 45 && words < 0.012 * calm * (1.2 + feud.relation)) return clashOver(id, "they part after words");
-        if (w.now - c->since == 30) clashHeard(*c, false);
+        if (const SimTime t = w.now - c->since; t == 12 || t == 45 || t == 90) clashHeard(*c, false);
     }
     int officers = 0;
     for (const auto& p : w.people)

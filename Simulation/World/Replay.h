@@ -16,9 +16,11 @@ struct Replay {
     Id district = kNone;
     SimTime from = 0, to = 0, over = 0; ///< `over`: when the encounter ended; the recording goes on for a while
     double x = 0, y = 0;
+    Id inside = kNone; ///< the building whose plan the frames have had so far
     bool closed = false;
     std::string words, outcome;
-    std::vector<std::string> frames; ///< entitiesJson() of one place, one for each second or two
+    std::vector<std::string> frames; ///< entitiesJson() of one place, one for each second or two, with
+                                     ///< "inside" from interiorJson() while it goes on in a building
     size_t bytes = 0;
 };
 

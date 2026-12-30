@@ -234,7 +234,7 @@ const Operation* Simulation::operationSearching(Id unit) const {
 }
 
 /// What a camera inside shows. Homes stay private: their rooms can be seen, the people in them only while the police are there.
-std::string interiorJson(const Simulation& sim, Id building) {
+std::string interiorJson(const Simulation& sim, Id building, bool whole) {
     const World& w = sim.w;
     const Building& b = at(w.buildings, building);
     const Interior& plan = sim.interior(building);
@@ -366,46 +366,48 @@ std::string interiorJson(const Simulation& sim, Id building) {
         Obj j(out);
         j.integer("now", w.now);
         j.integer("building", building);
-        j.str("name", b.name);
-        j.str("kind", nameOf(kBuildingKindNames, b.kind));
-        j.integer("floors", plan.floors);
-        j.num("height", kFloorHeight, 2);
-        j.num("length", plan.length, 2);
-        j.num("depth", plan.depth, 2);
-        j.num("x", plan.x, 3);
-        j.num("y", plan.y, 3);
-        j.num("z", plan.z, 3);
-        j.num("px", plan.px, 5);
-        j.num("py", plan.py, 5);
-        j.num("qx", plan.qx, 5);
-        j.num("qy", plan.qy, 5);
-        j.num("entry", plan.entry, 2);
-        j.num("aisle_width", kAisleWidth, 2);
-        list(j.key("aisles"), plan.aisles, [&](double q) { appendNumber(out, std::round(q * 100) / 100); });
-        if (closed) j.integer("private", 1);
-        list(j.key("rooms"), plan.rooms, [&](const Room& r) {
-            Obj o(out);
-            o.str("kind", nameOf(kRoomKindNames, r.kind));
-            o.integer("floor", r.floor);
-            o.num("p0", r.p0, 2);
-            o.num("q0", r.q0, 2);
-            o.num("p1", r.p1, 2);
-            o.num("q1", r.q1, 2);
-            o.num("door_p", r.doorP, 2);
-            o.num("door_q", r.doorQ, 2);
-            std::vector<const Seat*> things;
-            for (const auto& s : r.spots)
-                if (*s.item) things.push_back(&s);
-            list(o.key("items"), things, [&](const Seat* s) {
-                Obj i(out);
-                i.str("kind", s->item);
-                i.num("p", s->ip, 2);
-                i.num("q", s->iq, 2);
-                i.num("h", s->heading, 3);
-                i.num("w", s->iw, 2);
-                i.num("d", s->id, 2);
+        if (whole) {
+            j.str("name", b.name);
+            j.str("kind", nameOf(kBuildingKindNames, b.kind));
+            j.integer("floors", plan.floors);
+            j.num("height", kFloorHeight, 2);
+            j.num("length", plan.length, 2);
+            j.num("depth", plan.depth, 2);
+            j.num("x", plan.x, 3);
+            j.num("y", plan.y, 3);
+            j.num("z", plan.z, 3);
+            j.num("px", plan.px, 5);
+            j.num("py", plan.py, 5);
+            j.num("qx", plan.qx, 5);
+            j.num("qy", plan.qy, 5);
+            j.num("entry", plan.entry, 2);
+            j.num("aisle_width", kAisleWidth, 2);
+            list(j.key("aisles"), plan.aisles, [&](double q) { appendNumber(out, std::round(q * 100) / 100); });
+            if (closed) j.integer("private", 1);
+            list(j.key("rooms"), plan.rooms, [&](const Room& r) {
+                Obj o(out);
+                o.str("kind", nameOf(kRoomKindNames, r.kind));
+                o.integer("floor", r.floor);
+                o.num("p0", r.p0, 2);
+                o.num("q0", r.q0, 2);
+                o.num("p1", r.p1, 2);
+                o.num("q1", r.q1, 2);
+                o.num("door_p", r.doorP, 2);
+                o.num("door_q", r.doorQ, 2);
+                std::vector<const Seat*> things;
+                for (const auto& s : r.spots)
+                    if (*s.item) things.push_back(&s);
+                list(o.key("items"), things, [&](const Seat* s) {
+                    Obj i(out);
+                    i.str("kind", s->item);
+                    i.num("p", s->ip, 2);
+                    i.num("q", s->iq, 2);
+                    i.num("h", s->heading, 3);
+                    i.num("w", s->iw, 2);
+                    i.num("d", s->id, 2);
+                });
             });
-        });
+        }
         list(j.key("moments"), lately, [&](const Moment* m) {
             Obj o(out);
             o.integer("t", m->t);
@@ -438,6 +440,11 @@ std::string interiorJson(const Simulation& sim, Id building) {
             o.integer("build", look.build);
             o.integer("clothes", look.clothes);
             if (body.health < 1) o.num("health", body.health, 2);
+            if (const Firearm* f = sim.firearmOf(s.who); f && f->drawn) o.integer("drawn", 1);
+            if (!officer)
+                for (const auto& k : w.society.contacts)
+                    if (k.civilian == id && k.building == building && k.shown && k.stage != ContactStage::Over)
+                        o.str("holds", k.carries != Carries::Weapon ? "phone" : k.distant ? "sidearm" : "bar");
             if (!officer) return;
             const Person& p = at(w.people, id);
             o.integer("id", id);

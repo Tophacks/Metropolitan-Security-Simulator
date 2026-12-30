@@ -285,6 +285,21 @@ export class Town {
     }
   }
 
+  /** The trees around a place, as [x, foot, z, radius of the crown, height]: what a camera has to look past. */
+  treesNear(x, z, r) {
+    const out = [], visit = rows => {
+      for (let i = 0; i < rows.n; i++) {
+        const model = rows.model[i], o = i * 16, tx = rows.place[o + 12], tz = rows.place[o + 14];
+        if (!this.pack.models[model].tree || Math.hypot(tx - x, tz - z) > r + 12 || this.absent(rows, i)) continue;
+        const [lo, hi] = this.box(model), wide = Math.hypot(rows.place[o], rows.place[o + 1], rows.place[o + 2]), high = Math.hypot(rows.place[o + 4], rows.place[o + 5], rows.place[o + 6]);
+        out.push([tx, rows.place[o + 13], tz, wide * Math.max(hi[0], -lo[0], hi[2], -lo[2]), high * hi[1]]);
+      }
+    };
+    for (const c of this.always) visit(c.rows);
+    for (const c of this.cells.values()) if (c.rows) visit(c.rows);
+    return out;
+  }
+
   // --- streaming -------------------------------------------------------------------------------------------------------------------------
   async fetch(c) {
     c.state = 'loading'; this.loading++; const epoch = this.epoch;

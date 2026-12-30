@@ -75,6 +75,8 @@ Id Simulation::startContact(Id unit, Id civilian, Purpose purpose, Id incident, 
         bodyPosition(c.body, here.x, here.y, here.heading);
         here.kind = PlaceKind::Point, here.id = node;
     }
+    const Point2 free = freeGround(here.x, here.y);
+    here.x = free.x, here.y = free.y;
     const Errand errand = soul(civilian).errand;
     const Id task = soul(civilian).task;
     for (int n = 0; n < 24 && !roomAt(here.x, here.y, c.body.at, 0.55); ++n) { // a step aside where others stand
@@ -160,6 +162,7 @@ void Simulation::contactStep(Id id) {
     Person& q = at(w.people, k.officer);
     const Vehicle& v = at(w.vehicles, u.vehicle);
     Place &me = q.body.at, &them = c.body.at;
+    if (k.building == kNone && comesOut(k.officer)) return schedule(w.now + 1, EventType::ContactStep, id);
     if (me.kind != PlaceKind::Point) { // the station yard: the crew walks out of the door
         double x, y, h;
         bodyPosition(q.body, x, y, h);
@@ -178,7 +181,7 @@ void Simulation::contactStep(Id id) {
         if (u.crew.size() < 2) return;
         const Id second = u.crew[0] == k.officer ? u.crew[1] : u.crew[0];
         Place& b = at(w.people, second).body.at;
-        if (b.kind != PlaceKind::Point) return;
+        if (b.kind != PlaceKind::Point || inCare(second)) return;
         b.id = me.id;
         const bool near = std::hypot(b.x - me.x, b.y - me.y) <= 2.2 && std::hypot(b.x - them.x, b.y - them.y) > 0.6;
         if (!near || (k.stage == ContactStage::Talk && !clearOfCars(b.x, b.y))) {
@@ -213,7 +216,10 @@ void Simulation::contactStep(Id id) {
         } else if (k.shown && k.carries == Carries::Harmless && u1 < 0.1) {
             k.shown = false;
         }
-        if (perceive(k) && (k.stage != ContactStage::Chase || away < 20)) {
+        // Somebody who has started to run runs for a while before they are made to stop and turn round.
+        const bool chase = k.stage == ContactStage::Chase;
+        if (perceive(k) && (!chase || (away < 20 && w.now - k.since >= 10))) {
+            if (chase && k.stance == Stance::Leaving) k.stance = k.shown ? Stance::Holding : Stance::Uneasy;
             if (!k.standoff) {
                 ++s.stats.standoffs;
                 moment(k, MomentKind::Call, k.officer, false);
@@ -312,7 +318,7 @@ void Simulation::contactStep(Id id) {
             const bool end = on ? foot.along > e.length - 8 : foot.along < 8;
             if (end) them.id = on ? e.to : e.from; // on into the next street
             const RoadSpot& to = on ? f : g;
-            stride(them, to.x, to.y, (3.6 + 2.6 * p.impulse) * fit);
+            stride(them, to.x, to.y, (3.6 + 2.2 * p.impulse) * fit);
         }
         const double gap = walkTo(me, them, (3.8 + 1.4 * q.skill) * (1 - 0.35 * q.fatigue));
         q.fatigue = std::min(1.0, q.fatigue + 0.0008);

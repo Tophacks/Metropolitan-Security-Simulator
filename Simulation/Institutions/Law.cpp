@@ -123,7 +123,7 @@ bool Simulation::askAssistance(Id agency, const Incident* inc, Capability cap) {
     for (const auto& ag : w.agencies) {
         if (ag.id == agency || !ag.can[idx(cap)] || (cap == Capability::Patrol && !section("arrest_powers", "", &ag))) continue;
         const double free = freeShare(ag.id, cap);
-        if (free <= 0) continue;
+        if (inc ? free <= 0 : free < 0) continue; // standing help is for the hours to come, so the busy are asked as well
         bool asked = false;
         for (size_t i = l.pleas.size(); i-- > 0 && w.now - l.pleas[i].asked < kAskAgain;)
             asked |= l.pleas[i].kind == PleaKind::Assistance && l.pleas[i].from == agency && l.pleas[i].to == ag.id &&

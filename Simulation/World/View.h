@@ -41,7 +41,7 @@ struct EntityBudget {
 /// Those within the radius, parked vehicles included, vehicles first and the nearest of each kind first. The budget limits what a
 /// viewer gets, never what exists.
 std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double y, const EntityBudget& budget);
-std::string interiorJson(const Simulation& sim, Id building);
+std::string interiorJson(const Simulation& sim, Id building, bool plan = true); ///< without the plan: only who is there
 std::string entitiesJson(const Simulation& sim, double x, double y, const EntityBudget& budget);
 
 /// Physical props a worksite should show at its present stage, as asset name and count.

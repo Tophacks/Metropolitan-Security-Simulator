@@ -367,6 +367,25 @@ function crouch(a, p, dt) {
   turn('spine_01', -lean); turn('neck_01', 0.8 * lean);
   a.object.position.y -= LEG * Math.min(2 - Math.cos(tl) - Math.cos(cl), 2 - Math.cos(tr) - Math.cos(cr));
 }
+/** Soft dark patches where feet and tyres meet the ground: in the shade of a house everything would seem to float without them. */
+const patches = (() => {
+  const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  f.addColorStop(0, 'rgba(0,0,0,0.75)'); f.addColorStop(0.55, 'rgba(0,0,0,0.4)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
+  const m = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 600);
+  m.count = 0; m.frustumCulled = false; m.renderOrder = 1; scene.add(m); return m;
+})();
+const patchSize = new T.Vector3(), patchAt = new T.Vector3(), patchTurn = new T.Quaternion(), patchTilt = new T.Euler(0, 0, 0, 'YZX'), patchM = new T.Matrix4();
+function contact(all) {
+  let n = 0;
+  for (const a of all.values()) {
+    if (n >= 600 || a.x === undefined || a.p?.on !== undefined || Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > 90) continue;
+    const lies = a.person && a.low, big = !a.person && ['fire_engine', 'ambulance', 'armoured_response'].includes(a.p?.vehicle);
+    patchSize.set(...(a.person ? lies ? [2.1, 1, 1.1] : [0.95, 1, 0.95] : big ? [8.6, 1, 3.5] : [5.9, 1, 2.7]));
+    patchTilt.set(0, a.yaw, a.person ? 0 : a.object.rotation.z);
+    patches.setMatrixAt(n++, patchM.compose(patchAt.set(a.x, a.floor + 0.03, a.z), patchTurn.setFromEuler(patchTilt), patchSize));
+  }
+  patches.count = n; patches.instanceMatrix.needsUpdate = true;
+}
 function motion(dt) {
   if (snaps.length < 2) { if (!snaps.length) return; viewTime = snaps[0].now; }
   const last = snaps.at(-1), lag = Math.max(1.2, 0.7 * speed);
@@ -508,7 +527,8 @@ function chooseFight() {
   if (same && same.building === undefined) delete fight.building;
   if (same) Object.assign(fight, same); else if (all.length && (!fight || performance.now() - fight.seen > 12000)) { fight = { ...all[pick % all.length] }; history(); }
   if (same || (fight && !fight.seen)) fight.seen = performance.now();
-  const now = replay ? null : fight?.building ?? null; if (now !== home) { home = now; if (home !== null) { indoor.view = mode === 'tactical' ? 'overview' : 'follow'; indoor.floor = fight.floor || 0; visit(home); } }
+  const now = (replay ? E.inside?.building : fight?.building) ?? null; if (now !== home) { home = now; if (home !== null) { indoor.view = 'overview'; indoor.floor = fight.floor || 0; if (!replay) visit(home); } }
+  if (replay && E.inside && E.inside !== indoor.data) indoor.receive(E.inside, 1000 * Math.max(1, E.inside.now - (indoor.data?.now ?? E.inside.now)));
   if (home !== null && fight.floor !== undefined && indoor.floor !== fight.floor && indoor.data?.building === home) indoor.set(fight.floor, indoor.view);
   $('target').textContent = !fight ? 'No encounter at the moment. Officers are on patrol; this camera waits for the next one.' : `${fight.words}, ${fight.officers} ${fight.officers === 1 ? 'officer' : 'officers'}${fight.bystanders ? `, ${fight.bystanders} bystanders` : ''}`;
 }
@@ -585,7 +605,7 @@ function nearby() {
   return [...count].sort(([a], [b]) => (b in MEETS) - (a in MEETS)).map(([k, n]) => `${n} ${n > 1 ? 'officers' : 'officer'} ${TASKS[k]}`).join(', ');
 }
 // --- inside ---------------------------------------------------------------------------------------------------------------------------
-const indoor = new InteriorView({ figure, modelOf, play, pose: (a, p) => { hold(a, p); limbs(a, p); }, dress: (a, p) => { const o = p.unit !== undefined && gear.crew(p.unit).find(o => o.id === p.id); if (o) gear.dress(a, o, a.id); }, onWords: () => history(), sound: (tool, at) => gear.sound(tool, at) });
+const indoor = new InteriorView({ figure, modelOf, play, pose: (a, p, dt) => { hold(a, p); limbs(a, p); if (p.officer && !(a.once && a.once.clip !== 'aim')) crouch(a, p, dt); else a.low5 = null; }, dress: (a, p) => { const o = p.unit !== undefined && gear.crew(p.unit).find(o => o.id === p.id); if (o) gear.dress(a, o, a.id); }, onWords: () => history(), sound: (tool, at) => gear.sound(tool, at) });
 let home = null; // the building in which the encounter goes on that the camera follows
 let nearest = null, house = -1;
 /** Stations and other public buildings come first, the nearest of them at the top. Homes can be asked for by number only. */
@@ -641,6 +661,14 @@ function underfoot(x, z) {
   for (const a of actors.values()) if (a.person && a.floor !== undefined) { const d = Math.hypot(a.x - x, a.z - z); if (d < best) best = d, up = a.floor; }
   return up === null ? ground(x, z) : town ? ground(x, z, up + 1) : up;
 }
+/** Whether a tree stands between two points: its trunk, or its crown above the lowest branches. */
+function throughTree(trees, a, b) {
+  for (let t = 0; t <= 1.001; t += 0.08) {
+    const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t;
+    if (trees.some(([tx, foot, tz, wide, high]) => { const d = Math.hypot(x - tx, z - tz), up = y - foot; return up < high && d < (up > high * 0.15 ? 0.85 * wide : 0.35); })) return true;
+  }
+  return false;
+}
 function steer(dt) {
   if (mode === 'foot') { walk?.update(dt); return; }
   if (mode === 'inside') { indoor.steer(camera, yaw, pitch); return; }
@@ -660,32 +688,42 @@ function steer(dt) {
     const d = sites()[pick % (sites().length || 1)], seen = d && destruction.sites.get(d.id)?.data, front = seen && d.kind === 'building' && Destruction.front(seen), c = seen?.cells[0];
     if (d) { const b = d.kind === 'building', f = front ? [front.nx, front.nz] : b && !town ? nearestRoad(d.x, d.y) : [0, 1], s = Math.atan2(f[1], f[0]) + 0.55 + (yaw - 0.6), r = b ? 26 : d.kind === 'prop' ? 8 : 15; look3(front ? front.x + f[0] * 4 : c && c[6] ? c[6] : seen ? seen.x : d.x, front ? front.y + f[1] * 4 : c && c[7] ? c[7] : seen ? seen.y : d.y, s, r, seen?.z); }
   } else if (mode === 'tactical') { // from above, as wide as those who take part have spread
-    if (home !== null && indoor.data?.building === home) { indoor.steer(camera, yaw, pitch); return; }
+    if (home !== null && indoor.data?.building === home) { indoor.frameAll(camera, [fight.officer, fight.person], yaw, pitch, dt, true); return; }
     if (!fight) return;
-    const on = (E.encounters || []).some(e => e.id === fight.id), all = on ? [...actors].filter(([k, a]) => a.person && a.p && (k === 'p:' + fight.officer || k === 'p:' + fight.person || a.p.drawn || a.p.holds === 'sidearm') && Math.hypot(a.x - fight.x, a.z - fight.y) < 45).map(([, a]) => a) : [];
+    const on = (E.encounters || []).some(e => e.id === fight.id), all = on ? [...actors].filter(([k, a]) => a.person && a.p && (k === 'p:' + fight.officer || k === 'p:' + fight.person || a.p.drawn || a.p.holds === 'sidearm') && Math.hypot(a.x - fight.x, a.z - fight.y) < 24).map(([, a]) => a) : [];
     const xs = [fight.x, ...all.map(a => a.x)], zs = [fight.y, ...all.map(a => a.z)], mid = v => (Math.min(...v) + Math.max(...v)) / 2, x = mid(xs), z = mid(zs), up = underfoot(x, z);
-    const wide = Math.max(6, Math.min(26, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2 + 3)), r = wide * 1.75 * above, s = yaw + 0.3, want = new T.Vector3(x + Math.cos(s) * r * 0.42, up + r, z + Math.sin(s) * r * 0.42), aimAt = new T.Vector3(x, up + 0.8, z);
+    const wide = Math.max(6, Math.min(15, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2 + 3)), r = wide * 1.75 * above, s = yaw + 0.3, want = new T.Vector3(x + Math.cos(s) * r * 0.42, up + r, z + Math.sin(s) * r * 0.42), aimAt = new T.Vector3(x, up + 0.8, z);
     fight.at ||= aimAt.clone();
     if (camera.position.distanceTo(want) > 90) { camera.position.copy(want); fight.at.copy(aimAt); } else { camera.position.lerp(want, Math.min(1, dt * 1.6)); fight.at.lerp(aimAt, Math.min(1, dt * 1.6)); }
     look(fight.at.x, fight.at.y, fight.at.z);
   } else if (mode === 'encounter') {
-    if (home !== null && indoor.data?.building === home) { indoor.followed = fight?.officer; indoor.steer(camera, yaw, pitch); return; }
+    if (home !== null && indoor.data?.building === home) { indoor.frameAll(camera, [fight.officer, fight.person], yaw, pitch, dt, false); return; }
     if (!fight || !(E.encounters || []).some(e => e.id === fight.id)) return; // the place stays in view when it is over
     const groups = fight.fighters !== undefined, place = new T.Vector3(fight.x, underfoot(fight.x, fight.y), fight.y), who = actors.get('p:' + fight.person)?.object.position;
     const one = groups ? place : who || place; // two groups: the place where they met, and one of them who is still near
     const o = groups ? (who && who.distanceTo(place) < 30 ? who : place) : actors.get('p:' + fight.officer)?.object.position || one, apart = Math.min(40, Math.hypot(one.x - o.x, one.z - o.z));
-    const mx = (one.x + o.x) / 2, mz = (one.z + o.z) / 2, r = (groups ? 8 : 4.5) + apart * 0.75;
-    // Stay on one side until a wall or a vehicle comes between.
+    const mx = (one.x + o.x) / 2, mz = (one.z + o.z) / 2, r = ((groups ? 8 : 4.5) + apart * 0.75) * (fight.near || 1);
+    // Stay on one side until a wall, a vehicle or a tree comes between.
+    if (town && !(Math.hypot(fight.wood?.x - mx, fight.wood?.z - mz) < 6 && fight.wood.until > performance.now())) fight.wood = { x: mx, z: mz, until: performance.now() + 3000, trees: town.treesNear(mx, mz, 30) };
+    const foot = Math.max(one.y, o.y), centre = new T.Vector3(mx, one.y + 1.0, mz), leaves = (s, far) => !!fight.wood?.trees.length && throughTree(fight.wood.trees, new T.Vector3(mx + Math.cos(s) * far, foot + 2 + apart * 0.12, mz + Math.sin(s) * far), centre);
     const cars = [...actors.values()].filter(a => !a.person && Math.hypot(a.object.position.x - mx, a.object.position.z - mz) < r + 5);
-    const hidden = s => cars.some(({ object: { position: c }, yaw: h, p }) => {
+    const hidden = (s, far = r) => leaves(s, far) || cars.some(({ object: { position: c }, yaw: h, p }) => {
       const half = ['fire_engine', 'ambulance', 'armoured_response'].includes(p?.vehicle) ? 3.8 : 2.8;
-      for (let t = 0.6; t < r + 0.8; t += 0.4) { const x = mx + Math.cos(s) * t - c.x, z = mz + Math.sin(s) * t - c.z; if (Math.abs(x * Math.cos(h) - z * Math.sin(h)) < half && Math.abs(x * Math.sin(h) + z * Math.cos(h)) < 1.5) return true; }
+      for (let t = 0.6; t < far + 0.8; t += 0.4) { const x = mx + Math.cos(s) * t - c.x, z = mz + Math.sin(s) * t - c.z; if (Math.abs(x * Math.cos(h) - z * Math.sin(h)) < half && Math.abs(x * Math.sin(h) + z * Math.cos(h)) < 1.5) return true; }
       return false;
     });
     const wish = fight.side ?? Math.atan2(o.z - one.z, o.x - one.x) + 1.1;
     if (fight.side === undefined || hidden(wish) || openAngle(mx, mz, wish, r) !== wish)
-      for (let i = 0; i < 16; i++) { const s = wish + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8; if (!hidden(s) && openAngle(mx, mz, s, r) === s) { fight.side = s; fight.above = 0; break; } if (i === 15) { fight.side = wish; fight.above = 3.2; } } // no free side: from higher up
-    const s = fight.side + (yaw - 0.6), want = new T.Vector3(mx + Math.cos(s) * r, Math.max(one.y, o.y) + 2.0 + apart * 0.12 - pitch * 3 - 1.5 + (fight.above || 0) + Math.min(3, (fight.bystanders || 0) * 0.15), mz + Math.sin(s) * r);
+      search: for (const near of [1, 0.7, 0.45, 0]) { // no free side at that distance: from closer, and in the end from higher up
+        if (!near) { fight.side = wish; fight.above = 3.2; fight.near = 1; break; }
+        const far = r / (fight.near || 1) * near;
+        for (let i = 0; i < 16; i++) { const s = wish + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8; if (!hidden(s, far) && openAngle(mx, mz, s, far) === s) { fight.side = s; fight.above = 0; fight.near = near; break search; } }
+      }
+    const s = fight.side + (yaw - 0.6);
+    // A crowd in between: over their heads.
+    const between = [...actors].filter(([k, a]) => { if (!a.person || k === 'p:' + fight.person || k === 'p:' + fight.officer) return false; const { x, z } = a.object.position, along = (x - mx) * Math.cos(s) + (z - mz) * Math.sin(s), aside = (z - mz) * Math.cos(s) - (x - mx) * Math.sin(s); return along > 0.8 && along < r + 2 && Math.abs(aside) < 1.4; }).length;
+    fight.over = (fight.over ?? Math.min(1, between / 3)) + (Math.min(1, between / 3) - (fight.over ?? 0)) * Math.min(1, dt * 0.6);
+    const flat = r * (1 - 0.3 * fight.over), want = new T.Vector3(mx + Math.cos(s) * flat, foot + 2.0 + apart * 0.12 - pitch * 3 - 1.5 + (fight.above || 0) + Math.min(3, (fight.bystanders || 0) * 0.15) * (1 - fight.over) + (r * 0.9 + 1.5) * fight.over, mz + Math.sin(s) * flat);
     if (camera.position.distanceTo(want) > 60) camera.position.copy(want); else camera.position.lerp(want, Math.min(1, dt * 2.5));
     look(mx, one.y + 1.0, mz);
   } else if (mode === 'incident') {
@@ -735,7 +773,7 @@ function loop(now) {
   const dt = Math.min(0.25, (now - before) / 1000); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
-  motion(dt); angles.frame(mode === 'tactical', actors, dt); fights.scale = mode === 'tactical' ? 2.5 : 1; fights.frame(viewTime, dt); gear.frame(dt); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); const inside = mode === 'inside' ? !!indoor.data : home !== null && indoor.data?.building === home; if (inside) indoor.frame(dt, speed); renderer.render(inside ? indoor.scene : scene, camera);
+  motion(dt); contact(actors); angles.frame(mode === 'tactical', actors, dt); fights.scale = mode === 'tactical' ? 2.5 : 1; fights.frame(viewTime, dt); gear.frame(dt); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); const inside = mode === 'inside' ? !!indoor.data : home !== null && indoor.data?.building === home; if (inside) indoor.frame(dt, speed); renderer.render(inside ? indoor.scene : scene, camera);
   for (const m of markers.children) m.visible = Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) > 45; // it would hide what happens there
   frames++;
   if (now - since > 1000) { $('nearby').textContent = mode === 'inside' ? indoor.text() : nearby(); $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws; vehicle contacts: ${map.physics || 'unknown'}`; frames = 0; since = now; }
@@ -744,7 +782,7 @@ let polling = false;
 async function poll() {
   if (polling) return; polling = true;
   try {
-    if ((mode === 'inside' && house >= 0) || home !== null) await visit(home ?? house);
+    if (!replay && ((mode === 'inside' && house >= 0) || home !== null)) await visit(home ?? house);
     if (replay) return await replayPoll();
     const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); fights.receive(E.moments, E.now); if (watching()) chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
     [...$('speeds').children].forEach(b => b.setAttribute('aria-pressed', String(+b.value === speed)));
@@ -760,16 +798,17 @@ async function chooseReplay(id) {
   if (!one) return stopReplay();
   const frames = []; for (let from = 0; ;) { const part = await get(`/api/replay?id=${id}&from=${from}`); if (!part.frames?.length) break; frames.push(...part.frames); from = part.next; }
   if (!frames.length) return stopReplay();
+  for (let plan = null, i = 0; i < frames.length; i++) if (frames[i].inside) { if (frames[i].inside.rooms) plan = frames[i].inside; frames[i].inside = { ...plan, ...frames[i].inside }; } // the plan comes once
   setMode('encounter'); fight = null; snaps.length = 0; viewTime = null;
   replay = { one, frames, at: frames[0].now, rate: 1, last: performance.now() };
   $('scrub').max = String(frames.at(-1).now - frames[0].now); $('player').hidden = false; $('speeds').hidden = true; await replayPoll(true);
 }
-function stopReplay() { if (!replay) return; replay = null; fight = null; snaps.length = 0; viewTime = null; $('player').hidden = true; $('speeds').hidden = false; $('replays').value = ''; }
+function stopReplay() { if (!replay) return; replay = null; fight = null; home = null; snaps.length = 0; viewTime = null; $('player').hidden = true; $('speeds').hidden = false; $('replays').value = ''; }
 async function replayPoll(moved) {
   const R = replay, now = performance.now(), first = R.frames[0].now;
   R.at = Math.min(R.frames.at(-1).now, R.at + (now - R.last) / 1000 * R.rate); R.last = now; speed = R.rate;
   E = R.frames.findLast(f => f.now <= R.at) || R.frames[0]; S = { ...S, now: E.now };
-  if (moved) { snaps.length = 0; viewTime = null; }
+  if (moved) { snaps.length = 0; viewTime = null; indoor.data = null; }
   if (!snaps.length || E.now !== snaps.at(-1).now) snapshot();
   fights.receive(E.moments, E.now); chooseFight(); $('scrub').value = String(R.at - first); mark();
   $('clock').textContent = `Replay, day ${Math.floor(E.now / 86400) + 1}, ${clock(E.now)}`; $('play').textContent = R.rate ? 'Pause' : 'Play';

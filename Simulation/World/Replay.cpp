@@ -19,8 +19,20 @@ bool significant(const Simulation& sim, Id about, SimTime since) {
     return std::any_of(sim.w.society.moments.rbegin(), sim.w.society.moments.rend(), [&](const Moment& m) {
         return m.contact == about && m.t >= since &&
                (m.kind == MomentKind::Attack || m.kind == MomentKind::Force || m.kind == MomentKind::Fall ||
-                m.kind == MomentKind::Grapple || m.kind == MomentKind::Meet);
+                m.kind == MomentKind::Grapple || m.kind == MomentKind::Meet || m.kind == MomentKind::Show ||
+                m.kind == MomentKind::Restrained);
     });
+}
+/// One more picture. The plan of a building comes with the first one that shows it, afterwards only those who are there.
+void picture(const Simulation& sim, Replay& r, Id building) {
+    std::string seen = entitiesJson(sim, r.x, r.y, kSeen);
+    if (building != kNone) {
+        seen.pop_back();
+        seen += ",\"inside\":" + interiorJson(sim, building, r.inside != building) + "}";
+        r.inside = building;
+    }
+    r.bytes += seen.size(), r.to = sim.w.now;
+    r.frames.push_back(std::move(seen));
 }
 } // namespace
 
@@ -32,7 +44,7 @@ size_t Recorder::bytes() const {
 
 void Recorder::close(const Simulation& sim, Replay& r) {
     r.closed = true;
-    if (!significant(sim, r.about, r.from)) r.frames.clear();
+    if (!significant(sim, r.about, r.from - kGlance)) r.frames.clear(); // it may have begun just before the first look
     if (r.about < 0) {
         for (const auto& c : sim.w.society.clashes)
             if (clashKey(c.id) == r.about) r.outcome = c.outcome;
@@ -48,6 +60,7 @@ void Recorder::look(const Simulation& sim) {
         Id about, district;
         double x, y;
         const char* words;
+        Id building = kNone;
     };
     std::vector<Now> on;
     for (const auto& c : s.clashes)
@@ -57,7 +70,7 @@ void Recorder::look(const Simulation& sim) {
         if (!k.standoff || k.stage == ContactStage::Over || k.stage == ContactStage::Transport) continue;
         double x, y, h;
         sim.bodyPosition(at(sim.w.civilians, k.civilian).body, x, y, h);
-        on.push_back({k.id, at(sim.w.incidents, k.incident).district, x, y, "A dangerous encounter"});
+        on.push_back({k.id, at(sim.w.incidents, k.incident).district, x, y, "A dangerous encounter", k.building});
     }
     size_t open = 0;
     for (auto& r : all_) {
@@ -66,6 +79,7 @@ void Recorder::look(const Simulation& sim) {
             continue;
         }
         ++open;
+        Id building = kNone;
         const auto now = std::find_if(on.begin(), on.end(), [&](const Now& n) { return n.about == r.about; });
         if (now == on.end()) {
             if (!r.over) r.over = sim.w.now;
@@ -74,7 +88,7 @@ void Recorder::look(const Simulation& sim) {
                 continue;
             }
         } else {
-            r.x = now->x, r.y = now->y, r.over = 0;
+            r.x = now->x, r.y = now->y, r.over = 0, building = now->building;
             on.erase(now);
         }
         if (r.frames.size() >= kFrames) {
@@ -82,8 +96,7 @@ void Recorder::look(const Simulation& sim) {
             continue;
         }
         if (!r.frames.empty() && sim.w.now <= r.to) continue;
-        r.frames.push_back(entitiesJson(sim, r.x, r.y, kSeen));
-        r.bytes += r.frames.back().size(), r.to = sim.w.now;
+        picture(sim, r, building);
     }
     // Those in which nothing happened are let go, and the oldest when there are too many.
     std::erase_if(all_, [](const Replay& r) { return r.closed && r.frames.empty(); });
@@ -93,8 +106,7 @@ void Recorder::look(const Simulation& sim) {
         Replay r;
         r.id = next_++, r.about = n.about, r.district = n.district, r.from = r.to = sim.w.now;
         r.x = n.x, r.y = n.y, r.words = n.words;
-        r.frames.push_back(entitiesJson(sim, r.x, r.y, kSeen));
-        r.bytes = r.frames.back().size();
+        picture(sim, r, n.building);
         all_.push_back(std::move(r));
         ++open;
     }

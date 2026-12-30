@@ -8,6 +8,7 @@
 #include "World/World.h"
 
 #include <memory>
+#include <set>
 #include <unordered_map>
 
 namespace metro {
@@ -485,6 +486,13 @@ class Simulation {
     void endContact(PoliceContact& k, const std::string& outcome);
     void contactStep(Id contact);
     // Possible danger (Events/Standoff.cpp)
+    void openDoors();
+    void indexWalls() const;
+    void buildingsAround(double x, double y, double reach, std::set<Id>& out) const;
+    bool cornerOf(int64_t corner, Point2& at_) const;
+    std::vector<std::pair<int64_t, double>> cornersFrom(double x, double y) const;
+    Point2 freeGround(double x, double y) const; ///< the place itself, or the nearest one outside the walls
+    bool footpath(const Place& me, double x, double y, Point2& first) const;
     double walkTo(Place& me, const Place& goal, double metres) const; ///< on foot, around buildings; returns what is left
     threat::Observer observerOf(Id person) const;
     double expectation(Id person, Id district) const;
@@ -614,6 +622,7 @@ class Simulation {
     bool goOut(Indoors& in, std::initializer_list<Place*> line) const;
     void walkIn(Id person, Id building);
     bool walkingOut(Id person) const;
+    bool comesOut(Id officer); ///< still inside the house that was searched, on the way to the door
     void walkOut(Id person, Id building, int floor, SimTime wait);
     bool seesPerson(const PoliceContact& k, double x, double y) const; ///< through the open door of the room, if it is indoors
     bool indoorMoves(PoliceContact& k, Impression& v, size_t n, Id hurt);
@@ -690,6 +699,7 @@ class Simulation {
     mutable std::unordered_map<Id, Interior> plans_;
     mutable std::unordered_map<int64_t, std::vector<Id>> walls_; ///< buildings by 60 m square, for lines of sight
     mutable size_t walled_ = 0;
+    mutable std::unordered_map<int64_t, std::vector<std::pair<int64_t, double>>> corners_; ///< what each corner of a house sees
     Id goal_ = kNone; ///< building that a crew is sent to, only while sendUnit runs
     mutable std::vector<Id> prevEdge_;
     mutable std::vector<double> cost_, ahead_;

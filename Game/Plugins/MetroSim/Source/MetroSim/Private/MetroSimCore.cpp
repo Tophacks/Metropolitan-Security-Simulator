@@ -30,6 +30,7 @@
 #include "Simulation/Events/Evacuation.cpp"
 #include "Simulation/Events/Factions.cpp"
 #include "Simulation/Events/Firearms.cpp"
+#include "Simulation/Events/Footpaths.cpp"
 #include "Simulation/Events/Incidents.cpp"
 #include "Simulation/Events/Indoors.cpp"
 #include "Simulation/Events/Inquiry.cpp"

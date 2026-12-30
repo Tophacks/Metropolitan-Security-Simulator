@@ -19,7 +19,8 @@ constexpr double kSquare = 60;      ///< side of a square in the index of buildi
 constexpr SimTime kRadioDelay = 12; ///< until a request has been passed on and somebody is sent
 constexpr size_t kDecisionsKept = 600, kMomentsKept = 4000;
 constexpr double kSafeDistance = 36;
-constexpr double kNear = 45; ///< whoever is further away than this comes closer before anything else
+constexpr double kRoundHouses = 250; ///< up to this distance people find the way between the houses, beyond it by the streets
+constexpr double kNear = 45;         ///< whoever is further away than this comes closer before anything else
 
 int64_t squareAt(double x, double y) {
     const auto side = [](double v) { return static_cast<int64_t>(std::floor(v / kSquare)) + 100000; };
@@ -46,9 +47,9 @@ double daylight(SimTime now) {
 }
 } // namespace
 
-bool Simulation::inSight(double ax, double ay, double bx, double by) const {
+void Simulation::indexWalls() const {
     if (walled_ != w.buildings.size()) {
-        walls_.clear();
+        walls_.clear(), corners_.clear();
         for (const auto& b : w.buildings) {
             const double reach = 0.5 * std::hypot(b.width, b.depth);
             for (double x = b.x - reach; x < b.x + reach + kSquare; x += kSquare)
@@ -59,6 +60,16 @@ bool Simulation::inSight(double ax, double ay, double bx, double by) const {
         }
         walled_ = w.buildings.size();
     }
+}
+void Simulation::buildingsAround(double x, double y, double reach, std::set<Id>& out) const {
+    indexWalls();
+    for (double a = x - reach; a < x + reach + kSquare; a += kSquare)
+        for (double b = y - reach; b < y + reach + kSquare; b += kSquare)
+            if (const auto found = walls_.find(squareAt(std::min(a, x + reach), std::min(b, y + reach))); found != walls_.end())
+                out.insert(found->second.begin(), found->second.end());
+}
+bool Simulation::inSight(double ax, double ay, double bx, double by) const {
+    indexWalls();
     const double length = std::hypot(bx - ax, by - ay);
     const int steps = 1 + static_cast<int>(length / (kSquare / 4));
     int64_t last = -1;
@@ -79,6 +90,12 @@ bool Simulation::inSight(double ax, double ay, double bx, double by) const {
 double Simulation::walkTo(Place& me, const Place& goal, double metres) const {
     const double left = std::hypot(goal.x - me.x, goal.y - me.y);
     if (left < 3 || inSight(me.x, me.y, goal.x, goal.y)) return stride(me, goal.x, goal.y, metres);
+    if (left < kRoundHouses && outside(me.x, me.y)) {
+        Point2 first;
+        const Point2 to = freeGround(goal.x, goal.y);
+        if (inSight(me.x, me.y, to.x, to.y)) return stride(me, to.x, to.y, metres), std::hypot(goal.x - me.x, goal.y - me.y);
+        if (footpath(me, to.x, to.y, first)) return stride(me, first.x, first.y, metres), left;
+    }
     const auto nearest = [&](double x, double y) {
         Id best = goal.id;
         double least = 1e18;
@@ -654,6 +671,7 @@ void Simulation::standoffStep(PoliceContact& k) {
         Place& me = at(w.people, v.officer).body.at;
         double vx, vy, vh;
         vehiclePosition(at(w.vehicles, u.vehicle), vx, vy, vh);
+        if (k.building == kNone && comesOut(v.officer)) continue;
         if (me.kind != PlaceKind::Point) {
             double x, y, h;
             bodyPosition(at(w.people, v.officer).body, x, y, h);

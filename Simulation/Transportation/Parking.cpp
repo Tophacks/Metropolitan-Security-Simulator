@@ -267,6 +267,7 @@ void Simulation::layoutParking() {
 /// Works out who stands where, after a load or a new layout.
 void Simulation::indexVehicles() {
     plans_.clear();
+    walled_ = 0;
     taken_.assign(parking_->spaces.size(), kNone);
     reserved_.assign(parking_->spaces.size(), kNone);
     standing_.clear();

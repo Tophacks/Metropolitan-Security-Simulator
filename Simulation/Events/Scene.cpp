@@ -173,8 +173,9 @@ double Simulation::stride(Place& me, double x, double y, double metres) const {
             return std::hypot(x - a, y - b);
         }
     me.heading = ahead;
-    if (others.empty() && (within || outside(aim.x, aim.y))) // a gap between two bumpers
-        me.x += 0.4 * step * std::cos(ahead), me.y += 0.4 * step * std::sin(ahead);
+    const Point2 squeezed{me.x + 0.4 * step * std::cos(ahead), me.y + 0.4 * step * std::sin(ahead)};
+    if (others.empty() && (within || outside(squeezed.x, squeezed.y)))
+        me.x = squeezed.x, me.y = squeezed.y; // between two bumpers
     return std::hypot(x - me.x, y - me.y);
 }
 
@@ -390,18 +391,17 @@ void Simulation::beatStep(Id person) {
     SimTime again = 1;
     if (b.in.building != kNone && b.in.from < 0) {
         const Id house = b.in.building;
-        if (stride(me, b.goal.x, b.goal.y, 2) < 1.2 || w.now >= b.until) {
+        const double left = walkTo(me, b.goal, 2);
+        if (left < 1.2 || w.now >= b.until) { // whoever finds no way to the door stays outside
             beats.erase(found);
-            enter(person, house);
+            if (left < 3) enter(person, house);
             return;
         }
     } else if (b.in.building != kNone) {
         const Id house = b.in.building;
         if (!goOut(b.in, {&me})) me = doorstep(house, 0.9 * (person % 3 - 1));
     } else if (back) {
-        const Point2 way = aroundCars(me, b.goal);
-        const bool direct = std::hypot(way.x - b.goal.x, way.y - b.goal.y) < 0.01;
-        if (w.now >= b.until || (stride(me, way.x, way.y, 2.4) < 0.3 && direct)) {
+        if (w.now >= b.until || walkTo(me, b.goal, 2.4) < 0.3) {
             me = {PlaceKind::Vehicle, u.vehicle};
             beats.erase(found);
             return;
@@ -426,9 +426,8 @@ void Simulation::beatStep(Id person) {
                     for (Id c : {m.a, m.b}) at(w.civilians, c).trust = clamp01(at(w.civilians, c).trust + 0.03 * (p.skill - 0.3));
                 }
     } else {
-        const Point2 way = aroundCars(me, b.goal);
         const double left = std::hypot(b.goal.x - me.x, b.goal.y - me.y);
-        if (stride(me, way.x, way.y, 1.35), left < 1.5 && left - std::hypot(b.goal.x - me.x, b.goal.y - me.y) < 0.05)
+        if (walkTo(me, b.goal, 1.35), left < 1.5 && left - std::hypot(b.goal.x - me.x, b.goal.y - me.y) < 0.05)
             b.goal.x = me.x, b.goal.y = me.y; // somebody stands there: near enough
         me.id = b.goal.id;
     }
@@ -437,6 +436,9 @@ void Simulation::beatStep(Id person) {
 }
 
 SimTime Simulation::walkBack(Id unit) {
+    const std::vector<Id> all = at(w.units, unit).crew;
+    for (Id p : all) // whoever is hurt stays where they lie, for the ambulance
+        if (sizeOf(at(w.units, unit).crew) > 1 && inCare(p)) takenFromCrew(p);
     const Unit& u = at(w.units, unit);
     const Vehicle& v = at(w.vehicles, u.vehicle);
     double x, y, h;
@@ -449,7 +451,10 @@ SimTime Simulation::walkBack(Id unit) {
         if (here.kind != PlaceKind::Point || atBase(v)) continue;
         const double away = std::hypot(here.x - x, here.y - y);
         if (away < 2 || away > 600) continue;
-        if (!outside(here.x, here.y)) slow = 45; // still in a building
+        if (!outside(here.x, here.y))
+            slow = std::max<SimTime>(slow, 45); // still in a building
+        else if (!inSight(here.x, here.y, x, y))
+            slow = std::max(slow, static_cast<SimTime>(0.4 * away)); // has to go round it
         out.push_back({p, here});
         furthest = std::max(furthest, away);
     }

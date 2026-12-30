@@ -399,7 +399,8 @@ void Simulation::leaveCrew(Id person) {
         if (u.crew.size() == 1) haltVehicle(u.vehicle), u.mover = kNone, alight(u);
         double x, y, h;
         vehiclePosition(at(w.vehicles, u.vehicle), x, y, h);
-        p.body.at = {PlaceKind::Point, nodeOf({PlaceKind::Vehicle, u.vehicle}), x, y, h};
+        if (!w.society.enabled || p.body.at.kind != PlaceKind::Point)
+            p.body.at = {PlaceKind::Point, nodeOf({PlaceKind::Vehicle, u.vehicle}), x, y, h};
         if (u.crew.size() > 1) {
             u.crew.erase(std::find(u.crew.begin(), u.crew.end(), person));
             p.unit = kNone;

@@ -267,8 +267,13 @@ bool Simulation::leadOut(PoliceContact& k) {
     me = placeInside(k.building, indoorAt(plan, way, w.now - 1));
     SimTime behind = 1;
     for (Id x : at(w.units, k.unit).crew)
-        if (Place& b = at(w.people, x).body.at; x != k.officer && b.kind == PlaceKind::Point && !walkingOut(x))
-            b = placeInside(k.building, indoorAt(plan, way, w.now - ++behind));
+        if (Place& b = at(w.people, x).body.at; x != k.officer && b.kind == PlaceKind::Point && !walkingOut(x) && !inCare(x)) {
+            const Place line = placeInside(k.building, indoorAt(plan, way, w.now - ++behind));
+            if (std::hypot(line.x - b.x, line.y - b.y) > 2.5) // catches up
+                strideInside(k.building, now.floor, b, line.x, line.y, 2.5);
+            else
+                b = line;
+        }
     return true;
 }
 
@@ -286,13 +291,15 @@ void Simulation::leaveHouse(PoliceContact& k) {
     int n = 0;
     std::vector<Id> crews{k.unit};
     crews.insert(crews.end(), k.helpers.begin(), k.helpers.end());
+    for (Id u : at(w.incidents, k.incident).units) // and those who were on the way to the room
+        if (!std::count(crews.begin(), crews.end(), u)) crews.push_back(u);
     for (Id u : crews)
         for (Id x : at(w.units, u).crew) {
             Place& here = at(w.people, x).body.at;
             const bool within =
                 here.is(PlaceKind::Building, building) || (here.kind == PlaceKind::Point && houseAt(here.x, here.y) == building);
-            if (inCare(x) || walkingOut(x) || (!within && !(atHall && u == k.unit && here.kind == PlaceKind::Point))) continue;
-            if (atHall && u == k.unit && (!within || std::hypot(here.x - door.x, here.y - door.y) < 7))
+            if (inCare(x) || walkingOut(x) || !within) continue;
+            if (atHall && u == k.unit && std::hypot(here.x - door.x, here.y - door.y) < 3.5)
                 here = doorstep(building, n % 2 ? -0.9 : 0.9);
             else
                 walkOut(x, building, k.floor, 2 * n);
@@ -303,6 +310,15 @@ void Simulation::leaveHouse(PoliceContact& k) {
 bool Simulation::walkingOut(Id person) const {
     return std::any_of(w.society.beats.begin(), w.society.beats.end(),
                        [&](const Beat& b) { return b.person == person && b.in.building != kNone && b.in.from >= 0; });
+}
+
+bool Simulation::comesOut(Id officer) {
+    const Place here = at(w.people, officer).body.at;
+    const Id unit = at(w.people, officer).unit;
+    if (here.kind == PlaceKind::Building && unit != kNone && at(w.units, unit).vehicle != kNone &&
+        at(w.vehicles, at(w.units, unit).vehicle).home != here.id)
+        if (const Stay* s = stayOf(4 * int64_t{officer} + 2); s && s->building == here.id) walkOut(officer, here.id, 0, 0);
+    return walkingOut(officer);
 }
 
 Id Simulation::houseAt(double x, double y) const {
@@ -391,7 +407,7 @@ void Simulation::walkIn(Id person, Id building) {
     Beat b;
     b.person = person, b.unit = p.unit, b.goal = door, b.chore = Chore::Look;
     b.in.building = building, b.in.from = -1;
-    b.until = w.now + kMinute, b.next = w.now + 1;
+    b.until = w.now + 5 * kMinute, b.next = w.now + 1;
     beats.push_back(b);
     schedule(b.next, EventType::BeatStep, person);
 }
@@ -573,7 +589,7 @@ void Simulation::throughBack(PoliceContact& k) {
         if (me.is(PlaceKind::Building, b.id) && z && z->building == b.id)
             me = placeInside(b.id, indoorAt(interior(b.id), *z, w.now));
         if (n < 2 && !inCare(x) && me.kind == PlaceKind::Point && houseAt(me.x, me.y) == b.id &&
-            std::hypot(me.x - out.x, me.y - out.y) < 8) {
+            std::hypot(me.x - out.x, me.y - out.y) < 5.5) {
             const double gap = 1.1 * (n ? -1 : 1);
             const Place side{PlaceKind::Point, b.node, out.x - gap * std::sin(out.heading), out.y + gap * std::cos(out.heading),
                              out.heading};
