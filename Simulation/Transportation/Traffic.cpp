@@ -423,7 +423,12 @@ void Simulation::enterEdge(Id mover) {
     carry(m, at(m.path, m.step));
     if (m.mode == TravelMode::Drive) e.dayVolume += 1;
     m.entered = w.now;
-    if (m.mode == TravelMode::Drive && e.kind != RoadKind::Water) return driveEdge(mover, seconds);
+    if (m.mode == TravelMode::Drive && e.kind != RoadKind::Water) {
+        const double metres = e.length;
+        driveEdge(mover, seconds);
+        return mayBreakDown(mover, metres);
+    }
+    if (m.mode == TravelMode::Walk) roundScene(m, at(m.path, m.step));
     m.leaves = w.now + std::max<SimTime>(1, static_cast<SimTime>(seconds + 0.5));
     if (m.mode == TravelMode::Walk && w.now + kDay > m.leaves) {
         const Id far = e.from == m.node ? e.to : e.from;

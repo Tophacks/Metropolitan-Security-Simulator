@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // metrosim: headless runner. `metrosim help` lists the commands.
+#include "Emergency/Demonstration.h"
 #include "Establishment/Establishment.h"
 #include "Establishment/View.h"
 #include "World/Replay.h"
@@ -133,7 +134,66 @@ std::string open(const Options& o, Simulation& sim) {
     }
     scenario.civilians = std::atoi(o.get("civilians", std::to_string(scenario.civilians)).c_str());
     scenario.tuning.tension = std::atof(o.get("tension", std::to_string(scenario.tuning.tension)).c_str());
+    const std::string demo = o.get("demo", "");
+    const Demonstration* d = demonstration(demo);
+    if (!demo.empty() && !d) return "unknown demonstration '" + demo + "'; `metrosim demo` lists them";
+    if (d) prepareDemonstration(*d, scenario);
     return sim.create(scenario, std::strtoull(o.get("seed", "1").c_str(), nullptr, 10), o.get("officers", "on") != "off");
+}
+
+/// Runs a demonstration to its end and prints what happened, minute by minute. Half way it is saved, loaded and compared.
+int demo(const Options& o) {
+    const Demonstration* d = demonstration(o.get("name", ""));
+    if (!d) {
+        for (const auto& k : demonstrations()) std::printf("%-16s %s. %s.\n", k.key, k.name, k.about);
+        std::printf(
+            "\nmetrosim demo --name <key> runs one and reports; Tools/command_centre/server.py --demo <key> shows it in 3D.\n");
+        return o.values.count("name") ? fail("unknown demonstration") : 0;
+    }
+    Options with = o;
+    with.values["demo"] = d->key;
+    with.values.try_emplace("scenario", "Simulation/Data/town12.json");
+    with.values.try_emplace("seed", "7");
+    Simulation sim;
+    if (std::string problem = open(with, sim); !problem.empty()) return fail(problem);
+    const Staged s = stageDemonstration(sim, *d);
+    if (s.incident == kNone) return fail("the incident could not begin");
+    const SimTime start = at(sim.w.incidents, s.incident).created;
+    const auto minutes = [&](SimTime t) { return static_cast<double>(t - start) / 60; };
+    std::printf("%s (%s, seed %llu)\n%.0f minutes after the start: %s, follow %s\n", d->name, d->key,
+                static_cast<unsigned long long>(sim.w.seed), minutes(sim.w.now),
+                s.reached ? "the moment to watch" : "nothing to watch came within four hours", s.follow.c_str());
+    if (const std::string file = o.get("save", ""); !file.empty() && !writeFile(file, sim.save()))
+        return fail("cannot write " + file);
+    Simulation again;
+    if (std::string problem = again.load(sim.save()); !problem.empty()) return fail(problem);
+    const double hours = std::atof(o.get("hours", "12").c_str());
+    for (Simulation* k : {&sim, &again}) k->advance(static_cast<SimTime>(hours * static_cast<double>(kHour)));
+    const bool equal = sim.stateHash() == again.stateHash();
+    const World& w = sim.w;
+    for (const auto& q : w.emergency.scenes) {
+        if (q.incident != s.incident) continue;
+        for (const auto& n : q.notes) std::printf("  %5.0f min  %s\n", minutes(n.t), n.text.c_str());
+        int recorded = 0;
+        for (const auto& f : q.findings) recorded += f.recorded;
+        std::printf("  scene %s, %d of %d findings recorded, %.0f spent\n", kSceneStageNames[idx(q.stage)], recorded,
+                    sizeOf(q.findings), q.cost);
+        for (const auto& k : q.services)
+            std::printf("  %s: %s\n", at(w.agencies, k.agency).shortName.c_str(), kRoleLabels[idx(k.role)]);
+    }
+    for (const auto& q : w.emergency.searches) {
+        if (q.incident != s.incident) continue;
+        for (const auto& c : q.clues) std::printf("  %5.0f min  %s\n", minutes(c.t), c.text.c_str());
+        std::printf("  search %s after %.0f min and %.1f crew hours\n", kSearchStageNames[idx(q.stage)],
+                    minutes(q.ended ? q.ended : w.now), q.unitMinutes / 60);
+    }
+    for (const auto& p : w.society.patients)
+        if (p.incident == s.incident)
+            std::printf("  patient: %s%s\n", kCareStageNames[idx(p.stage)], p.outcome.empty() ? "" : (", " + p.outcome).c_str());
+    std::printf("  incident %s: %s\n  saved and loaded during the operation: %s\n",
+                kIncidentStatusNames[idx(at(w.incidents, s.incident).status)], at(w.incidents, s.incident).outcome.c_str(),
+                equal ? "continues identically" : "DIFFERENT");
+    return equal && s.reached ? 0 : 1;
 }
 
 double seconds(std::chrono::steady_clock::time_point since) {
@@ -358,10 +418,12 @@ std::string ministerAuthority(const World& w, const Command& c) {
     return "outside the security minister's authority";
 }
 
-int serve(Simulation& sim) {
+int serve(Simulation& sim, const std::string& demo) {
     std::string line, error;
     const Scenario beginning = sim.w.scenario; // for a new game
     Recorder recorder;
+    Staged staged;
+    if (const Demonstration* d = demonstration(demo)) staged = stageDemonstration(sim, *d);
     while (std::getline(std::cin, line)) {
         Json q;
         std::string reply;
@@ -380,7 +442,10 @@ int serve(Simulation& sim) {
             problem(error);
         else if (const std::string op = text("op"); op == "map")
             reply = mapJson(sim);
-        else if (op == "state")
+        else if (op == "demo") {
+            Obj o(reply);
+            o.str("follow", staged.follow), o.integer("incident", staged.incident), o.flag("reached", staged.reached);
+        } else if (op == "state")
             reply = stateJson(sim);
         else if (op == "detail")
             reply = detailJson(sim, text("kind"), id("id"));
@@ -726,7 +791,8 @@ constexpr const char* kHelp = R"(metrosim <command> [--option value]...
   officers --days N [--without planning|learning|uncertainty|deliberation]
                                                           measure how officers behave and decide
   leadership [--agency key] [--seeds N]                   compare leadership decisions after 30, 90 and 365 days
-  serve                                                   JSON line protocol on stdin/stdout
+  demo    [--name key] [--hours N] [--save file]          list the emergency demonstrations, or run one and report
+  serve   [--demo key]                                    JSON line protocol on stdin/stdout
 
 Common options: --scenario file.json  --seed N  --civilians N  --tension 0..1  --load save.json
                 --officers off   a city without individual officers, as in version 1 saves
@@ -749,6 +815,7 @@ int main(int argc, char** argv) {
     }
 
     if (command == "town12-route") return town12Route(o);
+    if (command == "demo") return demo(o);
 
     Simulation sim;
     if (std::string problem = open(o, sim); !problem.empty()) return fail(problem);
@@ -756,7 +823,7 @@ int main(int argc, char** argv) {
     if (!(days >= 0 && days <= 36500)) return fail("--days must be between 0 and 36500");
     const SimTime end = sim.w.now + static_cast<SimTime>(days * kDay);
 
-    if (command == "serve") return serve(sim);
+    if (command == "serve") return serve(sim, o.get("demo", ""));
     if (command == "leadership") return leadership(o, sim);
     if (command == "catalogue") {
         std::cout << est::catalogueJson(sim.w.establishment.models) << "\n";

@@ -57,6 +57,10 @@ test('arms keep their length, and the clip has its own pose back afterwards', ()
   show(a, { officer: true }, 'walk', 3); show(plain, { officer: true }, 'walk', 3);
   for (const n of ['hand_l', 'hand_r', 'index_03_r', 'head']) assert.ok(where(a, n).distanceTo(where(plain, n)) < 1e-3, n);
 });
+test('somebody who comes into view while time stands still holds the weapon already', () => {
+  const a = skeleton('municipal_officer'), p = { officer: true, drawn: 1, doing: 'defend' }; carry(a, 'service_pistol'); stow(a, p); a.act.present.play(); a.mixer.update(0);
+  assert.equal(grip(a, p, 0, undefined, false), 'aim'); a.object.updateMatrixWorld(true); assert.ok(onto(a, 'SOCKET_hand_l').length() < 0.07);
+});
 test('one weapon is in the hands, the others hang where they belong', () => {
   const a = skeleton('response_officer'), pistol = carry(a, 'service_pistol'), rifle = carry(a, 'patrol_rifle'), at = o => o.parent.name;
   stow(a, { officer: true, drawn: 1, weapon: 'service_pistol' }); assert.deepEqual([at(pistol), at(rifle)], ['SOCKET_hand_r', 'SOCKET_back']);
@@ -68,6 +72,7 @@ test('the way of holding follows from what somebody does', () => {
   const a = { inHand: 'pistol', v: 0 }, of = (p, clip, v = 0, duck = false) => wayOf({ drawn: 1, ...p }, { ...a, v }, clip, duck);
   assert.equal(of({ doing: 'defend' }), 'aim'); assert.equal(of({ doing: 'cover' }, undefined, 0, true), 'low'); assert.equal(of({ doing: 'stand' }), 'low');
   assert.equal(of({}, undefined, 1.4), 'walk'); assert.equal(of({}, undefined, 4), 'run'); assert.equal(of({ doing: 'lead' }), 'one'); assert.equal(of({}, 'shove'), null);
+  for (const doing of ['lie', 'sit', 'treat', 'handcuff']) assert.equal(of({ doing }), null, doing);
   assert.equal(wayOf({ doing: 'stand' }, { inHand: null, v: 0 }), null); assert.equal(armed({ officer: false, holds: 'phone' }, {}), null);
   for (const kind of Object.values(HOLDS)) for (const w of ['low', 'walk', 'run']) assert.ok(kind[w][3] > 10, 'the muzzle is down while nobody aims');
 });

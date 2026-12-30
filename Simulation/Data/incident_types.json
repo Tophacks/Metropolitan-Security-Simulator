@@ -673,6 +673,11 @@
           "per_severity": 0.5
         }
       ]
-    }
+    },
+    {"key": "lost_hiker", "label": "lost hiker", "rate_per_day": 0.12, "severity_min": 0.2, "severity_max": 0.8, "scene_minutes": 180, "scene_minutes_severe": 240, "detect_minutes": 90, "escalation_per_hour": 0.08, "confidence_cost": 0.006, "needs": [{"capability": "patrol", "base": 2, "per_severity": 1}, {"capability": "rescue", "base": 1, "per_severity": 0.5}], "hazard": {}},
+    {"key": "missing_child", "label": "missing child", "rate_per_day": 0.18, "severity_min": 0.4, "severity_max": 0.9, "scene_minutes": 120, "scene_minutes_severe": 180, "detect_minutes": 25, "escalation_per_hour": 0.1, "confidence_cost": 0.012, "needs": [{"capability": "patrol", "base": 3, "per_severity": 2}, {"capability": "investigation", "base": 0, "per_severity": 1}], "hazard": {}},
+    {"key": "building_collapse", "label": "building collapse", "rate_per_day": 0.03, "severity_min": 0.4, "severity_max": 1, "scene_minutes": 40, "scene_minutes_severe": 80, "detect_minutes": 3, "damage_chance": 1.0, "damage_target": "building", "damage_cause": "failure", "blocks_road": true, "escalation_per_hour": 0.1, "confidence_cost": 0.012, "investigation_chance": 0.7, "needs": [{"capability": "rescue", "base": 1, "per_severity": 2}, {"capability": "medical", "base": 1, "per_severity": 1.5}, {"capability": "patrol", "base": 1, "per_severity": 1}], "hazard": {"wear": 3, "storm": 6}},
+    {"key": "flooding", "label": "flooding", "rate_per_day": 0.03, "severity_min": 0.2, "severity_max": 0.9, "scene_minutes": 70, "scene_minutes_severe": 150, "detect_minutes": 15, "damage_chance": 0.7, "damage_target": "road", "damage_cause": "weather", "blocks_road": true, "escalation_per_hour": 0.1, "confidence_cost": 0.006, "needs": [{"capability": "rescue", "base": 1, "per_severity": 1}, {"capability": "patrol", "base": 1, "per_severity": 0.6}], "hazard": {"storm": 30, "wear": 1}},
+    {"key": "industrial_accident", "label": "industrial accident", "rate_per_day": 0.15, "severity_min": 0.2, "severity_max": 0.9, "scene_minutes": 60, "scene_minutes_severe": 140, "detect_minutes": 3, "damage_chance": 0.5, "damage_target": "building", "damage_cause": "failure", "district_kinds": ["industrial", "harbour"], "escalation_per_hour": 0.15, "confidence_cost": 0.008, "investigation_chance": 0.5, "needs": [{"capability": "rescue", "base": 1, "per_severity": 1}, {"capability": "medical", "base": 1, "per_severity": 1}, {"capability": "patrol", "base": 0, "per_severity": 1.2}], "hazard": {"wear": 1}}
   ]
 }

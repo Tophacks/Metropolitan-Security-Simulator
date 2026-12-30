@@ -296,6 +296,15 @@ void Simulation::process(const Event& e) {
     case EventType::CrashSettled:
         crashSettled(e.a);
         break;
+    case EventType::SceneStep:
+        sceneStep(e.a);
+        break;
+    case EventType::SearchStep:
+        searchStep(e.a);
+        break;
+    case EventType::Breakdown:
+        breakdown(e.a, e.b);
+        break;
     case EventType::Arises:
         arises(e.a, e.b);
         break;

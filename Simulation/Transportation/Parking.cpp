@@ -30,7 +30,9 @@ SpaceKind kindFor(const Building& b, bool first) {
         return SpaceKind::Staff;
     }
 }
-bool heavy(VehicleKind k) { return k == VehicleKind::FireEngine || k == VehicleKind::ArmouredResponse; }
+bool heavy(VehicleKind k) {
+    return k == VehicleKind::FireEngine || k == VehicleKind::ArmouredResponse || k == VehicleKind::RescueTruck;
+}
 } // namespace
 
 /// The marked spaces of an imported map, and for every building the garage that its doors on the street lead to.
@@ -409,6 +411,7 @@ void Simulation::putVehicle(Vehicle& v, const Place& place) {
     v.stood = w.now;
     if (place.kind == PlaceKind::Space) at(taken_, place.id) = v.id;
     if (place.kind == PlaceKind::Point) addStanding(v);
+    if (place.kind == PlaceKind::Space || place.kind == PlaceKind::Point) stepAside(v);
 }
 
 /// Gives a vehicle a space of its own at its home building. Later vehicles share the open spaces when there is none left.

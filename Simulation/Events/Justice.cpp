@@ -416,6 +416,7 @@ void Simulation::contactStep(Id id) {
         k.since = w.now;
         moment(k, MomentKind::Board, k.officer, true, true);
         them = {PlaceKind::Vehicle, v.id};
+        throughDoor(4 * int64_t{k.civilian} + 1, v.id, seatOf(v.id, 4 * int64_t{k.civilian} + 1), false);
         c.state = CivilianState::Custody;
         if (p.errand == Errand::Assemble) assemblyLost(p.task, k.civilian);
         p.errand = Errand::None, p.task = kNone;

@@ -687,7 +687,23 @@ inline void io(auto& a, Evacuation& v) {
 }
 
 /// What the members of a crew do on foot when they are not with somebody: at a scene, on foot patrol, or on the way back.
-enum class Chore : int { Look, Examine, Record, Radio, Direct, Search, Return, Chat, Count };
+enum class Chore : int {
+    Look,
+    Examine,
+    Record,
+    Radio,
+    Direct,
+    Search,
+    Return,
+    Chat,
+    Set,
+    Guard,
+    Hose,
+    Free,
+    Inside,
+    Carry,
+    Count
+};
 struct Beat {
     Id person = kNone, unit = kNone;
     Chore chore = Chore::Radio;

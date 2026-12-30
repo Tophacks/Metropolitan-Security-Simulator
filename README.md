@@ -64,6 +64,7 @@ To walk around yourself, choose "On foot" in the observer. The training yard nee
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the parts fit together |
 | [Documentation/PHYSICAL.md](Documentation/PHYSICAL.md) | Bodies, vehicles and the player |
+| [Documentation/EMERGENCY.md](Documentation/EMERGENCY.md) | Driving, scenes, rescue and searches, with eight demonstrations |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to make a change |
 | [Documentation/ONBOARDING.md](Documentation/ONBOARDING.md) | Your first day |
 | [Documentation/TASKS.md](Documentation/TASKS.md) | Work you can pick up now |

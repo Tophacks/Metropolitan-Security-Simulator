@@ -61,7 +61,7 @@ Done in the order that was asked for. A step that is not in this table has not b
 | 3 | An officer's shift | Done | `world.shift`: home, station, equipment, vehicle, station, home |
 | 4 | Parked vehicles stay | Done | `world.commute`, `world.observers` |
 | 5 | Stationary vehicles affect traffic | **Partly** | Parked spaces exclude other vehicles; unparked land vehicles stopped in a lane now add directional travel costs and can trigger rerouting at road admission (`world.obstructions`). Geometric avoidance and collisions are still open |
-| 6 | Collision damage persists | **Partly** | Damage stays on the vehicle wherever it stands until it is mended (`world.breakdown`). Collisions between simulated vehicles do not exist yet |
+| 6 | Collision damage persists | Done | Vehicles collide on the road and rest where they stop, with dents and hurt occupants, until a recovery truck takes them (`emergency.crashes`, `emergency.impacts`; `world.breakdown`) |
 | 7 | Injuries persist and matter | Done in Town12 | Officers: `establishment.contacts`. Residents wait, are treated, ride to hospital, may keep a lasting injury or die (`society.contact`). The older scenarios keep their simpler rule |
 | 8 | Procurement changes equipment and vehicles | Partly | Equipment: `establishment.procurement`. Delivered vehicles get a bay in the core; no test of its own yet |
 | 9 | Decisions produce different outcomes | Done | `simulation.effects_30`, `_90`, `_365`; `establishment.equipment` |
@@ -118,6 +118,7 @@ Done in the order that was asked for. A step that is not in this table has not b
 | Groups fight, tire and make peace | Between groups of residents, over days; some neighbours move away | `society.factions` |
 | Cover and movement | Officers choose a vehicle to stand behind, draw within 45 m, and take turns to move when there are two or more | `society.tactics`, seen in the observer |
 | Restraint | Cover and a team on its way both make an officer less ready to use force, unless others are in danger | `Intelligence/Threat.cpp` |
+| Holding a weapon | Both hands close on the weapon by its kind and by what the person does: aimed, low, walking, running, kneeling, reloading. What is not in use hangs in the holster or on the back | `Tests/models/grip.test.mjs` on the exported characters; seen from three sides |
 | Tactical camera | From above; a wedge shows which way everybody with a weapon in the hand looks | Seen in the observer |
 | Recordings | The last 12 encounters, at most 32 MiB; not saved, no effect on the city. While it goes on in a building they show the room and who is in it | `society.replay`, `society.indoors` |
 | Nobody in a wall, a car or somebody else | People walk around each other and around cars, and nobody is sent to a place that is taken | `society.apart` |
@@ -274,3 +275,20 @@ python Tools/command_centre/server.py
 ```
 
 Then open the 3D observer, choose Person or Vehicle and follow anyone home.
+
+## Vehicles and emergency operations
+
+What exists and how it behaves is in [EMERGENCY.md](EMERGENCY.md). All of it runs in the simulation; the observer only draws it.
+
+| Area | State | Verified by | Missing |
+|---|---|---|---|
+| Vehicle dynamics | Done | `emergency.dynamics`, `emergency.impacts` with the portable backend and with native Jolt | Ordinary traffic follows closed-form plans within the same limits; only collisions are integrated |
+| Driving | Done | `emergency.driving`: no jumps, stops for people on foot, right of way, overtaking | A follower may exceed its own top speed for seconds behind a faster car |
+| Seats and doors | Done | `emergency.boarding` | Somebody on the way to a task may cut across a vehicle |
+| Scenes | Done | `emergency.scenes`; screenshots | |
+| Rescue, fire, floods, collapse | Done | `emergency.scenes`, `emergency.demos_*` | |
+| Searches | Done | `emergency.search`: some are suspended without a result | The child is a plain figure |
+| Command vehicle, forensic van, rescue truck | Done | asset checks, `emergency.scenes` | |
+| Rescue at sea | **Not done** | | Town12 has no water |
+| Helicopters | **Not done** | | The simulation has no flight |
+| Windows, Unreal | **Not run** in this work | The source list is checked by `test_unreal_sources.py` | A build with MSVC and one in the engine |

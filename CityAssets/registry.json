@@ -6668,6 +6668,132 @@
   "bones": 0
  },
  {
+  "id": "rescue_truck",
+  "name": "Rescue truck",
+  "category": "vehicle",
+  "agency": "fire_ems",
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   8.27,
+   3.06,
+   3.41
+  ],
+  "lods": [
+   {
+    "triangles": 5912,
+    "digest": "91ccfd73b05b851f"
+   },
+   {
+    "triangles": 2368,
+    "digest": "aa9195b959f8aaa9"
+   },
+   {
+    "triangles": 892,
+    "digest": "5208c19c0f25e343"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "hose",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "command_vehicle",
+  "name": "Incident command vehicle",
+  "category": "vehicle",
+  "agency": "metropolitan_police",
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   6.71,
+   2.47,
+   3.2
+  ],
+  "lods": [
+   {
+    "triangles": 5256,
+    "digest": "b352dec05a587a7e"
+   },
+   {
+    "triangles": 2240,
+    "digest": "5fa93493a162646b"
+   },
+   {
+    "triangles": 812,
+    "digest": "aeaead3af7f0f899"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "forensic_van",
+  "name": "Forensic investigation van",
+  "category": "vehicle",
+  "agency": "metropolitan_police",
+  "source": "vehicles.json",
+  "generator": "car",
+  "size_m": [
+   5.91,
+   2.38,
+   3.07
+  ],
+  "lods": [
+   {
+    "triangles": 9032,
+    "digest": "b49fec42e985faa4"
+   },
+   {
+    "triangles": 4252,
+    "digest": "7ab0ce3b5be06a1f"
+   },
+   {
+    "triangles": 1836,
+    "digest": "2c91c86b95182ad5"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "beacon",
+   "driver",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
   "id": "city_bus",
   "name": "City bus",
   "category": "vehicle",

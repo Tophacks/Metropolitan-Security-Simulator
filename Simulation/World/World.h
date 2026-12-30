@@ -53,6 +53,9 @@ enum class EventType : int {
     CrashSettled,  ///< everything stands after a collision: incident
     ClashPlanned,  ///< two groups call their people: feud
     ClashStep,
+    SceneStep,  ///< the state of a scene: incident
+    SearchStep, ///< of a search for somebody: incident
+    Breakdown,  ///< a vehicle gives up on the road: mover, generation
     Count
 };
 struct Event {

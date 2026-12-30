@@ -10,6 +10,9 @@ const FINGER = /^(index|middle|ring|pinky|thumb)_/, UP = new T.Vector3(0, 1, 0),
 const BUSY = new Set(['strike', 'shove', 'work', 'treat', 'radio', 'fall', 'lie', 'hurt', 'sit', 'dodge', 'stagger', 'rise_front', 'rise_back', 'talk', 'shield']);
 const BUSY_WITH = new Set(['escort', 'treat', 'carry', 'handcuff', 'struggle', 'work', 'examine', 'record', 'direct', 'radio', 'talk', 'held', 'surrender', 'lie', 'sit', 'hurt', 'strike', 'shove', 'stagger']);
 
+/** Hands that hold a wound, a patient or somebody else do not hold a weapon ready. */
+const DOWN = new Set(['lie', 'sit', 'hurt', 'held', 'surrender', 'treat', 'carry', 'handcuff', 'struggle']);
+
 /**
  * Where the grip is, from the middle of the shoulders (long weapons, whose stock lies at the shoulder, from the right one): forward, up and
  * to the right in metres; then how far the muzzle points down and to the left, in degrees.
@@ -23,7 +26,7 @@ export const HOLDS = {
 export function wayOf(p, a, clip, ducking = false) {
   if (p.doing === 'threaten' && p.holds === 'sidearm') return clip === 'aim' ? 'aim' : BUSY.has(clip) ? null : 'one';
   if (p.doing === 'hold' && p.holds === 'sidearm') return BUSY.has(clip) ? null : 'side';
-  if (!a.inHand) return null;
+  if (!a.inHand || DOWN.has(p.doing)) return null;
   if (p.doing === 'lead') return a.inHand === 'pistol' ? 'one' : null;
   if (clip === 'aim') return 'aim';
   if (clip === 'ready') return 'low';
@@ -119,7 +122,8 @@ export function grip(a, p, dt, clip, ducking) {
   const known = learn(a, long ? 'aim' : 'present');
   if (!known || !a.sockets.l || !a.sockets.r || !a.bones.upperarm_r) return null;
   const goal = HOLDS[long ? 'long' : 'pistol'][way], k = Math.min(1, dt * 9);
-  g.w = Math.min(1, g.w + dt * 5); g.at = g.at ? g.at.map((x, i) => x + (goal[i] - x) * k) : [...goal];
+  g.w = dt > 0 ? Math.min(1, g.w + dt * 5) : g.w || 1; // while time stands still there is no movement to wait for
+  g.at = g.at ? g.at.map((x, i) => x + (goal[i] - x) * k) : [...goal];
   let [ahead, high, right, down, left] = g.at;
 
   a.object.updateMatrixWorld(true);

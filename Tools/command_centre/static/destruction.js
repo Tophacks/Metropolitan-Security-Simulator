@@ -355,7 +355,7 @@ export class Destruction {
     };
     emit(0, MAX_SMOKE, 70); emit(1, MAX_FIRE, 60);
     p.needsUpdate = k.needsUpdate = true; this.particles.geometry.setDrawRange(0, n);
-    const hot = spots.filter(s => s.fire > 0);
+    const hot = this.hot = spots.filter(s => s.fire > 0);
     this.lights.forEach((l, i) => { const s = hot[i * 4] || (i ? null : hot[0]); l.userData.base = s ? 500 * s.fire : 0; l.intensity = l.userData.base; if (s) l.position.set(s.x + 2 * s.tz, s.y + 1, s.z - 2 * s.tx); });
   }
 

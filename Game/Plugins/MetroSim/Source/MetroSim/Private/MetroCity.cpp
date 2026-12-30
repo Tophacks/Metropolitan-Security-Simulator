@@ -17,7 +17,7 @@ namespace metrobridge {
 
 namespace {
 // Must agree with CityAssets/Specifications/bindings.json; Tests/simulation/test_unreal_sources.py compares the two.
-constexpr const char* kVehicleAssets[] = {"patrol_car", "patrol_suv", "unmarked_car", "armoured_response", "ambulance", "fire_engine", "patrol_boat", "cutter_vessel", "sedan", "hatchback", "suv", "delivery_van", "city_bus", "tow_truck", "cutter_vessel"};
+constexpr const char* kVehicleAssets[] = {"patrol_car", "patrol_suv", "unmarked_car", "armoured_response", "ambulance", "fire_engine", "patrol_boat", "cutter_vessel", "sedan", "hatchback", "suv", "delivery_van", "city_bus", "tow_truck", "cutter_vessel", "command_vehicle", "forensic_van", "rescue_truck"};
 constexpr std::string_view kUniforms[] = {"patrol", "plain", "traffic", "response", "public_order", "canine", "flight", "marine", "hazard", "rescue", "forensic"};
 constexpr const char* kUniformAssets[] = {"municipal_officer", "investigative_agent", "traffic_officer", "response_officer", "public_order_officer", "canine_officer", "flight_officer", "marine_officer", "hazard_officer", "rescue_officer", "forensic_officer"};
 constexpr const char* kPeople[] = {"civilian_a", "civilian_b", "civilian_c", "civilian_d"};
