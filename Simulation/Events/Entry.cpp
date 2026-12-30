@@ -349,12 +349,15 @@ double Simulation::strideInside(Id building, int floor, Place& me, double x, dou
     for (int turn = 0; turn < 6 && metres > 1e-3; ++turn) {
         const int mine = roomAround(plan, floor, p, q);
         double tp = gp, tq = gq;
-        if (mine != goal && mine >= 0) { // out of this room first
+        const double lane = goal >= 0 ? plan.rooms[static_cast<size_t>(goal)].aisle : gq;
+        // Halls in the middle lead from one corridor to the next: straight on, and not back out of the door one came in by.
+        const bool across = mine >= 0 && plan.rooms[static_cast<size_t>(mine)].kind == RoomKind::Hall &&
+                            std::abs(p - plan.entry) < 0.3 && std::abs(q - lane) > 1.4;
+        if (mine != goal && mine >= 0 && !across) { // out of this room first
             const Room& r = plan.rooms[static_cast<size_t>(mine)];
             tp = r.doorP, tq = r.doorQ;
             if (std::hypot(tp - p, tq - q) < 0.12) tq = r.aisle;
         } else if (mine != goal || goal < 0) { // in a corridor
-            const double lane = goal >= 0 ? plan.rooms[static_cast<size_t>(goal)].aisle : gq;
             const double along = goal >= 0 ? plan.rooms[static_cast<size_t>(goal)].doorP : gp;
             if (std::abs(q - lane) > 1.4 && std::abs(p - plan.entry) > 0.2)
                 tp = plan.entry, tq = q;

@@ -534,6 +534,7 @@ class Simulation {
     // Police and residents (Events/Justice.cpp)
 
     bool inContact(Id civilian) const;
+    bool facesSomebody(Id person) const;
     void crewFree(Id unit);
     Id startContact(Id unit, Id civilian, Purpose purpose, Id incident, Id offence, Id file = kNone);
     void endContact(PoliceContact& k, const std::string& outcome);

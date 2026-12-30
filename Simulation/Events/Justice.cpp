@@ -37,6 +37,14 @@ bool Simulation::engaged(Id unit) const {
     return false;
 }
 
+/// Takes part in a standoff, which says where they go.
+bool Simulation::facesSomebody(Id person) const {
+    return std::any_of(w.society.contacts.begin(), w.society.contacts.end(), [&](const PoliceContact& c) {
+        return c.stage == ContactStage::Standoff &&
+               std::any_of(c.views.begin(), c.views.end(), [&](const Impression& v) { return v.officer == person; });
+    });
+}
+
 bool Simulation::inContact(Id civilian) const {
     for (const auto& c : w.society.contacts)
         if (c.civilian == civilian && c.stage != ContactStage::Over) return true;

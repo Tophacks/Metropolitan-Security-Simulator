@@ -539,6 +539,7 @@ void standoff() {
         std::map<std::pair<Id, Id>, std::set<Response>> each;
         std::set<Response> chosen;
         std::set<Formation> formed;
+        std::map<Id, Seen> leaders;
         int slots = 0, near = 0;
         double quick = 0;
         int kept = 0;
@@ -570,6 +571,12 @@ void standoff() {
                 }
                 together |= !k.helpers.empty();
                 formed.insert(k.formation);
+                if (k.order == LeaderOrder::MoveUp && k.coordinator != kNone) { // whoever says so goes as well
+                    const Place& me = at(w.people, k.coordinator).body.at;
+                    Seen& was = leaders[k.coordinator];
+                    if (!was.t || w.now - was.t > 40 || std::hypot(me.x - was.x, me.y - was.y) > 1) was = {me.x, me.y, w.now};
+                    CHECK(w.now - was.t < 25);
+                }
                 CHECK(k.coordinator != kNone || k.order == LeaderOrder::None); // nobody gives orders without a leader
                 std::vector<size_t> fit;
                 for (size_t n = 0; n < k.views.size(); ++n)
@@ -1145,6 +1152,14 @@ void plots() {
                 if (o.stage == OffenceStage::Planned && o.kind == OffenceKind::Assault) o.severity = 1;
             const bool busy = !y.disruptions.empty() && y.disruptions.back().until > w.now;
             s.advance(busy ? kMinute : 10 * kMinute - w.now % (10 * kMinute));
+            const auto known = [&](const Place& p) {
+                return p.kind != PlaceKind::Point || (p.id >= 0 && p.id < sizeOf(w.nodes));
+            };
+            for (const auto& c : w.civilians) CHECK(known(c.body.at));
+            for (const auto& p : w.people) CHECK(known(p.body.at));
+            for (const auto& p : y.patients) // nobody gets up from the stretcher because the shift is over
+                if (p.officer != kNone && p.stage != CareStage::Over && p.stage != CareStage::Riding)
+                    CHECK(at(w.people, p.officer).body.at.kind == PlaceKind::Point);
             for (Id id : w.activeIncidents) {
                 const Incident& i = at(w.incidents, id);
                 bool out = false;
@@ -1490,6 +1505,9 @@ void tactics() {
             for (size_t i = old; i < all.size(); ++i) busy |= all[i].stage == ContactStage::Standoff;
             const int before = w.society.stats.distant;
             const SimTime was = w.now;
+            std::set<std::pair<Id, Id>> present; // whoever comes in the same second has yet to hear of it
+            for (size_t i = old; i < all.size(); ++i)
+                for (const auto& v : all[i].views) present.insert({all[i].id, v.officer});
             s.advance(busy ? 1 : 30);
             const auto fired = [&](Id contact) { // there can be two such encounters at the same time
                 return std::any_of(w.society.moments.begin(), w.society.moments.end(), [&](const Moment& m) {
@@ -1508,6 +1526,7 @@ void tactics() {
                 }
                 if (w.now - k.since < 600 && fired(k.id))
                     for (const auto& v : k.views) {
+                        if (!present.count({k.id, v.officer})) continue;
                         ++known;
                         CHECK(v.hurt || k.tries == 3 || v.armed > 0.5); // they all know now
                     }
@@ -1690,7 +1709,15 @@ void factions() {
         size_t moment = 0;
         std::vector<Id> homes;
         for (const auto& c : w.civilians) homes.push_back(c.home);
+        SimTime stirred = kDay;
         while (w.now < 9 * kDay) {
+            if (seed % 2 && w.now >= stirred) { // in every other town the groups are out for a fight, day after day
+                stirred += kDay;
+                for (auto& f : w.society.feuds)
+                    if (f.clash == kNone && f.stage != FeudStage::Truce)
+                        f.stage = FeudStage::Open, f.relation = std::min(f.relation, -0.8);
+                for (auto& n : w.regional.networks) n.morale = std::max(n.morale, 0.7);
+            }
             const Clash* on = nullptr;
             for (const auto& c : w.society.clashes)
                 if (c.stage != ClashStage::Over) on = &c;
@@ -1773,11 +1800,11 @@ void factions() {
         s.memberLost(gone);
         CHECK(n.members.size() == many - 1 && n.morale < morale && w.society.people[static_cast<size_t>(gone)].network == kNone);
     };
-    std::atomic<uint64_t> next = 74; // most meetings end without anybody hurt, so it takes some to see the others
+    std::atomic<uint64_t> next = 74;
     std::vector<std::thread> all;
     for (int n = 0; n < 4; ++n)
         all.emplace_back([&] {
-            for (uint64_t seed; (seed = next++) <= 89;) town(seed);
+            for (uint64_t seed; (seed = next++) <= 81;) town(seed);
         });
     for (auto& a : all) a.join();
     std::printf("  %d conflicts, %d pairs on good terms and %d not, %d fights, %d hurt, police there in %d, %d dead, %d notes, "
@@ -2134,7 +2161,7 @@ void indoors() {
             });
         for (auto& x : all) x.join();
     };
-    inParallel(18, [&](int town) {
+    inParallel(36, [&](int town) {
         Simulation s = city(static_cast<uint64_t>(town) + 1);
         World& w = s.w;
         std::set<Id> kept;
