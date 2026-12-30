@@ -216,88 +216,98 @@ struct Seen {
 /// Officers walk up to people, talk, sometimes run after them, and drive them to a station; medics treat people where they lie
 /// and drive them to hospital. Nobody jumps from one place to another on the way.
 void contact() {
-    Simulation s = city(3);
-    const World& w = s.w;
-    std::map<Id, Seen> officers, civilians;
-    std::map<Id, std::set<ContactStage>> stages;
-    std::map<Id, std::set<CareStage>> care;
-    double fastest = 0;
-    int samples = 0;
-    const auto follow = [&](std::map<Id, Seen>& seen, Id id, const Body& b) {
-        double x, y, h;
-        s.bodyPosition(b, x, y, h);
-        if (const auto k = seen.find(id); k != seen.end() && w.now - k->second.t == 1) {
-            const double v = std::hypot(x - k->second.x, y - k->second.y);
-            fastest = std::max(fastest, v), ++samples;
-            CHECK(v < 8);
+    std::atomic<int> arrested = 0, cared = 0, driven = 0;
+    const auto town = [&](uint64_t seed) {
+        Simulation s = city(seed);
+        const World& w = s.w;
+        std::map<Id, Seen> officers, civilians;
+        std::map<Id, std::set<ContactStage>> stages;
+        std::map<Id, std::set<CareStage>> care;
+        double fastest = 0;
+        int samples = 0;
+        const auto follow = [&](std::map<Id, Seen>& seen, Id id, const Body& b) {
+            double x, y, h;
+            s.bodyPosition(b, x, y, h);
+            if (const auto k = seen.find(id); k != seen.end() && w.now - k->second.t == 1) {
+                const double v = std::hypot(x - k->second.x, y - k->second.y);
+                fastest = std::max(fastest, v), ++samples;
+                CHECK(v < 8);
+            }
+            seen[id] = {x, y, w.now};
+        };
+        size_t oldContacts = 0, oldPatients = 0;
+        for (SimTime end = 8 * kDay; w.now < end;) {
+            s.advance(1);
+            const auto& contacts = w.society.contacts;
+            while (oldContacts < contacts.size() && contacts[oldContacts].stage == ContactStage::Over) ++oldContacts;
+            for (size_t i = oldContacts; i < contacts.size(); ++i) {
+                const PoliceContact& k = contacts[i];
+                stages[k.id].insert(k.stage);
+                const Civilian& c = at(w.civilians, k.civilian);
+                if (k.stage == ContactStage::Transport) {
+                    CHECK(c.state == CivilianState::Custody && c.body.at.is(PlaceKind::Vehicle, at(w.units, k.unit).vehicle));
+                    CHECK(at(w.units, k.unit).status == UnitStatus::Transporting);
+                } else if (k.stage != ContactStage::Over) {
+                    follow(civilians, k.civilian, c.body);
+                    if (k.stage != ContactStage::Approach) follow(officers, k.officer, at(w.people, k.officer).body);
+                }
+            }
+            const auto& patients = w.society.patients;
+            while (oldPatients < patients.size() && patients[oldPatients].stage == CareStage::Over) ++oldPatients;
+            for (size_t i = oldPatients; i < patients.size(); ++i) {
+                const Patient& p = patients[i];
+                care[p.id].insert(p.stage);
+                if (p.stage == CareStage::Over) continue;
+                if (p.civilian == kNone) { // an officer who was hurt
+                    const Body& hurt = at(w.people, p.officer).body;
+                    if (p.stage != CareStage::Riding) follow(officers, p.officer, hurt);
+                    if (p.stage == CareStage::Riding) CHECK(hurt.at.is(PlaceKind::Vehicle, at(w.units, p.unit).vehicle));
+                    if (p.stage == CareStage::Treating) follow(officers, p.medic, at(w.people, p.medic).body);
+                    continue;
+                }
+                const Civilian& c = at(w.civilians, p.civilian);
+                CHECK(c.state == CivilianState::AwaitingCare);
+                if (p.stage == CareStage::Riding) {
+                    const Vehicle& v = at(w.vehicles, at(w.units, p.unit).vehicle);
+                    CHECK(c.body.at.is(PlaceKind::Vehicle, v.id) && provides(v.kind, Capability::Medical));
+                } else {
+                    follow(civilians, p.civilian, c.body);
+                    if (p.stage >= CareStage::Treating) follow(officers, p.medic, at(w.people, p.medic).body);
+                }
+            }
         }
-        seen[id] = {x, y, w.now};
+        int arrests = 0, ridden = 0, treated = 0;
+        for (const auto& k : w.society.contacts) {
+            const auto& seen = stages[k.id];
+            if (k.purpose == Purpose::Interview && k.outcome == "heard as a witness") CHECK(seen.count(ContactStage::Talk));
+            if (!seen.count(ContactStage::Transport)) continue;
+            ++arrests;
+            // Somebody may run in the first second of the approach, between two looks.
+            CHECK(seen.count(ContactStage::Approach) || seen.count(ContactStage::Chase));
+            CHECK(seen.count(ContactStage::Restrain) && seen.count(ContactStage::Escort));
+            CHECK(k.offence != kNone || k.file != kNone); // nobody is detained without a reason on file
+        }
+        for (const auto& p : w.society.patients) {
+            ridden += care[p.id].count(CareStage::Riding);
+            treated += care[p.id].count(CareStage::Treating);
+            if (p.stage == CareStage::Over && p.outcome == "admitted to hospital" && care[p.id].count(CareStage::Riding))
+                CHECK(p.reached > p.t);
+        }
+        int held = 0;
+        for (const auto& h : w.society.custody) held += h.stage != CustodyStage::Over;
+        std::printf(
+            "  %d arrests, %d treated, %d taken to hospital by ambulance, %d in custody; fastest anybody moved %.1f m/s in "
+            "%d samples\n",
+            arrests, treated, ridden, held, fastest, samples);
+        arrested += arrests, cared += treated, driven += ridden;
+        CHECK(sizeOf(w.society.custody) == w.society.stats.arrests || sizeOf(w.society.custody) + 1 == w.society.stats.arrests);
     };
-    size_t oldContacts = 0, oldPatients = 0;
-    for (SimTime end = 8 * kDay; w.now < end;) {
-        s.advance(1);
-        const auto& contacts = w.society.contacts;
-        while (oldContacts < contacts.size() && contacts[oldContacts].stage == ContactStage::Over) ++oldContacts;
-        for (size_t i = oldContacts; i < contacts.size(); ++i) {
-            const PoliceContact& k = contacts[i];
-            stages[k.id].insert(k.stage);
-            const Civilian& c = at(w.civilians, k.civilian);
-            if (k.stage == ContactStage::Transport) {
-                CHECK(c.state == CivilianState::Custody && c.body.at.is(PlaceKind::Vehicle, at(w.units, k.unit).vehicle));
-                CHECK(at(w.units, k.unit).status == UnitStatus::Transporting);
-            } else if (k.stage != ContactStage::Over) {
-                follow(civilians, k.civilian, c.body);
-                if (k.stage != ContactStage::Approach) follow(officers, k.officer, at(w.people, k.officer).body);
-            }
-        }
-        const auto& patients = w.society.patients;
-        while (oldPatients < patients.size() && patients[oldPatients].stage == CareStage::Over) ++oldPatients;
-        for (size_t i = oldPatients; i < patients.size(); ++i) {
-            const Patient& p = patients[i];
-            care[p.id].insert(p.stage);
-            if (p.stage == CareStage::Over) continue;
-            if (p.civilian == kNone) { // an officer who was hurt
-                const Body& hurt = at(w.people, p.officer).body;
-                if (p.stage != CareStage::Riding) follow(officers, p.officer, hurt);
-                if (p.stage == CareStage::Riding) CHECK(hurt.at.is(PlaceKind::Vehicle, at(w.units, p.unit).vehicle));
-                if (p.stage == CareStage::Treating) follow(officers, p.medic, at(w.people, p.medic).body);
-                continue;
-            }
-            const Civilian& c = at(w.civilians, p.civilian);
-            CHECK(c.state == CivilianState::AwaitingCare);
-            if (p.stage == CareStage::Riding) {
-                const Vehicle& v = at(w.vehicles, at(w.units, p.unit).vehicle);
-                CHECK(c.body.at.is(PlaceKind::Vehicle, v.id) && provides(v.kind, Capability::Medical));
-            } else {
-                follow(civilians, p.civilian, c.body);
-                if (p.stage >= CareStage::Treating) follow(officers, p.medic, at(w.people, p.medic).body);
-            }
-        }
-    }
-    int arrests = 0, ridden = 0, treated = 0;
-    for (const auto& k : w.society.contacts) {
-        const auto& seen = stages[k.id];
-        if (k.purpose == Purpose::Interview && k.outcome == "heard as a witness") CHECK(seen.count(ContactStage::Talk));
-        if (!seen.count(ContactStage::Transport)) continue;
-        ++arrests;
-        // Somebody may run in the first second of the approach, between two looks.
-        CHECK(seen.count(ContactStage::Approach) || seen.count(ContactStage::Chase));
-        CHECK(seen.count(ContactStage::Restrain) && seen.count(ContactStage::Escort));
-        CHECK(k.offence != kNone || k.file != kNone); // nobody is detained without a reason on file
-    }
-    for (const auto& p : w.society.patients) {
-        ridden += care[p.id].count(CareStage::Riding);
-        treated += care[p.id].count(CareStage::Treating);
-        if (p.stage == CareStage::Over && p.outcome == "admitted to hospital" && care[p.id].count(CareStage::Riding))
-            CHECK(p.reached > p.t);
-    }
-    int held = 0;
-    for (const auto& h : w.society.custody) held += h.stage != CustodyStage::Over;
-    std::printf("  %d arrests, %d treated, %d taken to hospital by ambulance, %d in custody; fastest anybody moved %.1f m/s in "
-                "%d samples\n",
-                arrests, treated, ridden, held, fastest, samples);
-    CHECK(arrests >= 3 && treated > 30 && ridden > 10);
-    CHECK(sizeOf(w.society.custody) == w.society.stats.arrests || sizeOf(w.society.custody) + 1 == w.society.stats.arrests);
+    constexpr int kTowns = 4; // one town alone has anything from 1 to 39 arrests in these days
+    std::vector<std::thread> others;
+    for (int n = 1; n < kTowns; ++n) others.emplace_back(town, 3 + static_cast<uint64_t>(n));
+    town(3);
+    for (auto& o : others) o.join();
+    CHECK(arrested >= 3 * kTowns && cared > 30 * kTowns && driven > 10 * kTowns);
 }
 
 /// Assemblies are peaceful unless some of those present choose otherwise, and nobody is detained for having been there.
@@ -800,7 +810,13 @@ Town years(uint64_t seed, double integrity, double culture, const char* name) {
     for (auto& a : s.w.agencies) a.culture = culture;
     const World& w = s.w;
     Town t;
-    while (w.now < 56 * kDay) s.advance(kDay);
+    while (w.now < 56 * kDay) {
+        s.advance(kDay);
+        for (const auto& c : w.civilians) { // whoever drives a car that is not theirs has their own back at the end of the way
+            CHECK(c.body.car >= kNone && c.body.car < sizeOf(w.vehicles));
+            if (c.state == CivilianState::Home && c.body.car != kNone) CHECK(at(w.vehicles, c.body.car).owner == c.id);
+        }
+    }
     for (const auto& q : w.society.inquiries) {
         ++t.inquiries, ++t.acts[idx(q.truth)];
         t.complaints += q.complaint, t.unfounded += q.complaint && q.truth == Nature::NoFault, t.reopened += q.reopened;
@@ -1757,11 +1773,11 @@ void factions() {
         s.memberLost(gone);
         CHECK(n.members.size() == many - 1 && n.morale < morale && w.society.people[static_cast<size_t>(gone)].network == kNone);
     };
-    std::atomic<uint64_t> next = 74;
+    std::atomic<uint64_t> next = 74; // most meetings end without anybody hurt, so it takes some to see the others
     std::vector<std::thread> all;
-    for (int n = 0; n < 3; ++n)
+    for (int n = 0; n < 4; ++n)
         all.emplace_back([&] {
-            for (uint64_t seed; (seed = next++) <= 79;) town(seed);
+            for (uint64_t seed; (seed = next++) <= 89;) town(seed);
         });
     for (auto& a : all) a.join();
     std::printf("  %d conflicts, %d pairs on good terms and %d not, %d fights, %d hurt, police there in %d, %d dead, %d notes, "
