@@ -40,11 +40,7 @@ void fitTo(std::vector<TrafficKnot>& plan, size_t first, double release, double&
         again();
     }
     const double arrival = plan.back().time;
-    if (release <= arrival) {
-        plan.back().time = release;
-        return;
-    }
-    if (end > 0 || release - arrival < 1) {
+    if (end > 0 || release - arrival < 1) { // also a little sooner: stopping takes longer than rolling on
         const double k = (release - begin) / (arrival - begin);
         for (size_t i = first; i < plan.size(); ++i) plan[i].time = begin + (plan[i].time - begin) * k;
         plan.back().time = release;
@@ -99,9 +95,11 @@ void Simulation::planStroll(Mover& m) {
         return;
     }
     const physics::VehicleSpec s = vehicleSpec(kindOf(w, m));
+    const double most = w.society.enabled ? s.top * 0.9 : pace * 1.3; // a fast road does not make a heavy engine faster
+    pace = std::min(pace, most);
     Stretch drive;
-    drive.start = m.stage == Stage::Arrive ? std::min(m.pace, pace * 1.3) : 0;
-    drive.cruise = pace * 1.3; // makes up for getting going and slowing down
+    drive.cruise = std::min(pace * 1.3, most); // makes up for getting going and slowing down
+    drive.start = m.stage == Stage::Arrive ? std::min(m.pace, drive.cruise) : 0;
     drive.end = m.stage == Stage::Depart ? pace : 0;
     drive.gain = s.drive * (m.priority ? 0.9 : 0.6), drive.brake = s.brake;
     const double begin = static_cast<double>(m.entered);
