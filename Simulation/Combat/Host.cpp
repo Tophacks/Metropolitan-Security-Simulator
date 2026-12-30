@@ -147,6 +147,7 @@ void Simulation::engagementHouses(combat::Engagement& e, size_t most) const {
 std::string Simulation::stageEngagement(const Command& c) {
     using namespace combat;
     const int kind = c.a, officers = c.b % 100, foes = c.b / 100 % 100, others = c.b / 10000 % 100;
+    if (kind == 6) return stageClash(c);
     if (kind < 0 || kind > 5) return "unknown scenario";
     if (c.b < 0 || officers < 1 || officers > 16 || foes < 1 || foes > 16 || others > 12)
         return "between 1 and 16 on each side, and up to 12 bystanders";

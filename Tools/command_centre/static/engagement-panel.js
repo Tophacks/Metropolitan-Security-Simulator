@@ -3,7 +3,7 @@
 // with --sandbox it also stages engagements and moves the clock, second by second, as fast as the picture needs them.
 import { TICKS } from './engagement.js';
 
-const SCENARIOS = ['Street', 'Open ground', 'Entrance', 'Indoors', 'Several groups', 'Talking first'];
+const SCENARIOS = ['Street', 'Open ground', 'Entrance', 'Indoors', 'Several groups', 'Talking first', 'Rival groups in the city'];
 const STATE = { idle: 'standing', alert: 'alert', observe: 'watching', walk: 'walking', run: 'running', crouch: 'crouching', turn: 'turning', seek_shelter: 'going to shelter', hold: 'holding position', pursue: 'pursuing', engage: 'engaging', disengage: 'breaking contact', withdraw: 'withdrawing', reload: 'reloading', surrender: 'surrendered', apprehend: 'making an arrest', injured: 'injured', incapacitated: 'incapacitated', restrained: 'in custody', aid: 'giving first aid', communicate: 'talking', escort: 'leading somebody' };
 const FORCE = { none: 'no force', verbal: 'verbal', physical: 'physical restraint', less_lethal: 'less-lethal', lethal: 'lethal', disengage: 'disengagement', medical: 'medical assistance' };
 const TASK = { move: 'moving', hold: 'holding', observe: 'observing', search: 'searching', contain: 'containing', communicate: 'talking to them', respond: 'answering danger', pursue: 'pursuing', regroup: 'regrouping', withdraw: 'withdrawing', assist: 'helping the injured', resume_duties: 'back to ordinary duties' };
@@ -13,7 +13,8 @@ const clock = t => `${Math.floor(t / TICKS / 60)}:${String(Math.floor(t / TICKS)
 
 export class EngagementPanel {
   /** `view` is the EngagementView; `api` has get and post; `clear` tells the observer that the clock was moved. */
-  constructor(view, api) {
+  constructor(view, api, onClash = () => {}) {
+    this.onClash = onClash;
     Object.assign(this, { view, api, sandbox: false, rate: 1, asking: false, drawn: 0, ends: new Map() });
     this.root = el('section', { id: 'engagement', hidden: true }); this.root.setAttribute('aria-label', 'Engagement');
     this.head = el('p', { id: 'eng-head' }); this.people = el('div', { id: 'eng-people' }); this.log = el('ol', { id: 'eng-log' }); this.end = el('div', { id: 'eng-end' });
@@ -23,11 +24,11 @@ export class EngagementPanel {
   }
   controls() {
     const number = (name, value, max) => this[name] = el('input', { type: 'number', min: name === 'bystanders' || name === 'seed' ? 0 : 1, max, value });
-    this.scenario = el('select', {}, ...SCENARIOS.map((s, i) => el('option', { value: i, textContent: s })));
+    this.scenario = el('select', { onchange: () => { const city = this.scenario.value === '6'; this.officersName.textContent = city ? 'First group ' : 'Officers '; this.opponentsName.textContent = city ? 'Second group ' : 'Opponents '; this.bystandersName.textContent = city ? 'Guns in ten ' : 'Bystanders '; this.rates.hidden = city; } }, ...SCENARIOS.map((s, i) => el('option', { value: i, textContent: s })));
     this.rates = el('div', {}); this.rates.setAttribute('role', 'group'); this.rates.setAttribute('aria-label', 'Speed of the picture');
     for (const [r, t] of [[0, 'Pause'], [0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×'], [4, '4×']]) this.rates.append(el('button', { textContent: t, value: r, onclick: () => this.pace(r) }));
     this.form = el('form', { id: 'eng-form', hidden: true, onsubmit: e => { e.preventDefault(); this.stage(); } },
-      el('label', {}, 'Scenario ', this.scenario), el('label', {}, 'Officers ', number('officers', 6, 16)), el('label', {}, 'Opponents ', number('opponents', 4, 16)), el('label', {}, 'Bystanders ', number('bystanders', 3, 16)), el('label', {}, 'Seed ', number('seed', 1, 999999)),
+      el('label', {}, 'Scenario ', this.scenario), el('label', {}, this.officersName = el('span', { textContent: 'Officers ' }), number('officers', 6, 16)), el('label', {}, this.opponentsName = el('span', { textContent: 'Opponents ' }), number('opponents', 4, 16)), el('label', {}, this.bystandersName = el('span', { textContent: 'Bystanders ' }), number('bystanders', 3, 16)), el('label', {}, 'Seed ', number('seed', 1, 999999)),
       el('button', { textContent: 'Start' }), el('button', { type: 'button', textContent: 'Next seed', onclick: () => { this.seed.value = +this.seed.value + 1; this.stage(); } }), this.rates);
     this.pace(1);
     return this.form;
@@ -39,6 +40,7 @@ export class EngagementPanel {
     try {
       const d = await this.api.post('/api/engagement/stage', Object.fromEntries(['scenario', 'officers', 'opponents', 'bystanders', 'seed'].map(k => [k, Math.round(+this[k].value)])));
       if (!d || d.error) { this.head.textContent = d?.error || 'It could not be staged.'; return null; }
+      if (d.clash) { this.current = undefined; this.view.clear(); this.onClash(); return d; }
       this.view.clear(); this.view.receive([d]); this.view.focus = d.id; this.current = d.id; this.over = false; this.ends.clear(); return d;
     } catch (e) { this.head.textContent = e.message; return null; } finally { this.asking = false; }
   }

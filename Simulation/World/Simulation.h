@@ -8,6 +8,7 @@
 #include "World/World.h"
 
 #include <memory>
+#include <set>
 #include <unordered_map>
 
 namespace metro {
@@ -81,11 +82,17 @@ class Simulation {
     /// `z`, when asked for, is the height of the ground there; it is 0 everywhere in a generated city.
     void moverPosition(const Mover& m, double& x, double& y, double& heading, double* z = nullptr) const;
     void vehiclePosition(const Vehicle& v, double& x, double& y, double& heading, double* z = nullptr) const;
+    int seatOf(Id vehicle, int64_t who) const;
+    RoadSpot streetSpot(Id edge, double along, double right, bool fromKerb = false) const;
     void bodyPosition(const Body& b, double& x, double& y, double& heading, double* z = nullptr) const;
     void placePosition(const Place& p, double& x, double& y, double& heading, double* z = nullptr) const;
     Id nodeOf(const Place& p) const;
     Point2 doorOf(const Building& b) const;
     const Parking& parking() const { return *parking_; }
+    bool fights(const Fighter& f) const; ///< takes part in a clash at this second
+    Firearm& firearm(int64_t who, Id item);
+    void memberLost(Id civilian);                ///< a member of a group is gone for good
+    const Firearm* firearmOf(int64_t who) const; ///< nullptr until it has mattered
     const Interior& interior(Id building) const; ///< its rooms, worked out once
     /// The entry in which a crew looks for somebody in a house at the moment.
     const Operation* operationInside(Id unit) const;
@@ -137,7 +144,9 @@ class Simulation {
     /// The same for a blow measured by a physics engine: the target's material decides what the impulse breaks.
     Id addImpact(TargetKind kind, Id target, double impulse, int cell);
     int cellsOf(TargetKind kind, Id target) const; ///< number of components, or 0 when the target cannot be damaged
-    bool inSight(double ax, double ay, double bx, double by) const; ///< no building in between
+    Id houseAt(double x, double y) const;          ///< the building around this point
+    bool outside(double x, double y) const { return inSight(x, y, x, y); } ///< in no building
+    bool inSight(double ax, double ay, double bx, double by) const;        ///< no building in between
     physics::Facade facade(const Building& b) const { return physics::facadeOf(b.width, b.depth, b.floors); }
     physics::Material materialOf(TargetKind kind, Id target) const;
     Id streetInFront(const Building& b) const;
@@ -155,6 +164,9 @@ class Simulation {
     bool engaged(Id unit) const; ///< busy with somebody (Events/Justice.cpp)
     const combat::Ground& engagementGround(const combat::Engagement& e) const; ///< worked out once (Combat/Host.cpp)
 
+    /// Where an officer belongs in the shape in which the group goes to a standoff; false when they go their own way.
+    bool formationSpot(const PoliceContact& k, const std::vector<size_t>& fit, Id officer, Point2& spot) const;
+
   private:
     friend class est::Establishment; ///< Establishment/: officials, divisions, equipment and accountability
 
@@ -170,7 +182,14 @@ class Simulation {
     void monthTick();
 
     // Transportation
-    struct Access;
+    /// How a place joins the street: `out` runs from the place toward the mouth, which is `along` metres down `edge`.
+    struct Access {
+        Id edge = kNone;
+        double along = 0;
+        int side = 0;
+        Point2 out[3];
+        int count = 1;
+    };
     struct Track {
         std::vector<Point2> p;
         double length() const;
@@ -178,11 +197,83 @@ class Simulation {
     Access accessOf(const Place& p) const;
     Track trackOf(const Mover& m) const;
     double distanceAlong(const Mover& m, double trackLength) const;
+    const Crash* crashing(Id vehicle) const; ///< the collision that this vehicle is in at this moment
     void recordTravel(const Mover& m);
     Id startMover(MoverKind kind, Id owner, const Place& from, const Place& to, TravelMode mode, double speedFactor,
                   bool emergency, SimTime delay = 0, Id vehicle = kNone);
-    SimTime strollSeconds(const Mover& m) const;
+    void lanePosition(const Mover& m, const Track& t, double& x, double& y, double& heading, double* z) const;
     void carry(Mover& m, Id edge);
+    // Emergency/RightOfWay.cpp
+    double surface() const;                  ///< share of the dry grip that the weather leaves
+    double cornerPace(const Mover& m) const; ///< speed at which the driver takes the next junction
+    void planStroll(Mover& m);               ///< motion and end of a stretch off the network
+    void driveEdge(Id mover, double seconds);
+    /// What makes a driver on a road change plans.
+    struct Order {
+        Id mover = kNone;
+        SimTime notBefore = 0; ///< the junction ahead is taken until then
+        double halt = -1;      ///< metres along the stretch where they stop, if at all
+        double resume = 0;     ///< when they go on from there
+        std::vector<Swerve> swerves;
+    };
+    std::vector<Id> onStretch(Id edge, Id from) const; ///< drivers on one side of a road, the first to leave it first
+    void restream(Id edge, Id from, const std::vector<Order>& orders);
+    void makeWay(Id unit);                              ///< everybody ahead lets a crew with blue lights pass
+    void clearJunction(Id node, Id edge, SimTime when); ///< nobody else crosses while such a crew does
+    void brakeFor(Id vehicle, Id edge, Id from);        ///< drivers behind a vehicle that has stopped in the road
+    bool overtake(Id mover, SimTime ready);
+    // Emergency/Crash.cpp
+    void collide(Incident& inc, Id mover);
+    void crashSettled(Id incident);
+    void emergencyFound();
+    // Emergency/SceneControl.cpp
+    ControlledScene* controlled(Id incident); ///< while it is not over
+    const ControlledScene* controlled(Id incident) const;
+    bool does(const Unit& u, Capability cap) const;
+    void noteScene(ControlledScene& s, std::string text);
+    void chargeScene(ControlledScene& s, double cost);
+    void sceneBegins(Id incident, Id unit);
+    void sceneArrived(Id unit);
+    std::vector<Id> crewsAt(const ControlledScene& s) const;
+    std::vector<Capability> sceneWants(Id incident) const;
+    bool sceneNeeds(Id incident, const Unit& u) const;
+    bool sceneHolds(Incident& inc);
+    std::vector<Id> sceneKeeps(Id incident, const std::vector<Id>& units);
+    bool sendToScene(ControlledScene& s, Capability cap);
+    void sceneStep(Id incident);
+    void sceneEnds(Id incident, bool orderly);
+    bool hostileAt(Id incident) const;
+    bool sceneChore(Beat& b);
+    void sceneDone(Beat& b);
+    void findingToFile(Id incident, const Finding& f);
+    void sceneToFile(Investigation& v);
+    void roundScene(Mover& m, Id edge);
+    // Emergency/Rescue.cpp
+    void trap(Id patient, Id incident, TrapKind kind, Id vehicle, Id building, double seconds);
+    bool held(Id patient) const;
+    void setFree(Trapped& k, Id person);
+    void fireStep(Id incident);
+    void rescueStep(Id incident);
+    void rescueDone(Beat& b, size_t task);
+    void carried(const Beat& b);
+    void stepAside(const Vehicle& v); ///< officers at work leave the spot where a vehicle comes to stand
+    void emergencyArises(Id incident);
+    // Emergency/Search.cpp
+    SearchEffort* searchFor(Id incident);
+    const SearchEffort* searchFor(Id incident) const;
+    bool goesMissing(Id incident);
+    bool missingAt(const SearchEffort& s, double& x, double& y) const;
+    void searchBegins(Id incident);
+    void searchSectors(SearchEffort& s);
+    void searchClue(SearchEffort& s);
+    bool searchHolds(Incident& inc) const;
+    void searchStep(Id incident);
+    void searchEnds(Id incident, SearchStage how);
+    // Emergency/Boarding.cpp
+    void throughDoor(int64_t who, Id vehicle, int seat, bool out, SimTime delay = 0);
+    SimTime outOfDoor(int64_t who) const;
+    void mayBreakDown(Id mover, double metres);
+    void breakdown(Id mover, int generation);
     void proceed(Id mover);
     void enterEdge(Id mover);
     void approach(Id mover);
@@ -409,7 +500,6 @@ class Simulation {
     void societyDay();
     void recallPerson(Id civilian, RecallKind kind, Id other, double weight);
     Place doorstep(Id building, double aside = 0) const;
-    RoadSpot streetSpot(Id edge, double along, double right, bool fromKerb = false) const;
     Place kerbBeside(const Place& p, double size, double clear = 0) const;
     const Place* spotOf(Id incident) const;
     bool atLarge(const Civilian& c) const;
@@ -448,11 +538,19 @@ class Simulation {
     // Police and residents (Events/Justice.cpp)
 
     bool inContact(Id civilian) const;
+    bool facesSomebody(Id person) const;
     void crewFree(Id unit);
     Id startContact(Id unit, Id civilian, Purpose purpose, Id incident, Id offence, Id file = kNone);
     void endContact(PoliceContact& k, const std::string& outcome);
     void contactStep(Id contact);
     // Possible danger (Events/Standoff.cpp)
+    void openDoors();
+    void indexWalls() const;
+    void buildingsAround(double x, double y, double reach, std::set<Id>& out) const;
+    bool cornerOf(int64_t corner, Point2& at_) const;
+    std::vector<std::pair<int64_t, double>> cornersFrom(double x, double y) const;
+    Point2 freeGround(double x, double y) const; ///< the place itself, or the nearest one outside the walls
+    bool footpath(const Place& me, double x, double y, Point2& first) const;
     double walkTo(Place& me, const Place& goal, double metres) const; ///< on foot, around buildings; returns what is left
     threat::Observer observerOf(Id person) const;
     double expectation(Id person, Id district) const;
@@ -463,14 +561,48 @@ class Simulation {
     void subjectMoves(PoliceContact& k);
     void defend(PoliceContact& k, size_t view);
     void moment(const PoliceContact& k, MomentKind kind, Id officer, bool byPerson, bool effect = false, std::string tool = {});
+    void keepMoment(Moment m);
+    // Factions.cpp
+    Id groupLeader(const CrimeNetwork& n) const;
+    void feudNote(Feud& f, const std::string& text);
+    void residentsMove();
+    void feudsDay();
+    void clashPlanned(Id feud);
+    Clash* clashAt(Id incident);
+    void clashMoment(const Clash& c, MomentKind kind, Id who, Id target, bool effect, const std::string& tool = {});
+    void clashHeard(Clash& c, bool loud);
+    void clashHurts(Id clash, int victim, Id by, double harm);
+    int opponent(const Clash& c, const Fighter& me, double& away) const;
+    void clashPoliced(Id clash);
+    bool coverNear(const PoliceContact& k, const Impression& v, Point2& spot) const;
+    void clashStep(Id id);
+    void clashOver(Id id, const std::string& outcome);
+    bool clashHolds(Incident& inc);
+    // Firearms.cpp
+    const Body& bodyOf(int64_t who) const;
+    void handles(Id contact, MomentKind kind, int64_t who, int64_t target, const std::string& tool = {});
+    bool readyToFire(Firearm& f, Id contact, int64_t target);
+    void holster(int64_t who, Id contact, int64_t target);
+    Discharge& discharge(Firearm& f, Id contact, Id incident, int64_t target, bool hit, const std::string& tool);
+    void goesWide(Discharge& d);
+    void startle(Point2 from);
+    void reviewDischarges(const PoliceContact& k);
+    void seize(PoliceContact& k);
+    void firearmsDay();
+    void loseOfficer(Patient& p);
     void officerDown(Id officer, double harm, Id incident);
     void takenFromCrew(Id officer);
+    bool fitToGo(Id unit);               ///< leaves those who wait for an ambulance; false if nobody remains
+    Place outdoors(const Body& b) const; ///< the same spot as a point in the open
     bool inCare(Id officer) const;
     void teamStep(PoliceContact& k, const std::vector<size_t>& fit, size_t speaker, bool hurt);
     bool teamWanted(Id incident) const;
     void aidStep(PoliceContact& k);
     void takeCover(PoliceContact& k);
     Response taskOf(const PoliceContact& k, const std::vector<size_t>& fit, size_t n, size_t speaker) const;
+    // Formation.cpp
+    void leadStep(PoliceContact& k, const std::vector<size_t>& fit, int hurt);
+    double leadPace(const PoliceContact& k, const std::vector<size_t>& fit) const;
     void noteDecision(const PoliceContact& k, const Impression& v, Response next, double distance, int colleagues);
     void concludeDecisions(const PoliceContact& k, const std::string& outcome);
     // What can be seen of ordinary police work (Events/Scene.cpp)
@@ -479,10 +611,15 @@ class Simulation {
     void takeUpWork(Id unit);
     void beatStep(Id person);
     void nextChore(Beat& b);
+    void giveRoom(Beat& b) const;
     SimTime walkBack(Id unit); ///< the crew returns to its vehicle; how long that takes
     Point2 aroundCars(const Place& from, const Place& to) const;
     Point2 beside(const Place& them, double angle, double reach) const; ///< the nearest clear spot next to somebody
-    bool clearOfCars(double x, double y) const;                         ///< nobody can stand where a car is parked
+    /// Like stepToward, but around people and cars that are in the way. Returns the distance that is left.
+    double stride(Place& me, double x, double y, double metres) const;
+    bool roomAt(double x, double y, const Place& me, double nearest = 0.6) const; ///< no car there and nobody else
+    Id carAt(double x, double y) const;
+    bool clearOfCars(double x, double y) const { return carAt(x, y) == kNone; } ///< nobody can stand where a car is parked
     // Fires in buildings (Events/Evacuation.cpp)
     void fireAlarm(Id incident);
     void alarmStep(Id evacuation);
@@ -531,6 +668,7 @@ class Simulation {
 
     // Engagements (Combat/Host.cpp)
     std::string stageEngagement(const Command& c);
+    std::string stageClash(const Command& c); ///< two groups of residents meet now (Events/Staging.cpp)
     bool engagementTakes(Id contact);
     void engagementStep(Id engagement);
     void engagementOver(Id engagement);
@@ -548,12 +686,26 @@ class Simulation {
     void walkInside(int64_t who, Id building, int room, int spot, SimTime from);
     Place placeInside(Id building, const IndoorSpot& at_) const;
     void goIn(Operation& op, Id unit);
+    bool startsSearch(Operation& op); ///< false when nobody goes in after all
     bool nextRoom(Operation& op);
     void crewOut(Id unit, Id building);
     void entryStep(Operation& op, const std::vector<Id>& there);
     bool leadOut(PoliceContact& k);
     void leaveHouse(PoliceContact& k);
-    void slipOut(const Operation& op, PoliceContact& k, const std::vector<Id>& there, double luck);
+    void foundInside(PoliceContact& k);
+    double strideInside(Id building, int floor, Place& me, double x, double y, double metres) const;
+    bool goOut(Indoors& in, std::initializer_list<Place*> line) const;
+    void walkIn(Id person, Id building);
+    bool walkingOut(Id person) const;
+    bool comesOut(Id officer); ///< still inside the house that was searched, on the way to the door
+    void walkOut(Id person, Id building, int floor, SimTime wait);
+    bool seesPerson(const PoliceContact& k, double x, double y) const; ///< through the open door of the room, if it is indoors
+    bool indoorMoves(PoliceContact& k, Impression& v, size_t n, Id hurt);
+    void comeInside(PoliceContact& k);
+    void throughBack(PoliceContact& k);
+    void enter(Id person, Id building);
+    bool reachInside(Patient& p, Id person, double side);
+    void slipOut(const Operation& op, PoliceContact& k, const std::vector<Id>& there);
 
     // Threats.cpp: groups that last, what they plan, and what it does to the city.
     void groupsFound();
@@ -623,7 +775,11 @@ class Simulation {
     mutable std::unordered_map<Id, std::pair<uint64_t, std::shared_ptr<combat::Ground>>> grounds_; ///< of engagements, by number
     mutable std::unordered_map<int64_t, std::vector<Id>> walls_; ///< buildings by 60 m square, for lines of sight
     mutable size_t walled_ = 0;
-    Id goal_ = kNone; ///< building that a crew is sent to, only while sendUnit runs
+    mutable std::unordered_map<int64_t, std::vector<std::pair<int64_t, double>>> corners_; ///< what each corner of a house sees
+    Id goal_ = kNone;    ///< building that a crew is sent to, only while sendUnit runs
+    Id sector_ = kNone;  ///< the same for a street to search
+    double along_ = 0.5; ///< and where in it, as a share of its length
+    bool quiet_ = false; ///< the same: without blue lights
     mutable std::vector<Id> prevEdge_;
     mutable std::vector<double> cost_, ahead_;
     mutable std::vector<uint32_t> stamp_;

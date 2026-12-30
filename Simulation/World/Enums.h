@@ -67,10 +67,14 @@ enum class Capability : int {
     Protective,
     Corrections,
     Border,
+    Rescue,
+    Forensic,
+    Command,
     Count
 };
 constexpr const char* kCapabilityNames[] = {"patrol", "medical",      "fire",       "investigation", "tactical",
-                                            "marine", "intelligence", "protective", "corrections",   "border"};
+                                            "marine", "intelligence", "protective", "corrections",   "border",
+                                            "rescue", "forensic",     "command"};
 
 enum class VehicleKind : int {
     PatrolCar,
@@ -88,17 +92,27 @@ enum class VehicleKind : int {
     CityBus,
     RecoveryTruck,
     CargoVessel,
+    CommandVehicle, ///< agency vehicles again, for work at scenes
+    ForensicVan,
+    RescueTruck,
     Count
 };
-constexpr const char* kVehicleKindNames[] = {
-    "patrol_car", "suv",       "unmarked_car", "armoured_response", "ambulance", "fire_engine",    "patrol_boat", "cutter_vessel",
-    "sedan",      "hatchback", "private_suv",  "delivery_van",      "city_bus",  "recovery_truck", "cargo_vessel"};
+constexpr const char* kVehicleKindNames[] = {"patrol_car",   "suv",
+                                             "unmarked_car", "armoured_response",
+                                             "ambulance",    "fire_engine",
+                                             "patrol_boat",  "cutter_vessel",
+                                             "sedan",        "hatchback",
+                                             "private_suv",  "delivery_van",
+                                             "city_bus",     "recovery_truck",
+                                             "cargo_vessel", "command_vehicle",
+                                             "forensic_van", "rescue_truck"};
 
 enum class VehicleStatus : int { Available, InUse, AwaitingRepair, InRepair, WrittenOff, Servicing, Count };
 constexpr const char* kVehicleStatusNames[] = {"available", "in_use", "awaiting_repair", "in_repair", "written_off", "servicing"};
 
-enum class PersonStatus : int { Active, Training, Injured, Suspended, Retired, Resigned, Dismissed, Count };
-constexpr const char* kPersonStatusNames[] = {"active", "training", "injured", "suspended", "retired", "resigned", "dismissed"};
+enum class PersonStatus : int { Active, Training, Injured, Suspended, Retired, Resigned, Dismissed, Deceased, Count };
+constexpr const char* kPersonStatusNames[] = {"active",  "training", "injured",   "suspended",
+                                              "retired", "resigned", "dismissed", "deceased"};
 
 enum class Policy : int {
     VisiblePatrol,

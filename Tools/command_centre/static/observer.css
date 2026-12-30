@@ -26,3 +26,9 @@ button:hover { background: #2e473c; } button[aria-pressed=true] { background: #8
 #eng-people .officers { border-color: #4f9dff; } #eng-people .opponents { border-color: #ff6b4a; } #eng-people .bystanders { border-color: #e8d9a0; } #eng-people .gone { opacity: 0.45; } #eng-people meter { width: 20px; height: 8px; }
 #eng-look { display: flex; gap: 6px 12px; flex-wrap: wrap; } #eng-log { list-style: none; margin: 6px 0 0; padding: 0; color: #b9cac1; } #eng-log li:last-child { color: #f2f6f3; } #eng-end ul { margin: 4px 0; padding-left: 16px; }
 #spoken { position: fixed; inset: 0; pointer-events: none; overflow: hidden; } #spoken span { position: absolute; transform: translate(-50%, -100%); background: #0f1a16e6; border-radius: 6px; padding: 2px 8px; font-size: 12px; white-space: nowrap; border-bottom: 2px solid #4f9dff; } #spoken .opponents { border-color: #ff6b4a; } #spoken .bystanders { border-color: #e8d9a0; }
+#eng-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#eng-form label:first-child { grid-column: 1 / -1; }
+#eng-form label { min-width: 0; }
+#eng-form input { width: 4.5em; }
+#eng-form [hidden] { display: none; }
+body:has(#engagement:not([hidden])) #history { visibility: hidden; }

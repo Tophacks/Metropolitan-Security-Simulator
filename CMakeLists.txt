@@ -104,14 +104,14 @@ endforeach()
 add_executable(metrosim_society_tests Tests/simulation/society_tests.cpp)
 find_package(Threads REQUIRED)
 target_link_libraries(metrosim_society_tests PRIVATE metrosim_core Threads::Threads)
-foreach(group crowd crime contact assembly judgement saves sanity threat standoff pace inquiry alarm scene law emergency operation tactics interior plots acceptance encounter entry)
+foreach(group crowd apart indoors crime contact assembly judgement saves sanity threat standoff pace inquiry alarm scene law emergency operation tactics interior plots acceptance encounter entry firearms factions replay)
   add_test(NAME society.${group} COMMAND metrosim_society_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 
 # Encounters in which many people act at once (Documentation/ENGAGEMENTS.md).
 add_executable(metrosim_engagement_tests Tests/simulation/engagement_tests.cpp)
 target_link_libraries(metrosim_engagement_tests PRIVATE metrosim_core Threads::Threads)
-foreach(group movement force saves natural cost)
+foreach(group movement force saves natural cost clash)
   add_test(NAME engagement.${group} COMMAND metrosim_engagement_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 set_tests_properties(engagement.movement engagement.force engagement.saves engagement.natural PROPERTIES PROCESSORS 3)
@@ -124,6 +124,15 @@ foreach(group officials recruitment divisions equipment contacts dissent charact
 endforeach()
 set_tests_properties(society.law society.emergency society.standoff society.operation society.tactics society.plots society.acceptance society.encounter society.entry PROPERTIES PROCESSORS 3) # several cities at once
 set_tests_properties(establishment.dissent establishment.character establishment.recovery establishment.procurement establishment.restructuring PROPERTIES PROCESSORS 4) # they run several cities at once
+
+# Vehicles, traffic and the work of the emergency services (Documentation/EMERGENCY.md).
+add_executable(metrosim_emergency_tests Tests/simulation/emergency_tests.cpp)
+target_link_libraries(metrosim_emergency_tests PRIVATE metrosim_core Threads::Threads)
+set(METRO_EMERGENCY_GROUPS dynamics impacts driving crashes demos_a demos_b scenes search boarding upkeep)
+foreach(group ${METRO_EMERGENCY_GROUPS})
+  add_test(NAME emergency.${group} COMMAND metrosim_emergency_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
+endforeach()
+set_tests_properties(emergency.driving emergency.crashes emergency.demos_a emergency.demos_b emergency.scenes emergency.search emergency.boarding emergency.upkeep PROPERTIES PROCESSORS 3)
 
 # Independent imported-map routing fixtures. Actual Town12 graph is generated
 # out of tree by town12-audit; base simulation tests remain unchanged.

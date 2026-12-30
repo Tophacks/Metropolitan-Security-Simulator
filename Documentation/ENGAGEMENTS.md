@@ -5,12 +5,15 @@ All ratings, equipment figures and outcomes are fictional game values.
 
 ## Status
 
-* **The sandbox works.** `python3 Tools/command_centre/server.py --sandbox`, then `observer.html?camera=engagement`.
-  Choose the scenario, the numbers and a seed. The wheel changes the distance; N or a click on a name follows one person; the Free
-  camera also works.
-* **In the city it is off** (`World::engagements.enabled`). Armed standoffs are run by `Simulation/Events/Standoff.cpp`.
-  `Simulation::engagementTakes` can hand them over. Before it is switched on, one difference must be settled: Standoff records
-  defensive force only above a perceived danger of 0.82, and officers here can act on less.
+**One system runs fights in the city: `Simulation/Events` (Standoff, Formation, Factions, Firearms, Entry).** The separate engine in
+`Simulation/Combat` is on its way out. It is off in the city and stays only until the sandbox no longer needs it.
+
+`python3 Tools/command_centre/server.py --sandbox`, then `observer.html?camera=engagement`:
+
+* *Rival groups in the city* stages a fight in the city's own system (`Simulation/Events/Staging.cpp`): up to 16 residents on each side,
+  how many of ten have a firearm, and a seed. The Tactical camera shows it and the ordinary speed buttons apply. Only the beginning is
+  arranged; the call to the police and everything after it is the city's.
+* The other scenarios use the old engine and move the clock themselves.
 
 ## Parts
 
@@ -30,4 +33,5 @@ Doors are openings. There are no explosives, vehicles in combat or destructible 
 
 ## Tests
 
-`ctest -R engagement`: `movement`, `force`, `saves`, `natural` (switches the city hook on), `cost`.
+`ctest -R engagement`: `movement`, `force`, `saves`, `natural` (switches the city hook on), `cost`, and
+`clash` (the staged fight in the city's own system).

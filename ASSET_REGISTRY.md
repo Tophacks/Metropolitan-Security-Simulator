@@ -6,7 +6,7 @@ Every asset in this registry is original work made by this repository's generato
 
 Licence: generator code is Apache-2.0; original generated models and renders are CC BY 4.0 (see `Licenses/ASSETS.md`).
 
-145 assets, 3 levels of detail each.
+151 assets, 3 levels of detail each.
 
 ## Vehicle
 
@@ -23,6 +23,9 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 | `armoured_response` | Armoured emergency response vehicle | metropolitan_police | 6.46 × 2.54 × 2.85 | 4936 / 2168 / 800 | vehicle:armoured_response | `1540703f8e87c533` |
 | `ambulance` | Ambulance | fire_ems | 6.71 × 2.44 × 2.72 | 5164 / 2240 / 744 | vehicle:ambulance | `a1e35e904bfb1eee` |
 | `fire_engine` | Fire engine | fire_ems | 9.07 × 3.06 × 3.3 | 5952 / 2356 / 824 | vehicle:fire_engine | `6e5ece59ea2e67e3` |
+| `rescue_truck` | Rescue truck | fire_ems | 8.27 × 3.06 × 3.41 | 5912 / 2368 / 892 | vehicle:rescue_truck | `91ccfd73b05b851f` |
+| `command_vehicle` | Incident command vehicle | metropolitan_police | 6.71 × 2.47 × 3.2 | 5256 / 2240 / 812 | vehicle:command_vehicle | `b352dec05a587a7e` |
+| `forensic_van` | Forensic investigation van | metropolitan_police | 5.91 × 2.38 × 3.07 | 9032 / 4252 / 1836 | vehicle:forensic_van | `b49fec42e985faa4` |
 | `city_bus` | City bus |  | 12.57 × 2.85 × 3.3 | 4640 / 2112 / 688 | vehicle:city_bus, mover:bus | `cee6fa5ddfc0bf9b` |
 | `dump_truck` | Dump truck | public_works | 8.34 × 2.96 × 3.1 | 7136 / 3232 / 964 | prop:dump_truck | `82eb0d918e9beac9` |
 | `tow_truck` | Recovery truck | public_works | 8.12 × 2.82 × 2.58 | 5000 / 2264 / 840 | vehicle:recovery_truck, mover:works, prop:tow_truck | `bea6a5a220ec88ea` |
@@ -138,6 +141,14 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 | `robot_hexley_burrow` | Hexley Burrow |  | 0.98 × 0.61 × 0.78 | 912 / 576 / 152 |  | `1e0f5e3bcc2cbbbb` |
 | `comms_brightmoor_relay` | Brightmoor Relay |  | 0.16 × 0.32 × 0.79 | 252 / 252 / 32 |  | `d1e0e4309f0b8e5f` |
 | `comms_lumenar_mast` | Lumenar Mast |  | 0.14 × 0.3 × 0.97 | 280 / 280 / 32 |  | `949bd43d538f85a0` |
+
+## Tool
+
+| Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
+|---|---|---|---|---|---|---|
+| `tool_pickaxe` | Pickaxe | public_works | 0.5 × 0.06 × 0.85 | 376 / 228 / 36 | held:work_1 | `50220c930d4bfef8` |
+| `tool_sledgehammer` | Sledgehammer | public_works | 0.16 × 0.06 × 0.84 | 368 / 164 / 28 | held:work_2 | `0f38001492270851` |
+| `tool_radio` | Hand-held radio |  | 0.06 × 0.03 × 0.23 | 720 / 232 / 32 | held:radio | `9379681853283e8a` |
 
 ## Building
 

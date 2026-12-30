@@ -2,10 +2,10 @@
 // Shows what the simulation has issued to each officer, and what happens to them. This module decides nothing: health, equipment, contacts
 // and outcomes arrive from the core, and only their picture and sound are made here.
 import * as T from './vendor/three.min.js';
+import { LONG, measure } from './grip.js';
 
 /** Uniforms by the name the core uses. "patrol" is left to the vehicle, so that every service keeps its own dress. */
 export const UNIFORM = { plain: 'investigative_agent', traffic: 'traffic_officer', response: 'response_officer', public_order: 'public_order_officer', canine: 'canine_officer', flight: 'flight_officer', marine: 'marine_officer', hazard: 'hazard_officer', rescue: 'rescue_officer', forensic: 'forensic_officer' };
-const LONG = new Set(['patrol_rifle', 'tactical_carbine', 'precision_rifle', 'shotgun']);
 const HIDES = { body_armour: 'vest', specialist_armour: 'vest', protective_helmet: 'headwear' };
 const SHOWN = 45; // real seconds a contact stays visible on the people involved
 
@@ -54,9 +54,9 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
     for (const e of list) {
       const k = e.asset + e.socket;
       if (worn.has(k)) continue;
-      const holder = new T.Group(); worn.set(k, holder);
+      const holder = new T.Group(); holder.userData = { category: e.category, socket: e.socket }; worn.set(k, holder);
       figure.object.getObjectByName('SOCKET_' + e.socket)?.add(holder);
-      model(e.asset, detail()).then(g => { const m = g.scene.clone(); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); holder.add(m); }).catch(() => worn.delete(k));
+      model(e.asset, detail()).then(g => { const m = g.scene.clone(); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); if (LONG.has(e.category)) measure(holder, m); holder.add(m); }).catch(() => worn.delete(k));
     }
   }
 
@@ -107,6 +107,8 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
       const n = audio.createBufferSource(), f = audio.createBiquadFilter(), v = audio.createGain(); n.buffer = b; f.type = 'bandpass'; f.frequency.value = frequency; f.Q.value = q; v.gain.value = level; n.connect(f).connect(v).connect(out); n.start(audio.currentTime + start);
     };
     const tone = (start, length, frequency, level) => { const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + start; o.frequency.value = frequency; v.gain.setValueAtTime(level, t); v.gain.exponentialRampToValueAtTime(0.001, t + length); o.connect(v).connect(out); o.start(t); o.stop(t + length); };
+    if (tool === 'holster') return noise(0, 0.07, 1500, 1.2, 0.25);
+    if (tool === 'reload') { noise(0, 0.05, 2300, 3, 0.35); noise(0.9, 0.05, 1900, 3, 0.35); noise(1.4, 0.06, 2700, 4, 0.4); return; }
     if (tool === 'conducted_energy_device') for (let i = 0; i < 12; i++) noise(i * 0.05, 0.03, 2600, 3, 0.7);
     else if (tool === 'irritant_spray') noise(0, 0.9, 5200, 0.8, 0.5);
     else if (/(pistol|rifle|carbine|shotgun)/.test(tool)) { noise(0, 0.28, 420, 0.5, 1.6); noise(0, 0.05, 1800, 0.7, 1.0); }
@@ -114,5 +116,5 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
     if (protectedHit) tone(0.03, 0.16, 240, 0.4);
     if (treated) { tone(0.9, 0.12, 880, 0.12); tone(1.1, 0.12, 1175, 0.12); } // radio chirp: help is on the way
   }
-  return { sound: (tool, at) => sound(tool, at, false, false), crew, stance, dress, watch, frame, toggleSound, show, known: id => { for (const c of crews.values()) for (const o of c.officers) if (o.id === id) return o; return null; } };
+  return { sound: (tool, at) => sound(tool, at, false, false), crew, stance, dress, watch, frame, toggleSound, audio: () => audio, show, known: id => { for (const c of crews.values()) for (const o of c.officers) if (o.id === id) return o; return null; } };
 }

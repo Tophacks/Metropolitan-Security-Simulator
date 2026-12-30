@@ -18,6 +18,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     // lane occupancy, particularly while vehicles are being created.
     parking_ = std::make_shared<Parking>();
     plans_.clear();
+    walled_ = 0;
     grounds_.clear();
     taken_.clear();
     reserved_.clear();
@@ -54,6 +55,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     regionalFound();
     societyFound();
     lawFound();
+    emergencyFound();
     w.engagements.enabled = false; // armed standoffs stay with Events/Standoff.cpp until it is settled which of the two runs them
     w.today.day = 0;
 
@@ -115,6 +117,7 @@ std::string Simulation::load(const std::string& text) {
     stamp_.clear();
     if (w.saveVersion >= 4) layoutParking();
     migrate(root);
+    if (w.emergency.schema == 0) emergencyFound();
     return {};
 }
 
@@ -293,6 +296,18 @@ void Simulation::process(const Event& e) {
     case EventType::AlarmStep:
         alarmStep(e.a);
         break;
+    case EventType::CrashSettled:
+        crashSettled(e.a);
+        break;
+    case EventType::SceneStep:
+        sceneStep(e.a);
+        break;
+    case EventType::SearchStep:
+        searchStep(e.a);
+        break;
+    case EventType::Breakdown:
+        breakdown(e.a, e.b);
+        break;
     case EventType::Arises:
         arises(e.a, e.b);
         break;
@@ -304,6 +319,12 @@ void Simulation::process(const Event& e) {
         break;
     case EventType::BeatStep:
         beatStep(e.a);
+        break;
+    case EventType::ClashPlanned:
+        clashPlanned(e.a);
+        break;
+    case EventType::ClashStep:
+        clashStep(e.a);
         break;
     case EventType::ContactStep:
         if (!engagementTakes(e.a)) contactStep(e.a);

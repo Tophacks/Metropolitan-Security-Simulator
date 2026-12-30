@@ -12,7 +12,7 @@ import { Hud } from './hud.js';
 import { severity } from './health.js';
 
 const REACH = 240, NEAR = 70, FAR = 85, BODIES = 45, FACADE = [6, 60], TARGET_BUILDING = 1; // FACADE follows Physics/DamageModel.h, TARGET_BUILDING follows TargetKind
-const SIZE = { city_bus: [12.6, 2.6, 3.2], fire_engine: [9, 2.6, 3.2], ambulance: [6.7, 2.2, 2.7], armoured_response: [6.4, 2.4, 2.8], delivery_van: [5.9, 2.1, 2.5], repair_van: [6.5, 2.3, 2.8] };
+const SIZE = { city_bus: [12.6, 2.6, 3.2], fire_engine: [9, 2.6, 3.2], ambulance: [6.7, 2.2, 2.7], armoured_response: [6.4, 2.4, 2.8], delivery_van: [5.9, 2.1, 2.5], repair_van: [6.5, 2.3, 2.8], rescue_truck: [8.2, 2.6, 3.2], command_vehicle: [6.7, 2.2, 2.8], forensic_van: [5.9, 2.1, 2.5] };
 
 export class CityWalk {
   /** @param o {scene, camera, canvas, map, load, actors(): Map of the observer's people and vehicles, detail, extra solids, report(building, severity)} */

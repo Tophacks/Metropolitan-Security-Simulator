@@ -62,7 +62,8 @@ void Simulation::alarmStep(Id id) {
             if (c.inside != building || !atLarge(c) || inContact(c.id)) continue;
             auto p = std::find_if(e.people.begin(), e.people.end(), [&](const Evacuee& x) { return x.civilian == c.id; });
             if (p == e.people.end()) {
-                const double hesitation = 30 + r.exponential(150 * (1.2 - 0.6 * soul(c.id).fear));
+                double hesitation = 30 + r.exponential(150 * (1.2 - 0.6 * soul(c.id).fear));
+                if (w.now > e.alarm + 5 * kMinute) hesitation = 0; // whoever comes home now sees the fire
                 e.people.push_back({c.id, w.now + static_cast<SimTime>(hesitation), false});
                 p = e.people.end() - 1;
             } else if (p->out) {
@@ -80,7 +81,8 @@ void Simulation::alarmStep(Id id) {
     }
     for (Id c : hurt) {
         ++s.stats.overcome;
-        newPatient(c, 0.2 + 0.5 * at(w.incidents, incident).severity * r.uniform(), incident);
+        const Id down = newPatient(c, 0.2 + 0.5 * at(w.incidents, incident).severity * r.uniform(), incident);
+        trap(down, incident, TrapKind::Smoke, kNone, building, 60);
     }
     for (Id c : leave) {
         ++s.stats.evacuated;

@@ -30,7 +30,9 @@ SpaceKind kindFor(const Building& b, bool first) {
         return SpaceKind::Staff;
     }
 }
-bool heavy(VehicleKind k) { return k == VehicleKind::FireEngine || k == VehicleKind::ArmouredResponse; }
+bool heavy(VehicleKind k) {
+    return k == VehicleKind::FireEngine || k == VehicleKind::ArmouredResponse || k == VehicleKind::RescueTruck;
+}
 } // namespace
 
 /// The marked spaces of an imported map, and for every building the garage that its doors on the street lead to.
@@ -267,6 +269,7 @@ void Simulation::layoutParking() {
 /// Works out who stands where, after a load or a new layout.
 void Simulation::indexVehicles() {
     plans_.clear();
+    walled_ = 0;
     taken_.assign(parking_->spaces.size(), kNone);
     reserved_.assign(parking_->spaces.size(), kNone);
     standing_.clear();
@@ -356,7 +359,7 @@ std::vector<std::pair<Id, int>> Simulation::stationaryLanes(const Vehicle& v) co
 }
 
 void Simulation::addStanding(const Vehicle& v) {
-    standing_.push_back(v.id);
+    standing_.insert(std::lower_bound(standing_.begin(), standing_.end(), v.id), v.id); // the same order after loading
     for (const auto& [edge, dir] : stationaryLanes(v)) ++at(stationaryLanes_, edge)[static_cast<size_t>(dir)];
 }
 
@@ -408,6 +411,7 @@ void Simulation::putVehicle(Vehicle& v, const Place& place) {
     v.stood = w.now;
     if (place.kind == PlaceKind::Space) at(taken_, place.id) = v.id;
     if (place.kind == PlaceKind::Point) addStanding(v);
+    if (place.kind == PlaceKind::Space || place.kind == PlaceKind::Point) stepAside(v);
 }
 
 /// Gives a vehicle a space of its own at its home building. Later vehicles share the open spaces when there is none left.
@@ -499,7 +503,8 @@ Place Simulation::kerbAt(Id node, Id edge, double length) const {
                 bool free = true;
                 for (Id o : standing_) {
                     const Place& q = at(w.vehicles, o).place;
-                    free &= std::hypot(q.x - s.x, q.y - s.y) > (length + vehicleLength(at(w.vehicles, o).kind)) / 2 + 1;
+                    const double dx = q.x - s.x, dy = q.y - s.y, gap = (length + vehicleLength(at(w.vehicles, o).kind)) / 2 + 1;
+                    free &= dx * dx + dy * dy > gap * gap;
                 }
                 if (free) return {PlaceKind::Point, node, s.x, s.y, s.heading + (side ? 2 * kQuarterTurn : 0)};
             }
@@ -511,7 +516,8 @@ Place Simulation::kerbAt(Id node, Id edge, double length) const {
             bool free = true;
             for (Id s : standing_) {
                 const Place& o = at(w.vehicles, s).place;
-                free &= std::hypot(o.x - x, o.y - y) > (length + vehicleLength(at(w.vehicles, s).kind)) / 2 + 1;
+                const double dx = o.x - x, dy = o.y - y, gap = (length + vehicleLength(at(w.vehicles, s).kind)) / 2 + 1;
+                free &= dx * dx + dy * dy > gap * gap; // not std::hypot, whose last bit depends on the compiler
             }
             if (free) return {PlaceKind::Point, node, x, y, std::atan2(uy, ux)};
         }
@@ -531,6 +537,16 @@ Point2 Simulation::doorOf(const Building& b) const {
 
 void Simulation::vehiclePosition(const Vehicle& v, double& x, double& y, double& heading, double* z) const {
     if (v.mover != kNone) return moverPosition(at(w.movers, v.mover), x, y, heading, z);
+    if (const Crash* c = crashing(v.id)) { // still on its way to where it comes to rest
+        placePosition(v.place, x, y, heading, z);
+        for (const auto& p : c->parties) {
+            if (p.vehicle != v.id) continue;
+            const double t = static_cast<double>(w.now - c->t) * 10;
+            const size_t k = 5 * static_cast<size_t>(t);
+            if (k + 5 <= p.track.size()) x = p.track[k], y = p.track[k + 1], heading = p.track[k + 2];
+        }
+        return;
+    }
     placePosition(v.place, x, y, heading, z);
 }
 

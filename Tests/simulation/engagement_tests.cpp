@@ -326,14 +326,84 @@ void cost() {
     CHECK(sum / steps < 100); // a tenth of real time, also on a slow machine
 }
 
+/// Two groups of residents that are told to meet: as many as asked for, seen through by the city's own rules, and it ends.
+void clash() {
+    std::map<std::string, int> ends;
+    int policed = 0, shots = 0, hurt = 0, seconds = 0, contacts = 0, known = 0, close = 0, pairs = 0;
+    SimTime longest = 0;
+    bool saved = false;
+    const int sizes[][3] = {{3, 3, 3}, {8, 6, 5}, {16, 16, 5}, {1, 4, 0}, {12, 5, 8}};
+    for (int seed = 1; seed <= 5; ++seed) {
+        Simulation s = city(static_cast<uint64_t>(seed));
+        s.advance(17 * kHour);
+        World& w = s.w;
+        const auto& size = sizes[seed - 1];
+        Command c = stage(6, size[0], size[1], size[2], seed);
+        const size_t before = w.society.clashes.size();
+        CHECK(!s.apply(stage(6, 17, 3, 0, 1)).empty() && !s.apply(stage(6, 3, 0, 0, 1)).empty());
+        CHECK(w.society.clashes.size() == before);
+        const std::string problem = s.apply(c);
+        CHECK(problem.empty());
+        if (!problem.empty()) {
+            std::printf("  %s\n", problem.c_str());
+            continue;
+        }
+        const Id id = w.society.clashes.back().id;
+        const auto now = [&]() -> const Clash& { return w.society.clashes[static_cast<size_t>(id)]; };
+        std::array<int, 2> n{};
+        std::set<Id> different;
+        for (const auto& f : now().fighters) {
+            ++n[static_cast<size_t>(f.side)], different.insert(f.civilian);
+            CHECK(s.fights(f));
+        }
+        CHECK(n[0] == size[0] && n[1] == size[1] && different.size() == now().fighters.size());
+        const SimTime began = w.now;
+        while (now().stage != ClashStage::Over && w.now - began < kHour) {
+            if (!saved && now().stage == ClashStage::Open) {
+                saved = true;
+                Simulation t, u;
+                const std::string half = s.save();
+                CHECK(t.load(half).empty() && u.load(half).empty());
+                for (int k = 0; k < 300; ++k) t.advance(1);
+                u.advance(300);
+                CHECK(t.stateHash() == u.stateHash());
+            }
+            s.advance(1), ++seconds;
+            const auto& all = now().fighters;
+            for (size_t i = 0; i < all.size(); ++i)
+                for (size_t j = i + 1; j < all.size(); ++j) {
+                    if (!s.fights(all[i]) || !s.fights(all[j])) continue;
+                    const Place &a = w.civilians[static_cast<size_t>(all[i].civilian)].body.at,
+                                &b = w.civilians[static_cast<size_t>(all[j].civilian)].body.at;
+                    ++pairs, close += std::hypot(a.x - b.x, a.y - b.y) < 0.5;
+                }
+        }
+        CHECK(now().stage == ClashStage::Over);
+        while (now().incident == kNone && w.society.offences[static_cast<size_t>(now().offence)].incident == kNone &&
+               w.now - began < kHour)
+            s.advance(1);
+        known += w.society.offences[static_cast<size_t>(now().offence)].incident != kNone;
+        ++ends[now().outcome], policed += now().police > 0, hurt += now().hurtA + now().hurtB;
+        longest = std::max(longest, w.now - began);
+        for (const auto& d : w.society.discharges) shots += d.contact == clashKey(id);
+        for (const auto& k : w.society.contacts) contacts += now().incident != kNone && k.incident == now().incident;
+    }
+    for (const auto& [what, n] : ends) std::printf("  %s: %d\n", what.c_str(), n);
+    std::printf("  %d shots, %d hurt, police at %d, %d encounters with them, %d seconds, longest %d s, %d of %d pairs closer "
+                "than 0.5 m\n",
+                shots, hurt, policed, contacts, seconds, static_cast<int>(longest), close, pairs);
+    CHECK(saved && shots > 0 && hurt > 0 && known == 5); // police may come too late, but they are always called
+    CHECK(close * 200 < pairs);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
     const std::string group = argv[2];
-    const std::map<std::string, void (*)()> groups{
-        {"movement", movement}, {"force", force}, {"saves", saves}, {"natural", natural}, {"cost", cost}};
+    const std::map<std::string, void (*)()> groups{{"movement", movement}, {"force", force}, {"saves", saves},
+                                                   {"natural", natural},   {"cost", cost},   {"clash", clash}};
     const auto found = groups.find(group);
     if (found == groups.end()) return 2;
     found->second();

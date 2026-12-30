@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <set>
 
 namespace metro {
 
@@ -211,6 +212,12 @@ FireView fireAt(const Simulation& sim, const Damage& d) {
         const Incident& inc = at(sim.w.incidents, d.incident);
         out = inc.closed ? inc.closed : sim.w.now + 1; // it burns until the crews have dealt with it
     }
+    if (d.cause == DamageCause::Fire)
+        for (const auto& scene : sim.w.emergency.scenes) // crews work on it: it burns as hot as they have left it
+            if (scene.incident == d.incident && scene.kind == SceneKind::Fire && scene.peak > 0) {
+                if (scene.heat > 0) return {0.15 + 0.85 * scene.heat, 0.35 + 0.65 * scene.heat};
+                out = std::min(out, scene.since);
+            }
     if (sim.w.now < out) return {d.cause == DamageCause::Fire ? 0.3 + 0.7 * d.severity : 0, 0.4 + 0.6 * d.severity};
     const double span = std::max(0.1, (wreck ? 3 : m.smoulderHours) * d.severity) * hour;
     return {0, 0.7 * d.severity * clamp01(1 - static_cast<double>(sim.w.now - out) / span)};
@@ -607,6 +614,66 @@ const Case* fileOf(const World& w, Id incident) {
 }
 } // namespace
 
+/// Scenes and searches that go on, also when the incident itself is over. Only what the services know: not where somebody is who
+/// is being looked for, how many are trapped but not found, or which report was wrong.
+static void emergencySection(const Simulation& sim, Obj& j, std::string& out) {
+    const World& w = sim.w;
+    const EmergencyState& e = w.emergency;
+    std::vector<const ControlledScene*> open;
+    for (const auto& s : e.scenes)
+        if (s.stage != SceneStage::Over || w.now - s.over < 6 * kHour) open.push_back(&s);
+    list(j.key("scenes"), open, [&](const ControlledScene* s) {
+        Obj o(out);
+        o.integer("incident", s->incident);
+        o.str("kind", kSceneKindNames[idx(s->kind)]);
+        o.str("stage", kSceneStageNames[idx(s->stage)]);
+        o.num("x", s->x, 1), o.num("y", s->y, 1);
+        o.num("z", sim.streetSpot(s->edge, (s->low + s->high) / 2, 0).z, 1);
+        o.str("street", at(w.edges, s->edge).name);
+        o.flag("closed", s->closed), o.flag("secured", s->secured);
+        if (s->heat > 0) o.num("heat", s->heat, 2);
+        int recorded = 0, found = 0, freed = 0;
+        for (const auto& f : s->findings) recorded += f.recorded;
+        for (const auto& k : e.trapped)
+            if (k.incident == s->incident) found += k.found > 0, freed += k.freed > 0;
+        o.integer("recorded", recorded), o.integer("trapped_found", found), o.integer("freed", freed);
+        o.integer("since", s->t), o.num("cost", s->cost, 0);
+        list(o.key("services"), s->services, [&](const SceneService& k) {
+            Obj q(out);
+            q.integer("agency", k.agency), q.str("role", kRoleLabels[idx(k.role)]), q.integer("crews", k.crews);
+            if (k.leader != kNone) q.str("leader", at(w.people, k.leader).name);
+        });
+        list(o.key("notes"), s->notes, [&](const SceneNote& n) {
+            Obj q(out);
+            q.integer("t", n.t), q.str("text", n.text);
+        });
+    });
+    std::vector<const SearchEffort*> sought;
+    for (const auto& s : e.searches)
+        if (!s.sectors.empty() && (s.stage == SearchStage::Active || w.now - s.ended < 6 * kHour)) sought.push_back(&s);
+    list(j.key("searches"), sought, [&](const SearchEffort* s) {
+        Obj o(out);
+        o.integer("incident", s->incident);
+        o.str("kind", kSearchKindNames[idx(s->kind)]);
+        o.str("stage", kSearchStageNames[idx(s->stage)]);
+        o.num("x", s->x, 1), o.num("y", s->y, 1), o.num("reach", s->reach, 0);
+        o.integer("since", s->t), o.num("crew_hours", s->unitMinutes / 60, 1);
+        int searched = 0;
+        for (const auto& k : s->sectors) searched += k.passes > 0;
+        o.integer("streets", sizeOf(s->sectors)), o.integer("searched", searched);
+        list(o.key("clues"), s->clues, [&](const SearchClue& c) {
+            Obj q(out);
+            q.integer("t", c.t), q.str("text", c.text);
+        });
+    });
+    Obj t(j.key("emergency_stats"));
+    const EmergencyStats& k = e.stats;
+    t.integer("crashes", k.crashes), t.integer("breakdowns", k.breakdowns), t.integer("scenes", k.scenes);
+    t.integer("reopened", k.reopened), t.integer("unattended", k.unattended), t.integer("recorded", k.recorded);
+    t.integer("lost", k.lost), t.integer("freed", k.freed), t.integer("searches", k.searches), t.integer("found", k.found);
+    t.integer("returned", k.returned), t.integer("suspended", k.suspended), t.integer("made_way", k.yields);
+}
+
 std::string stateJson(const Simulation& sim) {
     const World& w = sim.w;
     std::string out;
@@ -779,12 +846,14 @@ std::string stateJson(const Simulation& sim) {
                                                                     {"withdrawals", t.withdrew},
                                                                     {"distant_attacks", t.distant},
                                                                     {"coordinated", t.coordinated},
+                                                                    {"orders", t.orders},
                                                                     {"false_reports", t.falseReports},
                                                                     {"homicides", t.homicides},
                                                                     {"contradictions", t.contradictions},
                                                                     {"waiting_for_care", waiting},
                                                                     {"in_care", cared},
                                                                     {"admitted", t.admitted},
+                                                                    {"moved_away", t.movedAway},
                                                                     {"deaths", dead}})
                 s.integer(name, value);
             // Threats to the state and serious organised crime, as far as they are known and for what they are taken.
@@ -846,6 +915,49 @@ std::string stateJson(const Simulation& sim) {
                 o.str("outcome", d->outcome);
                 o.str("finding", d->finding);
             });
+            // Fights between groups as far as the police have heard of them. How the groups stand to each other nobody has been
+            // told.
+            std::vector<const Clash*> fights;
+            for (auto k = y.clashes.rbegin(); k != y.clashes.rend() && fights.size() < 8; ++k)
+                if (k->incident != kNone) fights.push_back(&*k);
+            list(s.key("clashes"), fights, [&](const Clash* k) {
+                Obj o(out);
+                o.integer("id", clashKey(k->id));
+                o.integer("at", k->called);
+                o.integer("district", k->district);
+                o.integer("people", static_cast<int64_t>(k->fighters.size()));
+                o.integer("hurt", k->hurtA + k->hurtB);
+                o.flag("shots", std::any_of(y.discharges.begin(), y.discharges.end(),
+                                            [&](const Discharge& d) { return d.contact == clashKey(k->id); }));
+                o.str("outcome", k->stage == ClashStage::Over ? k->outcome : "");
+            });
+            // Every use of a firearm by the police, and what was found about it.
+            std::vector<const Discharge*> shots;
+            for (auto k = y.discharges.rbegin(); k != y.discharges.rend() && shots.size() < 12; ++k)
+                if (k->who % 4 == 2 && (shots.empty() || shots.back()->contact != k->contact || shots.back()->who != k->who))
+                    shots.push_back(&*k);
+            s.integer("shots_by_police",
+                      std::count_if(y.discharges.begin(), y.discharges.end(), [](const Discharge& d) { return d.who % 4 == 2; }));
+            list(s.key("firearm_uses"), shots, [&](const Discharge* k) {
+                const Person& p = at(w.people, static_cast<Id>(k->who / 4));
+                int fired = 0, hits = 0;
+                bool stray = false;
+                for (const auto& d : y.discharges)
+                    if (d.contact == k->contact && d.who == k->who) ++fired, hits += d.hit, stray |= d.struck > 0;
+                Obj o(out);
+                o.integer("at", k->t);
+                o.str("officer", p.name);
+                o.integer("agency", p.agency);
+                o.integer("fired", fired);
+                o.integer("hits", hits);
+                o.flag("bystander", stray);
+                if (k->inquiry != kNone) {
+                    const Inquiry& q = at(y.inquiries, k->inquiry);
+                    o.str("review", q.closed ? nameOf(kNatureNames, q.finding) : "open");
+                } else {
+                    o.str("review", "pending");
+                }
+            });
             // Encounters that became dangerous, second by second as cameras and witnesses saw them.
             std::vector<const PoliceContact*> met;
             for (auto k = y.contacts.rbegin(); k != y.contacts.rend() && met.size() < 8; ++k)
@@ -859,6 +971,22 @@ std::string stateJson(const Simulation& sim) {
                 o.integer("district", at(w.incidents, k->incident).district);
                 o.str("team", team[idx(k->teamStage)]);
                 o.str("outcome", k->stage == ContactStage::Over ? k->outcome : "");
+                // What came of it, so that the record of an encounter leads to its shots, its casualties and its inquiry.
+                o.flag("inside", k->building != kNone);
+                o.integer("rounds", std::count_if(y.discharges.begin(), y.discharges.end(),
+                                                  [&](const Discharge& d) { return d.contact == k->id; }));
+                std::set<int64_t> down;
+                for (const auto& m : y.moments)
+                    if (m.contact == k->id && (m.kind == MomentKind::Fall || m.kind == MomentKind::Wounded)) down.insert(m.who);
+                const auto officers = std::count_if(down.begin(), down.end(), [](int64_t who) { return who % 4 == 2; });
+                o.integer("officers_hurt", officers);
+                o.integer("people_hurt", sizeOf(down) - officers);
+                list(o.key("inquiries"), y.inquiries, [&](const Inquiry& q) {
+                    if (q.contact != k->id) return;
+                    Obj n(out);
+                    n.str("about", nameOf(kAboutNames, q.about));
+                    n.str("finding", q.closed ? nameOf(kNatureNames, q.finding) : "open");
+                });
                 std::vector<const Moment*> course;
                 for (const auto& m : y.moments)
                     if (m.contact == k->id && (course.empty() || m.kind != course.back()->kind || m.kind != MomentKind::Grapple))
@@ -957,6 +1085,10 @@ std::string stateJson(const Simulation& sim) {
             o.integer("lead", i.lead);
             o.integer("district", i.district);
             o.integer("units", sizeOf(i.units));
+            const ControlledScene* scene = nullptr;
+            for (const auto& q : w.emergency.scenes)
+                if (q.incident == id) scene = &q;
+            if (scene) o.str("scene", kSceneStageNames[idx(scene->stage)]);
             o.flag("disputed", i.disputed);
             o.integer("minutes", (w.now - i.reported) / 60);
             const bool inBuilding = i.building != kNone;
@@ -966,6 +1098,7 @@ std::string stateJson(const Simulation& sim) {
             o.num("x", spot ? spot->place.x : inBuilding ? at(w.buildings, i.building).x : n.x, 1);
             o.num("y", spot ? spot->place.y : inBuilding ? at(w.buildings, i.building).y : n.y, 1);
         });
+        emergencySection(sim, j, out);
         list(j.key("agents"), w.movers, [&](const Mover& m) { // compact: kind, x, y, owner, agency, mode
             if (!m.active) return;
             double x, y, h;

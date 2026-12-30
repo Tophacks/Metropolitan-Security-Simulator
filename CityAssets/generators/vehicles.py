@@ -286,7 +286,7 @@ def heavy(spec, lod):
     kind = spec["body"]
     dual = kind not in ("armoured",)
 
-    if kind == "ambulance":
+    if kind in ("ambulance", "command"):
         cx = x1 - 2.15
         chassis(m, x0 + 0.1, x1 - 0.3, base - 0.08, W)
         # Short bonnet, cab, then the patient module.
@@ -314,14 +314,19 @@ def heavy(spec, lod):
         if lod == 0:
             m.beam((x0 - 0.004, 0, z + 0.05), (x0 - 0.004, 0, H - 0.25), 0.014, "trim")
         light_bar(m, x1 - 1.62, W * 0.33, base + 1.54, lod)
-        if lod < 2:  # star of eight bars: an original emblem, not a protected medical sign
+        if kind == "command":  # a mast, a dish and a rolled awning over the side where people meet
+            m.box((x0 + mod * 0.5, -W / 2 - 0.07, H - 0.36), (mod * 0.8, 0.14, 0.14), "stripe", bev)
+            m.cylinder((x0 + 0.3, 0.7, H + 0.08), (x0 + mod - 0.3, 0.7, H + 0.08), 0.06, "metal", (12, 8, 5)[lod])
+            m.cylinder((x0 + 1.35, -0.2, H + 0.12), (x0 + 1.4, -0.2, H + 0.2), 0.42, "white", (24, 12, 8)[lod])
+            m.box((x0 + 1.35, -0.2, H + 0.05), (0.4, 0.4, 0.12), "metal_dark")
+        elif lod < 2:  # star of eight bars: an original emblem, not a protected medical sign
             for s in (1, -1):
                 for k in range(4):
                     t = math.pi * k / 4
                     cxx, zz = x0 + mod * 0.24, z + top * 0.70
                     m.beam((cxx - 0.24 * math.cos(t), s * (W / 2 + 0.008 + 0.001 * k), zz - 0.24 * math.sin(t)), (cxx + 0.24 * math.cos(t), s * (W / 2 + 0.008 + 0.001 * k), zz + 0.24 * math.sin(t)), 0.012, "stripe", 0.08)
         rear_lamps(m, x0 - 0.01, W, z + 0.30)
-    elif kind == "fire_engine":
+    elif kind in ("fire_engine", "rescue"):
         cab_len = 2.75
         chassis(m, x0 + 0.1, x1 - 0.4, base - 0.1, W)
         cab(m, x1 - cab_len, x1, W, base - 0.22, H - base - 0.12, lod, 0.10)
@@ -339,7 +344,14 @@ def heavy(spec, lod):
                     for k in range(7):
                         zz = base + (H - base) * (0.30 + 0.06 * k)
                         m.box((px, s * (W / 2 + 0.018), zz), (w * 0.86, 0.012, 0.012), "metal_dark")
-        if lod < 2:  # ladder on the roof
+        if kind == "rescue":  # a folded loading crane behind the cab, a lighting mast and crates on the roof
+            m.cylinder((bx - 0.35, 0, H - 0.5), (bx - 0.35, 0, H + 0.25), 0.2, "works_yellow", (16, 10, 6)[lod])
+            m.beam((bx - 0.35, 0, H + 0.2), (x0 + 1.0, 0.25, H + 0.12), 0.22, "works_yellow")
+            m.beam((x0 + 1.0, 0.25, H + 0.12), (bx - 0.9, -0.15, H + 0.34), 0.15, "works_yellow")
+            m.box((x0 + 0.55, 0, H - 0.1), (0.7, W * 0.7, 0.4), "metal", bev)
+            for s in (1, -1):
+                m.box((x0 + 0.2, s * 0.8, H + 0.2), (0.12, 0.3, 0.2), "head")
+        elif lod < 2:  # ladder on the roof
             for s in (1, -1):
                 m.beam((x0 + 0.1, s * 0.28, H - 0.02), (bx + 1.4, s * 0.28, H + 0.22), 0.07, "metal")
             for i in range(14 if lod == 0 else 5):

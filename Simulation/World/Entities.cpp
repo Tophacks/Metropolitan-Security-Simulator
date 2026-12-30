@@ -25,13 +25,20 @@ void cut(std::vector<EntityView>& list, double x, double y, int most) {
     if (sizeOf(list) > most) list.resize(static_cast<size_t>(most));
 }
 
-/// What people who are busy with each other can be seen doing, by EntityView::key. Everybody else walks or stands.
+} // namespace
+
 std::map<int64_t, const char*> doings(const World& w) {
     std::map<int64_t, const char*> out;
     const Society& s = w.society;
     if (!s.enabled) return out;
     const auto resident = [&](Id id, const char* what) { out[4 * int64_t{id} + 1] = what; };
     const auto officer = [&](Id id, const char* what) { out[4 * int64_t{id} + 2] = what; };
+    const auto drawn = [&](Id id) {
+        const int64_t who = 4 * int64_t{id} + 2;
+        const auto f =
+            std::lower_bound(s.firearms.begin(), s.firearms.end(), who, [](const Firearm& a, int64_t k) { return a.who < k; });
+        return f != s.firearms.end() && f->who == who && f->drawn;
+    };
     for (const auto& m : s.meetings)
         if (!m.over && m.since)
             resident(m.a, w.now / 7 % 2 ? "talk" : "listen"), resident(m.b, w.now / 7 % 2 ? "listen" : "talk");
@@ -63,7 +70,8 @@ std::map<int64_t, const char*> doings(const World& w) {
                                    : v.unit == k.team && k.teamStage >= TeamStage::Formed && r != Response::Defend &&
                                            r != Response::Aid && r != Response::Withdraw
                                        ? (v.officer == k.teamLead ? "lead" : "column")
-                                   : v.sheltered              ? "shelter"
+                                   : v.sheltered              ? (drawn(v.officer) ? "cover" : "shelter")
+                                   : v.covers                 ? "overwatch"
                                    : r == Response::Talk      ? "talk"
                                    : r == Response::Defend    ? "defend"
                                    : r == Response::AskHelp   ? "radio"
@@ -89,9 +97,22 @@ std::map<int64_t, const char*> doings(const World& w) {
             officer(k.officer, talk ? (turn ? "listen" : "talk") : fight ? "shove" : restrain ? "work" : "escort");
     }
     for (const auto& b : s.beats) {
-        static constexpr const char* names[] = {"survey", "examine", "record", "radio", "direct", "survey", nullptr, "talk"};
+        static constexpr const char* names[] = {"survey", "examine", "record", "radio", "direct", "survey", nullptr,
+                                                "talk",   "place",   "guard",  "hose",  "work",   nullptr,  nullptr};
+        if (b.there && b.chore == Chore::Radio && drawn(b.person))
+            officer(b.person, "cover"); // behind the vehicle, waiting for others
         const char* what = b.chore == Chore::Chat && w.now / 7 % 3 == 0 ? "listen" : names[idx(b.chore)];
         if (b.there && what) out.try_emplace(4 * int64_t{b.person} + 2, what);
+    }
+    for (const auto& c : s.clashes) {
+        if (c.stage == ClashStage::Over || c.stage == ClashStage::Gathering) continue;
+        for (const auto& f : c.fighters)
+            if (!f.gone && !f.down && !out.count(4 * int64_t{f.civilian} + 1))
+                resident(f.civilian, f.cover                                               ? "shelter"
+                                     : f.distant && f.shown && c.stage == ClashStage::Open ? "threaten"
+                                     : f.shown                                             ? "hold"
+                                     : c.stage == ClashStage::Open                         ? "square"
+                                                                                           : "argue");
     }
     for (const auto& p : s.patients) {
         if (p.stage == CareStage::Over || p.stage == CareStage::Riding) continue;
@@ -102,7 +123,6 @@ std::map<int64_t, const char*> doings(const World& w) {
     }
     return out;
 }
-} // namespace
 
 std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double y, const EntityBudget& budget) {
     const World& w = sim.w;
@@ -133,7 +153,29 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
         if (k.building != kNone && k.stage != ContactStage::Over) {
             indoors.insert(4 * int64_t{k.civilian} + 1);
             for (Id c : at(w.units, k.unit).crew) indoors.insert(4 * int64_t{c} + 2);
+            for (const auto& v : k.views)
+                if (const Place& p = at(w.people, v.officer).body.at; !sim.outside(p.x, p.y))
+                    indoors.insert(4 * int64_t{v.officer} + 2);
         }
+    for (const auto& b : w.society.beats)
+        if (b.in.building != kNone && b.in.from >= 0) indoors.insert(4 * int64_t{b.person} + 2);
+    for (const auto& p : w.society.patients) {
+        if (p.in.building == kNone || p.stage == CareStage::Over) continue;
+        indoors.insert(p.officer != kNone ? 4 * int64_t{p.officer} + 2 : 4 * int64_t{p.civilian} + 1);
+        if (p.unit != kNone)
+            for (Id c : at(w.units, p.unit).crew)
+                if (const Place& a = at(w.people, c).body.at; !sim.outside(a.x, a.y)) indoors.insert(4 * int64_t{c} + 2);
+    }
+    for (const auto& b : w.society.beats) // firefighters inside
+        if (b.chore == Chore::Inside && b.there) indoors.insert(4 * int64_t{b.person} + 2);
+    for (const auto& k : w.emergency.trapped) // nobody can see them
+        if (!k.freed && k.building != kNone && k.kind != TrapKind::Water) {
+            const Patient& p = at(w.society.patients, k.patient);
+            indoors.insert(p.officer != kNone ? 4 * int64_t{p.officer} + 2 : 4 * int64_t{p.civilian} + 1);
+        }
+    std::map<int64_t, const Boarding*> doors; // on the way through a door of a vehicle
+    for (const auto& b : w.emergency.boardings)
+        if (w.now < b.to) doors[b.who] = &b;
     const auto person = [&](const Body& b, int kind, Id id) {
         if (indoors.count(4 * int64_t{id} + kind)) return;
         bool moving = false;
@@ -141,7 +183,7 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
             const Mover& m = at(w.movers, b.mover);
             if (m.mode != TravelMode::Walk || w.now < m.entered || !outside(m)) return; // in a vehicle or not out of the door yet
             moving = true;
-        } else if (b.at.kind != PlaceKind::Point && b.at.kind != PlaceKind::Node) {
+        } else if (b.at.kind != PlaceKind::Point && b.at.kind != PlaceKind::Node && !doors.count(4 * int64_t{id} + kind)) {
             return;
         }
         EntityView e;
@@ -151,6 +193,23 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
         e.id = id;
         e.moving = moving;
         sim.bodyPosition(b, e.x, e.y, e.heading, &e.z);
+        if (const auto d = doors.find(e.key); d != doors.end()) {
+            const Boarding& g = *d->second;
+            if (w.now < g.from) {
+                if (g.out) return; // still in the seat
+            } else {
+                double vx, vy, vh;
+                const Vehicle& v = at(w.vehicles, g.vehicle);
+                sim.vehiclePosition(v, vx, vy, vh);
+                const DoorPlace out = vehicleDoor(v.kind, g.seat);
+                const double part = static_cast<double>(w.now - g.from) / static_cast<double>(g.to - g.from);
+                const double beside = g.out ? 0.45 + 0.55 * part : 1 - 0.55 * part; // of the way from the middle to the door
+                const bool rear = std::abs(out.x) > vehicleLength(v.kind) / 2;
+                const double ax = rear ? out.x + (1 - beside) * 2 : out.x, ay = rear ? out.y : out.y * beside;
+                e.x = vx + ax * std::cos(vh) - ay * std::sin(vh), e.y = vy + ax * std::sin(vh) + ay * std::cos(vh);
+                e.heading = vh + (rear ? 0 : (out.y > 0 ? 1.5707963 : -1.5707963)) + (g.out ? 0 : 3.14159265358979);
+            }
+        }
         if (near(e)) people.push_back(e);
     };
     for (const auto& c : w.civilians) person(c.body, 1, c.id);
@@ -172,7 +231,13 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
     std::map<Id, const char*> holds; // what a camera would see in somebody's hand
     for (const auto& k : w.society.contacts)
         if (k.stage != ContactStage::Over && k.stage != ContactStage::Transport && k.shown)
-            holds[k.civilian] = k.carries != Carries::Weapon ? "phone" : k.distant || k.tries <= 0 ? "sidearm" : "bar";
+            holds[k.civilian] = k.carries != Carries::Weapon                              ? "phone"
+                                : k.distant || sim.firearmOf(4 * int64_t{k.civilian} + 1) ? "sidearm"
+                                                                                          : "bar";
+    for (const auto& c : w.society.clashes)
+        if (c.stage != ClashStage::Over)
+            for (const auto& f : c.fighters)
+                if (f.shown && sim.fights(f)) holds[f.civilian] = f.distant ? "sidearm" : "bar";
     std::map<Id, const Damage*> hurt;
     for (const auto& d : w.damages)
         if (d.kind == TargetKind::Vehicle && d.stage != RecoveryStage::Reopened) hurt[d.target] = &d;
@@ -195,6 +260,24 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             if (v.agency != kNone) o.integer("agency", v.agency);
             if (v.place.kind == PlaceKind::Vehicle) o.integer("on", v.place.id);
             if (!isPrivate(v.kind)) o.str("callsign", v.callsign);
+            if (e.moving)
+                for (const auto& c : w.emergency.crashes) { // it rocks and tips as it is thrown about
+                    if (c.settled) continue;
+                    for (const auto& p : c.parties)
+                        if (const size_t k = static_cast<size_t>(std::max<SimTime>(0, w.now - c.t)) * 50;
+                            p.vehicle == v.id && k + 5 <= p.track.size())
+                            o.num("roll", p.track[k + 3], 3), o.num("pitch", p.track[k + 4], 3);
+                }
+            std::set<int> open; // doors, by seat
+            for (const auto& b : w.emergency.boardings)
+                if (b.vehicle == v.id && w.now >= b.from - 1 && w.now <= b.to) open.insert(b.seat);
+            if (!open.empty())
+                list(o.key("doors"), open, [&](int seat) {
+                    const DoorPlace d = vehicleDoor(v.kind, seat);
+                    out += '[' + std::to_string(seat) + ',', appendNumber(out, d.x), out += ',', appendNumber(out, d.y),
+                        out += ']';
+                });
+            if (e.moving && v.mover != kNone && at(w.movers, v.mover).priority) o.integer("siren", 1);
             if (v.unit != kNone) {
                 o.integer("unit", v.unit);
                 o.str("status", nameOf(kUnitStatusNames, at(w.units, v.unit).status));
@@ -227,6 +310,7 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             if (const auto what = busy.find(e.key); what != busy.end()) o.str("doing", what->second);
             if (const auto h = holds.find(e.id); !e.officer && h != holds.end()) o.str("holds", h->second);
             if (!e.officer) return;
+            est::writeDrawn(sim, e.key, o);
             const Person& p = at(w.people, e.id);
             o.integer("agency", p.agency);
             if (p.equipped) o.str("uniform", est::uniformOf(sim, p.id)); // off duty they wear their own clothes
@@ -234,6 +318,42 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
                 o.integer("unit", p.unit);
                 o.str("vehicle", nameOf(kVehicleKindNames, at(w.vehicles, at(w.units, p.unit).vehicle).kind));
             }
+        });
+        // What the crews have put up around the camera, and what they fight.
+        std::vector<const ControlledScene*> scenes;
+        for (const auto& q : w.emergency.scenes)
+            if (q.stage != SceneStage::Over && std::hypot(q.x - x, q.y - y) < budget.radius + 100) scenes.push_back(&q);
+        list(j.key("scenes"), scenes, [&](const ControlledScene* q) {
+            Obj o(out);
+            o.integer("incident", q->incident);
+            o.str("kind", kSceneKindNames[idx(q->kind)]);
+            o.num("x", q->x, 1), o.num("y", q->y, 1);
+            o.num("z", sim.streetSpot(q->edge, (q->low + q->high) / 2, 0).z, 1);
+            if (q->building != kNone) o.integer("building", q->building);
+            if (const Id n = at(w.incidents, q->incident).node; n != kNone) // a corner that hoses are led round
+                o.num("cx", at(w.nodes, n).x, 1), o.num("cy", at(w.nodes, n).y, 1);
+            if (q->heat > 0) o.num("heat", q->heat, 2);
+            list(o.key("items"), q->items, [&](const SceneItem& i) {
+                if (!i.there) return;
+                bool used = false; // a hose sprays while somebody holds it
+                if (i.kind == ItemKind::Hose && q->heat > 0)
+                    for (const auto& b : w.society.beats)
+                        used |= b.chore == Chore::Hose && b.there && std::hypot(b.goal.x - i.toX, b.goal.y - i.toY) < 0.5;
+                out += "[" + std::to_string(idx(i.kind)) + ",";
+                for (const double v : {i.x, i.y, i.toX, i.toY, i.heading})
+                    appendNumber(out, std::round(v * 100) / 100), out += ',';
+                out += std::to_string(used) + "]";
+            });
+        });
+        std::vector<const SearchEffort*> children; // small, and not among the residents
+        for (const auto& q : w.emergency.searches)
+            if (q.kind == SearchKind::Child && q.stage == SearchStage::Active &&
+                std::hypot(q.childX - x, q.childY - y) < budget.radius)
+                children.push_back(&q);
+        list(j.key("children"), children, [&](const SearchEffort* q) {
+            Obj o(out);
+            o.integer("incident", q->incident);
+            o.num("x", q->childX, 2), o.num("y", q->childY, 2), o.num("h", q->childHeading, 3);
         });
         std::vector<const Moment*> lately;
         for (auto m = w.society.moments.rbegin(); m != w.society.moments.rend() && w.now - m->t < 60; ++m)
@@ -306,6 +426,25 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
                 o.num("x", b.x, 2), o.num("y", b.y, 2);
                 o.str("words", "Officers search a house");
                 o.integer("officers", sizeOf(at(w.units, op.entrant).crew));
+                o.integer("bystanders", 0);
+            }
+            searches += ',';
+        }
+        for (const auto& c : w.society.clashes) {
+            if (c.stage == ClashStage::Over || c.stage == ClashStage::Gathering) continue;
+            std::array<Id, 2> first{kNone, kNone};
+            int there = 0;
+            for (const auto& f : c.fighters)
+                if (sim.fights(f)) ++there, first[static_cast<size_t>(f.side)] = f.civilian;
+            {
+                Obj o(searches);
+                o.integer("id", clashKey(c.id));
+                if (first[0] != kNone) o.integer("person", 4 * int64_t{first[0]} + 1);
+                if (first[1] != kNone) o.integer("officer", 4 * int64_t{first[1]} + 1);
+                o.num("x", c.x, 2), o.num("y", c.y, 2);
+                o.str("words", c.stage == ClashStage::Open ? "Two groups fight" : "Two groups face each other");
+                o.integer("fighters", there);
+                o.integer("officers", 0);
                 o.integer("bystanders", 0);
             }
             searches += ',';

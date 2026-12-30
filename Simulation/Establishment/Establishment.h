@@ -90,7 +90,8 @@ class Establishment {
     bool recorded(Id person); ///< a working body camera
     /// Equipment that this member could defend somebody with; the mildest that fits.
     Id meansOf(Id person, bool firm);
-    std::string toolOf(Id item) const; ///< name of the category
+    std::string toolOf(Id item) const;
+    bool firearm(Id item) const; ///< name of the category
     /// Enters the use of it, with wear. Returns its effect, 0..1.
     double used(Id person, Id item, const Incident& inc, double x, double y, const std::string& text);
     void contact(Incident& inc, double peril);    ///< peril is 1 for an average scene and less for a calm one

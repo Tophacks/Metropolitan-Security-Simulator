@@ -110,6 +110,12 @@ void Simulation::societyFound() {
             for (Id o : at(nets, n).members) tie(c, o, r.range(0.3, 0.8));
         }
     groupsFound();
+    if (const double t = std::clamp(w.scenario.tuning.tension, 0.0, 1.0); t > 0) { // a city in which more has gone wrong before
+        for (auto& p : s.people)
+            p.impulse = lerp(p.impulse, 0.6 + 0.4 * p.impulse, t), p.conscience *= 1 - 0.6 * t,
+            p.anger = std::max(p.anger, 0.5 * t);
+        for (auto& n : nets) n.arms = std::max(n.arms, static_cast<int>(std::lround(3 * t)));
+    }
 }
 
 // --- Small tools --------------------------------------------------------------------------------------------------------------
@@ -123,12 +129,33 @@ void Simulation::recallPerson(Id civilian, RecallKind kind, Id other, double wei
         }));
 }
 
+Place Simulation::outdoors(const Body& b) const {
+    if (b.mover == kNone && b.at.kind == PlaceKind::Point) return b.at;
+    Place p{PlaceKind::Point, b.mover != kNone ? at(w.movers, b.mover).node : nodeOf(b.at)};
+    bodyPosition(b, p.x, p.y, p.heading);
+    return p;
+}
+
 Place Simulation::doorstep(Id building, double aside) const {
     const Building& b = at(w.buildings, building);
     double x, y, h;
     placePosition({PlaceKind::Building, building}, x, y, h);
-    return {PlaceKind::Point, b.node, x + 1.2 * std::cos(h) - aside * std::sin(h), y + 1.2 * std::sin(h) + aside * std::cos(h),
-            h};
+    const auto spot = [&](double out, double along) {
+        return Place{PlaceKind::Point, b.node, x + out * std::cos(h) - along * std::sin(h),
+                     y + out * std::sin(h) + along * std::cos(h), h};
+    };
+    const Place first = spot(1.2, aside);
+    if (!w.society.enabled || outside(first.x, first.y)) return first;
+    // Some doors lie close to a corner or to the house next door.
+    for (const double along : {0.5 * aside, 0.0, -aside})
+        for (double out = 1.2; out < 16; out += 1.2)
+            if (const Place p = spot(out, along); outside(p.x, p.y)) return p;
+    if (b.street != kNone) // no way out in front: on the pavement
+        for (const double right : {1.3, -1.3 - 2 * roadWidth(at(w.edges, b.street).kind)}) {
+            const RoadSpot p = streetSpot(b.street, roadFoot(w, at(w.edges, b.street), x, y).along, right, true);
+            if (outside(p.x, p.y)) return {PlaceKind::Point, b.node, p.x, p.y, h};
+        }
+    return first;
 }
 
 /// A point on any road, `along` metres from its first end and `right` metres to the side: of the middle, or of the kerb.
@@ -200,8 +227,9 @@ bool Simulation::idle(const Civilian& c) const {
 void Simulation::returnCar(Id civilian) {
     Body& b = at(w.civilians, civilian).body;
     if (b.car == kNone || at(w.vehicles, b.car).owner == civilian) return;
-    b.car = soul(civilian).task;
-    soul(civilian).task = kNone;
+    b.car = kNone;
+    for (const auto& v : w.vehicles)
+        if (v.owner == civilian) b.car = v.id;
 }
 
 /// Takes a person out of the daily routine, to stand where they are.
@@ -224,6 +252,7 @@ void Simulation::setOut(Id civilian, const Place& goal, Errand errand, Id task) 
     p.task = task;
     ++c.chain;
     abandonJourney(c.body);
+    returnCar(civilian);
     c.mover = kNone;
     c.mode = chooseMode(c.body, c.body.at, goal, w.society.rng);
     civilianLeave(c);
@@ -263,6 +292,8 @@ void Simulation::errandArrived(Id civilian) {
         return; // waits for the police
     case Errand::Evacuate:
         return; // waits until the fire is out
+    case Errand::Fight:
+        return; // stands with the others
     default:
         return goHome(civilian);
     }
@@ -366,7 +397,7 @@ void Simulation::meetingEnd(Id id) {
                 o.kind = OffenceKind::Disorder;
                 o.offender = a.impulse > b.impulse ? m.a : m.b;
                 o.victim = o.offender == m.a ? m.b : m.a;
-                o.place = at(w.civilians, o.offender).body.at;
+                o.place = outdoors(at(w.civilians, o.offender).body);
                 o.district = at(w.nodes, m.place.id).district;
                 o.severity = r.range(0.05, 0.3);
                 o.id = sizeOf(w.society.offences);
@@ -394,6 +425,9 @@ void Simulation::societyDay() {
         c.trust = lerp(c.trust, at(w.districts, at(w.buildings, c.home).district).confidence, 0.01);
     }
     networksDay();
+    firearmsDay();
+    feudsDay();
+    residentsMove();
     groupsDay();
     assessmentsDay();
     shareAssessments();
@@ -743,8 +777,7 @@ void Simulation::offenceStep(Id id) {
     if (at(s.offences, id).assembly != kNone || inContact(offender)) return;
     if (vehicle != kNone) {
         Civilian& c = at(w.civilians, offender);
-        const Id own = c.body.car;
-        c.body.car = vehicle;
+        c.body.car = vehicle; // their own car is theirs again once they have arrived
         c.mode = TravelMode::Drive;
         ++c.chain;
         c.state = CivilianState::Travelling;
@@ -753,7 +786,7 @@ void Simulation::offenceStep(Id id) {
         soul(offender).errand = Errand::Flee;
         // Left somewhere else in the city, a walk from home.
         journey(MoverKind::Civilian, offender, {PlaceKind::Building, c.home}, TravelMode::Drive);
-        soul(offender).task = own; // their own car is theirs again once they have arrived
+        soul(offender).task = kNone;
         return;
     }
     if (at(s.offences, id).kind == OffenceKind::Disorder && soonest < 1e17) { // still arguing when the crew arrives, perhaps
@@ -769,9 +802,11 @@ void Simulation::offenceStep(Id id) {
 void Simulation::offenceKnown(Id id, Id finder) {
     if (at(w.society.offences, id).incident != kNone) return;
     const Offence o = at(w.society.offences, id);
-    const char* key = o.fatal                                              ? "homicide"
-                      : o.kind == OffenceKind::Robbery && o.severity > 0.6 ? "armed_incident"
-                                                                           : ruleOf(o.kind).incident;
+    const char* key = o.fatal ? "homicide"
+                      : (o.kind == OffenceKind::Robbery && o.severity > 0.6) ||
+                              (o.kind == OffenceKind::Disorder && o.network != kNone && o.severity > 0.8)
+                          ? "armed_incident"
+                          : ruleOf(o.kind).incident;
     const Id type = typeIndex(key);
     if (type == kNone) return;
     call_ = {};

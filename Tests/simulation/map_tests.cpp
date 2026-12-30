@@ -127,7 +127,7 @@ void streets() {
             const double right = (x - line.x) * -std::sin(line.heading) + (y - line.y) * std::cos(line.heading);
             const int side = m.node == e.from ? 0 : 1;
             off += f.away > roadColumn(e, f.along, true, side) + 0.3;
-            wrongSide += (side ? -right : right) < -0.3;
+            wrongSide += (side ? -right : right) < -0.3 && m.swerves.empty(); // unless they go round something
             sunk += std::abs(z - line.z) > 0.6;
         }
     }

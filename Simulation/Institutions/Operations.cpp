@@ -20,7 +20,9 @@ constexpr SimTime kServiceInterval = 60 * kDay;
 /// How a member at a desk spends a shift, in minutes. The rest of the eight hours is the member's own trade.
 constexpr double kDeskBriefing = 20, kDeskBreak = 30, kDeskHandover = 15, kDeskWork = 415;
 /// Classes of vehicle an agency always wants on the road. Tactical teams are on call, and detectives keep office hours.
-constexpr bool minimumCrewing(VehicleKind k) { return k != VehicleKind::UnmarkedCar && k != VehicleKind::ArmouredResponse; }
+constexpr bool minimumCrewing(VehicleKind k) {
+    return k != VehicleKind::UnmarkedCar && k != VehicleKind::ArmouredResponse && k < VehicleKind::CommandVehicle;
+}
 } // namespace
 
 SimTime Simulation::endOfShift(SimTime t) const { return t + kShift - (t + 2 * kHour) % kShift; } // 06:00, 14:00 and 22:00
@@ -184,7 +186,9 @@ void Simulation::shiftChange() {
     // Those who are off go home, those called in at short notice come, and the next shift sets out in time.
     const SimTime next = endOfShift(w.now);
     for (const auto& p : w.people) {
-        if (p.home == kNone || (p.status >= PersonStatus::Retired && p.body.at.is(PlaceKind::Building, p.home))) continue;
+        if (p.home == kNone || p.status == PersonStatus::Deceased ||
+            (p.status >= PersonStatus::Retired && p.body.at.is(PlaceKind::Building, p.home)))
+            continue;
         schedule(w.now + (p.onDuty ? 1 : 4 + p.id * 7 % 15) * kMinute, EventType::OfficerMoves, p.id);
         if (p.status != PersonStatus::Active || holdsPost(p) || !rostered(p, next)) continue;
         const Building &a = at(w.buildings, p.home), &b = at(w.buildings, p.station);
@@ -397,7 +401,8 @@ void Simulation::leaveCrew(Id person) {
         if (u.crew.size() == 1) haltVehicle(u.vehicle), u.mover = kNone, alight(u);
         double x, y, h;
         vehiclePosition(at(w.vehicles, u.vehicle), x, y, h);
-        p.body.at = {PlaceKind::Point, nodeOf({PlaceKind::Vehicle, u.vehicle}), x, y, h};
+        if (!w.society.enabled || p.body.at.kind != PlaceKind::Point)
+            p.body.at = {PlaceKind::Point, nodeOf({PlaceKind::Vehicle, u.vehicle}), x, y, h};
         if (u.crew.size() > 1) {
             u.crew.erase(std::find(u.crew.begin(), u.crew.end(), person));
             p.unit = kNone;
@@ -446,7 +451,7 @@ void Simulation::sendUnit(Id unit, Id node, UnitStatus status) {
     u.node = nodeOf(v.place);
     u.status = status;
     if (minds() && status == UnitStatus::Responding) crewSent(u);
-    const bool urgent = status == UnitStatus::Responding;
+    const bool urgent = status == UnitStatus::Responding && !quiet_;
     // Call handling and turnout: crews already on the road leave sooner; preparedness and a good dispatch desk shorten both.
     SimTime delay = 0;
     if (urgent) {
@@ -457,7 +462,11 @@ void Simulation::sendUnit(Id unit, Id node, UnitStatus status) {
     Place to{PlaceKind::Node, node};
     if (status == UnitStatus::Returning && !isVessel(v.kind))
         if (const Id s = findSpace(v, v.home, homeNode(v), true); s != kNone) to = {PlaceKind::Space, s};
-    if (goal_ != kNone) {
+    if (sector_ != kNone && !isVessel(v.kind)) { // a street to search
+        const Edge& e = at(w.edges, sector_);
+        const RoadSpot mid = streetSpot(sector_, e.length * along_, 0);
+        to = kerbBeside({PlaceKind::Point, node, mid.x, mid.y, mid.heading}, vehicleLength(v.kind));
+    } else if (goal_ != kNone) {
         to = kerbBeside(doorstep(goal_), vehicleLength(v.kind));
     } else if (status == UnitStatus::Responding && u.incident != kNone && !isVessel(v.kind)) {
         if (const Place* spot = spotOf(u.incident))
@@ -638,7 +647,7 @@ void Simulation::unitArrived(Id unit) {
             }
         }
         if (minds()) crewArrived(unit);
-        if (w.society.enabled) crewLooks(unit), takeUpWork(unit);
+        if (w.society.enabled) sceneArrived(unit), crewLooks(unit), takeUpWork(unit);
         return;
     }
     if (u.status == UnitStatus::Returning) {
@@ -671,6 +680,7 @@ void Simulation::releaseUnit(Id unit) {
         return;
     }
     u.incident = kNone;
+    if (w.society.enabled) fitToGo(unit); // whoever lies there waiting for an ambulance does not drive on to the next call
     const Vehicle& v = at(w.vehicles, u.vehicle);
     // Crews kept past the end of their shift, and crews of a vehicle that is now damaged, go off duty.
     if (u.crew.empty() || w.now >= u.shiftEnds || v.status != VehicleStatus::InUse) return standDown(unit);

@@ -3,6 +3,7 @@
 // answers one recorded moment; without a moment nothing happens. The effects are stylised light and dust.
 import * as T from './vendor/three.min.js';
 import { words } from './encounter-words.js';
+import { stow } from './grip.js';
 export { words };
 
 /** Clips for the one who acts and for the other, [clip, seconds]. `hit` and `miss` tell whether it reached them. */
@@ -21,6 +22,12 @@ export const ACTS = {
   team_here: { who: ['radio', 2] },
   team_moves: { who: ['shield', 2] },
   aid: { who: ['treat', 2] },
+  draw: { who: ['ready', 1.2] },
+  holster: { who: ['work', 0.8] },
+  reload: { who: ['work', 3] },
+  wounded: { who: ['stagger', 0.9] },
+  order: { who: ['radio', 1.6] },
+  meet: {},
 };
 /** Which entry of ACTS a moment belongs to. */
 export function actOf(m) {
@@ -42,7 +49,7 @@ const idOf = m => [m.t, m.contact, m.kind, m.who, m.target].join(':');
 export class Encounters {
   /** `sound(tool, at)` makes a noise, `ground(x, z)` gives the height, `actors` holds the figures by "p:" + key. */
   constructor({ scene, actors, ground, sound = () => {}, onWords = () => {} }) {
-    Object.assign(this, { scene, actors, ground, sound, onWords, waiting: [], done: new Set(), played: [], effects: [], now: null });
+    Object.assign(this, { scene, actors, ground, sound, onWords, waiting: [], done: new Set(), played: [], effects: [], now: null, scale: 1 /* effects are drawn larger for a camera far above */ });
     this.flashLight = new T.PointLight(0xffd9a0, 0, 14); scene.add(this.flashLight);
   }
   /** Moments of a new reading. Each is played once, when the picture reaches its second. */
@@ -60,22 +67,24 @@ export class Encounters {
   }
   tell(m) { this.played.push(m); if (this.played.length > 60) this.played.shift(); this.onWords(m, words(m)); }
   figure(key) { return this.actors.get('p:' + key); }
-  act(key, clip) { const a = clip && this.figure(key); if (a?.act?.[clip[0]]) a.once = { clip: clip[0], left: clip[1], fresh: true }; }
+  act(key, clip, why) { const a = clip && this.figure(key); if (a?.act?.[clip[0]]) a.once = { clip: clip[0], left: clip[1], fresh: true, why }; }
   play(m) {
     const act = ACTS[actOf(m)];
-    if (act) { this.act(m.who, act.who); this.act(m.target, m.effect ? act.hit : act.miss); }
+    if (act) { this.act(m.who, act.who, m.kind); this.act(m.target, m.effect ? act.hit : act.miss); }
     const kind = actOf(m), a = this.figure(m.who)?.object.position, b = this.figure(m.target)?.object.position;
     const from = new T.Vector3(a?.x ?? m.x, (a?.y ?? this.ground(m.x, m.y)) + 1.4, a?.z ?? m.y), to = new T.Vector3(b?.x ?? m.tx, (b?.y ?? this.ground(m.tx, m.ty)) + 1.2, b?.z ?? m.ty);
     if (kind.endsWith('_distant') || kind === 'force_device') {
       const way = to.clone().sub(from).normalize(); from.addScaledVector(way, 0.6);
-      if (!m.effect) { to.addScaledVector(new T.Vector3(-way.z, 0, way.x), m.t % 2 ? 0.8 : -0.8).addScaledVector(way, 2.5); to.y = this.ground(to.x, to.z) + 0.15; } // past them, into the ground
-      const device = kind === 'force_device', colour = device ? 0x9fd0ff : 0xffe2ae;
-      this.streak(from, to, colour, device ? 0.7 : 0.16, device);
-      this.puff(from, colour, 0.12, device ? 2 : 6, 0.14);
-      if (!device) { this.flashLight.position.copy(from); this.flashLight.intensity = 60; }
+      if (!m.effect) { to.set(m.tx, this.ground(m.tx, m.ty) + 0.9, m.ty); if (from.distanceTo(to) < 1) to.addScaledVector(way, 4); } // where the core says that it ended: a vehicle, a wall, the ground far behind
+      const device = kind === 'force_device', colour = device ? 0x9fd0ff : 0xfff0c0;
+      this.streak(from, to, colour, device ? 0.7 : 0.22, device);
+      this.puff(from, colour, 0.12 * this.scale, device ? 2 : 6, 0.18);
+      if (!device) this.puff(from, 0xb9b6ae, 0.09 * this.scale, 5, 0.9, 0.4); // what hangs in the air afterwards
+      if (!device) { this.flashLight.position.copy(from); this.flashLight.intensity = 60 * this.scale; }
       this.puff(to, m.effect ? 0xe8e4da : 0xb8a98c, 0.12, 5, 0.6, 0.5);
       this.sound(device ? 'conducted_energy_device' : 'service_pistol', from);
     } else if (act?.hit && kind !== 'grapple') { this.puff(to, 0xe8e4da, 0.1, 3, 0.35); this.sound('baton', to); }
+    if (kind === 'reload') this.sound('reload', from); else if (kind === 'draw' || kind === 'holster') this.sound('holster', from);
     if (m.kind === 'fall') { const g = a || new T.Vector3(m.x, this.ground(m.x, m.y), m.y); this.puff(new T.Vector3(g.x, g.y + 0.1, g.z), 0xb8a98c, 0.3, 3, 0.9, 0.2); }
     if (m.kind === 'board') { const p = this.figure(m.who); if (p) p.boarding = { x: m.tx, z: m.ty }; }
     this.tell(m);
@@ -90,7 +99,7 @@ export class Encounters {
     for (let i = 0; i < n; i++) {
       const p = from.clone().lerp(to, i / n), q = from.clone().lerp(to, (i + 1) / n), off = k => 0.09 * Math.sin(k * 2.4);
       if (crooked) { p.y += off(i); q.y += off(i + 1); }
-      const o = this.mesh(new T.CylinderGeometry(0.012, 0.012, p.distanceTo(q), 5), colour, 0.95);
+      const o = this.mesh(new T.CylinderGeometry(0.014 * this.scale, 0.014 * this.scale, p.distanceTo(q), 5), colour, 0.95);
       o.position.copy(p).add(q).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.clone().sub(p).normalize());
       this.effects.push({ o, t: 0, life, grow: 0, rise: 0 });
     }
@@ -120,9 +129,13 @@ export function once(a, dt) {
   return clip;
 }
 
+let load = null;
+/** Where real models of what people hold come from: id -> promise of a scene. Without it, plain shapes are shown. */
+export function modelsFrom(f) { load = f; }
 const HELD = { phone: [[0.02, 0.14, 0.07], 0x16191d], bar: [[0.03, 0.46, 0.03], 0x4a4f55], sidearm: [[0.17, 0.05, 0.03], 0x24272b] };
 /** What somebody has in the hand, as a camera would see it, and handcuffs behind the back. */
-export function hold(a, p) {
+export function hold(a, p, clip = a.once?.clip) {
+  stow(a, p, clip);
   const kind = p.doing === 'held' ? 'cuffs' : p.holds;
   if (a.holdsKind === kind) return;
   a.holds?.removeFromParent(); a.holds = null; a.holdsKind = kind;
@@ -133,4 +146,6 @@ export function hold(a, p) {
   hand.updateWorldMatrix(true, false);
   const s = hand.getWorldScale(new T.Vector3()).x || 1; a.holds.scale.setScalar(1 / s); a.holds.position.y = 0.09 / s; a.holds.castShadow = true;
   hand.add(a.holds);
+  const socket = kind === 'sidearm' && load && a.object.getObjectByName('SOCKET_hand_r');
+  if (socket) load('sidearm_corvane_s9').then(o => { if (a.holdsKind !== kind) return; a.holds.removeFromParent(); a.holds = o; socket.add(o); }).catch(() => {});
 }

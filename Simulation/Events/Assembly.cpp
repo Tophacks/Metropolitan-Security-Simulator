@@ -177,8 +177,10 @@ void Simulation::assemblyCalled(Id district, Cause cause) {
 
 /// Where somebody stands at a rally. The organiser faces the others.
 Place Simulation::standing(const Assembly& a, int i) const {
-    const Point2 q = i == 0 ? Point2{0, 0} : seat(i - 1);
+    Point2 q = i == 0 ? Point2{0, 0} : seat(i - 1);
     const double c = std::cos(a.place.heading), n = std::sin(a.place.heading);
+    for (int k = 0; k < 6 && !outside(a.place.x + c * q.x - n * q.y, a.place.y + n * q.x + c * q.y); ++k)
+        q = k % 2 ? Point2{0.7 * q.x, 0.7 * q.y} : Point2{-q.x, -q.y}; // where a house stands, on the other side or closer
     return {PlaceKind::Point, a.place.id, a.place.x + c * q.x - n * q.y, a.place.y + n * q.x + c * q.y,
             i == 0 ? a.place.heading : std::atan2(-(n * q.x + c * q.y), -(c * q.x - n * q.y))};
 }
@@ -284,7 +286,8 @@ void Simulation::crowdStep(Id id) {
                 for (auto& spot : s.spots)
                     if (spot.incident == a.incident) spot.place = a.place;
                 for (Id u : std::vector<Id>(inc.units))
-                    if (at(w.units, u).status == UnitStatus::OnScene && !engaged(u)) sendUnit(u, node, UnitStatus::Responding);
+                    if (at(w.units, u).status == UnitStatus::OnScene && !engaged(u) && fitToGo(u))
+                        sendUnit(u, node, UnitStatus::Responding);
             }
             break;
         case AssemblyPhase::March: {
@@ -546,7 +549,7 @@ void Simulation::unlawfulAct(Id assembly, Id civilian, OffenceKind kind) {
     o.offender = civilian;
     o.assembly = assembly;
     o.district = a.district;
-    o.place = at(w.civilians, civilian).body.at;
+    o.place = outdoors(at(w.civilians, civilian).body);
     o.severity = r.range(0.1, 0.6);
     if (kind == OffenceKind::Assault) { // against somebody next to them
         double nearest = 4;

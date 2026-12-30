@@ -7,7 +7,7 @@ The alpha is played in Harrowgate on the streets of Town12.
 **Windows.** Run `MetropolitanSecurityPreview-Setup.exe` and open the game from its desktop icon, or
 **Command centre** in the Start menu. Nothing else is needed: neither
 CARLA, Docker nor Python. The game opens in your browser and needs no internet connection. Saves are kept in
-`%LOCALAPPDATA%\MetropolitanSecurity\town12-saves` and stay when you uninstall. The installer is not signed, so Windows may show a warning.
+`%LOCALAPPDATA%\MetropolitanSecurity\town12-saves` and stay when you uninstall. The installer is not signed, so Windows may show a warning. Close the simulator before running a newer setup; it stages the replacement beside the old version, replaces program files in place, and retains saved cities. If the files are locked or activation fails, setup stops without deleting the previous version.
 
 **From source.**
 
