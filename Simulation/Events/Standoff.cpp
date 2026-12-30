@@ -265,16 +265,25 @@ void Simulation::subjectMoves(PoliceContact& k) {
     if (k.stance == Stance::Menacing || k.stance == Stance::Attacking) threatened(k);
     if (k.stance == Stance::Attacking) { // what was tried a moment ago
         Impression* target = nullptr;
-        double nearest = 25;
+        double nearest = k.distant ? 60 : 25;
         for (auto& v : k.views) {
             const Place& a = at(w.people, v.officer).body.at;
             const double away = std::hypot(a.x - c.body.at.x, a.y - c.body.at.y) + (v.sheltered ? 12 : 0);
-            if (!v.hurt && away < nearest) nearest = away, target = &v;
+            if (!v.hurt && away < nearest && (!k.distant || inSight(a.x, a.y, c.body.at.x, c.body.at.y)))
+                nearest = away, target = &v;
         }
         k.stance = Stance::Menacing;
         k.nerve = clamp01(k.nerve - 0.15);
         const double luck = r.uniform(), harm = r.range(0.15, 0.75);
-        if (target && luck < (target->sheltered ? 0.12 : 0.3)) {
+        const double reach = k.distant ? 1 - nearest / 90 : 1;
+        if (k.distant && target) {
+            ++w.society.stats.distant;
+            for (auto& v : k.views) // nobody has to see it to know
+                if (!v.hurt) v.armed = std::max(v.armed, 0.9), v.danger = std::max(v.danger, 0.7), v.seen = true;
+            if (--k.tries <= 0) k.distant = false, k.nerve = clamp01(k.nerve - 0.2);
+            takeCover(k);
+        }
+        if (target && luck < (target->sheltered ? 0.12 : 0.3) * reach) {
             est::Establishment e(*this);
             const double left = harm * (1 - 0.8 * e.protectionOf(target->officer));
             e.injured(target->officer, left, at(w.incidents, k.incident), fit > 1);
@@ -311,6 +320,38 @@ void Simulation::subjectMoves(PoliceContact& k) {
         k.stance = Stance::Leaving;
     else
         k.stance = Stance::Uneasy;
+}
+
+/// Behind the corner of a house, if one is near where none of the officers can see it.
+void Simulation::takeCover(PoliceContact& k) {
+    const Place& me = at(w.civilians, k.civilian).body.at;
+    double least = 30;
+    for (const auto& b : w.buildings) {
+        if (std::hypot(b.x - me.x, b.y - me.y) > 30 + b.width + b.depth) continue;
+        for (const double side : {-1.0, 1.0})
+            for (const double end : {-1.0, 1.0}) {
+                const double u = side * (b.width / 2 + 1), v = end * (b.depth / 2 + 1);
+                const double x = b.x + u * std::cos(b.heading) - v * std::sin(b.heading);
+                const double y = b.y + u * std::sin(b.heading) + v * std::cos(b.heading);
+                const double away = std::hypot(x - me.x, y - me.y);
+                if (away >= least || !inSight(me.x, me.y, x, y)) continue;
+                const bool open = std::any_of(k.views.begin(), k.views.end(), [&](const Impression& i) {
+                    const Place& a = at(w.people, i.officer).body.at;
+                    return !i.hurt && inSight(a.x, a.y, x, y);
+                });
+                if (!open) least = away, k.hiding = true, k.hideX = x, k.hideY = y;
+            }
+    }
+}
+
+/// With several crews there, the most capable of them says who does what. The others mostly follow.
+Response Simulation::taskOf(const PoliceContact& k, const std::vector<size_t>& fit, size_t n, size_t speaker) const {
+    if (k.coordinator == kNone) return Response::Count;
+    const Impression& v = k.views[fit[n]];
+    if (fit[n] == speaker) return v.yields ? Response::Count : Response::Talk;
+    if (v.yields) return v.officer == k.officer ? Response::Apprehend : Response::Contain;
+    if (v.officer == k.coordinator) return Response::Observe;
+    return v.danger > 0.6 ? Response::Shelter : Response::Contain;
 }
 
 void Simulation::noteDecision(const PoliceContact& k, const Impression& v, Response next, double distance, int colleagues) {
@@ -363,6 +404,11 @@ void Simulation::standoffStep(PoliceContact& k) {
         if (!crowd) goHome(person);
     };
     if (w.now % 2 == 0) subjectMoves(k);
+    if (k.stance == Stance::Yielding) k.hiding = false;
+    if (k.hiding && std::hypot(k.hideX - them.x, k.hideY - them.y) > 0.3) {
+        them.heading = std::atan2(k.hideY - them.y, k.hideX - them.x);
+        stepToward(them, k.hideX, k.hideY, 3.2);
+    }
     perceive(k);
     if (k.stance == Stance::Leaving) {
         // Nobody runs after somebody who has done nothing, unless they saw a weapon.
@@ -444,8 +490,20 @@ void Simulation::standoffStep(PoliceContact& k) {
             words = tact, speaker = i;
 
     est::Establishment e(*this);
+    if (k.coordinator != kNone &&
+        std::none_of(fit.begin(), fit.end(), [&](size_t i) { return k.views[i].officer == k.coordinator; }))
+        k.coordinator = kNone;
+    if (k.coordinator == kNone && fit.size() >= 3) {
+        double most = -1;
+        for (size_t i : fit) {
+            const Person& p = at(w.people, k.views[i].officer);
+            if (const double able = observerOf(p.id).judgement + 0.25 * p.rank; able > most) most = able, k.coordinator = p.id;
+        }
+        ++w.society.stats.coordinated;
+    }
     size_t defender = k.views.size();
-    for (size_t i : fit) {
+    for (size_t n = 0; n < fit.size(); ++n) {
+        const size_t i = fit[n];
         Impression& v = k.views[i];
         const Place& me = at(w.people, v.officer).body.at;
         const double distance = std::hypot(me.x - them.x, me.y - them.y);
@@ -459,6 +517,10 @@ void Simulation::standoffStep(PoliceContact& k) {
         s.sheltered = v.sheltered, s.speaker = i == speaker, s.asked = k.asked != 0;
         s.hurtColleague = hurt != kNone && std::none_of(fit.begin(), fit.end(),
                                                         [&](size_t j) { return j != i && k.views[j].response == Response::Aid; });
+        if (k.coordinator != kNone && k.coordinator != v.officer) {
+            s.task = taskOf(k, fit, n, speaker);
+            s.lead = 0.3 * observerOf(k.coordinator).judgement * (0.5 + 0.5 * o.duty);
+        }
         s.means = distance < 40 && e.meansOf(v.officer, false) != kNone;
         const threat::Choice choice = threat::weigh(v, o, s, r);
         v.next = w.now + 2 + static_cast<SimTime>(3 * (1 - o.judgement) + 2 * r.uniform());
@@ -517,8 +579,14 @@ void Simulation::standoffStep(PoliceContact& k) {
             if (distance < 8) ring(10, 0);
             if (distance > 22) ring(16, 0);
             break;
-        case Response::Contain: // spread out, each on a side of their own
-            ring(14, (n % 2 ? 1 : -1) * (distance < 12 || distance > 17 ? 0.12 : 0.05));
+        case Response::Contain:           // spread out, each on a side of their own
+            if (k.coordinator != kNone) { // each has a side of their own
+                const double mine = 6.283185307179586 * static_cast<double>(n) / static_cast<double>(fit.size());
+                const double turn = std::remainder(mine - std::atan2(dy, dx), 6.283185307179586);
+                ring(14, std::clamp(turn, -0.12, 0.12));
+            } else {
+                ring(14, (n % 2 ? 1 : -1) * (distance < 12 || distance > 17 ? 0.12 : 0.05));
+            }
             break;
         case Response::Shelter: { // the vehicle between themselves and the person
             const double bx = vx - them.x, by = vy - them.y, far = std::max(0.1, std::hypot(bx, by));

@@ -129,6 +129,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(snapshot, status=200 if state else 503)
         if url.path == "/api/detail":
             return self.send(city.ask({"op": "detail", "kind": q.get("kind", ""), "id": int(q["id"]) if re.fullmatch(r"\d{1,9}", q.get("id", "")) else -1}))
+        if url.path == "/api/interior":
+            if not re.fullmatch(r"\d{1,7}", q.get("id", "")):
+                return self.send({"error": "id must be the number of a building"}, status=400)
+            return self.send(city.ask({"op": "interior", "id": int(q["id"])}, raw=True).strip())
         if url.path in ("/api/sites", "/api/entities"):
             at = {k: float(q[k]) for k in ("x", "y") if re.fullmatch(r"-?\d{1,6}(\.\d{1,3})?", q.get(k, ""))}
             if len(at) != 2:

@@ -17,6 +17,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     // A new world must never inherit the previous city's derived parking or
     // lane occupancy, particularly while vehicles are being created.
     parking_ = std::make_shared<Parking>();
+    plans_.clear();
     taken_.clear();
     reserved_.clear();
     standing_.clear();
@@ -289,6 +290,9 @@ void Simulation::process(const Event& e) {
     case EventType::AlarmStep:
         alarmStep(e.a);
         break;
+    case EventType::IndoorStep:
+        indoorStep();
+        break;
     case EventType::OperationStep:
         operationStep(e.a);
         break;
@@ -344,6 +348,7 @@ void Simulation::hourTick() {
     regionalHour();
     societyHour();
     lawHour();
+    if (w.society.enabled && w.now - w.society.indoors >= kHour) schedule(w.now, EventType::IndoorStep);
     schedule(w.now + kHour, EventType::HourTick);
 }
 

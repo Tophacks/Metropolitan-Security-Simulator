@@ -160,7 +160,7 @@ function safety(p) {
     h('h3', {}, 'Threats faced by officers'),
     h('div', { class: 'brief-section' },
       item('Possible threats assessed', p.standoffs), item('People who gave up', p.gave_up), item('Turned out to be unarmed', p.mistaken_threats),
-      item('Defensive force', p.defensive_force), item('Crews withdrew', p.withdrawals)),
+      item('Defensive force', p.defensive_force), item('Attacks on crews from a distance', p.distant_attacks), item('Led by one officer on the spot', p.coordinated), item('Crews withdrew', p.withdrawals)),
     ...(p.decisions.length ? [h('ul', { class: 'list' }, p.decisions.slice(0, 5).map(d => h('li', {},
       h('div', { class: 'line' }, h('span', {}, `${d.officer}, ${S.agencies[d.agency].short}`), h('b', {}, words(d.response))),
       h('div', { class: 'muted' }, `Day ${Math.floor(d.at / 86400) + 1}. ${d.outcome ? d.outcome[0].toUpperCase() + d.outcome.slice(1) + '.' : 'Still going on.'} ${d.finding ? 'Review: ' + d.finding + '.' : 'Review pending.'}`))))] : []),

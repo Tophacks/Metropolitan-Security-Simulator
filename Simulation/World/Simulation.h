@@ -3,6 +3,7 @@
 // folder of its subsystem. Nothing here depends on rendering, wall-clock time or Unreal Engine.
 #pragma once
 #include "Physics/Fracture.h"
+#include "World/Interior.h"
 #include "World/Street.h"
 #include "World/World.h"
 
@@ -81,6 +82,7 @@ class Simulation {
     Id nodeOf(const Place& p) const;
     Point2 doorOf(const Building& b) const;
     const Parking& parking() const { return *parking_; }
+    const Interior& interior(Id building) const;              ///< its rooms, worked out once
     Id parkedIn(Id space) const { return at(taken_, space); } ///< vehicle standing in a space or turning into it, or kNone
     bool atBase(const Vehicle& v) const;                      ///< stands on the premises of its home building
 
@@ -454,6 +456,8 @@ class Simulation {
     void subjectMoves(PoliceContact& k);
     void defend(PoliceContact& k, size_t view);
     void aidStep(PoliceContact& k);
+    void takeCover(PoliceContact& k);
+    Response taskOf(const PoliceContact& k, const std::vector<size_t>& fit, size_t n, size_t speaker) const;
     void noteDecision(const PoliceContact& k, const Impression& v, Response next, double distance, int colleagues);
     void concludeDecisions(const PoliceContact& k, const std::string& outcome);
     // What can be seen of ordinary police work (Events/Scene.cpp)
@@ -489,6 +493,10 @@ class Simulation {
     bool caseDay(Investigation& v, Id file, double gain);
     void seekArrest(Case& f);
     void operationOver(Id incident);
+    // Rooms (Events/Indoors.cpp)
+    const Operation* operationSearching(Id unit) const;
+    void indoorStep();
+    bool indoorWish(const Person& p, RoomKind& room, int& choice, int& act) const;
     // Planned arrests (Events/PlannedArrest.cpp)
     void applyForArrest(Case& f);
     void operationStep(Id operation);
@@ -558,10 +566,11 @@ class Simulation {
 
     // Worked out from the world, never saved.
     std::shared_ptr<const Parking> parking_ = std::make_shared<Parking>();
-    std::vector<Id> taken_, reserved_;                           ///< by space: the vehicle in it, and the vehicle it belongs to
-    std::vector<Id> standing_;                                   ///< vehicles that stand in the street
-    std::vector<std::array<int, 2>> stationaryLanes_;            ///< derived directional occupancy, indexed by edge
-    Call call_;                                                  ///< only while createIncident runs
+    std::vector<Id> taken_, reserved_;                ///< by space: the vehicle in it, and the vehicle it belongs to
+    std::vector<Id> standing_;                        ///< vehicles that stand in the street
+    std::vector<std::array<int, 2>> stationaryLanes_; ///< derived directional occupancy, indexed by edge
+    Call call_;                                       ///< only while createIncident runs
+    mutable std::unordered_map<Id, Interior> plans_;
     mutable std::unordered_map<int64_t, std::vector<Id>> walls_; ///< buildings by 60 m square, for lines of sight
     mutable size_t walled_ = 0;
     Id goal_ = kNone; ///< building that a crew is sent to, only while sendUnit runs

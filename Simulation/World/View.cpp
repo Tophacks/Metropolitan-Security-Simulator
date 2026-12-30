@@ -769,6 +769,8 @@ std::string stateJson(const Simulation& sim) {
                                                                     {"mistaken_threats", t.mistaken},
                                                                     {"defensive_force", t.defended},
                                                                     {"withdrawals", t.withdrew},
+                                                                    {"distant_attacks", t.distant},
+                                                                    {"coordinated", t.coordinated},
                                                                     {"false_reports", t.falseReports},
                                                                     {"waiting_for_care", waiting},
                                                                     {"in_care", cared},

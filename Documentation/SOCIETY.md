@@ -66,3 +66,13 @@ Before the vehicle leaves, everybody walks back to it. All of this is part of th
 
 Limits: how long the work takes still follows from the crews' skill and number, not from each single task. Officers of the older scenarios do not
 do this yet.
+
+## Danger from a distance
+
+`Events/Standoff.cpp`, `Intelligence/Threat.cpp`. An armed person who does not give up may attack from up to 60 m, but only when nothing on the
+map stands between them and their target. Afterwards they may hide behind something that exists on the map, and try again or give up; that follows
+from their temper and state. A weapon alone never makes an officer fire. Officers who are in danger look for cover, spread out around the place, and
+from three officers on the most experienced one leads: they say who talks, who watches and who holds back. Frightened or stubborn officers may act
+against that advice, and this is counted. Whether an officer uses force still depends on what that officer believes, and is reviewed afterwards.
+
+`society.tactics` forces the worst case in six towns. In ordinary play it is rare: 4 such attacks in about 114 simulated days.

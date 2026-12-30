@@ -47,6 +47,7 @@ enum class EventType : int {
     AlarmStep,     ///< a building on fire is being left
     BeatStep,      ///< a member of a crew on foot
     OperationStep, ///< a planned arrest
+    IndoorStep,    ///< who goes to which room
     Count
 };
 struct Event {

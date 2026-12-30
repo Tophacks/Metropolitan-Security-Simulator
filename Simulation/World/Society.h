@@ -302,6 +302,11 @@ struct PoliceContact {
     std::vector<Id> helpers;     ///< other crews that take part
     SimTime asked = 0, seen = 0; ///< when help was asked for, and when an officer last saw the person
     int bystanders = 0;
+    // The truth about what the person can do from a distance and how often, and where they are hiding.
+    bool distant = false, hiding = false;
+    int tries = 0;
+    double hideX = 0, hideY = 0;
+    Id coordinator = kNone; ///< the officer whom the others follow, if they do
 };
 inline void io(auto& a, PoliceContact& v) {
     a("id", v.id);
@@ -332,6 +337,12 @@ inline void io(auto& a, PoliceContact& v) {
     a("asked", v.asked);
     a("last", v.seen);
     a("by", v.bystanders);
+    a("far", v.distant);
+    a("hid", v.hiding);
+    a("try", v.tries);
+    a("hx", v.hideX);
+    a("hy", v.hideY);
+    a("co", v.coordinator);
 }
 
 enum class CustodyStage : int { Held, Remanded, Over, Count };
@@ -586,6 +597,30 @@ inline void io(auto& a, Beat& v) {
     a("e", v.next);
 }
 
+/// Somebody in a room of a building where such things matter: a station, a headquarters, a hospital, a home that is searched. The
+/// place at any moment follows from where they set out, where they go and when; see indoorAt.
+struct Stay {
+    int64_t who = 0; ///< 4 * number + 1 for residents, + 2 for officers, as in EntityView
+    Id building = kNone;
+    int floor = 0, room = -1, spot = -1; ///< `floor`, `p` and `q` are where they came from
+    double p = 0, q = 0;
+    SimTime since = 0;
+    int act = 0; ///< kIndoorActNames
+};
+constexpr const char* kIndoorActNames[] = {"wait",  "listen", "brief", "equip", "record", "radio",   "rest",   "investigate",
+                                           "study", "held",   "lie",   "guard", "search", "prepare", "arrive", "meet"};
+inline void io(auto& a, Stay& v) {
+    a("w", v.who);
+    a("b", v.building);
+    a("f", v.floor);
+    a("r", v.room);
+    a("s", v.spot);
+    a("p", v.p);
+    a("q", v.q);
+    a("t", v.since);
+    a("a", v.act);
+}
+
 /// A planned arrest, from the application to a magistrate until its results are in the file. It belongs to a case, and it can go
 /// wrong like everything that rests on what people believe.
 enum class OpStage : int { Applied, Preparing, Briefing, Travel, Encounter, Searching, Over, Count };
@@ -664,6 +699,7 @@ struct SocietyStats {
     int forceUsed = 0, disproportionate = 0, treated = 0, admitted = 0, deaths = 0, assemblies = 0, disorderly = 0,
         falseReports = 0;
     int warnings = 0, vehiclesFound = 0;
+    int distant = 0, coordinated = 0; ///< attacks from a distance; standoffs in which one officer led the others
     int standoffs = 0, yielded = 0, defended = 0, withdrew = 0, mistaken = 0, joined = 0, reviewed = 0, faulted = 0;
     int complaints = 0, upheld = 0, unresolved = 0, overturned = 0, leadership = 0;
     int evacuated = 0, overcome = 0;
@@ -699,6 +735,8 @@ inline void io(auto& a, SocietyStats& v) {
     a("yielded", v.yielded);
     a("defended", v.defended);
     a("withdrew", v.withdrew);
+    a("distant", v.distant);
+    a("coordinated", v.coordinated);
     a("mistaken", v.mistaken);
     a("joined", v.joined);
     a("reviewed", v.reviewed);
@@ -738,7 +776,9 @@ struct Society {
     std::vector<Evacuation> evacuations;
     std::vector<Beat> beats;
     std::vector<Operation> operations;
-    double cabinet = 0.6; ///< confidence of the government in the ministry
+    std::vector<Stay> stays; ///< by `who`
+    SimTime indoors = 0;     ///< when the rooms were last looked at
+    double cabinet = 0.6;    ///< confidence of the government in the ministry
 };
 inline void io(auto& a, Society& v) {
     a("on", v.enabled);
@@ -763,6 +803,8 @@ inline void io(auto& a, Society& v) {
     a("cabinet", v.cabinet);
     a("beats", v.beats);
     a("operations", v.operations);
+    a("stays", v.stays);
+    a("indoors", v.indoors);
 }
 
 } // namespace metro

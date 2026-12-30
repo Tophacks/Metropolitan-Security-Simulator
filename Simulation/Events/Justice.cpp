@@ -99,6 +99,11 @@ Id Simulation::startContact(Id unit, Id civilian, Purpose purpose, Id incident, 
                     : chance > 0.55                                             ? Carries::Harmless
                                                                                 : Carries::Nothing;
         k.nerve = clamp01(0.3 + 0.35 * p.impulse + 0.3 * p.anger + 0.15 * (1 - c.trust) - 0.2 * p.conscience + temper);
+        if (k.carries == Carries::Weapon) {
+            const double kind = s.rng.uniform();
+            k.distant = kind < (planned ? 0.45 : 0.25);
+            k.tries = s.rng.between(1, 4);
+        }
     }
     s.contacts.push_back(k);
     ++s.stats.contacts;

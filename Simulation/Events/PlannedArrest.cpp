@@ -335,6 +335,11 @@ void Simulation::operationEncounter(Operation& op) {
         op.stage = OpStage::Searching;
         op.since = w.now;
         inc.work[0] = 25 + 10 * op.risk;
+        for (Id u : there)
+            if (u != k.unit && !provides(at(w.vehicles, at(w.units, u).vehicle).kind, Capability::Medical))
+                for (Id p : at(w.units, u).crew)
+                    if (Place& here = at(w.people, p).body.at; here.kind == PlaceKind::Point)
+                        here = {PlaceKind::Building, op.building};
         return schedule(w.now + r.between(6, 14) * kMinute, EventType::OperationStep, op.id);
     }
 
@@ -475,6 +480,11 @@ void Simulation::operationEnds(Operation& op, OpResult result, const std::string
     if (settled(op.stage)) return;
     if (!note.empty()) noteOn(op, note);
     const bool went = op.incident != kNone;
+    if (went) // out of the house again
+        for (Id u : at(w.incidents, op.incident).units)
+            for (Id p : at(w.units, u).crew)
+                if (Place& here = at(w.people, p).body.at; here.kind == PlaceKind::Building && here.id == op.building)
+                    here = doorstep(op.building, 0.7 * (p % 3 - 1));
     op.stage = OpStage::Over;
     op.result = result;
     op.closed = w.now;

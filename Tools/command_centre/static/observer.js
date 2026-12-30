@@ -6,6 +6,7 @@ import * as T from './vendor/three.min.js';
 import { Destruction, dent } from './destruction.js';
 import { equipment, UNIFORM } from './equipment.js';
 import { SignalView, points } from './signals.js';
+import { InteriorView } from './interior.js';
 import { Town } from './town.js';
 import { configureAvatar } from './physical/character-selection.js';
 
@@ -420,14 +421,15 @@ function daylight() {
 }
 
 // --- cameras --------------------------------------------------------------------------------------------------------------------------
-const MODES = { free: 'Free', street: 'Street', vehicle: 'Vehicle', person: 'Person', headquarters: 'Headquarters', worksite: 'Worksite', aerial: 'Aerial', foot: 'On foot', officer: 'Officer', commander: 'Commander', incident: 'Incident' };
+const MODES = { free: 'Free', street: 'Street', vehicle: 'Vehicle', person: 'Person', headquarters: 'Headquarters', worksite: 'Worksite', aerial: 'Aerial', foot: 'On foot', officer: 'Officer', commander: 'Commander', incident: 'Incident', inside: 'Inside' };
 let mode = 'aerial', followed = null, following = null, pick = 0, yaw = 0.6, pitch = -0.5, spin = 0;
 const keys = new Set(), aerialDistrict = () => map.districts[pick % map.districts.length];
 for (const [k, name] of Object.entries(MODES)) $('cameras').append(Object.assign(document.createElement('button'), { textContent: name, onclick: () => setMode(k) }));
 const press = () => [...$('cameras').children].forEach((b, i) => b.setAttribute('aria-pressed', String(Object.keys(MODES)[i] === mode)));
 function setMode(m) {
   if (m === 'foot' && mode !== 'foot') enter(); else if (m !== 'foot') leave();
-  mode = m; pick = 0; following = null; $('next').hidden = m === 'foot';
+  if (m === 'inside') nearest = [camera.position.x, camera.position.z];
+  mode = m; pick = 0; following = null; $('next').hidden = m === 'foot'; $('indoors').hidden = m !== 'inside';
   press();
   if (m === 'street' && town) { const q = roadside(camera.position.x, camera.position.z), o = q.kerb + 1; camera.position.set(q.x - q.uz * o, q.up + 1.85, q.z + q.ux * o); yaw = Math.atan2(q.uz, q.ux); pitch = 0; }
   else if (m === 'street') { const e = map.edges.reduce((best, e) => { const f = e => Math.hypot((e.x1 + e.x2) / 2 - camera.position.x, (e.y1 + e.y2) / 2 - camera.position.z); return e.kind !== 'water' && f(e) < f(best) ? e : best; }); camera.position.set((e.x1 + e.x2) / 2, 1.8, (e.y1 + e.y2) / 2 + ROAD[e.kind] / 2 + 1); pitch = 0; }
@@ -492,8 +494,26 @@ function nearby() {
   for (const a of actors.values()) if (a.person && a.p?.officer && TASKS[a.p.doing] && Math.hypot(a.x - at.x, a.z - at.z) < 70) count.set(a.p.doing, (count.get(a.p.doing) || 0) + 1);
   return [...count].sort(([a], [b]) => (b in MEETS) - (a in MEETS)).map(([k, n]) => `${n} ${n > 1 ? 'officers' : 'officer'} ${TASKS[k]}`).join(', ');
 }
+// --- inside ---------------------------------------------------------------------------------------------------------------------------
+const indoor = new InteriorView({ figure, modelOf, play });
+let nearest = null, house = -1;
+/** Stations and other public buildings come first, the nearest of them at the top. Homes can be asked for by number only. */
+const PUBLIC = ['police_station', 'police_headquarters', 'government_building', 'intelligence_headquarters', 'operations_centre', 'marine_facility', 'prison', 'hospital', 'fire_station'];
+function enterable() { const [x, z] = nearest || [0, 0], far = b => Math.hypot(b.x - x, b.y - z); return map.buildings.filter(b => PUBLIC.includes(b.kind)).sort((a, b) => (/police/.test(b.kind) - /police/.test(a.kind)) || far(a) - far(b)); }
+async function visit(id) {
+  house = id;
+  const d = await get('/api/interior?id=' + id).catch(() => null);
+  if (!d || d.error || id !== house || mode !== 'inside') return;
+  const fresh = indoor.data?.building !== d.building; indoor.receive(d);
+  if (fresh || $('floor').options.length !== d.floors) $('floor').replaceChildren(...Array.from({ length: d.floors }, (_, i) => new Option(i ? `Floor ${i}` : 'Ground floor', i)));
+  $('floor').value = String(indoor.floor); $('target').textContent = d.name || words(d.kind);
+}
+const words = k => { const t = k.replaceAll('_', ' '); return t[0].toUpperCase() + t.slice(1); };
+$('floor').onchange = e => { indoor.set(+e.target.value, indoor.view); e.target.blur(); };
+$('inview').onchange = e => { indoor.set(indoor.floor, e.target.value); e.target.blur(); };
 const incidents = () => [...S.incidents].sort((a, b) => b.units - a.units || b.severity - a.severity);
 function next(step = 1) {
+  if (mode === 'inside') { if (step && indoor.view !== 'overview' && indoor.data) { indoor.next(); return; } pick += step; const all = enterable(); visit(all[pick % all.length].id); return; }
   pick += step; let text = '';
   if (mode === 'officer' || mode === 'commander') { nextPerson(); return; }
   if (mode === 'incident') { const i = incidents()[pick % (S.incidents.length || 1)]; followed = i ? i.id : null; text = i ? `${i.type}, ${S.agencies[i.lead].short} leads` : 'No incident is open'; }
@@ -521,6 +541,7 @@ function openAngle(x, z, angle, r, except) {
 }
 function steer(dt) {
   if (mode === 'foot') { walk?.update(dt); return; }
+  if (mode === 'inside') { indoor.steer(camera, yaw, pitch); return; }
   if (mode === 'free' || mode === 'street') {
     const v = (keys.has('ShiftLeft') ? 4 : 1) * (mode === 'street' ? 4 : 8 + Math.max(0, camera.position.y - ground(camera.position.x, camera.position.z)) * 0.8) * dt, f = +(keys.has('KeyW') || keys.has('ArrowUp')) - +(keys.has('KeyS') || keys.has('ArrowDown')), r = +(keys.has('KeyD') || keys.has('ArrowRight')) - +(keys.has('KeyA') || keys.has('ArrowLeft'));
     camera.position.x += (Math.cos(yaw) * f - Math.sin(yaw) * r) * v; camera.position.z += (Math.sin(yaw) * f + Math.cos(yaw) * r) * v;
@@ -583,15 +604,16 @@ function loop(now) {
   const dt = Math.min(0.25, (now - before) / 1000); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
-  motion(dt); gear.frame(dt); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); renderer.render(scene, camera);
+  motion(dt); gear.frame(dt); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); if (mode === 'inside') indoor.frame(dt, speed); renderer.render(mode === 'inside' && indoor.data ? indoor.scene : scene, camera);
   for (const m of markers.children) m.visible = Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) > 45; // it would hide what happens there
   frames++;
-  if (now - since > 1000) { $('nearby').textContent = nearby(); $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws; vehicle contacts: ${map.physics || 'unknown'}`; frames = 0; since = now; }
+  if (now - since > 1000) { $('nearby').textContent = mode === 'inside' ? indoor.text() : nearby(); $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws; vehicle contacts: ${map.physics || 'unknown'}`; frames = 0; since = now; }
 }
 let polling = false;
 async function poll() {
   if (polling) return; polling = true;
   try {
+    if (mode === 'inside' && house >= 0) await visit(house);
     const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
     [...$('speeds').children].forEach(b => b.setAttribute('aria-pressed', String(+b.value === speed)));
     await damage();
@@ -612,10 +634,11 @@ async function start() {
   if (kind === 'officer') { mode = 'officer'; track(+id); }
   if (kind === 'division') { mode = 'commander'; const d = await get('/api/detail?kind=division&id=' + +id); if (d.commander_person >= 0) track(d.commander_person); }
   if (kind === 'incident') { mode = 'incident'; followed = +id; }
+  if (kind === 'inside') { mode = 'inside'; $('indoors').hidden = false; visit(+id); }
   if (kind) press();
   if (new URLSearchParams(location.search).get('play') === '1') setMode('foot');
   setInterval(poll, 400); requestAnimationFrame(loop);
-  window.observer = { walk: () => walk, setMode, next, actors, gear, track, camera, destruction, renderer, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
+  window.observer = { indoor, visit, walk: () => walk, setMode, next, actors, gear, track, camera, destruction, renderer, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
 }
 $('quality').value = Object.keys(QUALITY).find(k => QUALITY[k] === Q);
 start().catch(e => { $('message').textContent = 'The city could not be loaded: ' + e.message; });

@@ -37,6 +37,8 @@ struct Setting {
     bool sheltered = false, speaker = true, asked = false, hurtColleague = false;
     bool means = false; ///< carries something to defend others with
     double minutes = 0;
+    Response task = Response::Count; ///< what the coordinating officer has asked for
+    double lead = 0;                 ///< how much that counts for this officer
 };
 struct Choice {
     Response response = Response::Observe, runnerUp = Response::Observe;

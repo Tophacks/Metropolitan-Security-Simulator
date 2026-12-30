@@ -780,11 +780,10 @@ void inquiry() {
 /// The Acts are data that decide something. What they forbid can still happen, and then it is on record, but not in view.
 void law() {
     { // a section without a rule of the engine is refused, and so is one about unknown agencies
-        for (const auto& [from, to] :
-             {std::pair{"\"rule\": \"detention_hours\"", "\"rule\": \"good_manners\""},
-              std::pair{"\"metropolitan_police\",\n                        \"provincial_police\"", "\"nobody\""}}) {
+        for (const auto& [from, to] : {std::pair{"\"rule\": \"detention_hours\"", "\"rule\": \"good_manners\""},
+                                       std::pair{"\"federal_police\"", "\"nobody\""}}) {
             std::string text = slurp("town12.json");
-            const size_t at_ = text.find(from);
+            const size_t at_ = text.find(from, text.find("\"legislation\""));
             CHECK(at_ != std::string::npos);
             text.replace(at_, std::string(from).size(), to);
             Scenario s;
@@ -820,29 +819,32 @@ void law() {
         CHECK(before == 24 && s.lawful("good_manners", 7) == 7);
     }
     { // Goods that were smuggled turn up in cases of the city police. That makes them federal, and somebody has to notice it.
-        Simulation s = city(3);
-        World& w = s.w;
-        std::set<Id> cases;
-        for (int day = 0; day < 40; ++day) {
-            for (const auto& f : w.society.cases)
-                if (f.stage == CaseStage::Open && !f.known && sizeOf(cases) < 14 && key(w, f.agency) == "metropolitan_police")
-                    for (auto& o : w.society.offences)
-                        if (o.incident == f.incident) o.kind = OffenceKind::Smuggling, cases.insert(f.id);
-            s.advance(kDay);
+        int all = 0, moved = 0, kept = 0, together = 0;
+        for (uint64_t seed : {3, 4}) {
+            Simulation s = city(seed);
+            World& w = s.w;
+            std::set<Id> cases;
+            for (int day = 0; day < 40; ++day) {
+                for (const auto& f : w.society.cases)
+                    if (f.stage == CaseStage::Open && !f.known && sizeOf(cases) < 14 && key(w, f.agency) == "metropolitan_police")
+                        for (auto& o : w.society.offences)
+                            if (o.incident == f.incident) o.kind = OffenceKind::Smuggling, cases.insert(f.id);
+                s.advance(kDay);
+            }
+            for (Id id : cases) {
+                const Case& f = at(w.society.cases, id);
+                const bool federal = s.section("federal_offence", "", &at(w.agencies, f.agency)) != nullptr;
+                CHECK(at(w.investigations, f.investigation).agency == f.agency);
+                moved += federal, kept += f.withheld, together += !federal && f.partner != kNone;
+                if (f.withheld)
+                    CHECK(std::any_of(w.law.breaches.begin(), w.law.breaches.end(),
+                                      [&](const Breach& b) { return b.incident == f.incident && b.section == "FSA 2"; }));
+            }
+            all += sizeOf(cases);
         }
-        int moved = 0, kept = 0, together = 0;
-        for (Id id : cases) {
-            const Case& f = at(w.society.cases, id);
-            const bool federal = s.section("federal_offence", "", &at(w.agencies, f.agency)) != nullptr;
-            CHECK(at(w.investigations, f.investigation).agency == f.agency);
-            moved += federal, kept += f.withheld, together += !federal && f.partner != kNone;
-            if (f.withheld)
-                CHECK(std::any_of(w.law.breaches.begin(), w.law.breaches.end(),
-                                  [&](const Breach& b) { return b.incident == f.incident && b.section == "FSA 2"; }));
-        }
-        std::printf("  %d cases of smuggling with the city police: %d handed over, %d joint, %d kept against the law\n",
-                    sizeOf(cases), moved, together, kept);
-        CHECK(sizeOf(cases) == 14 && moved > 4 && moved < 14);
+        std::printf("  %d cases of smuggling with the city police: %d handed over, %d joint, %d kept against the law\n", all,
+                    moved, together, kept);
+        CHECK(all == 28 && moved > 8 && moved < 28);
     }
     // Months in several towns.
     struct Sum {
@@ -1068,15 +1070,190 @@ void operation() {
     CHECK(brief.size() == 1 && brief.count(OpResult::Cancelled));
 }
 
+/// Somebody who can hurt officers from far away: people take cover, one officer leads, and it ends in one way or another.
+void tactics() {
+
+    std::atomic<int> set = 0, attacks = 0, hidden = 0, led = 0, over = 0, sheltered = 0, apart = 0;
+    std::map<std::string, int> ends;
+    std::mutex sums;
+    const auto town = [&](uint64_t seed) {
+        Simulation s = city(seed);
+        World& w = s.w;
+        for (auto& p : w.society.people) p.impulse = 0.6 + 0.4 * p.impulse, p.conscience *= 0.4;
+        std::set<Id> changed;
+        size_t old = 0;
+        bool saved = false;
+        while (w.now < 9 * kDay) {
+            auto& all = w.society.contacts;
+            while (old < all.size() && all[old].stage == ContactStage::Over) ++old;
+            bool busy = false;
+            for (size_t i = old; i < all.size(); ++i) busy |= all[i].stage == ContactStage::Standoff;
+            const int before = w.society.stats.distant;
+            s.advance(busy ? 1 : 30);
+            const bool fired = w.society.stats.distant > before;
+            attacks += w.society.stats.distant - before;
+            for (size_t i = old; i < all.size(); ++i) {
+                PoliceContact& k = all[i];
+                if (k.stage != ContactStage::Standoff) continue;
+                if (changed.insert(k.id).second) { // the worst case
+                    k.carries = Carries::Weapon, k.distant = k.shown = true, k.tries = 3;
+                    k.nerve = 0.97, k.stance = Stance::Menacing;
+                    ++set;
+                    continue;
+                }
+                if (fired && w.now - k.since < 600)
+                    for (const auto& v : k.views) CHECK(v.hurt || k.tries == 3 || v.armed > 0.5); // they all know now
+                hidden += k.hiding, led += k.coordinator != kNone;
+                for (const auto& v : k.views) sheltered += v.sheltered;
+                CHECK(k.coordinator == kNone ||
+                      std::any_of(k.views.begin(), k.views.end(),
+                                  [&](const Impression& v) { return v.officer == k.coordinator && !v.hurt; }) ||
+                      std::any_of(k.views.begin(), k.views.end(), [](const Impression& v) { return v.hurt; }));
+                for (const auto& v : k.views) // following is not obeying: some decide otherwise
+                    apart += k.coordinator != kNone && v.danger > 0.6 && v.response != Response::Shelter;
+                if (!saved && k.coordinator != kNone && k.tries < 3) {
+                    saved = true;
+                    Simulation t, u;
+                    CHECK(t.load(s.save()).empty() && u.load(s.save()).empty());
+                    for (int n = 0; n < 1200; ++n) t.advance(1);
+                    u.advance(1200);
+                    CHECK(t.stateHash() == u.stateHash());
+                }
+            }
+        }
+        s.advance(2 * kHour);
+        const std::lock_guard<std::mutex> hold(sums);
+        for (const auto& k : w.society.contacts)
+            if (changed.count(k.id) && k.started < 9 * kDay) {
+                CHECK(k.stage == ContactStage::Over || k.stage == ContactStage::Transport || k.stage == ContactStage::Aid);
+                over += k.stage == ContactStage::Over, ++ends[k.outcome];
+            }
+    };
+    std::atomic<uint64_t> next = 1;
+    std::vector<std::thread> all;
+    for (int n = 0; n < 3; ++n)
+        all.emplace_back([&] {
+            for (uint64_t seed; (seed = next++) <= 6;) town(seed);
+        });
+    for (auto& x : all) x.join();
+    for (const auto& [what, n] : ends) std::printf("  %s: %d\n", what.c_str(), n);
+    std::printf(
+        "  %d dangerous people, %d attacks from a distance, %d s in hiding, %d s led by one officer, %d officer seconds behind "
+        "cover, %d against advice\n",
+        set.load(), attacks.load(), hidden.load(), led.load(), sheltered.load(), apart.load());
+    CHECK(set > 15 && attacks > 10 && hidden > 0 && led > 0 && sheltered > 0 && apart > 0);
+    CHECK(ends.size() >= 3); // not always the same end
+}
+
+/// Every building has rooms that fit, and the people in stations are in the rooms where their duty takes them.
+void interior() {
+    Simulation s = city(5);
+    const World& w = s.w;
+    int rooms = 0;
+    for (const auto& b : w.buildings) {
+        const Interior& plan = s.interior(b.id);
+        CHECK(std::abs(plan.length * plan.depth - b.width * b.depth) < 0.01 && plan.floors == std::max(1, b.floors));
+        double x, y;
+        plan.toWorld(plan.entry, 0, x, y);
+        CHECK(std::hypot(x - b.doorX, y - b.doorY) < std::max(3.0, 0.3 * plan.length)); // the door is where the street is
+        for (size_t i = 0; i < plan.rooms.size(); ++i) {
+            const Room& r = plan.rooms[i];
+            ++rooms;
+            CHECK(r.p0 >= 0 && r.q0 >= 0 && r.p1 <= plan.length && r.q1 <= plan.depth && r.p1 - r.p0 > 2.5 && r.q1 - r.q0 > 2.5);
+            CHECK(r.floor < plan.floors && r.doorP > r.p0 && r.doorP < r.p1);
+            CHECK(std::abs(std::abs(r.doorQ - r.aisle) - kAisleWidth / 2) < 1e-9 &&
+                  std::count(plan.aisles.begin(), plan.aisles.end(), r.aisle));
+            CHECK(r.p1 - r.p0 < 10 && r.q1 - r.q0 < 10.5);
+            for (const auto& k : r.spots) CHECK(k.p > r.p0 && k.p < r.p1 && k.q > r.q0 && k.q < r.q1);
+            for (size_t j = i + 1; j < plan.rooms.size() && plan.rooms[j].floor == r.floor; ++j) {
+                const Room& o = plan.rooms[j];
+                CHECK(o.p0 >= r.p1 - 1e-9 || o.p1 <= r.p0 + 1e-9 || o.q0 >= r.q1 - 1e-9 || o.q1 <= r.q0 + 1e-9);
+            }
+        }
+        if (b.kind == BuildingKind::PoliceStation || b.kind == BuildingKind::PoliceHeadquarters)
+            for (const RoomKind k : {RoomKind::Briefing, RoomKind::Equipment, RoomKind::Office, RoomKind::Investigation,
+                                     RoomKind::Dispatch, RoomKind::Garage, RoomKind::Staff, RoomKind::Custody})
+                CHECK(plan.find(k, 0) >= 0);
+    }
+    // Two days: where they are follows from what they do, they walk there, and nobody jumps.
+    s.advance(4 * kHour);
+    std::map<int64_t, std::set<RoomKind>> visited;
+    std::map<int64_t, std::pair<Id, IndoorSpot>> last;
+    std::set<Id> cells;
+    int jumps = 0, wrong = 0, together = 0, walking = 0, seen = 0;
+    std::string half;
+    for (SimTime t = 0; t < 44 * kHour; ++t) {
+        const bool close = t < 5 * kHour; // around a change of shift second by second
+        s.advance(close ? 1 : 60);
+        if (!close) t += 59;
+        if (half.empty() && t > 2 * kHour) half = s.save();
+        std::map<int64_t, std::pair<Id, IndoorSpot>> now;
+        std::map<std::array<int, 3>, int> used;
+        for (const auto& k : w.society.stays) {
+            const Interior& plan = s.interior(k.building);
+            const IndoorSpot at_ = indoorAt(plan, k, w.now);
+            now[k.who] = {k.building, at_};
+            ++seen, walking += at_.moving;
+            CHECK(at_.floor >= 0 && at_.floor < plan.floors && at_.p >= 0 && at_.p <= plan.length && at_.q >= 0 &&
+                  at_.q <= plan.depth);
+            const RoomKind kind = plan.rooms[static_cast<size_t>(k.room)].kind;
+            visited[k.who].insert(kind);
+            if (k.spot >= 0) together += ++used[{k.building, k.room, k.spot}] > 1;
+            if (const auto l = last.find(k.who);
+                close && l != last.end() && l->second.first == k.building && l->second.second.floor == at_.floor)
+                jumps += std::hypot(at_.p - l->second.second.p, at_.q - l->second.second.q) > 1.35;
+            const Id id = static_cast<Id>(k.who / 4);
+            if (k.who % 4 == 1) {
+                const bool held = at(w.civilians, id).state == CivilianState::Custody;
+                if (held) cells.insert(id);
+                continue;
+            }
+            const Person& p = at(w.people, id);
+            if (p.unit == kNone || !p.onDuty || at_.moving) continue;
+            const Unit& u = at(w.units, p.unit);
+            if (w.now - u.dutySince < 2 * kMinute || u.status != UnitStatus::Station || p.body.at.kind != PlaceKind::Building)
+                continue;
+            wrong += (u.duty == Duty::Briefing && kind != RoomKind::Briefing && plan.find(RoomKind::Briefing, 0) >= 0) ||
+                     (u.duty == Duty::Break && kind != RoomKind::Staff && plan.find(RoomKind::Staff, 0) >= 0);
+        }
+        last = std::move(now);
+    }
+    int shift = 0;
+    for (const auto& [who, kinds] : visited)
+        shift +=
+            who % 4 == 2 && kinds.count(RoomKind::Briefing) && kinds.count(RoomKind::Equipment) && kinds.count(RoomKind::Garage);
+    std::printf("  %d rooms; %zu people followed, %d went through briefing, equipment room and garage, %zu in cells, %d jumps, "
+                "%d in the wrong room, %.1f %% walking, %d shared a place\n",
+                rooms, visited.size(), shift, cells.size(), jumps, wrong, 100.0 * walking / seen, together);
+    CHECK(shift > 50 && !cells.empty() && walking > 0);
+    CHECK(jumps == 0);
+    CHECK(wrong == 0);
+    // Watching changes nothing, and a saved city goes on in the same way.
+    Simulation a, b;
+    CHECK(a.load(half).empty() && b.load(half).empty());
+    for (int n = 0; n < 60; ++n) {
+        a.advance(kMinute);
+        const std::string view = interiorJson(a, w.society.stays.front().building);
+        CHECK(view.find("\"rooms\":[") != std::string::npos);
+    }
+    b.advance(kHour);
+    CHECK(a.save() == b.save());
+    for (const auto& house : w.buildings)
+        if (house.kind == BuildingKind::House && house.occupants > 0) { // no camera in a home
+            CHECK(interiorJson(s, house.id).find("\"private\":1") != std::string::npos);
+            break;
+        }
+}
+
 int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
     const std::string group = argv[2];
     const std::map<std::string, void (*)()> groups{
-        {"crowd", crowd},         {"crime", crime}, {"contact", contact},     {"assembly", assembly},
-        {"judgement", judgement}, {"saves", saves}, {"sanity", sanity},       {"threat", threat_},
-        {"standoff", standoff},   {"pace", pace},   {"inquiry", inquiry},     {"alarm", alarm},
-        {"scene", scene},         {"law", law},     {"emergency", emergency}, {"operation", operation}};
+        {"crowd", crowd},         {"crime", crime},     {"contact", contact},  {"assembly", assembly}, {"judgement", judgement},
+        {"saves", saves},         {"sanity", sanity},   {"threat", threat_},   {"standoff", standoff}, {"pace", pace},
+        {"inquiry", inquiry},     {"alarm", alarm},     {"scene", scene},      {"law", law},           {"emergency", emergency},
+        {"operation", operation}, {"tactics", tactics}, {"interior", interior}};
     const auto found = groups.find(group);
     if (found == groups.end()) return 2;
     found->second();

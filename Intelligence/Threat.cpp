@@ -76,6 +76,7 @@ Choice weigh(const Impression& v, const Observer& o, const Setting& s, Rng& r) {
         worth(Response::Apprehend) =
             (v.yields ? 0.95 : 0.75) - 1.2 * risk - 0.35 * v.doubt + 0.08 * team - 0.15 * (s.distance > 30);
     if (s.hurtColleague) worth(Response::Aid) = 0.85 - 0.45 * risk + 0.15 * o.kindness;
+    if (s.task != Response::Count && worth(s.task) > -1) worth(s.task) += s.lead; // advice, not a remote control
     for (double& x : a)
         if (const double slip = r.normal(0, 0.03 + 0.05 * (1 - o.judgement)); x > -1) x += slip;
     int best = 0, second = -1;
