@@ -54,7 +54,7 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
     for (const e of list) {
       const k = e.asset + e.socket;
       if (worn.has(k)) continue;
-      const holder = new T.Group(); worn.set(k, holder);
+      const holder = new T.Group(); holder.userData = { category: e.category, socket: e.socket }; worn.set(k, holder);
       figure.object.getObjectByName('SOCKET_' + e.socket)?.add(holder);
       model(e.asset, detail()).then(g => { const m = g.scene.clone(); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); holder.add(m); }).catch(() => worn.delete(k));
     }
@@ -107,6 +107,8 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
       const n = audio.createBufferSource(), f = audio.createBiquadFilter(), v = audio.createGain(); n.buffer = b; f.type = 'bandpass'; f.frequency.value = frequency; f.Q.value = q; v.gain.value = level; n.connect(f).connect(v).connect(out); n.start(audio.currentTime + start);
     };
     const tone = (start, length, frequency, level) => { const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + start; o.frequency.value = frequency; v.gain.setValueAtTime(level, t); v.gain.exponentialRampToValueAtTime(0.001, t + length); o.connect(v).connect(out); o.start(t); o.stop(t + length); };
+    if (tool === 'holster') return noise(0, 0.07, 1500, 1.2, 0.25);
+    if (tool === 'reload') { noise(0, 0.05, 2300, 3, 0.35); noise(0.9, 0.05, 1900, 3, 0.35); noise(1.4, 0.06, 2700, 4, 0.4); return; }
     if (tool === 'conducted_energy_device') for (let i = 0; i < 12; i++) noise(i * 0.05, 0.03, 2600, 3, 0.7);
     else if (tool === 'irritant_spray') noise(0, 0.9, 5200, 0.8, 0.5);
     else if (/(pistol|rifle|carbine|shotgun)/.test(tool)) { noise(0, 0.28, 420, 0.5, 1.6); noise(0, 0.05, 1800, 0.7, 1.0); }

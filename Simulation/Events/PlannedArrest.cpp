@@ -39,6 +39,19 @@ void Simulation::applyForArrest(Case& f) {
     op.id = sizeOf(w.society.operations);
     op.file = f.id;
     op.agency = f.agency;
+    const auto patrols = [&](Id a) { return a != kNone && at(w.agencies, a).can[idx(Capability::Patrol)]; };
+    if (!patrols(f.agency)) { // investigators without crews of their own work with a police service of the same level
+        if (!patrols(f.partner)) {
+            const bool federal = section("federal_offence", "", &at(w.agencies, f.agency)) != nullptr;
+            for (const auto& a : w.agencies)
+                if (a.can[idx(Capability::Patrol)] && a.can[idx(Capability::Investigation)] &&
+                    (section("federal_offence", "", &a) != nullptr) == federal) {
+                    f.partner = a.id;
+                    break;
+                }
+        }
+        if (patrols(f.partner)) op.agency = f.partner;
+    }
     op.suspect = f.suspect;
     op.investigator = at(w.investigations, f.investigation).investigator;
     op.evidence = weightOf(f, f.suspect);

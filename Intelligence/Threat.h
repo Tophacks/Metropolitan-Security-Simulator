@@ -36,6 +36,7 @@ struct Setting {
     int bystanders = 0;
     bool sheltered = false, speaker = true, asked = false, hurtColleague = false;
     bool means = false; ///< carries something to defend others with
+    bool help = false;  ///< a response team is on its way
     double minutes = 0;
     Response task = Response::Count; ///< what the coordinating officer has asked for
     double lead = 0;                 ///< how much that counts for this officer

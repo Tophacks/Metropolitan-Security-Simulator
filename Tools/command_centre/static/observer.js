@@ -6,8 +6,9 @@ import * as T from './vendor/three.min.js';
 import { Destruction, dent } from './destruction.js';
 import { equipment, UNIFORM } from './equipment.js';
 import { SignalView, points } from './signals.js';
-import { Encounters, hold, once, words as told } from './encounter.js';
+import { Encounters, hold, once, words as told, modelsFrom } from './encounter.js';
 import { InteriorView } from './interior.js';
+import { Angles } from './tactical.js';
 import { Town } from './town.js';
 import { configureAvatar } from './physical/character-selection.js';
 
@@ -268,7 +269,7 @@ function detail(a, distance) {
 function play(a, name) { if (a.playing === name || !a.act[name]) return; const next = a.act[name].reset().play(); if (a.playing) next.crossFadeFrom(a.act[a.playing], 0.25); a.playing = name; }
 
 /** What the simulation says two people are doing with each other, as clips. Those with several differ from person to person. */
-const DOING = { talk: ['talk'], listen: ['idle'], argue: ['talk'], stand: ['idle'], attend: ['idle', 'talk', 'idle'], march: ['idle'], strike: ['strike'], stagger: ['stagger'], shove: ['shove'], work: ['work'], held: ['idle'], escort: ['idle'], lie: ['lie'], sit: ['crouch'], treat: ['treat'], carry: ['work'], shelter: ['crouch'], guard: ['guard'], ready: ['ready'], survey: ['guard', 'idle'], examine: ['work', 'crouch'], record: ['idle'], direct: ['idle'], defend: ['aim'], radio: ['radio'], approach: ['idle'], surrender: ['idle'], threaten: ['idle'], hold: ['idle'], hurt: ['hurt'], lead: ['shield'], column: ['ready'] };
+const DOING = { talk: ['talk'], listen: ['idle'], argue: ['talk'], square: ['ready'], stand: ['idle'], attend: ['idle', 'talk', 'idle'], march: ['idle'], strike: ['strike'], stagger: ['stagger'], shove: ['shove'], work: ['work'], held: ['idle'], escort: ['idle'], lie: ['lie'], sit: ['crouch'], treat: ['treat'], carry: ['work'], shelter: ['crouch'], cover: ['aim'], overwatch: ['aim'], guard: ['guard'], ready: ['ready'], survey: ['guard', 'idle'], examine: ['work', 'crouch'], record: ['idle'], direct: ['idle'], defend: ['aim'], radio: ['radio'], approach: ['idle'], surrender: ['idle'], threaten: ['idle'], hold: ['idle'], hurt: ['hurt'], lead: ['shield'], column: ['ready'] };
 /** Turn a bone so that its child lies in a direction: forward, up and to the right of the body. */
 const aim = { p: new T.Vector3(), c: new T.Vector3(), d: new T.Vector3(), q: new T.Quaternion(), w: new T.Quaternion() };
 function point(a, bone, child, x, y, z) {
@@ -288,7 +289,7 @@ function limbs(a, p) {
   if (!board && a.board) { a.object.remove(a.board); a.board = null; }
   const book = !(a.v > 0.25) && (p.doing === 'record' || (p.officer && p.doing === 'listen'));
   if (!book && a.book) { a.object.remove(a.book); a.book = null; }
-  if (!board && !book && !['held', 'escort', 'surrender', 'threaten', 'hold', 'direct', 'lead', 'column'].includes(p.doing)) return;
+  if (!board && !book && !['held', 'escort', 'surrender', 'threaten', 'hold', 'direct', 'lead', 'column'].includes(p.doing) && !(p.drawn && a.v > 0.25)) return;
   if (!a.bones) { a.bones = {}; a.object.traverse(o => { if (o.isBone) a.bones[o.name] = o; }); }
   if (p.doing === 'held') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, -0.5, -1, side * 0.22); point(a, 'lowerarm_' + s, 'hand_' + s, -0.35, -0.6, side * -0.85); }
   if (p.doing === 'escort') { point(a, 'upperarm_l', 'lowerarm_l', 0.3, -1, -0.3); point(a, 'lowerarm_l', 'hand_l', 0.6, -0.1, -0.8); }
@@ -296,6 +297,10 @@ function limbs(a, p) {
   if (p.doing === 'lead') { // the shield before the body, also while walking
     point(a, 'upperarm_l', 'lowerarm_l', 0.75, -0.75, -0.1); point(a, 'lowerarm_l', 'hand_l', 0.55, 0.55, 0.6);
     point(a, 'upperarm_r', 'lowerarm_r', 0.35, -1, 0.25); point(a, 'lowerarm_r', 'hand_r', 1, 0.25, -0.25);
+  }
+  if (p.drawn && a.v > 0.25 && p.doing !== 'lead' && p.doing !== 'column') { // held out in front, a little down
+    point(a, 'upperarm_r', 'lowerarm_r', 0.75, -0.62, 0.18); point(a, 'lowerarm_r', 'hand_r', 1, -0.05, -0.28);
+    point(a, 'upperarm_l', 'lowerarm_l', 0.78, -0.58, -0.05); point(a, 'lowerarm_l', 'hand_l', 0.95, -0.02, 0.42);
   }
   if (p.doing === 'column') { // both hands before the chest, on what they carry
     point(a, 'upperarm_r', 'lowerarm_r', 0.1, -1, 0.35); point(a, 'lowerarm_r', 'hand_r', 0.9, 0.2, -0.4);
@@ -326,6 +331,29 @@ function limbs(a, p) {
   }
   a.bones.hand_r.updateWorldMatrix(true, false);
   a.board.position.copy(a.object.worldToLocal(aim.p.setFromMatrixPosition(a.bones.hand_r.matrixWorld)));
+}
+/** How low somebody goes with a weapon in the hand: thighs forward, shins back (left, then right), the body forward, in radians. */
+const LOW = { prowl: [0.6, 0.6, 0.6, 0.6, 0.36], kneel: [1.3, 0.25, 0.3, 1.36, 0.12], duck: [1.45, 0.45, 0.45, 1.5, 0.62], none: [0, 0, 0, 0, 0] };
+const LEG = 0.43, bent = { q: new T.Quaternion(), w: new T.Quaternion(), side: new T.Vector3() };
+/** Out from behind the cover for some seconds, then down again; not all at the same moment. */
+const ducks = p => p.doing === 'cover' && (viewTime + p.id * 2.7) % 9 > 6.2;
+function crouch(a, p, dt) {
+  const still = p.doing === 'cover' || p.doing === 'overwatch', goal = p.drawn && a.v > 0.25 && a.v < 3.6 ? LOW.prowl : !still || a.v > 0.25 ? LOW.none : ducks(p) ? LOW.duck : LOW.kneel;
+  a.low5 ||= [0, 0, 0, 0, 0]; a.low5 = a.low5.map((v, i) => v + (goal[i] - v) * Math.min(1, dt * 7));
+  const [tl, cl, tr, cr, lean] = a.low5;
+  if (tl + cl + tr + cr + lean < 0.02) return;
+  if (!a.bones) { a.bones = {}; a.object.traverse(o => { if (o.isBone) a.bones[o.name] = o; }); }
+  bent.side.set(0, 0, 1).applyQuaternion(a.object.getWorldQuaternion(bent.w));
+  a.unbent = [];
+  const turn = (bone, angle) => { // on top of what the clip does, about the axis across the body
+    const b = a.bones[bone]; if (!b) return;
+    a.unbent.push([b, b.quaternion.clone()]);
+    b.updateWorldMatrix(true, false); b.getWorldQuaternion(bent.w).premultiply(bent.q.setFromAxisAngle(bent.side, angle));
+    b.quaternion.copy(b.parent.getWorldQuaternion(bent.q).invert().multiply(bent.w));
+  };
+  for (const [s, t, c] of [['l', tl, cl], ['r', tr, cr]]) { turn('thigh_' + s, t); turn('calf_' + s, -t - c); turn('foot_' + s, c); }
+  turn('spine_01', -lean); turn('neck_01', 0.8 * lean);
+  a.object.position.y -= LEG * Math.min(2 - Math.cos(tl) - Math.cos(cl), 2 - Math.cos(tr) - Math.cos(cr));
 }
 function motion(dt) {
   if (snaps.length < 2) { if (!snaps.length) return; viewTime = snaps[0].now; }
@@ -360,20 +388,24 @@ function motion(dt) {
     const v = dt > 0 ? move / dt : 0; a.v = (a.v || 0) * 0.9 + v * 0.1;
     const floor = town ? ground(x, z, up) : 0.1;
     a.object.position.set(x, floor + (p.on !== undefined ? 1 : 0), z); // the simulation knows the lane, the pavement and the parking space
-    a.object.rotation.y = a.yaw;
+    a.object.rotation.y = a.yaw; a.floor = floor;
     if (town && !p.person) { const c = 1.6 * Math.cos(a.yaw), s = -1.6 * Math.sin(a.yaw); a.object.rotation.order = 'YZX'; a.object.rotation.z = Math.atan2(ground(x + c, z + s, up) - ground(x - c, z - s, up), 3.2); }
     a.x = x; a.z = z; a.p = p;
     if (a.mixer) {
       const officers = p.unit !== undefined && !p.moving ? gear.crew(p.unit) : [], me = officers.findIndex(o => o.id === p.id);
       if (me >= 0) { a.officer = officers[me]; gear.dress(a, a.officer, a.id); }
-      const act = DOING[p.doing] && DOING[p.doing][p.id % DOING[p.doing].length];
+      let act = DOING[p.doing] && DOING[p.doing][p.id % DOING[p.doing].length];
+      if (act === 'aim' && !p.drawn) act = 'ready';
+      if (p.drawn && (act === 'aim' ? ducks(p) : ['guard', 'idle', 'talk', 'radio', undefined].includes(act))) act = 'ready';
       const now = once(a, dt * (speed ? 1 : 0)), low = act === 'lie' || act === 'hurt';
       if (a.low && !low && a.act.rise_front && !now) a.once = { clip: 'rise_front', left: 1.5, fresh: true };
       a.low = low;
       play(a, now || (low ? act : a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : act || (me >= 0 ? gear.stance(officers[me], officers, me) : 'idle')));
       hold(a, p);
+      a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null; // the clips do not write bones that do not move in them
       a.mixer.update(Math.min(dt, 0.1) * (a.playing === 'walk' ? Math.min(2, Math.max(0.6, a.v / 1.35)) : speed ? 1 : 0));
       if (!now) limbs(a, p);
+      if (!low && !(now && now !== 'aim')) crouch(a, p, dt); else a.low5 = null;
       detail(a, Math.hypot(far, camera.position.y - floor));
     }
     if (a.wheels) for (const w of a.wheels) w.rotation.z -= Math.min(move, 1) / 0.36;
@@ -416,6 +448,8 @@ function park(list) {
 
 const gear = equipment({ ground: (x, z) => town ? ground(x, z) : 0.1, scene, camera, model, get, figure: id => actors.get('p:' + (4 * id + 2)), state: () => S, detail: () => Q.near, speed: () => speed });
 
+modelsFrom(id => model(id, Q.near).then(g => { const m = g.scene.clone(); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); return m; }));
+const angles = new Angles(scene);
 const fights = new Encounters({ scene, actors, ground: (x, z) => town ? ground(x, z) : 0.1, sound: (tool, at) => gear.sound(tool, at), onWords: history });
 /** The course of the encounter in words, newest last. */
 function history() {
@@ -428,7 +462,9 @@ const clock = t => [t / 3600 % 24, t / 60 % 60, t % 60].map(v => String(Math.flo
 const markers = new T.Group(); scene.add(markers);
 function mark() {
   markers.clear();
-  for (const i of S.incidents) { const m = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 60 + 60 * i.severity, 12, 1, true), new T.MeshBasicMaterial({ color: i.lawful ? 0x338ced : 0xe0443f, transparent: true, opacity: 0.35, side: T.DoubleSide, depthWrite: false })); m.position.set(i.x, ground(i.x, i.y) + 30, i.y); markers.add(m); }
+  for (const i of S.incidents) { const m = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 60 + 60 * i.severity, 12, 1, true), new T.MeshBasicMaterial({ color: i.lawful ? 0x338ced : 0xe0443f, transparent: true, opacity: 0.35, side: T.DoubleSide, depthWrite: false })); m.position.set(i.x, ground(i.x, i.y) + 30, i.y);
+    m.onBeforeRender = () => { m.material.opacity = 0.35 * T.MathUtils.smoothstep(Math.hypot(camera.position.x - i.x, camera.position.z - i.y), 120, 260); }; // whoever stands there sees the place itself
+    markers.add(m); }
 }
 
 // --- light and weather ----------------------------------------------------------------------------------------------------------------
@@ -448,16 +484,17 @@ function daylight() {
 }
 
 // --- cameras --------------------------------------------------------------------------------------------------------------------------
-const MODES = { free: 'Free', street: 'Street', vehicle: 'Vehicle', person: 'Person', headquarters: 'Headquarters', worksite: 'Worksite', aerial: 'Aerial', foot: 'On foot', officer: 'Officer', commander: 'Commander', incident: 'Incident', encounter: 'Encounter', inside: 'Inside' };
-let fight = null;
+const MODES = { free: 'Free', street: 'Street', vehicle: 'Vehicle', person: 'Person', headquarters: 'Headquarters', worksite: 'Worksite', aerial: 'Aerial', foot: 'On foot', officer: 'Officer', commander: 'Commander', incident: 'Incident', encounter: 'Encounter', tactical: 'Tactical', inside: 'Inside' };
+let fight = null, above = 1;
+const watching = () => mode === 'encounter' || mode === 'tactical';
 /** The encounter that is on now, or stay with the one that has just ended. */
 function chooseFight() {
   const all = E.encounters || [], same = all.find(e => e.id === fight?.id) || (fight?.building !== undefined && all.find(e => e.building === fight.building)); // a search becomes an encounter
   if (same && same.building === undefined) delete fight.building;
   if (same) Object.assign(fight, same); else if (all.length && (!fight || performance.now() - fight.seen > 12000)) { fight = { ...all[pick % all.length] }; history(); }
   if (same || (fight && !fight.seen)) fight.seen = performance.now();
-  const now = fight?.building ?? null; if (now !== home) { home = now; if (home !== null) { indoor.view = 'follow'; indoor.floor = fight.floor || 0; visit(home); } }
-  if (home !== null && fight.floor !== undefined && indoor.floor !== fight.floor && indoor.data?.building === home) indoor.set(fight.floor, 'follow');
+  const now = replay ? null : fight?.building ?? null; if (now !== home) { home = now; if (home !== null) { indoor.view = mode === 'tactical' ? 'overview' : 'follow'; indoor.floor = fight.floor || 0; visit(home); } }
+  if (home !== null && fight.floor !== undefined && indoor.floor !== fight.floor && indoor.data?.building === home) indoor.set(fight.floor, indoor.view);
   $('target').textContent = !fight ? 'No encounter at the moment. Officers are on patrol; this camera waits for the next one.' : `${fight.words}, ${fight.officers} ${fight.officers === 1 ? 'officer' : 'officers'}${fight.bystanders ? `, ${fight.bystanders} bystanders` : ''}`;
 }
 let mode = 'aerial', followed = null, following = null, pick = 0, yaw = 0.6, pitch = -0.5, spin = 0;
@@ -467,7 +504,7 @@ const press = () => [...$('cameras').children].forEach((b, i) => b.setAttribute(
 function setMode(m) {
   if (m === 'foot' && mode !== 'foot') enter(); else if (m !== 'foot') leave();
   if (m === 'inside') nearest = [camera.position.x, camera.position.z];
-  mode = m; pick = 0; following = null; home = null; $('next').hidden = m === 'foot'; $('indoors').hidden = m !== 'inside'; $('history').hidden = m !== 'encounter'; fight = null;
+  mode = m; pick = 0; following = null; home = null; $('next').hidden = m === 'foot'; $('indoors').hidden = m !== 'inside'; $('history').hidden = m !== 'encounter' && m !== 'tactical'; fight = null;
   press();
   if (m === 'street' && town) { const q = roadside(camera.position.x, camera.position.z), o = q.kerb + 1; camera.position.set(q.x - q.uz * o, q.up + 1.85, q.z + q.ux * o); yaw = Math.atan2(q.uz, q.ux); pitch = 0; }
   else if (m === 'street') { const e = map.edges.reduce((best, e) => { const f = e => Math.hypot((e.x1 + e.x2) / 2 - camera.position.x, (e.y1 + e.y2) / 2 - camera.position.z); return e.kind !== 'water' && f(e) < f(best) ? e : best; }); camera.position.set((e.x1 + e.x2) / 2, 1.8, (e.y1 + e.y2) / 2 + ROAD[e.kind] / 2 + 1); pitch = 0; }
@@ -524,7 +561,7 @@ async function nextPerson() {
     if (d.commander_person >= 0) track(d.commander_person); else $('target').textContent = `${d.name} has no commander`;
   }
 }
-const MEETS = { talk: 'talking with somebody', listen: 'taking a statement', treat: 'giving first aid', escort: 'leading somebody away', shove: 'struggling with somebody', work: 'handcuffing somebody', carry: 'carrying a patient', approach: 'closing in', defend: 'facing a threat' };
+const MEETS = { talk: 'talking with somebody', listen: 'taking a statement', treat: 'giving first aid', escort: 'leading somebody away', shove: 'struggling with somebody', work: 'handcuffing somebody', carry: 'carrying a patient', approach: 'closing in', defend: 'facing a threat', cover: 'in cover', overwatch: 'covering a colleague', shelter: 'sheltering', lead: 'leading a team', column: 'moving with a team' };
 const TASKS = { ...MEETS, survey: 'looking around', examine: 'examining the scene', record: 'writing a report', radio: 'on the radio', direct: 'directing traffic', guard: 'keeping watch', ready: 'on guard' };
 /** In words, what the officers near the camera are doing. */
 function nearby() {
@@ -554,7 +591,7 @@ const incidents = () => [...S.incidents].sort((a, b) => b.units - a.units || b.s
 function next(step = 1) {
   if (mode === 'inside') { if (step && indoor.view !== 'overview' && indoor.data) { indoor.next(); return; } pick += step; const all = enterable(); visit(all[pick % all.length].id); return; }
   pick += step; let text = '';
-  if (mode === 'encounter') { // another one, the gravest first
+  if (watching()) { // another one, the gravest first
     const all = E.encounters || [], i = all.findIndex(e => e.id === fight?.id);
     if (step && all.length) { fight = { ...all[(i + 1) % all.length] }; history(); }
     chooseFight(); return;
@@ -583,6 +620,12 @@ function openAngle(x, z, angle, r, except) {
   for (let i = 0; i < 16; i++) { const s = angle + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8; if (!blocked(s)) return s; }
   return null;
 }
+/** The height of the street there: what the nearest figure stands on, because the highest surface can be a bridge or a roof. */
+function underfoot(x, z) {
+  let best = 60, up = null;
+  for (const a of actors.values()) if (a.person && a.floor !== undefined) { const d = Math.hypot(a.x - x, a.z - z); if (d < best) best = d, up = a.floor; }
+  return up === null ? ground(x, z) : town ? ground(x, z, up + 1) : up;
+}
 function steer(dt) {
   if (mode === 'foot') { walk?.update(dt); return; }
   if (mode === 'inside') { indoor.steer(camera, yaw, pitch); return; }
@@ -601,12 +644,22 @@ function steer(dt) {
   } else if (mode === 'worksite') {
     const d = sites()[pick % (sites().length || 1)], seen = d && destruction.sites.get(d.id)?.data, front = seen && d.kind === 'building' && Destruction.front(seen), c = seen?.cells[0];
     if (d) { const b = d.kind === 'building', f = front ? [front.nx, front.nz] : b && !town ? nearestRoad(d.x, d.y) : [0, 1], s = Math.atan2(f[1], f[0]) + 0.55 + (yaw - 0.6), r = b ? 26 : d.kind === 'prop' ? 8 : 15; look3(front ? front.x + f[0] * 4 : c && c[6] ? c[6] : seen ? seen.x : d.x, front ? front.y + f[1] * 4 : c && c[7] ? c[7] : seen ? seen.y : d.y, s, r, seen?.z); }
+  } else if (mode === 'tactical') { // from above, as wide as those who take part have spread
+    if (home !== null && indoor.data?.building === home) { indoor.steer(camera, yaw, pitch); return; }
+    if (!fight) return;
+    const on = (E.encounters || []).some(e => e.id === fight.id), all = on ? [...actors].filter(([k, a]) => a.person && a.p && (k === 'p:' + fight.officer || k === 'p:' + fight.person || a.p.drawn || a.p.holds === 'sidearm') && Math.hypot(a.x - fight.x, a.z - fight.y) < 45).map(([, a]) => a) : [];
+    const xs = [fight.x, ...all.map(a => a.x)], zs = [fight.y, ...all.map(a => a.z)], mid = v => (Math.min(...v) + Math.max(...v)) / 2, x = mid(xs), z = mid(zs), up = underfoot(x, z);
+    const wide = Math.max(6, Math.min(26, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2 + 3)), r = wide * 1.75 * above, s = yaw + 0.3, want = new T.Vector3(x + Math.cos(s) * r * 0.42, up + r, z + Math.sin(s) * r * 0.42), aimAt = new T.Vector3(x, up + 0.8, z);
+    fight.at ||= aimAt.clone();
+    if (camera.position.distanceTo(want) > 90) { camera.position.copy(want); fight.at.copy(aimAt); } else { camera.position.lerp(want, Math.min(1, dt * 1.6)); fight.at.lerp(aimAt, Math.min(1, dt * 1.6)); }
+    look(fight.at.x, fight.at.y, fight.at.z);
   } else if (mode === 'encounter') {
     if (home !== null && indoor.data?.building === home) { indoor.followed = fight?.officer; indoor.steer(camera, yaw, pitch); return; }
     if (!fight || !(E.encounters || []).some(e => e.id === fight.id)) return; // the place stays in view when it is over
-    const one = actors.get('p:' + fight.person)?.object.position || new T.Vector3(fight.x, ground(fight.x, fight.y), fight.y);
-    const o = actors.get('p:' + fight.officer)?.object.position || one, apart = Math.min(40, Math.hypot(one.x - o.x, one.z - o.z));
-    const mx = (one.x + o.x) / 2, mz = (one.z + o.z) / 2, r = 4.5 + apart * 0.75;
+    const groups = fight.fighters !== undefined, place = new T.Vector3(fight.x, underfoot(fight.x, fight.y), fight.y), who = actors.get('p:' + fight.person)?.object.position;
+    const one = groups ? place : who || place; // two groups: the place where they met, and one of them who is still near
+    const o = groups ? (who && who.distanceTo(place) < 30 ? who : place) : actors.get('p:' + fight.officer)?.object.position || one, apart = Math.min(40, Math.hypot(one.x - o.x, one.z - o.z));
+    const mx = (one.x + o.x) / 2, mz = (one.z + o.z) / 2, r = (groups ? 8 : 4.5) + apart * 0.75;
     // Stay on one side until a wall or a vehicle comes between.
     const cars = [...actors.values()].filter(a => !a.person && Math.hypot(a.object.position.x - mx, a.object.position.z - mz) < r + 5);
     const hidden = s => cars.some(({ object: { position: c }, yaw: h, p }) => {
@@ -616,8 +669,8 @@ function steer(dt) {
     });
     const wish = fight.side ?? Math.atan2(o.z - one.z, o.x - one.x) + 1.1;
     if (fight.side === undefined || hidden(wish) || openAngle(mx, mz, wish, r) !== wish)
-      for (let i = 0; i < 16; i++) { const s = wish + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8; fight.side = s; if (!hidden(s) && openAngle(mx, mz, s, r) === s) break; }
-    const s = fight.side + (yaw - 0.6), want = new T.Vector3(mx + Math.cos(s) * r, Math.max(one.y, o.y) + 2.0 + apart * 0.12 - pitch * 3 - 1.5, mz + Math.sin(s) * r);
+      for (let i = 0; i < 16; i++) { const s = wish + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8; if (!hidden(s) && openAngle(mx, mz, s, r) === s) { fight.side = s; fight.above = 0; break; } if (i === 15) { fight.side = wish; fight.above = 3.2; } } // no free side: from higher up
+    const s = fight.side + (yaw - 0.6), want = new T.Vector3(mx + Math.cos(s) * r, Math.max(one.y, o.y) + 2.0 + apart * 0.12 - pitch * 3 - 1.5 + (fight.above || 0) + Math.min(3, (fight.bystanders || 0) * 0.15), mz + Math.sin(s) * r);
     if (camera.position.distanceTo(want) > 60) camera.position.copy(want); else camera.position.lerp(want, Math.min(1, dt * 2.5));
     look(mx, one.y + 1.0, mz);
   } else if (mode === 'incident') {
@@ -652,7 +705,7 @@ let dragging = false;
 $('view').addEventListener('pointerdown', e => { dragging = true; $('view').setPointerCapture(e.pointerId); });
 $('view').addEventListener('pointerup', () => { dragging = false; });
 $('view').addEventListener('pointermove', e => { if (dragging) { yaw += e.movementX * 0.005 * (mode === 'free' || mode === 'street' ? -1 : 1); pitch = Math.max(-1.45, Math.min(1, pitch + e.movementY * 0.004)); } });
-$('view').addEventListener('wheel', e => { if (mode === 'free') { const up = ground(camera.position.x, camera.position.z, camera.position.y); camera.position.y = up + Math.max(1.6, (camera.position.y - up) * Math.exp(e.deltaY * 0.001)); } }, { passive: true });
+$('view').addEventListener('wheel', e => { if (mode === 'tactical') above = Math.max(0.4, Math.min(2.5, above * Math.exp(e.deltaY * 0.001))); if (mode === 'free') { const up = ground(camera.position.x, camera.position.z, camera.position.y); camera.position.y = up + Math.max(1.6, (camera.position.y - up) * Math.exp(e.deltaY * 0.001)); } }, { passive: true });
 addEventListener('keydown', e => { if (/SELECT|INPUT/.test(e.target.tagName)) return; keys.add(e.code); if (/^Digit[1-9]$/.test(e.code)) setMode(Object.keys(MODES)[+e.code[5] - 1]); if (e.code === 'KeyN' && mode !== 'foot') next(); if (e.code === 'KeyV' && mode === 'foot') setMode('street'); if (e.code.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 
@@ -667,7 +720,7 @@ function loop(now) {
   const dt = Math.min(0.25, (now - before) / 1000); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
-  motion(dt); fights.frame(viewTime, dt); gear.frame(dt); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); const inside = mode === 'inside' ? !!indoor.data : home !== null && indoor.data?.building === home; if (inside) indoor.frame(dt, speed); renderer.render(inside ? indoor.scene : scene, camera);
+  motion(dt); angles.frame(mode === 'tactical', actors, dt); fights.scale = mode === 'tactical' ? 2.5 : 1; fights.frame(viewTime, dt); gear.frame(dt); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); const inside = mode === 'inside' ? !!indoor.data : home !== null && indoor.data?.building === home; if (inside) indoor.frame(dt, speed); renderer.render(inside ? indoor.scene : scene, camera);
   for (const m of markers.children) m.visible = Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) > 45; // it would hide what happens there
   frames++;
   if (now - since > 1000) { $('nearby').textContent = mode === 'inside' ? indoor.text() : nearby(); $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws; vehicle contacts: ${map.physics || 'unknown'}`; frames = 0; since = now; }
@@ -677,11 +730,46 @@ async function poll() {
   if (polling) return; polling = true;
   try {
     if ((mode === 'inside' && house >= 0) || home !== null) await visit(home ?? house);
-    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); fights.receive(E.moments, E.now); if (mode === 'encounter') chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
+    if (replay) return await replayPoll();
+    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); fights.receive(E.moments, E.now); if (watching()) chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
     [...$('speeds').children].forEach(b => b.setAttribute('aria-pressed', String(+b.value === speed)));
     await damage();
   } catch { /* the next poll tries again */ } finally { polling = false; }
 }
+// --- seeing it again --------------------------------------------------------------------------------------------------------------------
+// The server keeps what could be seen of the last significant encounters. Playing it feeds the same snapshots to the same figures as the
+// live view, so nothing is staged. The city goes on meanwhile.
+let replay = null;
+async function chooseReplay(id) {
+  const all = await get('/api/replays'), one = all.find(r => r.id === id);
+  if (!one) return stopReplay();
+  const frames = []; for (let from = 0; ;) { const part = await get(`/api/replay?id=${id}&from=${from}`); if (!part.frames?.length) break; frames.push(...part.frames); from = part.next; }
+  if (!frames.length) return stopReplay();
+  setMode('encounter'); fight = null; snaps.length = 0; viewTime = null;
+  replay = { one, frames, at: frames[0].now, rate: 1, last: performance.now() };
+  $('scrub').max = String(frames.at(-1).now - frames[0].now); $('player').hidden = false; $('speeds').hidden = true; await replayPoll(true);
+}
+function stopReplay() { if (!replay) return; replay = null; fight = null; snaps.length = 0; viewTime = null; $('player').hidden = true; $('speeds').hidden = false; $('replays').value = ''; }
+async function replayPoll(moved) {
+  const R = replay, now = performance.now(), first = R.frames[0].now;
+  R.at = Math.min(R.frames.at(-1).now, R.at + (now - R.last) / 1000 * R.rate); R.last = now; speed = R.rate;
+  E = R.frames.findLast(f => f.now <= R.at) || R.frames[0]; S = { ...S, now: E.now };
+  if (moved) { snaps.length = 0; viewTime = null; }
+  if (!snaps.length || E.now !== snaps.at(-1).now) snapshot();
+  fights.receive(E.moments, E.now); chooseFight(); $('scrub').value = String(R.at - first); mark();
+  $('clock').textContent = `Replay, day ${Math.floor(E.now / 86400) + 1}, ${clock(E.now)}`; $('play').textContent = R.rate ? 'Pause' : 'Play';
+}
+async function listReplays() {
+  const all = await get('/api/replays'), box = $('replays'), was = box.value;
+  box.replaceChildren(Object.assign(document.createElement('option'), { value: '', textContent: all.length ? 'Live' : 'Live (no replays yet)' }), ...all.filter(r => r.closed).reverse().map(r => Object.assign(document.createElement('option'), { value: String(r.id), textContent: `Day ${Math.floor(r.from / 86400) + 1}, ${clock(r.from)}, ${map.districts[r.district].name}: ${r.words.toLowerCase()}, ${r.outcome || 'recording ends'}` })));
+  box.value = [...box.options].some(o => o.value === was) ? was : '';
+}
+$('replays').onfocus = listReplays;
+$('replays').onchange = e => { const v = e.target.value; e.target.blur(); if (v === '') stopReplay(); else chooseReplay(+v); };
+$('play').onclick = () => { if (!replay) return; if (replay.rate) replay.rate = 0; else { if (replay.at >= replay.frames.at(-1).now) { replay.at = replay.frames[0].now; snaps.length = 0; viewTime = null; } replay.rate = 1; } replay.last = performance.now(); };
+$('scrub').oninput = e => { if (!replay) return; replay.at = replay.frames[0].now + +e.target.value; replay.last = performance.now(); replayPoll(true); };
+$('live').onclick = stopReplay;
+
 async function start() {
   const registry = await get('/api/registry');
   for (const e of registry) category[e.id] = e.category;
@@ -698,13 +786,14 @@ async function start() {
   if (kind === 'division') { mode = 'commander'; const d = await get('/api/detail?kind=division&id=' + +id); if (d.commander_person >= 0) track(d.commander_person); }
   if (kind === 'incident') { mode = 'incident'; followed = +id; }
   if (kind === 'encounter') { setMode('encounter'); const e = E.encounters?.find(e => e.id === +id); if (e) { fight = { ...e }; chooseFight(); } }
+  if (kind === 'replay') { const r = (await get('/api/replays')).find(r => r.about === +id); if (r) await chooseReplay(r.id); else $('message').textContent = 'No recording of this encounter is kept any more.'; }
   if (kind === 'inside') { mode = 'inside'; $('indoors').hidden = false; visit(+id); }
   if (kind) press();
   const camera_ = new URLSearchParams(location.search).get('camera');
   if (camera_ in MODES) setMode(camera_);
   if (new URLSearchParams(location.search).get('play') === '1') setMode('foot');
   setInterval(poll, 400); requestAnimationFrame(loop);
-  window.observer = { indoor, fights, fight: () => fight, visit, walk: () => walk, setMode, next, actors, gear, track, camera, destruction, renderer, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
+  window.observer = { indoor, fights, fight: () => fight, time: () => viewTime, visit, walk: () => walk, setMode, next, actors, gear, track, chooseReplay, replay: () => replay, camera, destruction, renderer, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
 }
 $('quality').value = Object.keys(QUALITY).find(k => QUALITY[k] === Q);
 start().catch(e => { $('message').textContent = 'The city could not be loaded: ' + e.message; });

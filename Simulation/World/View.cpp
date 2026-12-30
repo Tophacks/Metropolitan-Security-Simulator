@@ -785,6 +785,7 @@ std::string stateJson(const Simulation& sim) {
                                                                     {"waiting_for_care", waiting},
                                                                     {"in_care", cared},
                                                                     {"admitted", t.admitted},
+                                                                    {"moved_away", t.movedAway},
                                                                     {"deaths", dead}})
                 s.integer(name, value);
             // Threats to the state and serious organised crime, as far as they are known and for what they are taken.
@@ -845,6 +846,49 @@ std::string stateJson(const Simulation& sim) {
                 o.integer("colleagues", d->colleagues);
                 o.str("outcome", d->outcome);
                 o.str("finding", d->finding);
+            });
+            // Fights between groups as far as the police have heard of them. How the groups stand to each other nobody has been
+            // told.
+            std::vector<const Clash*> fights;
+            for (auto k = y.clashes.rbegin(); k != y.clashes.rend() && fights.size() < 8; ++k)
+                if (k->incident != kNone) fights.push_back(&*k);
+            list(s.key("clashes"), fights, [&](const Clash* k) {
+                Obj o(out);
+                o.integer("id", clashKey(k->id));
+                o.integer("at", k->called);
+                o.integer("district", k->district);
+                o.integer("people", static_cast<int64_t>(k->fighters.size()));
+                o.integer("hurt", k->hurtA + k->hurtB);
+                o.flag("shots", std::any_of(y.discharges.begin(), y.discharges.end(),
+                                            [&](const Discharge& d) { return d.contact == clashKey(k->id); }));
+                o.str("outcome", k->stage == ClashStage::Over ? k->outcome : "");
+            });
+            // Every use of a firearm by the police, and what was found about it.
+            std::vector<const Discharge*> shots;
+            for (auto k = y.discharges.rbegin(); k != y.discharges.rend() && shots.size() < 12; ++k)
+                if (k->who % 4 == 2 && (shots.empty() || shots.back()->contact != k->contact || shots.back()->who != k->who))
+                    shots.push_back(&*k);
+            s.integer("shots_by_police",
+                      std::count_if(y.discharges.begin(), y.discharges.end(), [](const Discharge& d) { return d.who % 4 == 2; }));
+            list(s.key("firearm_uses"), shots, [&](const Discharge* k) {
+                const Person& p = at(w.people, static_cast<Id>(k->who / 4));
+                int fired = 0, hits = 0;
+                bool stray = false;
+                for (const auto& d : y.discharges)
+                    if (d.contact == k->contact && d.who == k->who) ++fired, hits += d.hit, stray |= d.struck > 0;
+                Obj o(out);
+                o.integer("at", k->t);
+                o.str("officer", p.name);
+                o.integer("agency", p.agency);
+                o.integer("fired", fired);
+                o.integer("hits", hits);
+                o.flag("bystander", stray);
+                if (k->inquiry != kNone) {
+                    const Inquiry& q = at(y.inquiries, k->inquiry);
+                    o.str("review", q.closed ? nameOf(kNatureNames, q.finding) : "open");
+                } else {
+                    o.str("review", "pending");
+                }
             });
             // Encounters that became dangerous, second by second as cameras and witnesses saw them.
             std::vector<const PoliceContact*> met;

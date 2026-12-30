@@ -123,6 +123,27 @@ def test_asset_packs_are_served_by_name_only(url):
         assert call(url + path)[0] == 404
 
 
+def test_a_new_city_and_its_recordings():
+    """Beginning again gives another city, the same number gives the same one, and recordings belong to the city they were made in."""
+    p = subprocess.Popen([sys.executable, ROOT / "Tools/command_centre/server.py", "--port", "0", "--seed", "5"], stdout=subprocess.PIPE, text=True)
+    try:
+        url = p.stdout.readline().split()[2].rstrip("/")
+        for wrong in ({}, {"seed": 0, "tension": 0}, {"seed": 3, "tension": 2}, {"seed": "3", "tension": 0}, {"seed": True, "tension": 0}):
+            assert call(url + "/api/new", wrong)[0] == 400
+        seen = []
+        for seed in (8, 9, 8):
+            assert call(url + "/api/new", {"seed": seed, "tension": 0.5})[0] == 200
+            assert state(url)["state"]["now"] == 0 and state(url)["speed"] == 0
+            assert call(url + "/api/skip", {"hours": 12})[0] == 200
+            seen.append(json.dumps({k: v for k, v in state(url)["state"].items() if k != "load"}, sort_keys=True))
+            assert json.loads(call(url + "/api/replays")[1]) == []
+        assert seen[0] == seen[2] != seen[1]
+        assert json.loads(call(url + "/api/replay?id=0&from=0")[1])["frames"] == []
+        assert call(url + "/api/replay?id=x")[0] == 400
+    finally:
+        p.terminate()
+
+
 def test_replay_reproduces_a_saved_city(tmp_path):
     orders = tmp_path / "orders.json"
     orders.write_text(json.dumps([{"day": 1, "type": "set_policy", "a": 0, "b": 1, "x": 0.8}, {"day": 2.4, "type": "report_physical_damage", "a": 1, "b": 12, "x": 0.7}]))

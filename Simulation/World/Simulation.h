@@ -82,6 +82,10 @@ class Simulation {
     Id nodeOf(const Place& p) const;
     Point2 doorOf(const Building& b) const;
     const Parking& parking() const { return *parking_; }
+    bool fights(const Fighter& f) const; ///< takes part in a clash at this second
+    Firearm& firearm(int64_t who, Id item);
+    void memberLost(Id civilian);                ///< a member of a group is gone for good
+    const Firearm* firearmOf(int64_t who) const; ///< nullptr until it has mattered
     const Interior& interior(Id building) const; ///< its rooms, worked out once
     /// The entry in which a crew looks for somebody in a house at the moment.
     const Operation* operationInside(Id unit) const;
@@ -133,7 +137,8 @@ class Simulation {
     /// The same for a blow measured by a physics engine: the target's material decides what the impulse breaks.
     Id addImpact(TargetKind kind, Id target, double impulse, int cell);
     int cellsOf(TargetKind kind, Id target) const; ///< number of components, or 0 when the target cannot be damaged
-    bool inSight(double ax, double ay, double bx, double by) const; ///< no building in between
+    bool outside(double x, double y) const { return inSight(x, y, x, y); } ///< in no building
+    bool inSight(double ax, double ay, double bx, double by) const;        ///< no building in between
     physics::Facade facade(const Building& b) const { return physics::facadeOf(b.width, b.depth, b.floors); }
     physics::Material materialOf(TargetKind kind, Id target) const;
     Id streetInFront(const Building& b) const;
@@ -458,8 +463,39 @@ class Simulation {
     void subjectMoves(PoliceContact& k);
     void defend(PoliceContact& k, size_t view);
     void moment(const PoliceContact& k, MomentKind kind, Id officer, bool byPerson, bool effect = false, std::string tool = {});
+    void keepMoment(Moment m);
+    // Factions.cpp
+    Id groupLeader(const CrimeNetwork& n) const;
+    void feudNote(Feud& f, const std::string& text);
+    void residentsMove();
+    void feudsDay();
+    void clashPlanned(Id feud);
+    Clash* clashAt(Id incident);
+    void clashMoment(const Clash& c, MomentKind kind, Id who, Id target, bool effect, const std::string& tool = {});
+    void clashHeard(Clash& c, bool loud);
+    void clashHurts(Id clash, int victim, Id by, double harm);
+    int opponent(const Clash& c, const Fighter& me, double& away) const;
+    void clashPoliced(Id clash);
+    bool coverNear(const PoliceContact& k, const Impression& v, Point2& spot) const;
+    void clashStep(Id id);
+    void clashOver(Id id, const std::string& outcome);
+    bool clashHolds(Incident& inc);
+    // Firearms.cpp
+    const Body& bodyOf(int64_t who) const;
+    void handles(Id contact, MomentKind kind, int64_t who, int64_t target, const std::string& tool = {});
+    bool readyToFire(Firearm& f, Id contact, int64_t target);
+    void holster(int64_t who, Id contact, int64_t target);
+    Discharge& discharge(Firearm& f, Id contact, Id incident, int64_t target, bool hit, const std::string& tool);
+    void goesWide(Discharge& d);
+    void startle(Point2 from);
+    void reviewDischarges(const PoliceContact& k);
+    void seize(PoliceContact& k);
+    void firearmsDay();
+    void loseOfficer(Patient& p);
     void officerDown(Id officer, double harm, Id incident);
     void takenFromCrew(Id officer);
+    bool fitToGo(Id unit);               ///< leaves those who wait for an ambulance; false if nobody remains
+    Place outdoors(const Body& b) const; ///< the same spot as a point in the open
     bool inCare(Id officer) const;
     void teamStep(PoliceContact& k, const std::vector<size_t>& fit, size_t speaker, bool hurt);
     bool teamWanted(Id incident) const;
@@ -477,7 +513,10 @@ class Simulation {
     SimTime walkBack(Id unit); ///< the crew returns to its vehicle; how long that takes
     Point2 aroundCars(const Place& from, const Place& to) const;
     Point2 beside(const Place& them, double angle, double reach) const; ///< the nearest clear spot next to somebody
-    bool clearOfCars(double x, double y) const;                         ///< nobody can stand where a car is parked
+    /// Like stepToward, but around people and cars that are in the way. Returns the distance that is left.
+    double stride(Place& me, double x, double y, double metres) const;
+    bool roomAt(double x, double y, const Place& me, double nearest = 0.6) const; ///< no car there and nobody else
+    bool clearOfCars(double x, double y) const;                                   ///< nobody can stand where a car is parked
     // Fires in buildings (Events/Evacuation.cpp)
     void fireAlarm(Id incident);
     void alarmStep(Id evacuation);

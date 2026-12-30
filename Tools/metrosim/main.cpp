@@ -2,6 +2,7 @@
 // metrosim: headless runner. `metrosim help` lists the commands.
 #include "Establishment/Establishment.h"
 #include "Establishment/View.h"
+#include "World/Replay.h"
 #include "World/View.h"
 #include "Transportation/Town12Graph.h"
 
@@ -131,6 +132,7 @@ std::string open(const Options& o, Simulation& sim) {
         for (auto& d : scenario.districts) d.representedResidents *= all / now;
     }
     scenario.civilians = std::atoi(o.get("civilians", std::to_string(scenario.civilians)).c_str());
+    scenario.tuning.tension = std::atof(o.get("tension", std::to_string(scenario.tuning.tension)).c_str());
     return sim.create(scenario, std::strtoull(o.get("seed", "1").c_str(), nullptr, 10), o.get("officers", "on") != "off");
 }
 
@@ -358,6 +360,8 @@ std::string ministerAuthority(const World& w, const Command& c) {
 
 int serve(Simulation& sim) {
     std::string line, error;
+    const Scenario beginning = sim.w.scenario; // for a new game
+    Recorder recorder;
     while (std::getline(std::cin, line)) {
         Json q;
         std::string reply;
@@ -390,12 +394,16 @@ int serve(Simulation& sim) {
                 reply = interiorJson(sim, b);
         } else if (op == "entities")
             reply = entitiesJson(sim, number("x", 0), number("y", 0), EntityBudget{});
+        else if (op == "replays")
+            reply = recorder.listJson();
+        else if (op == "replay")
+            reply = recorder.framesJson(id("id"), static_cast<size_t>(std::max(0, id("from"))));
         else if (op == "advance") {
             const double dt = number("seconds", 0);
             if (!(dt >= 0 && dt <= 366.0 * kDay))
                 problem("can advance by at most one year at a time");
             else
-                sim.advance(static_cast<SimTime>(dt)), reply = "{\"now\":" + std::to_string(sim.w.now) + "}";
+                recorder.advance(sim, static_cast<SimTime>(dt)), reply = "{\"now\":" + std::to_string(sim.w.now) + "}";
         } else if (op == "command" || op == "minister_command") {
             Command c;
             c.type = est::commandByName(text("type"));
@@ -406,10 +414,20 @@ int serve(Simulation& sim) {
                 reply = "{\"ok\":true}";
             else
                 problem(refused);
+        } else if (op == "new") {
+            Scenario s = beginning;
+            s.tuning.tension = std::clamp(number("tension", s.tuning.tension), 0.0, 1.0);
+            const std::string bad = sim.create(s, static_cast<uint64_t>(std::max(1.0, number("seed", 1))));
+            recorder.clear();
+            if (bad.empty())
+                reply = "{\"ok\":true}";
+            else
+                problem(bad);
         } else if (op == "save")
             reply = sim.save();
         else if (op == "load") {
             const std::string bad = sim.load(text("text"));
+            recorder.clear();
             if (bad.empty())
                 reply = "{\"ok\":true}";
             else
@@ -710,7 +728,7 @@ constexpr const char* kHelp = R"(metrosim <command> [--option value]...
   leadership [--agency key] [--seeds N]                   compare leadership decisions after 30, 90 and 365 days
   serve                                                   JSON line protocol on stdin/stdout
 
-Common options: --scenario file.json  --seed N  --civilians N  --load save.json
+Common options: --scenario file.json  --seed N  --civilians N  --tension 0..1  --load save.json
                 --officers off   a city without individual officers, as in version 1 saves
 )";
 

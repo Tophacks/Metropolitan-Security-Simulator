@@ -32,6 +32,12 @@ std::map<int64_t, const char*> doings(const World& w) {
     if (!s.enabled) return out;
     const auto resident = [&](Id id, const char* what) { out[4 * int64_t{id} + 1] = what; };
     const auto officer = [&](Id id, const char* what) { out[4 * int64_t{id} + 2] = what; };
+    const auto drawn = [&](Id id) {
+        const int64_t who = 4 * int64_t{id} + 2;
+        const auto f =
+            std::lower_bound(s.firearms.begin(), s.firearms.end(), who, [](const Firearm& a, int64_t k) { return a.who < k; });
+        return f != s.firearms.end() && f->who == who && f->drawn;
+    };
     for (const auto& m : s.meetings)
         if (!m.over && m.since)
             resident(m.a, w.now / 7 % 2 ? "talk" : "listen"), resident(m.b, w.now / 7 % 2 ? "listen" : "talk");
@@ -63,7 +69,8 @@ std::map<int64_t, const char*> doings(const World& w) {
                                    : v.unit == k.team && k.teamStage >= TeamStage::Formed && r != Response::Defend &&
                                            r != Response::Aid && r != Response::Withdraw
                                        ? (v.officer == k.teamLead ? "lead" : "column")
-                                   : v.sheltered              ? "shelter"
+                                   : v.sheltered              ? (drawn(v.officer) ? "cover" : "shelter")
+                                   : v.covers                 ? "overwatch"
                                    : r == Response::Talk      ? "talk"
                                    : r == Response::Defend    ? "defend"
                                    : r == Response::AskHelp   ? "radio"
@@ -90,8 +97,20 @@ std::map<int64_t, const char*> doings(const World& w) {
     }
     for (const auto& b : s.beats) {
         static constexpr const char* names[] = {"survey", "examine", "record", "radio", "direct", "survey", nullptr, "talk"};
+        if (b.there && b.chore == Chore::Radio && drawn(b.person))
+            officer(b.person, "cover"); // behind the vehicle, waiting for others
         const char* what = b.chore == Chore::Chat && w.now / 7 % 3 == 0 ? "listen" : names[idx(b.chore)];
         if (b.there && what) out.try_emplace(4 * int64_t{b.person} + 2, what);
+    }
+    for (const auto& c : s.clashes) {
+        if (c.stage == ClashStage::Over || c.stage == ClashStage::Gathering) continue;
+        for (const auto& f : c.fighters)
+            if (!f.gone && !f.down && !out.count(4 * int64_t{f.civilian} + 1))
+                resident(f.civilian, f.cover                                               ? "shelter"
+                                     : f.distant && f.shown && c.stage == ClashStage::Open ? "threaten"
+                                     : f.shown                                             ? "hold"
+                                     : c.stage == ClashStage::Open                         ? "square"
+                                                                                           : "argue");
     }
     for (const auto& p : s.patients) {
         if (p.stage == CareStage::Over || p.stage == CareStage::Riding) continue;
@@ -172,7 +191,13 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
     std::map<Id, const char*> holds; // what a camera would see in somebody's hand
     for (const auto& k : w.society.contacts)
         if (k.stage != ContactStage::Over && k.stage != ContactStage::Transport && k.shown)
-            holds[k.civilian] = k.carries != Carries::Weapon ? "phone" : k.distant || k.tries <= 0 ? "sidearm" : "bar";
+            holds[k.civilian] = k.carries != Carries::Weapon                              ? "phone"
+                                : k.distant || sim.firearmOf(4 * int64_t{k.civilian} + 1) ? "sidearm"
+                                                                                          : "bar";
+    for (const auto& c : w.society.clashes)
+        if (c.stage != ClashStage::Over)
+            for (const auto& f : c.fighters)
+                if (f.shown && sim.fights(f)) holds[f.civilian] = f.distant ? "sidearm" : "bar";
     std::map<Id, const Damage*> hurt;
     for (const auto& d : w.damages)
         if (d.kind == TargetKind::Vehicle && d.stage != RecoveryStage::Reopened) hurt[d.target] = &d;
@@ -227,6 +252,7 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             if (const auto what = busy.find(e.key); what != busy.end()) o.str("doing", what->second);
             if (const auto h = holds.find(e.id); !e.officer && h != holds.end()) o.str("holds", h->second);
             if (!e.officer) return;
+            if (const Firearm* f = sim.firearmOf(e.key); f && f->drawn) o.integer("drawn", 1);
             const Person& p = at(w.people, e.id);
             o.integer("agency", p.agency);
             if (p.equipped) o.str("uniform", est::uniformOf(sim, p.id)); // off duty they wear their own clothes
@@ -306,6 +332,25 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
                 o.num("x", b.x, 2), o.num("y", b.y, 2);
                 o.str("words", "Officers search a house");
                 o.integer("officers", sizeOf(at(w.units, op.entrant).crew));
+                o.integer("bystanders", 0);
+            }
+            searches += ',';
+        }
+        for (const auto& c : w.society.clashes) {
+            if (c.stage == ClashStage::Over || c.stage == ClashStage::Gathering) continue;
+            std::array<Id, 2> first{kNone, kNone};
+            int there = 0;
+            for (const auto& f : c.fighters)
+                if (sim.fights(f)) ++there, first[static_cast<size_t>(f.side)] = f.civilian;
+            {
+                Obj o(searches);
+                o.integer("id", clashKey(c.id));
+                if (first[0] != kNone) o.integer("person", 4 * int64_t{first[0]} + 1);
+                if (first[1] != kNone) o.integer("officer", 4 * int64_t{first[1]} + 1);
+                o.num("x", c.x, 2), o.num("y", c.y, 2);
+                o.str("words", c.stage == ClashStage::Open ? "Two groups fight" : "Two groups face each other");
+                o.integer("fighters", there);
+                o.integer("officers", 0);
                 o.integer("bystanders", 0);
             }
             searches += ',';

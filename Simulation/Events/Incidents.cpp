@@ -439,7 +439,7 @@ void Simulation::incidentUpdate(Id id) {
         patientsWait(id);
         for (Id u : std::vector<Id>(at(w.incidents, id).units))
             if (at(w.units, u).status == UnitStatus::OnScene) crewLooks(u);
-        held = assemblyHolds(at(w.incidents, id)) || operationHolds(at(w.incidents, id));
+        held = assemblyHolds(at(w.incidents, id)) || operationHolds(at(w.incidents, id)) || clashHolds(at(w.incidents, id));
     }
     {
         Incident& inc = at(w.incidents, id);

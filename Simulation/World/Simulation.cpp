@@ -302,6 +302,12 @@ void Simulation::process(const Event& e) {
     case EventType::BeatStep:
         beatStep(e.a);
         break;
+    case EventType::ClashPlanned:
+        clashPlanned(e.a);
+        break;
+    case EventType::ClashStep:
+        clashStep(e.a);
+        break;
     case EventType::ContactStep:
         contactStep(e.a);
         break;

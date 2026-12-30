@@ -94,6 +94,68 @@ bool Simulation::clearOfCars(double x, double y) const {
     return true;
 }
 
+namespace {
+constexpr double kBody = 0.55;  ///< metres between the middles of two people who stand side by side
+constexpr size_t kRecent = 200; ///< whoever is still in the street is among the last ones
+/// Calls `each` with the place of everybody who takes part in something in the street. True as soon as `each` is.
+template <class Each> bool anybodyOutside(const World& w, Each each) {
+    const Society& s = w.society;
+    const auto here = [&](const Place& p) { return p.kind == PlaceKind::Point && each(p); };
+    for (const auto& b : s.beats)
+        if (here(at(w.people, b.person).body.at)) return true;
+    for (size_t i = s.contacts.size(); i > 0 && i + kRecent > s.contacts.size(); --i)
+        if (const auto& k = s.contacts[i - 1]; k.stage != ContactStage::Over && k.stage != ContactStage::Transport &&
+                                               k.building == kNone && here(at(w.civilians, k.civilian).body.at))
+            return true;
+    for (size_t i = s.patients.size(); i > 0 && i + kRecent > s.patients.size(); --i)
+        if (const auto& p = s.patients[i - 1];
+            p.stage == CareStage::Waiting || p.stage == CareStage::Reaching || p.stage == CareStage::Treating)
+            if (here(p.officer != kNone ? at(w.people, p.officer).body.at : at(w.civilians, p.civilian).body.at)) return true;
+    for (const auto& c : s.clashes)
+        if (c.stage == ClashStage::Open)
+            for (const auto& f : c.fighters)
+                if (const auto& q = at(w.civilians, f.civilian); q.mover == kNone && here(q.body.at)) return true;
+    return false;
+}
+} // namespace
+
+bool Simulation::roomAt(double x, double y, const Place& me, double nearest) const {
+    return clearOfCars(x, y) &&
+           !anybodyOutside(w, [&](const Place& p) { return &p != &me && std::hypot(p.x - x, p.y - y) < nearest; });
+}
+
+double Simulation::stride(Place& me, double x, double y, double metres) const {
+    const double left = std::hypot(x - me.x, y - me.y);
+    if (left < 1e-6) return 0;
+    const double step = std::min(metres, left), ahead = std::atan2(y - me.y, x - me.x);
+    std::vector<Point2> others; // those within reach of this step
+    anybodyOutside(w, [&](const Place& p) {
+        if (&p != &me && std::hypot(p.x - me.x, p.y - me.y) < step + kBody) others.push_back({p.x, p.y});
+        return false;
+    });
+    const bool wedged = !clearOfCars(me.x, me.y); // out of there first
+    const bool within = !outside(me.x, me.y);
+    const auto open = [&](double a, double b) {
+        for (const double part : {0.5, 1.0}) {
+            const double px = lerp(me.x, a, part), py = lerp(me.y, b, part);
+            if ((!wedged && !clearOfCars(px, py)) || (!within && !outside(px, py))) return false;
+            for (const auto& o : others)
+                if (const double gap = std::hypot(o.x - px, o.y - py); gap < kBody && gap < std::hypot(o.x - me.x, o.y - me.y))
+                    return false;
+        }
+        return true;
+    };
+    for (const double part : {1.0, 0.5})
+        for (const double turn : {0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5}) {
+            const double a = me.x + part * step * std::cos(ahead + turn), b = me.y + part * step * std::sin(ahead + turn);
+            if (!open(a, b)) continue;
+            me.x = a, me.y = b, me.heading = ahead + turn;
+            return std::hypot(x - a, y - b);
+        }
+    me.heading = ahead; // no way through at this moment
+    return left;
+}
+
 Point2 Simulation::beside(const Place& them, double angle, double reach) const {
     for (const double r : {reach, reach + 0.6, reach + 1.2})
         for (int n = 0; n < 12; ++n) {
@@ -213,6 +275,12 @@ void Simulation::nextChore(Beat& b) {
     Place centre = v.place;
     if (spot && std::hypot(spot->x - v.place.x, spot->y - v.place.y) < 80) centre = *spot;
     b.there = false;
+    const auto goalTaken = [&](const Place& p) {
+        for (const auto& o : w.society.beats)
+            if (o.person != b.person && o.goal.kind == PlaceKind::Point && std::hypot(o.goal.x - p.x, o.goal.y - p.y) < 0.8)
+                return true;
+        return false;
+    };
     const double u1 = r.uniform(), u2 = r.uniform();
     b.lasts = static_cast<SimTime>(20 + 40 * u1); // how long it takes once there
     double reach = 5, onRoad = 0;
@@ -239,6 +307,7 @@ void Simulation::nextChore(Beat& b) {
                 Place me = m.place;
                 me.x += 1.3 * std::cos(m.place.heading), me.y += 1.3 * std::sin(m.place.heading);
                 me.heading = m.place.heading + 3.14159265358979;
+                if (goalTaken(me)) break;
                 b.chore = Chore::Chat, b.goal = me, b.lasts = static_cast<SimTime>(40 + 60 * u1);
                 return;
             }
@@ -249,7 +318,7 @@ void Simulation::nextChore(Beat& b) {
     for (Id e : at(w.nodes, node).edges)
         if (at(w.edges, e).kind != RoadKind::Water)
             if (const double d = roadFoot(w, at(w.edges, e), centre.x, centre.y).away; d < least) least = d, street = e;
-    Place& here = at(w.people, b.person).body.at;
+    const Place& here = at(w.people, b.person).body.at;
     if (street == kNone) { // the middle of a junction
         b.goal = here;
         return;
@@ -267,8 +336,13 @@ void Simulation::nextChore(Beat& b) {
     else
         along += reach * (2 * u2 - 1);
     along = std::clamp(along, std::min(5.0, e.length / 2), std::max(e.length - 5, e.length / 2));
-    const RoadSpot p = streetSpot(street, along, side * (kerb + (onRoad > 0 ? -0.5 : kPavement + 0.5 * (member % 3))));
-    b.goal = {PlaceKind::Point, node, p.x, p.y, 0};
+    RoadSpot p;
+    for (int n = 0; n < 8; ++n) { // a little further where a colleague stands or goes already
+        const double to = std::clamp(along + 0.9 * ((n + 1) / 2) * (n % 2 ? 1 : -1), 0.5, std::max(0.5, e.length - 0.5));
+        p = streetSpot(street, to, side * (kerb + (onRoad > 0 ? -0.5 : kPavement + 0.5 * (member % 3))));
+        b.goal = {PlaceKind::Point, node, p.x, p.y, 0};
+        if (!goalTaken(b.goal)) break;
+    }
     if (onRoad > 0)
         b.goal.heading = p.heading + (side > 0 ? 3.14159265358979 : 0);
     else if (b.chore == Chore::Examine || (b.chore == Chore::Look && !patrol))
@@ -295,7 +369,7 @@ void Simulation::beatStep(Id person) {
     if (back) {
         const Point2 way = aroundCars(me, b.goal);
         const bool direct = std::hypot(way.x - b.goal.x, way.y - b.goal.y) < 0.01;
-        if (w.now >= b.until || (stepToward(me, way.x, way.y, 2.4) < 0.3 && direct)) {
+        if (w.now >= b.until || (stride(me, way.x, way.y, 2.4) < 0.3 && direct)) {
             me = {PlaceKind::Vehicle, u.vehicle};
             beats.erase(found);
             return;
@@ -321,7 +395,9 @@ void Simulation::beatStep(Id person) {
                 }
     } else {
         const Point2 way = aroundCars(me, b.goal);
-        stepToward(me, way.x, way.y, 1.35);
+        const double left = std::hypot(b.goal.x - me.x, b.goal.y - me.y);
+        if (stride(me, way.x, way.y, 1.35), left < 1.5 && left - std::hypot(b.goal.x - me.x, b.goal.y - me.y) < 0.05)
+            b.goal.x = me.x, b.goal.y = me.y; // somebody stands there: near enough
         me.id = b.goal.id;
     }
     b.next = w.now + again;

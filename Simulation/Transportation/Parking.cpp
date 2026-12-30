@@ -356,7 +356,8 @@ std::vector<std::pair<Id, int>> Simulation::stationaryLanes(const Vehicle& v) co
 }
 
 void Simulation::addStanding(const Vehicle& v) {
-    standing_.push_back(v.id);
+    // By number and not by arrival, so that a city that was loaded goes through them in the same order.
+    standing_.insert(std::lower_bound(standing_.begin(), standing_.end(), v.id), v.id);
     for (const auto& [edge, dir] : stationaryLanes(v)) ++at(stationaryLanes_, edge)[static_cast<size_t>(dir)];
 }
 
