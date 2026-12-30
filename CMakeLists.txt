@@ -108,6 +108,14 @@ foreach(group crowd crime contact assembly judgement saves sanity threat standof
   add_test(NAME society.${group} COMMAND metrosim_society_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 
+# Encounters in which many people act at once (Documentation/ENGAGEMENTS.md).
+add_executable(metrosim_engagement_tests Tests/simulation/engagement_tests.cpp)
+target_link_libraries(metrosim_engagement_tests PRIVATE metrosim_core Threads::Threads)
+foreach(group movement force saves natural cost)
+  add_test(NAME engagement.${group} COMMAND metrosim_engagement_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
+endforeach()
+set_tests_properties(engagement.movement engagement.force engagement.saves engagement.natural PROPERTIES PROCESSORS 3)
+
 add_executable(metrosim_establishment_tests Tests/simulation/establishment_tests.cpp)
 target_link_libraries(metrosim_establishment_tests PRIVATE metrosim_core Threads::Threads)
 foreach(group officials recruitment divisions equipment contacts dissent character autonomy migration recovery procurement restructuring)

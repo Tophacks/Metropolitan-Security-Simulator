@@ -207,6 +207,10 @@ void Engine::handle(Actor& a) {
         return;
     }
     if (a.force != Force::Lethal || a.loaded <= 0) return;
+    if (a.side == Side::Officers && danger(a, *b) <= line(a)) { // not any more: what they decided a moment ago is no reason
+        judge(a);
+        return;
+    }
     // Not past a colleague, for those who notice one there.
     const double c = std::cos(a.heading), s = std::sin(a.heading);
     for (const Actor& o : e.actors) {

@@ -39,8 +39,9 @@ class Engine {
 
     // Mind.cpp
     void think(Actor& a);
-    void follow(Actor& a); ///< between decisions: looks out and back, keeps the place in the formation
-    void judge(Actor& a);  ///< which force, if any
+    void follow(Actor& a);              ///< between decisions: looks out and back, keeps the place in the formation
+    void judge(Actor& a);               ///< which force, if any
+    static double line(const Actor& a); ///< the danger that an officer has to see before they fire
     bool toShelter(Actor& a, const Spot& from, double most, bool fight);
     int needsHelp(const Actor& a) const;
     int canTake(const Actor& a) const;

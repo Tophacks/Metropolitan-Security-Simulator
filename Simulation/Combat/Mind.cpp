@@ -121,6 +121,8 @@ bool Engine::toShelter(Actor& a, const Spot& from, double most, bool fight) {
     return true;
 }
 
+double Engine::line(const Actor& a) { return 0.6 + 0.3 * (a.restraint - 0.5); }
+
 void Engine::judge(Actor& a) {
     a.force = Force::None;
     const Belief* b = foe(a);
@@ -138,8 +140,7 @@ void Engine::judge(Actor& a) {
         return;
     }
     if (a.side == Side::Bystanders) return;
-    const double line = 0.6 + 0.3 * (a.restraint - 0.5);
-    if (risk > line && a.firearm && a.loaded + a.spare > 0) {
+    if (risk > line(a) && a.firearm && a.loaded + a.spare > 0) {
         a.wanted = Tool::Lethal;
         if (b->sees || e.tick - b->seen < 30) a.force = Force::Lethal;
         return;
@@ -399,6 +400,12 @@ void Engine::think(Actor& a) {
                 e.rng.range(0.03, 0.12) * (0.5 + a.tact) * (1.3 - t.aggression) * (near > 0 ? 1 + 0.12 * mates : 1);
             t.resolve = std::max(0.0, t.resolve - push);
         }
+    }
+    // What they do about it may be something other than force or words.
+    if (a.force == Force::None || a.force == Force::Verbal) {
+        if (a.intent == Intent::Withdraw || a.intent == Intent::Disengage) a.force = Force::Disengage;
+        if (a.intent == Intent::Aid) a.force = Force::Medical;
+        if (a.intent == Intent::Apprehend) a.force = Force::Physical;
     }
 }
 

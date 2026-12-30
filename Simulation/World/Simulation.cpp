@@ -54,7 +54,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     regionalFound();
     societyFound();
     lawFound();
-    w.engagements.enabled = w.law.enabled;
+    w.engagements.enabled = false; // armed standoffs stay with Events/Standoff.cpp until it is settled which of the two runs them
     w.today.day = 0;
 
     schedule(0, EventType::HourTick);
