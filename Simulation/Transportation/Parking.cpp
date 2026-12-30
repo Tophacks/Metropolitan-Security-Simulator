@@ -500,7 +500,8 @@ Place Simulation::kerbAt(Id node, Id edge, double length) const {
                 bool free = true;
                 for (Id o : standing_) {
                     const Place& q = at(w.vehicles, o).place;
-                    free &= std::hypot(q.x - s.x, q.y - s.y) > (length + vehicleLength(at(w.vehicles, o).kind)) / 2 + 1;
+                    const double dx = q.x - s.x, dy = q.y - s.y, gap = (length + vehicleLength(at(w.vehicles, o).kind)) / 2 + 1;
+                    free &= dx * dx + dy * dy > gap * gap;
                 }
                 if (free) return {PlaceKind::Point, node, s.x, s.y, s.heading + (side ? 2 * kQuarterTurn : 0)};
             }
@@ -512,7 +513,8 @@ Place Simulation::kerbAt(Id node, Id edge, double length) const {
             bool free = true;
             for (Id s : standing_) {
                 const Place& o = at(w.vehicles, s).place;
-                free &= std::hypot(o.x - x, o.y - y) > (length + vehicleLength(at(w.vehicles, s).kind)) / 2 + 1;
+                const double dx = o.x - x, dy = o.y - y, gap = (length + vehicleLength(at(w.vehicles, s).kind)) / 2 + 1;
+                free &= dx * dx + dy * dy > gap * gap; // not std::hypot, whose last bit depends on the compiler
             }
             if (free) return {PlaceKind::Point, node, x, y, std::atan2(uy, ux)};
         }

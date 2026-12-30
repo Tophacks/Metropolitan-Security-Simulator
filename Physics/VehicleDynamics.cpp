@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "Physics/VehicleDynamics.h"
+#include "Physics/Angle.h"
 
 #include <algorithm>
 #include <array>
@@ -27,7 +28,10 @@ double inertia(const VehicleSpec& s) { return s.mass * (s.length * s.length + s.
 double approach(double v, double goal, double step) { return v < goal ? std::min(goal, v + step) : std::max(goal, v - step); }
 } // namespace
 
-double VehicleBody::forward() const { return vx * std::cos(heading) + vy * std::sin(heading); }
+double VehicleBody::forward() const {
+    const Heading h = headingOf(heading);
+    return vx * h.cos + vy * h.sin;
+}
 double VehicleBody::speed() const { return std::sqrt(vx * vx + vy * vy); }
 
 double turningRadius(const VehicleSpec& s) { return std::sqrt(s.turn * s.turn + s.wheelbase * s.wheelbase / 4); }
@@ -43,7 +47,7 @@ double stoppingDistance(const VehicleSpec& s, double speed, double reaction, dou
 }
 
 void stepVehicle(const VehicleSpec& s, VehicleBody& b, const VehicleControls& c, double surface, double dt) {
-    const double ch = std::cos(b.heading), sh = std::sin(b.heading);
+    const auto [ch, sh] = headingOf(b.heading);
     double u = b.vx * ch + b.vy * sh, v = -b.vx * sh + b.vy * ch;
     b.steer = approach(b.steer, std::clamp(c.steer, -1.0, 1.0) / s.turn, 0.4 * dt);
 
@@ -65,7 +69,7 @@ void stepVehicle(const VehicleSpec& s, VehicleBody& b, const VehicleControls& c,
     const double slid = v;
     v = approach(v, 0, most);
     b.heading += (spun + b.spin) / 2 * dt;
-    const double cn = std::cos(b.heading), sn = std::sin(b.heading);
+    const auto [cn, sn] = headingOf(b.heading);
     b.vx = u * cn - v * sn;
     b.vy = u * sn + v * cn;
     b.x += b.vx * dt;
@@ -86,7 +90,8 @@ void stepVehicle(const VehicleSpec& s, VehicleBody& b, const VehicleControls& c,
 Footprint footprintOf(const VehicleSpec& s, const VehicleBody& b) { return {b.x, b.y, b.heading, s.length / 2, s.width / 2}; }
 
 int sideOf(const VehicleSpec& s, const VehicleBody& b, double x, double y) {
-    const double dx = x - b.x, dy = y - b.y, c = std::cos(b.heading), n = std::sin(b.heading);
+    const double dx = x - b.x, dy = y - b.y;
+    const auto [c, n] = headingOf(b.heading);
     const double along = (dx * c + dy * n) / (s.length / 2), across = (dy * c - dx * n) / (s.width / 2);
     return std::abs(along) >= std::abs(across) ? (along > 0 ? 0 : 2) : (across > 0 ? 1 : 3);
 }
@@ -97,7 +102,8 @@ Impact collideVehicles(const VehicleSpec& sa, VehicleBody& a, const VehicleSpec&
         double reach(double nx, double ny) const { return std::abs(ux * nx + uy * ny) * l + std::abs(-uy * nx + ux * ny) * w; }
     };
     const auto box = [](const VehicleSpec& s, const VehicleBody& v) {
-        return Box{v.x, v.y, std::cos(v.heading), std::sin(v.heading), s.length / 2, s.width / 2};
+        const Heading h = headingOf(v.heading);
+        return Box{v.x, v.y, h.cos, h.sin, s.length / 2, s.width / 2};
     };
     const Box p = box(sa, a), q = box(sb, b);
     Impact k;
