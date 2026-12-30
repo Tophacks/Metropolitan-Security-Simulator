@@ -83,3 +83,26 @@ The view never tells where a missing person is, how many are trapped but not fou
 - **Hoses** run along the ground from the engine round the nearest corner to the crew; they do not collide with anything.
 - **Walking to a task** goes round parked cars where the street is known; somebody may still cut across the corner of a vehicle.
 - **Catching up in a queue**: the follower of a faster car takes over its pace until it reaches its own plan. A bus was seen at 29 m/s for six seconds with a top speed of 25 m/s, once in 1.1 million observations of moving vehicles.
+
+## Measurements
+
+Release build with GCC, four cores, Town12, taken before the last merge from `desktop-preview`.
+
+| What | Result |
+|---|---|
+| Five simulated days, seeds 1 and 7 | 3.7 s and 3.2 s; before scenes, rescue and searches 3.3 s and 3.2 s |
+| Vehicles on the road, looked at every hour | 5,153 and 5,286; none had to wait 20 minutes or more |
+| Incidents open for more than a day | 0 of 157 and 0 of 175 |
+| Mean time to the first crew | 3.6 minutes in both |
+| Collisions (`emergency.crashes`) | every wreck comes to rest without overlapping the other |
+| Officers on foot inside the outline of a vehicle (`emergency.boarding`) | 230 of 75,439 officer seconds |
+| Native Jolt against the portable backend | `emergency.dynamics`, `impacts` and `crashes` and `world.clearance` pass with both |
+
+Windows: the first milestone passed all `emergency.*` groups with MSVC on the preview branch. The later code compiles with MinGW; it has not been built with MSVC and has not been run on Windows.
+
+## For whoever merges this
+
+- Enum values are appended. If `desktop-preview` has appended others meanwhile, its values keep their numbers and the ones listed under Interfaces move behind them. The same holds for the JSON lists of `Simulation/Data`.
+- Regenerate instead of merging by hand: `Tests/simulation/reference_hashes.json`, `CityAssets/registry.json`, `ASSET_REGISTRY.md`.
+- `Simulation::giveRoom` in `Events/Scene.cpp` does not ask `clearOfCars`. An officer may be sent into a parked car; `society.scene` finds that.
+- `society.plots`, `society.assembly` and `society.tactics` ask for rare events in a few towns and miss them whenever anything changes the sequence. Compared with the version before scenes were added: fatal assaults 2 against 3 in 27 towns, marches 44 against 64 in 48 towns, of which 31 against 36 in the 32 towns looked at second.
