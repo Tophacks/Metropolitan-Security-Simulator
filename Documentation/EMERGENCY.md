@@ -104,7 +104,7 @@ Windows: the first milestone passed all `emergency.*` groups with MSVC on the pr
 
 ## For whoever merges this
 
-- The branch contains `desktop-preview` at 5ab39f66a. Enum values from there keep their numbers; the ones listed under Interfaces come behind them.
+- The branch contains `desktop-preview` at af2b408de. Enum values from there keep their numbers; the ones listed under Interfaces come behind them.
 - Regenerate instead of merging by hand: `Tests/simulation/reference_hashes.json`, `CityAssets/registry.json`, `ASSET_REGISTRY.md`.
 - `beatStep` moves the goal of somebody whose spot is taken to where they stand, up to 4.5 m away. Whatever compares a goal with a task has to allow for that (`kAtHand` in `SceneControl.cpp`).
 - `society.plots`, `society.assembly`, `society.factions`, `society.indoors` and `society.standoff` ask for rare events in a few towns and may miss them whenever anything changes the sequence.

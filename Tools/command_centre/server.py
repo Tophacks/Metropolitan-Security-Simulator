@@ -12,6 +12,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import webbrowser
@@ -160,10 +161,18 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_POST(self):
-        length = int(self.headers.get("Content-Length") or 0)
-        body = self.rfile.read(length) if 0 <= length <= 65536 else b""
         if not self.trusted() or self.headers.get("Content-Type") != "application/json":
+            self.close_connection = True
             return self.send({"error": "forbidden"}, status=403)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self.close_connection = True
+            return self.send({"error": "invalid request length"}, status=400)
+        if not 0 <= length <= 65536:
+            self.close_connection = True
+            return self.send({"error": "invalid request length"}, status=400)
+        body = self.rfile.read(length)
         if self.city is None:
             return self.send({"error": "no city is running: this server was started with --yard"}, status=503)
         try:
@@ -208,20 +217,56 @@ class Handler(BaseHTTPRequestHandler):
                 return {"error": "use up to 40 letters, digits, spaces, hyphens or underscores"}
             file = Handler.saves / f"{name}.save.json"
             if path == "/api/save":
-                Handler.saves.mkdir(parents=True, exist_ok=True)
-                partial = file.with_suffix(".partial")
-                partial.write_text(city.ask({"op": "save"}, raw=True), encoding="utf-8")
-                partial.replace(file)
-                return {"ok": True}
+                return store_save(file, city.ask({"op": "save"}, raw=True))
             if not file.is_file():
                 return {"error": "no such save"}
-            reply = city.ask({"op": "load", "text": file.read_text(encoding="utf-8")})
+            try:
+                saved = file.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                return {"error": "could not read the saved city"}
+            reply = city.ask({"op": "load", "text": saved})
             if "error" not in reply:
                 city.map = city.ask({"op": "map"}, raw=True)
                 city.set_speed(0)
                 city.clock_generation += 1
             return reply
         return {"error": "unknown action"}
+
+
+def store_save(file: Path, raw: str):
+    """Never replace a good save with an incomplete simulation reply.
+
+    The core returns a single, newline-terminated JSON world. Keep its exact
+    bytes rather than reserializing, and use a uniquely named temporary file
+    so simultaneous local game instances cannot share a partial file.
+    """
+    try:
+        world = json.loads(raw)
+    except (ValueError, TypeError, RecursionError):
+        world = None
+    if (not isinstance(raw, str) or not isinstance(world, dict) or not raw.endswith("\n")
+            or type(world.get("save_version")) is not int or world["save_version"] < 1
+            or not isinstance(world.get("scenario"), dict) or type(world.get("now")) is not int
+            or any(not isinstance(world.get(key), list) for key in ("events", "vehicles", "people"))):
+        return {"error": "the simulation did not return a complete save; existing saves were not changed"}
+    del world
+    partial = None
+    try:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=file.parent,
+                                         prefix=file.name + ".", suffix=".partial", delete=False) as stream:
+            partial = Path(stream.name)
+            stream.write(raw)
+        partial.replace(file)
+    except (OSError, UnicodeError):
+        return {"error": "could not write the saved city; existing saves were not changed"}
+    finally:
+        if partial is not None:
+            try:
+                partial.unlink(missing_ok=True)
+            except OSError:
+                pass
+    return {"ok": True}
 
 
 def find_binary():
