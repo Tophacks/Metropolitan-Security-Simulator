@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <set>
 
 namespace metro {
 
@@ -903,6 +904,22 @@ std::string stateJson(const Simulation& sim) {
                 o.integer("district", at(w.incidents, k->incident).district);
                 o.str("team", team[idx(k->teamStage)]);
                 o.str("outcome", k->stage == ContactStage::Over ? k->outcome : "");
+                // What came of it, so that the record of an encounter leads to its shots, its casualties and its inquiry.
+                o.flag("inside", k->building != kNone);
+                o.integer("rounds", std::count_if(y.discharges.begin(), y.discharges.end(),
+                                                  [&](const Discharge& d) { return d.contact == k->id; }));
+                std::set<int64_t> down;
+                for (const auto& m : y.moments)
+                    if (m.contact == k->id && (m.kind == MomentKind::Fall || m.kind == MomentKind::Wounded)) down.insert(m.who);
+                const auto officers = std::count_if(down.begin(), down.end(), [](int64_t who) { return who % 4 == 2; });
+                o.integer("officers_hurt", officers);
+                o.integer("people_hurt", sizeOf(down) - officers);
+                list(o.key("inquiries"), y.inquiries, [&](const Inquiry& q) {
+                    if (q.contact != k->id) return;
+                    Obj n(out);
+                    n.str("about", nameOf(kAboutNames, q.about));
+                    n.str("finding", q.closed ? nameOf(kNatureNames, q.finding) : "open");
+                });
                 std::vector<const Moment*> course;
                 for (const auto& m : y.moments)
                     if (m.contact == k->id && (course.empty() || m.kind != course.back()->kind || m.kind != MomentKind::Grapple))

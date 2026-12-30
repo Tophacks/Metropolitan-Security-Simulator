@@ -149,6 +149,9 @@ function safety(p) {
   if (!p) return [];
   const item = (label, value) => h('div', { class: 'line' }, h('span', {}, label), h('b', {}, String(value)));
   const sure = v => v < 0.35 ? 'low confidence' : v < 0.65 ? 'moderate confidence' : 'high confidence';
+  const many = (n, one, more) => n === 1 ? `1 ${one}` : `${n} ${more}`;
+  const after = e => [e.inside ? 'Inside a building.' : '', e.rounds ? `${many(e.rounds, 'round', 'rounds')} fired.` : '', e.people_hurt ? `${many(e.people_hurt, 'person', 'people')} hurt.` : '', e.officers_hurt ? `${many(e.officers_hurt, 'officer', 'officers')} hurt.` : '',
+    ...e.inquiries.map(q => `Inquiry (${words(q.about).toLowerCase()}): ${q.finding === 'open' ? 'under way' : words(q.finding).toLowerCase()}.`)].filter(Boolean).join(' ');
   return [
     h('h3', {}, 'Crime and justice'),
     h('div', { class: 'brief-section' },
@@ -176,7 +179,7 @@ function safety(p) {
       item('Defensive force', p.defensive_force), item('Attacks on crews from a distance', p.distant_attacks), item('Led by one officer on the spot', p.coordinated), item('Crews withdrew', p.withdrawals)),
     ...(p.encounters.length ? [h('ul', { class: 'list' }, p.encounters.slice(0, 6).map(e => h('li', {},
       h('div', { class: 'line' }, h('span', {}, `${S.agencies[e.agency].short}, ${map.districts[e.district].name}`), h('b', {}, e.outcome ? words(e.outcome) : 'Going on now')),
-      h('div', { class: 'muted' }, `Day ${Math.floor(e.at / 86400) + 1}, ${hms(e.at)}. ${{ none: 'No response team asked for.', refused: 'The duty officer refused a response team.', on_the_way: 'Response team sent.', arrived: 'A response team was there.', went_forward: 'A response team went forward.' }[e.team]}`),
+      h('div', { class: 'muted' }, `Day ${Math.floor(e.at / 86400) + 1}, ${hms(e.at)}. ${{ none: 'No response team asked for.', refused: 'The duty officer refused a response team.', on_the_way: 'Response team sent.', arrived: 'A response team was there.', went_forward: 'A response team went forward.' }[e.team]} ${after(e)}`),
       h('a', { href: `observer.html?follow=${e.outcome ? 'replay' : 'encounter'}:${e.id}`, target: '_blank' }, e.outcome ? 'See it again' : 'Watch'),
       h('details', {}, h('summary', {}, 'Course of events'), h('ul', {}, e.moments.map(m => h('li', {}, `${hms(m.t)}  ${told(m)}`)))))))] : []),
     ...(p.clashes.length ? [h('h3', {}, 'Fights between groups'), h('ul', { class: 'list' }, p.clashes.map(c => h('li', {},

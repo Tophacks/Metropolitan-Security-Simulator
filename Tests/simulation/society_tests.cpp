@@ -1941,6 +1941,22 @@ void encounter() {
                 back +=
                     p.stage == CareStage::Over && p.until <= w.now && !at(w.people, p.officer).body.at.is(PlaceKind::Point, 0);
             }
+        // The record of an encounter leads to its shots and to its inquiry, and says nothing that only the city knows.
+        const std::string view = stateJson(s);
+        const size_t from = view.find("\"encounters\":[{"), to = view.find("\"operations\":", from);
+        CHECK(from != std::string::npos && to != std::string::npos);
+        const std::string record = view.substr(from, to - from);
+        for (auto k = y.contacts.rbegin(); k != y.contacts.rend(); ++k) {
+            if (!k->standoff) continue;
+            const size_t at_ = record.find("{\"id\":" + std::to_string(k->id) + ",");
+            CHECK(at_ != std::string::npos);
+            const auto rounds =
+                std::count_if(y.discharges.begin(), y.discharges.end(), [&](const Discharge& d) { return d.contact == k->id; });
+            CHECK(record.compare(record.find("\"rounds\":", at_), 9 + std::to_string(rounds).size(),
+                                 "\"rounds\":" + std::to_string(rounds)) == 0);
+            break;
+        }
+        CHECK(record.find("\"truth\"") == std::string::npos && record.find("carries") == std::string::npos);
         teams += y.stats.teams, refused += y.stats.teamsRefused, moved += y.stats.teamsMoved;
     };
     std::vector<std::thread> all;
