@@ -290,6 +290,9 @@ void Simulation::process(const Event& e) {
     case EventType::AlarmStep:
         alarmStep(e.a);
         break;
+    case EventType::Arises:
+        arises(e.a, e.b);
+        break;
     case EventType::IndoorStep:
         indoorStep();
         break;

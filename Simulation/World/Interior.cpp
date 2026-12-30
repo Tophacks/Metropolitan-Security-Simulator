@@ -147,9 +147,7 @@ void furnish(Room& r) {
 } // namespace
 
 int Interior::find(RoomKind kind, int choice) const {
-    std::vector<int> all;
-    for (size_t i = 0; i < rooms.size(); ++i)
-        if (rooms[i].kind == kind) all.push_back(static_cast<int>(i));
+    const auto& all = ofKind[idx(kind)];
     return all.empty() ? -1 : all[static_cast<size_t>(choice) % all.size()];
 }
 
@@ -239,6 +237,7 @@ Interior interiorOf(const Building& b) {
             }
         }
     }
+    for (size_t i = 0; i < r.rooms.size(); ++i) r.ofKind[idx(r.rooms[i].kind)].push_back(static_cast<int>(i));
     return r;
 }
 

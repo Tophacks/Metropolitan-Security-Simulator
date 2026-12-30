@@ -111,7 +111,9 @@
                         "infrastructure_failure",
                         "storm_damage",
                         "public_disturbance",
-                        "financial_crime"
+                        "financial_crime",
+                        "homicide",
+                        "weapons_offence"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -285,7 +287,9 @@
                         "storm_damage",
                         "security_threat",
                         "public_disturbance",
-                        "arrest_operation"
+                        "arrest_operation",
+                        "homicide",
+                        "weapons_offence"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -530,7 +534,9 @@
             "jurisdiction": [
                 {
                     "incidents": [
-                        "security_threat"
+                        "security_threat",
+                        "cyber_incident",
+                        "threat_to_official"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -543,7 +549,9 @@
                         "armed_incident",
                         "civil_disturbance",
                         "arrest_operation",
-                        "public_disturbance"
+                        "public_disturbance",
+                        "border_incident",
+                        "weapons_offence"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -662,7 +670,8 @@
                 },
                 {
                     "incidents": [
-                        "security_threat"
+                        "security_threat",
+                        "threat_to_official"
                     ],
                     "district_kinds": [
                         "civic"
@@ -776,7 +785,8 @@
                         "security_threat",
                         "armed_incident",
                         "financial_crime",
-                        "arrest_operation"
+                        "arrest_operation",
+                        "cyber_incident"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -976,6 +986,14 @@
                     ],
                     "road_kinds": [],
                     "primary": false
+                },
+                {
+                    "incidents": [
+                        "border_incident"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": true
                 }
             ],
             "strength": 30,
@@ -1135,7 +1153,8 @@
                 {
                     "incidents": [
                         "security_threat",
-                        "peaceful_demonstration"
+                        "peaceful_demonstration",
+                        "threat_to_official"
                     ],
                     "district_kinds": [
                         "civic"
@@ -1451,7 +1470,9 @@
                         "peaceful_demonstration",
                         "public_disturbance",
                         "false_alarm",
-                        "storm_damage"
+                        "storm_damage",
+                        "homicide",
+                        "weapons_offence"
                     ],
                     "tiers": [
                         "municipal"
@@ -1593,15 +1614,17 @@
         {
             "key": "FSA",
             "title": "Federal Security Act",
-            "version": 1,
+            "version": 2,
             "sections": [
                 {
                     "id": "FSA 1",
                     "title": "Federal leadership",
-                    "text": "Federal police lead in threats to national security.",
+                    "text": "Federal police lead in threats to national security and to those who hold a public office, and in attacks on the computers of public institutions.",
                     "rule": "leads",
                     "matters": [
-                        "security_threat"
+                        "security_threat",
+                        "cyber_incident",
+                        "threat_to_official"
                     ],
                     "agencies": [
                         "federal_police"
@@ -1610,11 +1633,16 @@
                 {
                     "id": "FSA 2",
                     "title": "Federal offences",
-                    "text": "Smuggling across the border and the work of outside powers are federal offences. The service that finds one hands it over. That an offence is serious, or happens near a government building, does not make it federal.",
+                    "text": "Offences at the border, the work of outside powers, sabotage, attacks on the computers of public institutions and threats against office holders are federal offences. The service that finds one hands it over. That an offence is serious, or happens near a government building, does not make it federal.",
                     "rule": "federal_offence",
                     "matters": [
                         "smuggling",
-                        "surveillance"
+                        "surveillance",
+                        "cyber_attack",
+                        "sabotage",
+                        "threat_to_official",
+                        "foreign_influence",
+                        "border_violation"
                     ],
                     "agencies": [
                         "federal_police",
@@ -1627,7 +1655,9 @@
                     "text": "Federal services, the police of protected places and the provincial police may join in a threat to national security without a request.",
                     "rule": "concurrent",
                     "matters": [
-                        "security_threat"
+                        "security_threat",
+                        "threat_to_official",
+                        "border_incident"
                     ]
                 },
                 {
@@ -1636,6 +1666,19 @@
                     "text": "An assessment may be shared with the police once it is at least this well founded.",
                     "rule": "share_intelligence",
                     "value": 0.35
+                },
+                {
+                    "id": "FSA 5",
+                    "title": "The border",
+                    "text": "The border services lead at the border. The federal police investigate what they find.",
+                    "rule": "leads",
+                    "matters": [
+                        "border_incident"
+                    ],
+                    "agencies": [
+                        "border_services",
+                        "federal_police"
+                    ]
                 }
             ]
         },

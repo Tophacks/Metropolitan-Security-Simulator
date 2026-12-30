@@ -125,6 +125,11 @@ std::string open(const Options& o, Simulation& sim) {
     Scenario scenario;
     if (std::string problem = loadScenario(scenarioText, types, scenario); !problem.empty()) return problem;
     if (std::string problem = findMap(folder, scenario); !problem.empty()) return problem;
+    if (const double all = std::atof(o.get("residents", "0").c_str()); all > 0) { // represented, spread as in the scenario
+        double now = 0;
+        for (const auto& d : scenario.districts) now += d.representedResidents;
+        for (auto& d : scenario.districts) d.representedResidents *= all / now;
+    }
     scenario.civilians = std::atoi(o.get("civilians", std::to_string(scenario.civilians)).c_str());
     return sim.create(scenario, std::strtoull(o.get("seed", "1").c_str(), nullptr, 10), o.get("officers", "on") != "off");
 }
@@ -627,11 +632,74 @@ int leadership(const Options& o, const Simulation& first) {
     return 0;
 }
 
+/// What a population means for the services. Two days to settle, then hour by hour.
+int scale(Simulation& sim, double days) {
+    const World& w = sim.w;
+    sim.advance(2 * kDay);
+    const size_t first = w.incidents.size(), firstOffence = w.society.offences.size();
+    const SimTime from = w.now, to = from + static_cast<SimTime>(days * kDay);
+    double open = 0, busy = 0, load = 0, samples = 0, unanswered = 0;
+    int most = 0;
+    const auto start = std::chrono::steady_clock::now();
+    while (w.now < to) {
+        sim.advance(10 * kMinute);
+        int now = 0, crews = 0, out = 0;
+        for (Id id : w.activeIncidents) {
+            const Incident& i = at(w.incidents, id);
+            if (i.status == IncidentStatus::Undetected || i.status == IncidentStatus::Administrative) continue;
+            ++now;
+            unanswered += i.units.empty() && w.now - i.reported > 15 * kMinute;
+        }
+        for (const auto& u : w.units) {
+            if (u.status == UnitStatus::OffDuty || !at(w.agencies, u.agency).can[idx(Capability::Patrol)]) continue;
+            ++crews, out += u.incident != kNone;
+        }
+        double street = 0;
+        for (const auto& e : w.edges) street += std::min(1.5, e.load / std::max(1.0, e.capacity));
+        open += now, most = std::max(most, now), busy += static_cast<double>(out) / std::max(1, crews);
+        load += street / static_cast<double>(w.edges.size()), ++samples;
+    }
+    const double run = seconds(start), span = static_cast<double>(to - from) / kDay;
+    int crimes = 0, emergencies = 0, answered = 0, serious = 0, expired = 0;
+    double wait = 0, severity = 0;
+    for (size_t k = first; k < w.incidents.size(); ++k) {
+        const Incident& i = w.incidents[k];
+        const IncidentTypeDef& t = at(w.scenario.incidentTypes, i.type);
+        if (t.administrative || i.status == IncidentStatus::Undetected) continue;
+        const bool crime = std::any_of(w.society.offences.begin(), w.society.offences.end(), [&](const Offence& o) {
+            return o.incident == i.id && o.kind != OffenceKind::FalseReport;
+        });
+        crimes += crime;
+        emergencies +=
+            t.key == "medical_emergency" || t.key == "fire" || t.key == "traffic_collision" || t.key == "missing_person";
+        severity += i.severity, serious += i.severity > 0.6, expired += i.status == IncidentStatus::Expired;
+        if (i.arrived) wait += static_cast<double>(i.arrived - i.reported) / kMinute, ++answered;
+    }
+    int committed = 0, backlog = 0, detectives = 0;
+    for (size_t k = firstOffence; k < w.society.offences.size(); ++k)
+        committed += w.society.offences[k].stage == OffenceStage::Done;
+    for (const auto& v : w.investigations) backlog += v.open;
+    for (const auto& p : w.people) detectives += p.branch == Branch::Investigation && p.status == PersonStatus::Active;
+    double represented = 0;
+    for (const auto& d : w.districts) represented += d.representedResidents;
+    const double count = std::max<double>(1, static_cast<double>(w.incidents.size() - first));
+    std::printf("{\"represented\":%.0f,\"civilians\":%zu,\"seed\":%llu,\"days\":%.1f,\"offences_per_day\":%.1f,"
+                "\"crimes_reported_per_day\":%.1f,\"emergencies_per_day\":%.1f,\"open_incidents\":%.1f,\"most_open\":%d,"
+                "\"patrol_busy\":%.3f,\"response_min\":%.1f,\"unanswered\":%.2f,\"expired\":%d,\"mean_severity\":%.3f,"
+                "\"serious_share\":%.3f,\"open_cases\":%d,\"investigators\":%d,\"traffic\":%.4f,\"seconds_per_day\":%.3f,"
+                "\"peak_mib\":%.0f}\n",
+                represented, w.civilians.size(), static_cast<unsigned long long>(w.seed), span, committed / span, crimes / span,
+                emergencies / span, open / samples, most, busy / samples, wait / std::max(1, answered), unanswered / samples,
+                expired, severity / count, serious / count, backlog, detectives, load / samples, run / span, peakMemory());
+    return 0;
+}
+
 constexpr const char* kHelp = R"(metrosim <command> [--option value]...
 
   run     --days N [--commands file.json] [--save file]   simulate and print a report
   replay  --load file                                     rebuild a save from its seed and command log, compare hashes
   bench   --days N                                        measure throughput and memory
+  scale   --days N [--residents N --civilians N]          crime, emergencies, workload and cost of a population
   metrics --days N [--commands file.json]                 results of every agency as JSON, for experiments
   catalogue                                               equipment models as JSON
   town12-route --graph file [--from road,section,lane --to road,section,lane]
@@ -723,6 +791,7 @@ int main(int argc, char** argv) {
                     days * 86400 / run, static_cast<double>(text.size()) / 1048576, save, seconds(loadStart), peakMemory());
         return 0;
     }
+    if (command == "scale") return scale(sim, days);
     if (command == "officers") return evaluateOfficers(o, sim, end);
     if (command == "log") {
         sim.advanceTo(end);

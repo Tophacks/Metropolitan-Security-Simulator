@@ -33,6 +33,12 @@ constexpr OffenceRule kRules[kOffenceKinds] = {
     {"security_threat", 0, 0.1, 4, 90, 600, 2400},
     {"false_alarm", 1, 0, 0, 0, 20, 40},
     {"public_disturbance", 0.4, 0, 0, 0, 60, 200},
+    {"weapons_offence", 0, 0.05, 20, 200, 300, 900},
+    {"cyber_incident", 0, 0.9, 1, 20, 900, 3600},
+    {"infrastructure_failure", 0, 1, 0.1, 0.6, 300, 900},
+    {"threat_to_official", 0, 0.92, 0.2, 5, 60, 240},
+    {"security_threat", 0, 0.05, 40, 400, 1200, 3600},
+    {"border_incident", 0, 0.08, 1, 60, 600, 1800},
 };
 const OffenceRule& ruleOf(OffenceKind k) { return kRules[idx(k)]; }
 } // namespace
@@ -103,6 +109,7 @@ void Simulation::societyFound() {
             p.conscience = std::min(p.conscience, r.range(0.15, 0.4));
             for (Id o : at(nets, n).members) tie(c, o, r.range(0.3, 0.8));
         }
+    groupsFound();
 }
 
 // --- Small tools --------------------------------------------------------------------------------------------------------------
@@ -387,6 +394,7 @@ void Simulation::societyDay() {
         c.trust = lerp(c.trust, at(w.districts, at(w.buildings, c.home).district).confidence, 0.01);
     }
     networksDay();
+    groupsDay();
     assessmentsDay();
     shareAssessments();
     ownEnquiries();
@@ -482,13 +490,21 @@ Id Simulation::offend(OffenceKind kind, Id district, double severity, Id network
         });
         break;
     case OffenceKind::Smuggling:
+    case OffenceKind::WeaponsTrade:
+    case OffenceKind::BorderViolation:
         o.building = building([](const Building& b) {
             return b.kind == BuildingKind::Warehouse || b.kind == BuildingKind::Factory || b.kind == BuildingKind::Shop;
         });
         break;
     case OffenceKind::Surveillance:
+    case OffenceKind::CyberAttack:
+    case OffenceKind::Threat:
         for (const auto& b : w.buildings)
             if (b.agency != kNone && r.chance(0.12)) o.building = b.id;
+        break;
+    case OffenceKind::Sabotage:
+        o.building =
+            building([](const Building& b) { return b.kind != BuildingKind::House && b.kind != BuildingKind::Apartment; });
         break;
     case OffenceKind::VehicleTheft: {
         double nearest = 1500;
@@ -600,11 +616,13 @@ void Simulation::offenceAct(Id id) {
 /// Who could see it: people outside nearby, and some who look out of a window.
 void Simulation::sightings(Offence& o) {
     Rng& r = w.society.rng;
-    if (o.kind == OffenceKind::FalseReport || o.kind == OffenceKind::Fraud) return;
+    if (o.kind == OffenceKind::FalseReport || o.kind == OffenceKind::Fraud || o.kind == OffenceKind::CyberAttack) return;
     const int hour = static_cast<int>(w.now % kDay / kHour);
     const double light = hour >= 7 && hour < 20 ? 1 : 0.55;
     const double plain =
-        o.kind == OffenceKind::Smuggling || o.kind == OffenceKind::Surveillance || o.kind == OffenceKind::Extortion ? 0.25 : 1;
+        o.kind == OffenceKind::Smuggling || o.kind == OffenceKind::Surveillance || o.kind == OffenceKind::Extortion ? 0.25
+        : o.kind > OffenceKind::Disorder                                                                            ? 0.2
+                                                                                                                    : 1;
     for (const auto& c : w.civilians) {
         if (c.id == o.offender || !atLarge(c)) continue;
         double x, y, h;
@@ -688,6 +706,7 @@ void Simulation::offenceStep(Id id) {
         break;
     }
 
+    offenceBears(o);
     // Does anybody call?
     double soonest = 1e18;
     const auto call = [&](double seconds) { soonest = std::min(soonest, seconds); };
@@ -750,7 +769,9 @@ void Simulation::offenceStep(Id id) {
 void Simulation::offenceKnown(Id id, Id finder) {
     if (at(w.society.offences, id).incident != kNone) return;
     const Offence o = at(w.society.offences, id);
-    const char* key = o.kind == OffenceKind::Robbery && o.severity > 0.6 ? "armed_incident" : ruleOf(o.kind).incident;
+    const char* key = o.fatal                                              ? "homicide"
+                      : o.kind == OffenceKind::Robbery && o.severity > 0.6 ? "armed_incident"
+                                                                           : ruleOf(o.kind).incident;
     const Id type = typeIndex(key);
     if (type == kNone) return;
     call_ = {};
@@ -781,10 +802,10 @@ void Simulation::networksDay() {
         n.influence = clamp01(n.influence + 0.004 * (1 - at(w.districts, n.district).confidence) - 0.004);
         if (!free || !s.rng.chance(0.4 * n.influence * free / std::max(1, sizeOf(n.members)))) continue;
         const double u = s.rng.uniform();
-        const OffenceKind k = id == s.external ? OffenceKind::Surveillance
-                              : u < 0.4        ? OffenceKind::Fraud
-                              : u < 0.7        ? OffenceKind::Extortion
-                                               : OffenceKind::Smuggling;
+        const OffenceKind k = id == s.external || id == s.radical || (w.law.enabled && u >= 0.78) ? plotOf(id)
+                              : u < 0.4                                                           ? OffenceKind::Fraud
+                              : u < 0.7                                                           ? OffenceKind::Extortion
+                                                                                                  : OffenceKind::Smuggling;
         schedule(w.now + s.rng.between(9 * 60, 20 * 60) * kMinute, EventType::NetworkActs, id, static_cast<Id>(k));
     }
 }
@@ -803,7 +824,7 @@ void Simulation::assessmentsDay() {
             int recent = 0;
             for (size_t k = s.offences.size() > 400 ? s.offences.size() - 400 : 0; k < s.offences.size(); ++k)
                 recent += s.offences[k].network == n && s.offences[k].incident != kNone && w.now - s.offences[k].t < 30 * kDay;
-            const bool external = n == s.external;
+            const bool external = n == s.external || n == s.radical;
             if (external && !service && ag.tier != AgencyTier::Federal) continue;
             const double hint = reach * (0.006 + 0.02 * std::min(4, recent) + 0.03 * std::min(3, net.findings) +
                                          (external && service ? 0.03 : 0));

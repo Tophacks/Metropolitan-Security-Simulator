@@ -95,9 +95,10 @@ Id Simulation::startContact(Id unit, Id civilian, Purpose purpose, Id incident, 
         const double chance = s.rng.uniform(), temper = s.rng.normal(0, 0.1);
         const bool planned =
             offence != kNone && at(s.offences, offence).kind == OffenceKind::Robbery && at(s.offences, offence).severity > 0.6;
-        k.carries = planned || chance < 0.12 * p.impulse * (1.2 - p.conscience) ? Carries::Weapon
-                    : chance > 0.55                                             ? Carries::Harmless
-                                                                                : Carries::Nothing;
+        const int arms = p.network == kNone ? 0 : at(w.regional.networks, p.network).arms; // what the group has got hold of
+        k.carries = planned || chance < 0.12 * p.impulse * (1.2 - p.conscience) + 0.03 * std::min(5, arms) ? Carries::Weapon
+                    : chance > 0.55                                                                        ? Carries::Harmless
+                                                                                                           : Carries::Nothing;
         k.nerve = clamp01(0.3 + 0.35 * p.impulse + 0.3 * p.anger + 0.15 * (1 - c.trust) - 0.2 * p.conscience + temper);
         if (k.carries == Carries::Weapon) {
             const double kind = s.rng.uniform();
@@ -599,6 +600,7 @@ bool Simulation::caseDay(Investigation& v, Id file, double gain) {
     const Incident& inc = at(w.incidents, f.incident);
     caseHolder(v, f, *o);
     if (f.partner != kNone) gain *= 1.35;
+    if (disrupted(v.agency)) gain *= 0.5;
     for (auto& k : o->witnesses)
         if (!k.heard && r.chance(0.4 * gain)) hearWitness(f, k.civilian);
     const auto have = [&](ClueKind k) {
@@ -612,7 +614,9 @@ bool Simulation::caseDay(Investigation& v, Id file, double gain) {
     if (!have(ClueKind::Trace) && r.chance(0.16 * gain * fresh)) add(ClueKind::Trace, r.range(0.35, 0.75), 0.94);
     if (o->kind == OffenceKind::ShopTheft || o->kind == OffenceKind::Robbery || o->kind == OffenceKind::VehicleTheft)
         if (!have(ClueKind::Footage) && r.chance(0.12 * gain)) add(ClueKind::Footage, r.range(0.25, 0.6), 0.85);
-    if (o->kind == OffenceKind::Fraud || o->kind == OffenceKind::Extortion || o->kind == OffenceKind::Smuggling)
+    if (o->fatal) gain *= 1.4; // nobody works on anything else first
+    if (o->kind == OffenceKind::Fraud || o->kind == OffenceKind::Extortion || o->kind == OffenceKind::Smuggling ||
+        o->kind > OffenceKind::Disorder)
         if (have(ClueKind::Records) < 3 && r.chance(0.14 * gain)) add(ClueKind::Records, r.range(0.25, 0.5), 0.93);
     if (o->network != kNone)
         for (const auto& a : s.assessments)

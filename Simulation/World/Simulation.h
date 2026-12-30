@@ -518,6 +518,18 @@ class Simulation {
 
     // Casualties (Events/Care.cpp)
     Id newPatient(Id civilian, double harm, Id incident);
+    // Threats.cpp: groups that last, what they plan, and what it does to the city.
+    void groupsFound();
+    void arises(Id type, Id district);
+    OffenceKind plotOf(Id network);
+    void groupsDay();
+    void offenceBears(const Offence& o); ///< what a finished offence changes for the group, the service or the public
+    void homicide(Id victim);
+    void failureLookedAt(const Incident& inc);
+    bool disrupted(Id agency) const;
+    bool assessmentsClash(Id& a, Id& b, Id& district);
+    Id betterFounded(const Incident& inc, Id guess);
+    void clashSettled(const Incident& inc, Id right);
     void careFor(Id unit);
     int waitingPatients(Id incident) const;
     void patientsWait(Id incident);

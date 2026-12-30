@@ -235,6 +235,7 @@ void Simulation::lose(Patient& p) {
             recallPerson(t.other, RecallKind::Loss, p.civilian, 0.5 + 0.5 * t.close);
             soul(t.other).joy *= 0.5;
         }
+    homicide(p.civilian);
     District& d = at(w.districts, at(w.incidents, incident).district);
     d.confidence = clamp01(d.confidence - 0.004);
     log(LogCategory::Population, 2, identityOf(c.body.look).name + " has died after an emergency in " + d.name + ".", kNone,

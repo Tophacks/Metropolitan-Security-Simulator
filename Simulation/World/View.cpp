@@ -599,6 +599,14 @@ std::string mapJson(const Simulation& sim) {
     return out;
 }
 
+namespace {
+const Case* fileOf(const World& w, Id incident) {
+    for (const auto& f : w.society.cases)
+        if (f.incident == incident) return &f;
+    return nullptr;
+}
+} // namespace
+
 std::string stateJson(const Simulation& sim) {
     const World& w = sim.w;
     std::string out;
@@ -772,11 +780,41 @@ std::string stateJson(const Simulation& sim) {
                                                                     {"distant_attacks", t.distant},
                                                                     {"coordinated", t.coordinated},
                                                                     {"false_reports", t.falseReports},
+                                                                    {"homicides", t.homicides},
+                                                                    {"contradictions", t.contradictions},
                                                                     {"waiting_for_care", waiting},
                                                                     {"in_care", cared},
                                                                     {"admitted", t.admitted},
                                                                     {"deaths", dead}})
                 s.integer(name, value);
+            // Threats to the state and serious organised crime, as far as they are known and for what they are taken.
+            std::vector<const Offence*> threats;
+            for (size_t i = y.offences.size(); i-- > 0 && threats.size() < 12;) {
+                const Offence& o = y.offences[i];
+                const bool strategic = o.kind > OffenceKind::Disorder || o.kind == OffenceKind::Smuggling ||
+                                       o.kind == OffenceKind::Surveillance || o.fatal;
+                if (strategic && o.incident != kNone && at(w.incidents, o.incident).status != IncidentStatus::Undetected &&
+                    (o.kind != OffenceKind::Sabotage || fileOf(w, o.incident)))
+                    threats.push_back(&o);
+            }
+            list(s.key("threats"), threats, [&](const Offence* q) {
+                const Case* f = fileOf(w, q->incident);
+                Obj o(out);
+                o.str("kind", q->fatal ? "homicide" : nameOf(kOffenceNames, q->kind));
+                o.integer("district", q->district);
+                o.integer("at", at(w.incidents, q->incident).reported);
+                o.integer("agency", f && f->agency != kNone ? f->agency : at(w.incidents, q->incident).lead);
+                if (f && f->partner != kNone) o.integer("partner", f->partner);
+                o.str("state", f ? nameOf(kCaseStageNames, f->stage) : "no_case");
+            });
+            std::vector<const Disruption*> out_;
+            for (const auto& d : y.disruptions)
+                if (d.until > w.now) out_.push_back(&d);
+            list(s.key("disruptions"), out_, [&](const Disruption* d) {
+                Obj o(out);
+                o.integer("agency", d->agency);
+                o.integer("hours", (w.now - d->from) / kHour);
+            });
             list(s.key("assemblies"), y.assemblies, [&](const Assembly& a) {
                 if (a.phase == AssemblyPhase::Over || at(w.incidents, a.incident).status == IncidentStatus::Undetected) return;
                 Obj o(out);

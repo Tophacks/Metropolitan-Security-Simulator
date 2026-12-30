@@ -151,14 +151,15 @@ void Simulation::indoorStep() {
         seeking.push_back({next.size() - 1, act == Brief});
     };
     // In the order of `who`: residents and officers share the numbers.
-    std::map<int64_t, std::array<int, 4>> all; // building, room, act, by car
+    std::vector<std::pair<int64_t, std::array<int, 4>>> all; // building, room, act, by car
+    all.reserve(w.people.size());
+    const auto put = [&](int64_t who, std::array<int, 4> x) { all.emplace_back(who, x); };
     for (const auto& c : s.custody)
         if (c.stage != CustodyStage::Over && c.building != kNone && at(w.civilians, c.civilian).state == CivilianState::Custody)
-            all[4 * int64_t{c.civilian} + 1] = {c.building, roomFor(interior(c.building), RoomKind::Custody, c.civilian), Held,
-                                                0};
+            put(4 * int64_t{c.civilian} + 1, {c.building, roomFor(interior(c.building), RoomKind::Custody, c.civilian), Held, 0});
     for (const auto& c : w.civilians)
         if (c.state == CivilianState::Hospital && c.body.at.kind == PlaceKind::Building)
-            all[4 * int64_t{c.id} + 1] = {c.body.at.id, roomFor(interior(c.body.at.id), RoomKind::Ward, c.id), Lie, 0};
+            put(4 * int64_t{c.id} + 1, {c.body.at.id, roomFor(interior(c.body.at.id), RoomKind::Ward, c.id), Lie, 0});
     for (const auto& p : w.people) {
         if (p.body.mover != kNone || p.body.at.kind != PlaceKind::Building || p.status != PersonStatus::Active) continue;
         const Id b = p.body.at.id;
@@ -171,13 +172,18 @@ void Simulation::indoorStep() {
             for (size_t i = 0; i < plan.rooms.size(); ++i)
                 if (plan.rooms[i].floor < 2 && plan.rooms[i].kind != RoomKind::Hall && plan.rooms[i].kind != RoomKind::Stairs)
                     rooms.push_back(static_cast<int>(i));
-            if (!rooms.empty()) all[4 * int64_t{p.id} + 2] = {b, rooms[turn % rooms.size()], Search, 0};
+            if (!rooms.empty()) put(4 * int64_t{p.id} + 2, {b, rooms[turn % rooms.size()], Search, 0});
             continue;
         }
         if (!service(at(w.buildings, b).kind) || !indoorWish(p, kind, choice, act)) continue;
-        all[4 * int64_t{p.id} + 2] = {b, roomFor(interior(b), kind, choice), act, p.unit != kNone};
+        put(4 * int64_t{p.id} + 2, {b, roomFor(interior(b), kind, choice), act, p.unit != kNone});
     }
-    for (const auto& [who, x] : all) go(who, x[0], x[1], x[2], x[3] != 0);
+    std::stable_sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (size_t i = 0; i < all.size(); ++i) { // the last word counts
+        if (i + 1 < all.size() && all[i + 1].first == all[i].first) continue;
+        const auto& [who, x] = all[i];
+        go(who, x[0], x[1], x[2], x[3] != 0);
+    }
     for (const auto& [i, leads] : seeking) {
         Stay& n = next[i];
         const auto& rooms = interior(n.building).rooms;

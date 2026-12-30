@@ -529,7 +529,13 @@
       "report_noise": 0.15,
       "confidence_cost": 0.003,
       "investigation_chance": 0.1,
-      "needs": [{"capability": "patrol", "base": 1, "per_severity": 0.5}]
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 0.5
+        }
+      ]
     },
     {
       "key": "arrest_operation",
@@ -540,7 +546,133 @@
       "scene_minutes": 25,
       "detect_minutes": 1,
       "report_noise": 0,
-      "needs": [{"capability": "patrol", "base": 1, "per_severity": 0.8}, {"capability": "tactical", "base": 0, "per_severity": 0}]
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 0.8
+        },
+        {
+          "capability": "tactical",
+          "base": 0,
+          "per_severity": 0
+        }
+      ]
+    },
+    {
+      "key": "homicide",
+      "label": "homicide",
+      "rate_per_day": 0,
+      "scene_minutes": 120,
+      "scene_minutes_severe": 240,
+      "detect_minutes": 2,
+      "report_noise": 0.05,
+      "confidence_cost": 0.03,
+      "investigation_chance": 1,
+      "severity_min": 0.9,
+      "severity_max": 1,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 0
+        },
+        {
+          "capability": "investigation",
+          "base": 1,
+          "per_severity": 1
+        }
+      ]
+    },
+    {
+      "key": "weapons_offence",
+      "label": "illegal weapons",
+      "rate_per_day": 0,
+      "scene_minutes": 40,
+      "scene_minutes_severe": 60,
+      "detect_minutes": 10,
+      "report_noise": 0.2,
+      "confidence_cost": 0.01,
+      "investigation_chance": 1,
+      "severity_min": 0.2,
+      "severity_max": 0.9,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 0
+        },
+        {
+          "capability": "investigation",
+          "base": 0,
+          "per_severity": 1
+        }
+      ]
+    },
+    {
+      "key": "cyber_incident",
+      "label": "disrupted computer systems",
+      "rate_per_day": 0,
+      "scene_minutes": 60,
+      "scene_minutes_severe": 120,
+      "detect_minutes": 10,
+      "report_noise": 0.3,
+      "confidence_cost": 0.01,
+      "investigation_chance": 1,
+      "severity_min": 0.2,
+      "severity_max": 0.9,
+      "needs": [
+        {
+          "capability": "investigation",
+          "base": 1,
+          "per_severity": 0
+        }
+      ]
+    },
+    {
+      "key": "threat_to_official",
+      "label": "threat against an office holder",
+      "rate_per_day": 0,
+      "scene_minutes": 180,
+      "scene_minutes_severe": 360,
+      "detect_minutes": 5,
+      "report_noise": 0.35,
+      "confidence_cost": 0.006,
+      "investigation_chance": 1,
+      "severity_min": 0.1,
+      "severity_max": 0.9,
+      "needs": [
+        {
+          "capability": "patrol",
+          "base": 1,
+          "per_severity": 0
+        },
+        {
+          "capability": "protective",
+          "base": 1,
+          "per_severity": 0.6
+        }
+      ]
+    },
+    {
+      "key": "border_incident",
+      "label": "border incident",
+      "rate_per_day": 0,
+      "scene_minutes": 40,
+      "scene_minutes_severe": 80,
+      "detect_minutes": 10,
+      "report_noise": 0.25,
+      "confidence_cost": 0.006,
+      "investigation_chance": 0.8,
+      "severity_min": 0.2,
+      "severity_max": 0.8,
+      "needs": [
+        {
+          "capability": "border",
+          "base": 1,
+          "per_severity": 0.5
+        }
+      ]
     }
   ]
 }

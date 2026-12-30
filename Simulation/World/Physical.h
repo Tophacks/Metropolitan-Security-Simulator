@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace metro {
@@ -123,7 +124,22 @@ struct Space {
 };
 struct Parking {
     std::vector<Space> spaces;
-    std::vector<std::vector<Id>> ofBuilding, open; ///< spaces of each building, and those open to anybody near each node
+    std::vector<std::vector<Id>> ofBuilding, open;   ///< spaces of each building, and those open to anybody near each node
+    std::vector<std::vector<Id>> ofEdge;             ///< along each street, in ascending order
+    std::unordered_map<int64_t, std::vector<Id>> by; ///< in each square of kSquare metres
+
+    static constexpr double kSquare = 8;
+    static int64_t square(double x, double y) {
+        return static_cast<int64_t>(std::floor(x / kSquare)) * 0x100000000 + static_cast<int64_t>(std::floor(y / kSquare));
+    }
+    void index(size_t edges) {
+        ofEdge.assign(edges, {});
+        by.clear();
+        for (size_t s = 0; s < spaces.size(); ++s) {
+            if (spaces[s].edge != kNone) ofEdge[static_cast<size_t>(spaces[s].edge)].push_back(static_cast<Id>(s));
+            by[square(spaces[s].x, spaces[s].y)].push_back(static_cast<Id>(s));
+        }
+    }
 };
 
 } // namespace metro

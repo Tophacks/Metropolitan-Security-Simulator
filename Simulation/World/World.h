@@ -48,6 +48,7 @@ enum class EventType : int {
     BeatStep,      ///< a member of a crew on foot
     OperationStep, ///< a planned arrest
     IndoorStep,    ///< who goes to which room
+    Arises,        ///< conditions of a district bring about something: incident type, district
     Count
 };
 struct Event {
@@ -1047,12 +1048,22 @@ struct CrimeNetwork {
     std::vector<Id> members;
     double influence = 0.5;
     int findings = 0;
+    double funds = 0; ///< what their offences brought in
+    int arms = 0;     ///< illegal weapons in the hands of the group
+    int joined = 0, left = 0;
 };
 inline void io(auto& a, CrimeNetwork& v) {
     a("district", v.district);
     a("members", v.members);
     a("influence", v.influence);
     a("findings", v.findings);
+    // Only groups that live on have these, so that cities without them are saved as before.
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.funds != 0 || v.arms || v.joined || v.left) {
+        a("funds", v.funds);
+        a("arms", v.arms);
+        a("joined", v.joined);
+        a("left", v.left);
+    }
 }
 struct CrimeLink {
     Id incident = kNone, network = kNone;

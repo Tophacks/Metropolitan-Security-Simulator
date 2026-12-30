@@ -60,6 +60,7 @@ struct Interior {
     int floors = 1;
     double x = 0, y = 0, z = 0, px = 1, py = 0, qx = 0, qy = 1; ///< world place of the corner, and the two directions
     std::vector<Room> rooms;
+    std::array<std::vector<int>, idx(RoomKind::Count)> ofKind;
 
     void toWorld(double p, double q, double& wx, double& wy) const { wx = x + p * px + q * qx, wy = y + p * py + q * qy; }
     void toPlan(double wx, double wy, double& p, double& q) const {

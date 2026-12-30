@@ -65,14 +65,26 @@ void Simulation::incidentsHour() {
             const double severity = lerp(k.severityMin, k.severityMax, v * v); // small incidents are more common than large ones
             if (!w.society.enabled) {
                 createIncident(t, d, severity);
-            } else if (personal(k)) {
-                temptationHour(k, d, severity); // conditions tempt, a person decides
-            } else if (k.lawful) {
-                planAssembly(d, grievance(d));
-            } else if (k.key != "civil_disturbance") { // which only people can cause
-                createIncident(t, d, severity);
+                continue;
             }
+            // As many as the rate says, at any time of the hour. One draw decides the number: a Poisson distribution, inverted.
+            double term = std::exp(-rate), below = term;
+            int count = 0;
+            for (; 1 - u > below && count < 60; below += term) term *= rate / ++count;
+            for (; count > 0; --count) schedule(w.now + w.society.rng.between(0, kHour - 1), EventType::Arises, t, d);
         }
+}
+
+/// In a world with characters: conditions tempt, a person decides.
+void Simulation::arises(Id type, Id district) {
+    const IncidentTypeDef& k = at(w.scenario.incidentTypes, type);
+    const double v = w.society.rng.uniform(), severity = lerp(k.severityMin, k.severityMax, v * v);
+    if (personal(k))
+        temptationHour(k, district, severity);
+    else if (k.lawful)
+        planAssembly(district, grievance(district));
+    else if (k.key != "civil_disturbance") // which only people can cause
+        createIncident(type, district, severity);
 }
 
 Id Simulation::createIncident(Id type, Id district, double severity, Id parent, Id edge, Id building) {
@@ -335,6 +347,7 @@ void Simulation::dispatch(Incident& inc) {
     const IncidentTypeDef& believed = at(w.scenario.incidentTypes, inc.certainty > 0.8 ? inc.type : inc.reportedType);
     const Agency& lead = at(w.agencies, inc.lead);
     const auto claims = jurisdictionFor(inc);
+    if (!inc.arrived && inc.units.empty() && w.now - inc.reported < 7 * kMinute && disrupted(inc.lead)) return;
     // Dispatchers act on what they believe. The true needs only show once a crew is on scene.
     const auto& needs = inc.arrived ? t.needs : believed.needs;
     for (size_t i = 0; i < needs.size(); ++i) {
@@ -618,6 +631,7 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
         t.label + " in " + d.name + " " + outcome + (inc.casualties ? " (" + std::to_string(inc.casualties) + " injured)" : "") +
             ".",
         inc.lead, id);
+    failureLookedAt(inc);
     if (w.law.enabled && caseOf(id) != kNone) {
         // the file is open already
     } else if (t.key == "financial_crime" || r.chance(t.investigationChance * (0.4 + inc.severity)))

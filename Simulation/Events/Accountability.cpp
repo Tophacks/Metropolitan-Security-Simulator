@@ -110,12 +110,16 @@ void Simulation::accountabilityHour() {
         if (ag.can[idx(Capability::Intelligence)] || ag.can[idx(Capability::Investigation)]) analysts.push_back(ag.id);
     const double u = r.uniform();
     if (analysts.size() < 2 || conflict == kNone) return;
-    const Id a = at(analysts, r.index(sizeOf(analysts)));
+    Id a = at(analysts, r.index(sizeOf(analysts)));
     Id b = at(analysts, r.index(sizeOf(analysts)));
     if (a == b) return;
-    if (u >= 0.0016 * static_cast<double>(analysts.size()) * (1.2 - at(at(w.agencies, a).cooperation, b))) return;
-    const Id district = r.index(sizeOf(w.districts));
+    if (u >=
+        (w.law.enabled ? 2.5 : 1) * 0.0016 * static_cast<double>(analysts.size()) * (1.2 - at(at(w.agencies, a).cooperation, b)))
+        return;
+    Id district = r.index(sizeOf(w.districts));
     const double severity = r.range(0.2, 0.8);
+    // With characters there has to be something that they really disagree about.
+    if (w.law.enabled && !assessmentsClash(a, b, district)) return;
     const Id id = createIncident(conflict, district, severity);
     Incident& inc = at(w.incidents, id);
     inc.lead = a;
@@ -227,10 +231,12 @@ void Simulation::investigationsDay() {
             v.finding = v.substantiated ? "Mandates clarified; both agencies accept the ruling."
                                         : "No agreement on the mandate; the question stays open.";
         } else if (key == "intelligence_conflict") {
-            const Id right = r.chance(0.5) ? inc.lead : inc.subject;
+            Id right = r.chance(0.5) ? inc.lead : inc.subject;
+            if (w.law.enabled) right = betterFounded(inc, right);
             v.finding = v.substantiated
                             ? "The assessment by the " + at(w.agencies, right).shortName + " was the better supported."
                             : "The evidence does not settle the disagreement.";
+            if (v.substantiated) clashSettled(inc, right);
             if (v.substantiated) at(w.agencies, right).reputation = clamp01(at(w.agencies, right).reputation + 0.01);
         } else {
             v.finding = v.substantiated ? "Responsibility established; the case was referred to the courts."

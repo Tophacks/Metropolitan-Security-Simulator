@@ -76,3 +76,32 @@ from three officers on the most experienced one leads: they say who talks, who w
 against that advice, and this is counted. Whether an officer uses force still depends on what that officer believes, and is reviewed afterwards.
 
 `society.tactics` forces the worst case in six towns. In ordinary play it is rare: 4 such attacks in about 114 simulated days.
+
+## Groups and threats to the state
+
+`Events/Threats.cpp`. A group is a set of residents that lasts. It has money from its offences, illegal weapons, influence and a history with the
+investigators. People join through friends who are in it, and leave after prison or when their conscience wins. There are local groups, one small
+group that works for an outside power, and one that wants to frighten the government.
+
+| What happens | What it changes | How it may come out |
+|---|---|---|
+| Trade in weapons | Members are more likely to be armed when officers meet them | Rarely reported; mostly by investigators' own enquiries |
+| Attack on computers | The control room of a service works by telephone for hours, so crews leave later, and its investigators work at half speed | The service notices |
+| Sabotage | A road is damaged and closed | Everybody sees a failure. Whoever leads there may find out that it was done on purpose, or may not |
+| Threat against an office holder | The chief is under stress; crews stay to protect the building | Usually reported |
+| Foreign influence | Trust falls and anger rises in a district; assessments of the services get worse | Almost only through intelligence |
+| Border violation | Money for the group | Rarely reported; the border services lead |
+
+These are federal offences, except weapons. An ordinary offence does not become federal because of where it happened or how serious it is.
+Nothing here describes how such an offence is done.
+
+Two services may write contradictory assessments about a district. This happens only when their assessments really differ. A joint review believes one
+of them, usually the better founded one, and is sometimes wrong.
+
+If somebody dies of an assault or a robbery, the case becomes a homicide: it has more people, is not closed as early, and is opened again if it
+had been given up.
+
+`society.plots` makes the groups as active as possible in six towns for thirty days. In ordinary play these things are rare: about one a month for
+each kind of threat, and in some months none.
+
+Limits: Town12 has no coast, so there are no incidents at sea there. The older regional scenario has a harbour and marine crews, but not these groups.

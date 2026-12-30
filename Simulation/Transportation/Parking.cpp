@@ -82,6 +82,7 @@ void Simulation::importedParking(std::shared_ptr<Parking> made) {
             add(s);
         }
     }
+    p.index(w.edges.size());
     parking_ = std::move(made);
     indexVehicles();
 }
@@ -258,6 +259,7 @@ void Simulation::layoutParking() {
                 add(s);
             }
     }
+    p.index(w.edges.size());
     parking_ = std::move(made);
     indexVehicles();
 }

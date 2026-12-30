@@ -32,10 +32,18 @@ enum class OffenceKind : int {
     Surveillance, ///< an outside power watching public buildings
     FalseReport,
     Disorder,
+    WeaponsTrade,
+    CyberAttack,     ///< against the computers of an institution
+    Sabotage,        ///< of infrastructure; at first it looks like an ordinary failure
+    Threat,          ///< against somebody who holds a public office
+    Influence,       ///< an outside power working on public opinion
+    BorderViolation, ///< people or goods brought in past the border services
     Count
 };
-constexpr const char* kOffenceNames[] = {"shop_theft", "burglary",  "vehicle_theft", "vandalism",    "assault",      "robbery",
-                                         "fraud",      "extortion", "smuggling",     "surveillance", "false_report", "disorder"};
+constexpr const char* kOffenceNames[] = {
+    "shop_theft",    "burglary",     "vehicle_theft", "vandalism",          "assault",           "robbery",
+    "fraud",         "extortion",    "smuggling",     "surveillance",       "false_report",      "disorder",
+    "weapons_trade", "cyber_attack", "sabotage",      "threat_to_official", "foreign_influence", "border_violation"};
 constexpr size_t kOffenceKinds = idx(OffenceKind::Count);
 
 enum class RecallKind : int { Victim, Witness, Arrested, Released, Treated, Assembly, Friend, Quarrel, Helped, Loss, Count };
@@ -130,6 +138,7 @@ struct Offence {
     bool solved = false;
     Id assembly = kNone; ///< committed by one person in a crowd; it says nothing about the others
     Id contact = kNone;  ///< committed in front of officers, during this contact
+    bool fatal = false;  ///< the victim died of it
 };
 inline void io(auto& a, Offence& v) {
     a("id", v.id);
@@ -150,6 +159,7 @@ inline void io(auto& a, Offence& v) {
     a("ok", v.solved);
     a("asm", v.assembly);
     a("con", v.contact);
+    a("dead", v.fatal);
 }
 
 struct Meeting {
@@ -699,6 +709,7 @@ struct SocietyStats {
     int forceUsed = 0, disproportionate = 0, treated = 0, admitted = 0, deaths = 0, assemblies = 0, disorderly = 0,
         falseReports = 0;
     int warnings = 0, vehiclesFound = 0;
+    int homicides = 0, disruptions = 0, contradictions = 0; ///< contradictions between assessments of two services
     int distant = 0, coordinated = 0; ///< attacks from a distance; standoffs in which one officer led the others
     int standoffs = 0, yielded = 0, defended = 0, withdrew = 0, mistaken = 0, joined = 0, reviewed = 0, faulted = 0;
     int complaints = 0, upheld = 0, unresolved = 0, overturned = 0, leadership = 0;
@@ -706,6 +717,7 @@ struct SocietyStats {
     int callers = 0, accounts = 0, chats = 0; ///< residents who waited for the police at a scene, and those who were heard
     // ---
     int committed = 0, abandoned = 0, meetings = 0, witnessed = 0, unnoticed = 0;
+    int takenForFailure = 0, joinedGroups = 0, leftGroups = 0;
 };
 inline void io(auto& a, SocietyStats& v) {
     a("reported", v.reported);
@@ -752,6 +764,24 @@ inline void io(auto& a, SocietyStats& v) {
     a("accounts", v.accounts);
     a("chats", v.chats);
     a("unnoticed", v.unnoticed);
+    a("homicides", v.homicides);
+    a("disruptions", v.disruptions);
+    a("contradictions", v.contradictions);
+    a("failure", v.takenForFailure);
+    a("joins", v.joinedGroups);
+    a("leaves", v.leftGroups);
+}
+
+/// The computers of a service do not work. Its control room goes on by telephone and on paper, which is slower.
+struct Disruption {
+    Id agency = kNone, offence = kNone;
+    SimTime from = 0, until = 0;
+};
+inline void io(auto& a, Disruption& v) {
+    a("ag", v.agency);
+    a("off", v.offence);
+    a("t", v.from);
+    a("e", v.until);
 }
 
 struct Society {
@@ -778,7 +808,10 @@ struct Society {
     std::vector<Operation> operations;
     std::vector<Stay> stays; ///< by `who`
     SimTime indoors = 0;     ///< when the rooms were last looked at
-    double cabinet = 0.6;    ///< confidence of the government in the ministry
+    Rng plots;               ///< of the groups and the threats that come from them
+    Id radical = kNone;      ///< index of the network that wants to frighten the government
+    std::vector<Disruption> disruptions;
+    double cabinet = 0.6; ///< confidence of the government in the ministry
 };
 inline void io(auto& a, Society& v) {
     a("on", v.enabled);
@@ -796,6 +829,9 @@ inline void io(auto& a, Society& v) {
     a("stolen", v.stolen);
     a("release", v.releaseAfter);
     a("external", v.external);
+    a("plots", v.plots.state);
+    a("radical", v.radical);
+    a("outages", v.disruptions);
     a("stats", v.stats);
     a("decisions", v.decisions);
     a("inquiries", v.inquiries);

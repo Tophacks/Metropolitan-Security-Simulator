@@ -52,9 +52,9 @@ Point2 Simulation::aroundCars(const Place& from, const Place& to) const {
         if (c.away < 14 && c.right > low && c.right < high) cars.push_back({c.along, length / 2 + 0.35});
     };
     for (Id v : standing_) consider(at(w.vehicles, v).place.x, at(w.vehicles, v).place.y, vehicleLength(at(w.vehicles, v).kind));
-    for (size_t s = 0; s < parking_->spaces.size(); ++s)
-        if (const Id v = taken_[s]; v != kNone && parking_->spaces[s].edge == street && at(w.vehicles, v).mover == kNone)
-            consider(parking_->spaces[s].x, parking_->spaces[s].y, vehicleLength(at(w.vehicles, v).kind));
+    for (Id s : at(parking_->ofEdge, street))
+        if (const Id v = at(taken_, s); v != kNone && at(w.vehicles, v).mover == kNone)
+            consider(at(parking_->spaces, s).x, at(parking_->spaces, s).y, vehicleLength(at(w.vehicles, v).kind));
     const auto open = [&](double g) {
         return std::none_of(cars.begin(), cars.end(), [&](const Car& c) { return std::abs(c.along - g) < c.half; });
     };
@@ -84,10 +84,13 @@ bool Simulation::clearOfCars(double x, double y) const {
     };
     for (Id v : standing_)
         if (const Place& p = at(w.vehicles, v).place; std::abs(p.x - x) < 8 && std::abs(p.y - y) < 8 && hits(v)) return false;
-    for (size_t s = 0; s < parking_->spaces.size(); ++s)
-        if (taken_[s] != kNone && std::abs(parking_->spaces[s].x - x) < 8 && std::abs(parking_->spaces[s].y - y) < 8 &&
-            hits(taken_[s]))
-            return false;
+    for (const double dx : {-Parking::kSquare, 0.0, Parking::kSquare})
+        for (const double dy : {-Parking::kSquare, 0.0, Parking::kSquare})
+            if (const auto near = parking_->by.find(Parking::square(x + dx, y + dy)); near != parking_->by.end())
+                for (Id s : near->second)
+                    if (const Space& k = at(parking_->spaces, s);
+                        at(taken_, s) != kNone && std::abs(k.x - x) < 8 && std::abs(k.y - y) < 8 && hits(at(taken_, s)))
+                        return false;
     return true;
 }
 

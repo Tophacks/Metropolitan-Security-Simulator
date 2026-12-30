@@ -104,7 +104,7 @@ endforeach()
 add_executable(metrosim_society_tests Tests/simulation/society_tests.cpp)
 find_package(Threads REQUIRED)
 target_link_libraries(metrosim_society_tests PRIVATE metrosim_core Threads::Threads)
-foreach(group crowd crime contact assembly judgement saves sanity threat standoff pace inquiry alarm scene law emergency operation tactics interior)
+foreach(group crowd crime contact assembly judgement saves sanity threat standoff pace inquiry alarm scene law emergency operation tactics interior plots acceptance)
   add_test(NAME society.${group} COMMAND metrosim_society_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 
@@ -114,7 +114,7 @@ foreach(group officials recruitment divisions equipment contacts dissent charact
   add_test(NAME establishment.${group}
            COMMAND metrosim_establishment_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${CMAKE_SOURCE_DIR}/Tests/simulation/saves ${group})
 endforeach()
-set_tests_properties(society.law society.emergency society.standoff society.operation society.tactics PROPERTIES PROCESSORS 3) # several cities at once
+set_tests_properties(society.law society.emergency society.standoff society.operation society.tactics society.plots society.acceptance PROPERTIES PROCESSORS 3) # several cities at once
 set_tests_properties(establishment.dissent establishment.character establishment.recovery establishment.procurement establishment.restructuring PROPERTIES PROCESSORS 4) # they run several cities at once
 
 # Independent imported-map routing fixtures. Actual Town12 graph is generated

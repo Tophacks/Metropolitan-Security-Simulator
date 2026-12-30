@@ -33,6 +33,7 @@
 #include "Simulation/Events/Scene.cpp"
 #include "Simulation/Events/Society.cpp"
 #include "Simulation/Events/Standoff.cpp"
+#include "Simulation/Events/Threats.cpp"
 #include "Simulation/Institutions/Agencies.cpp"
 #include "Simulation/Institutions/Law.cpp"
 #include "Simulation/Institutions/Operations.cpp"
