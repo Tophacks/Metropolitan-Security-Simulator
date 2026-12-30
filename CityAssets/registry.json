@@ -706,7 +706,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "civilian_b",
@@ -750,7 +750,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "civilian_c",
@@ -794,7 +794,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "civilian_d",
@@ -837,7 +837,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "suspect",
@@ -882,7 +882,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "municipal_officer",
@@ -929,7 +929,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "provincial_officer",
@@ -976,7 +976,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "federal_guard",
@@ -1022,7 +1022,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "investigative_agent",
@@ -1067,7 +1067,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "paramedic",
@@ -1113,7 +1113,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "firefighter",
@@ -1159,7 +1159,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "construction_worker",
@@ -1207,7 +1207,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "government_official",
@@ -1252,7 +1252,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "road_street",
@@ -1560,6 +1560,110 @@
   "bones": 0
  },
  {
+  "id": "tool_pickaxe",
+  "name": "Pickaxe",
+  "category": "tool",
+  "agency": "public_works",
+  "source": "tools.json",
+  "generator": "pickaxe",
+  "size_m": [
+   0.5,
+   0.06,
+   0.85
+  ],
+  "lods": [
+   {
+    "triangles": 376,
+    "digest": "50220c930d4bfef8"
+   },
+   {
+    "triangles": 228,
+    "digest": "3fa02716be855fbd"
+   },
+   {
+    "triangles": 36,
+    "digest": "b9aa571a58f5d639"
+   }
+  ],
+  "parts": [
+   "tool"
+  ],
+  "sockets": [
+   "grip_l",
+   "tip"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "tool_sledgehammer",
+  "name": "Sledgehammer",
+  "category": "tool",
+  "agency": "public_works",
+  "source": "tools.json",
+  "generator": "sledgehammer",
+  "size_m": [
+   0.16,
+   0.06,
+   0.84
+  ],
+  "lods": [
+   {
+    "triangles": 368,
+    "digest": "0f38001492270851"
+   },
+   {
+    "triangles": 164,
+    "digest": "6df5703f5f3b8087"
+   },
+   {
+    "triangles": 28,
+    "digest": "f0091403a03e353b"
+   }
+  ],
+  "parts": [
+   "tool"
+  ],
+  "sockets": [
+   "grip_l",
+   "tip"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "tool_radio",
+  "name": "Hand-held radio",
+  "category": "tool",
+  "agency": null,
+  "source": "tools.json",
+  "generator": "handheld_radio",
+  "size_m": [
+   0.06,
+   0.03,
+   0.23
+  ],
+  "lods": [
+   {
+    "triangles": 720,
+    "digest": "9379681853283e8a"
+   },
+   {
+    "triangles": 232,
+    "digest": "d5b570b587e43a42"
+   },
+   {
+    "triangles": 32,
+    "digest": "cf78727596b105ca"
+   }
+  ],
+  "parts": [
+   "tool"
+  ],
+  "sockets": [
+   "microphone"
+  ],
+  "bones": 0
+ },
+ {
   "id": "metropolitan_administrative",
   "name": "Metropolitan Police, administrative uniform",
   "category": "character",
@@ -1602,7 +1706,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "metropolitan_formal",
@@ -1648,7 +1752,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "metropolitan_response",
@@ -1695,7 +1799,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "provincial_administrative",
@@ -1740,7 +1844,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "provincial_formal",
@@ -1786,7 +1890,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "provincial_response",
@@ -1833,7 +1937,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "guard_administrative",
@@ -1879,7 +1983,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "guard_formal",
@@ -1925,7 +2029,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "guard_response",
@@ -1972,7 +2076,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "bureau_administrative",
@@ -2017,7 +2121,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "bureau_formal",
@@ -2063,7 +2167,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "bureau_response",
@@ -2110,7 +2214,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "marine_patrol",
@@ -2157,7 +2261,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "marine_administrative",
@@ -2202,7 +2306,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "marine_formal",
@@ -2248,7 +2352,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "marine_response",
@@ -2295,7 +2399,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "coast_guard_patrol",
@@ -2342,7 +2446,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "coast_guard_administrative",
@@ -2387,7 +2491,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "coast_guard_formal",
@@ -2433,7 +2537,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "coast_guard_response",
@@ -2480,7 +2584,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "transit_patrol",
@@ -2527,7 +2631,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "transit_administrative",
@@ -2572,7 +2676,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "transit_formal",
@@ -2618,7 +2722,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "transit_response",
@@ -2665,7 +2769,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "protective_patrol",
@@ -2711,7 +2815,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "protective_administrative",
@@ -2756,7 +2860,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "protective_formal",
@@ -2802,7 +2906,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "protective_response",
@@ -2849,7 +2953,7 @@
    "hand_r",
    "head"
   ],
-  "bones": 53
+  "bones": 55
  },
  {
   "id": "sedan",

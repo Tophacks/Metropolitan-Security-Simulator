@@ -17,6 +17,7 @@ class Skeleton:
     parent: dict = field(default_factory=dict)
     head: dict = field(default_factory=dict)
     tail: dict = field(default_factory=dict)
+    roll: dict = field(default_factory=dict)  # bone -> direction of its Z axis, where that matters
     clearance: float = 0.0  # extra degrees between arm and body in the clips, for wide hips
 
     def bone(self, name, parent, head, tail):
@@ -24,7 +25,7 @@ class Skeleton:
 
     @staticmethod
     def human(h, shoulders=1.0, hips=1.0):
-        """Fifty-three bones named like the Unreal mannequin, in an A-pose. Fractions of stature follow Drillis and Contini (1966)."""
+        """Fifty-five bones named like the Unreal mannequin, in an A-pose; the two grip bones carry whatever a hand holds. Fractions of stature follow Drillis and Contini (1966)."""
         s = Skeleton()
         k = h / 1.75
         s.bone("root", None, (0, 0, 0), (0.12, 0, 0))
@@ -84,6 +85,10 @@ FINGERS = {"index": (0.500, 0.125, (0.215, 0.135, 0.100)), "middle": (0.520, 0.0
 THUMB = (0.130, 0.150, (0.225, 0.175, 0.140))
 #: direction of each thumb bone as built: toward the thumb's side, along the hand, out of the palm
 THUMB_AIM = ((0.44, 0.78, 0.42), (0.22, 0.92, 0.34), (0.06, 0.96, 0.34))
+#: middle of a held handle: along the hand and out of the palm in hand lengths, and degrees by which it leans toward the fingers
+GRIP = (0.420, 0.147, 10)
+HANDLE = 0.016       # radius in metres of the handles the grip is shaped for
+SECOND_GRIP = 0.21   # metres from the right hand back along the handle to the left hand
 DROOP = 52  # degrees below the horizontal at which the arms are built
 
 
@@ -109,13 +114,19 @@ def hand(s, side, wrist, d, length):
         b = a + v / np.linalg.norm(v) * ln * length
         s.bone(f"thumb_0{i + 1}_{side}", parent, a, b)
         a, parent = b, f"thumb_0{i + 1}_{side}"
+    # The middle of a handle in the closed hand: along the bone toward the thumb, Z out of the palm.
+    at, tilt = wrist + (d * GRIP[0] + palm * GRIP[1]) * length, math.radians(GRIP[2])
+    s.bone(f"grip_{side}", f"hand_{side}", at, at + (toward * math.cos(tilt) + d * math.sin(tilt)) * 0.25 * length)
+    s.roll[f"grip_{side}"] = tuple(map(float, palm))
 
 
 #: hand pose -> degrees that each finger's three joints close beyond the built pose, and directions of the thumb bones as in THUMB_AIM
 HANDS = {
     "relaxed": dict(index=(9, 13, 7), middle=(13, 18, 9), ring=(17, 22, 11), pinky=(21, 24, 12), thumb=((0.26, 0.84, 0.48), (0.06, 0.93, 0.36), (-0.06, 0.93, 0.36))),
     "loose_fist": dict(index=(42, 58, 26), middle=(47, 60, 28), ring=(50, 62, 30), pinky=(52, 62, 30), thumb=((0.23, 0.73, 0.60), (0.04, 0.72, 0.70), (-0.10, 0.67, 0.74))),
-    "grip": dict(index=(50, 66, 34), middle=(54, 66, 34), ring=(57, 66, 34), pinky=(60, 64, 34), thumb=((0.10, 0.62, 0.78), (-0.30, 0.66, 0.70), (-0.74, 0.52, 0.42))),
+    # Closed around a handle of radius HANDLE, and around the sides of a hand-held radio
+    "grip": dict(index=(48, 69, 22), middle=(62, 73, 5), ring=(64, 62, 25), pinky=(54, 43, 26), thumb=((0.09, 0.80, 0.78), (-0.35, 0.53, 0.72), (-0.75, 0.62, 0.54))),
+    "hold": dict(index=(5, 76, 11), middle=(14, 87, 7), ring=(15, 78, 13), pinky=(10, 56, 20), thumb=((0.82, 0.23, 0.84), (-0.16, 0.75, 0.26), (0.15, 0.89, 0.35))),
     "press": dict(index=(6, 8, 4), middle=(14, 16, 8), ring=(44, 58, 28), pinky=(50, 60, 30), thumb=((0.12, 0.70, 0.70), (-0.14, 0.84, 0.52), (-0.36, 0.84, 0.40))),
     "point": dict(index=(-6, -10, -6), middle=(54, 66, 34), ring=(57, 66, 34), pinky=(60, 64, 34), thumb=((0.10, 0.62, 0.78), (-0.30, 0.66, 0.70), (-0.74, 0.52, 0.42))),
     "open": dict(index=(-6, -10, -10), middle=(-6, -10, -10), ring=(-6, -10, -10), pinky=(-6, -10, -10), thumb=((0.60, 0.74, 0.28), (0.46, 0.86, 0.22), (0.36, 0.90, 0.22))),
@@ -235,17 +246,24 @@ def radio(t):
     p["upperarm_r"], p["lowerarm_r"] = (24, -30, 18), (0, -112, 30)
     p["hand_r"] = (0, 0, 0)
     p["head"] = (6, 8, -8 + 4 * math.sin(2 * math.pi * t))
-    hand_pose("press", "r", p)
+    hand_pose("hold", "r", p)
     return p
+
+
+def _lift(t):
+    """Height of the tool in the working swing, from 0 at the ground to 1."""
+    return curve(t, (0.0, 0.0), (0.45, 1.0), (0.55, 1.0), (0.72, 0.0))
 
 
 def work(t):
     """Two-handed tool swing for repair crews."""
     p = crouch(t)
-    for s, bend in (("l", -46), ("r", -40)):
-        p[f"thigh_{s}"], p[f"calf_{s}"], p[f"foot_{s}"] = (0, bend, 0), (0, 66, 0), (0, -66 - bend, 0)
-    lift = curve(t, (0.0, 0.0), (0.45, 1.0), (0.55, 1.0), (0.72, 0.0))
-    p["spine_01"], p["spine_02"] = (0, 22 - 12 * lift, 0), (0, 16 - 10 * lift, 0)
+    lift = _lift(t)
+    for s, bend in (("l", -64 + 40 * lift), ("r", -56 + 40 * lift)):
+        knee = 82 - 48 * lift
+        p[f"thigh_{s}"], p[f"calf_{s}"], p[f"foot_{s}"] = (0, bend, 0), (0, knee, 0), (0, -knee - bend, 0)
+    p["spine_01"], p["spine_02"], p["spine_03"] = (0, 28 - 27 * lift, 0), (0, 20 - 22 * lift, 0), (0, 6 - 10 * lift, 0)
+    p["head"] = (0, -14 + 12 * lift, 0)
     arms(p, -35 - 45 * lift, -35 - 45 * lift, 40 + 30 * lift, 40 + 30 * lift, turn=0)
     hand_pose("grip", "lr", p)
     return p
@@ -263,6 +281,99 @@ ANIMATIONS = {
 }
 
 
+def _axes(y, z):
+    """Right-handed frame with the given Y, and Z as close to the given one as possible."""
+    y = np.asarray(y, float) / np.linalg.norm(y)
+    z = np.asarray(z, float) - y * (np.asarray(z, float) @ y)
+    z /= np.linalg.norm(z)
+    return np.stack((np.cross(y, z), y, z), 1)
+
+
+def reach(sk, pose, side, at, along, palm=None):
+    """Bend one arm so that its grip bone lies at `at`, runs along `along` and has the palm facing `palm`. Shoulder and body stay as posed.
+    A point out of reach is approached as far as the arm goes. Without `palm` the hand turns around the handle until it continues the forearm."""
+    if palm is None:
+        u = np.asarray(along, float) / np.linalg.norm(along)
+        palm = np.array((0, -1.0 if side == "l" else 1.0, 0))
+        for _ in range(6):
+            reach(sk, pose, side, at, along, palm)
+            m = sk.matrices(pose)
+            fore = m[f"lowerarm_{side}"][:3, :3] @ (np.array(sk.tail[f"lowerarm_{side}"]) - np.array(sk.head[f"lowerarm_{side}"]))
+            palm = np.cross(fore, u) if side == "l" else np.cross(u, fore)
+        return
+    y = 1 if side == "l" else -1
+    names = [f"{b}_{side}" for b in ("upperarm", "lowerarm", "hand", "grip")]
+    s0, e0, w0, g0 = (np.array(sk.head[n]) for n in names)
+    base = sk.matrices(pose)[f"clavicle_{side}"]
+    shoulder = (base @ np.append(s0, 1))[:3]
+    hand = _axes(along, palm) @ _axes(np.array(sk.tail[names[3]]) - g0, sk.roll[names[3]]).T
+    wrist = np.asarray(at, float) - hand @ (g0 - w0)
+    a, b = np.linalg.norm(e0 - s0), np.linalg.norm(w0 - e0)
+    c = wrist - shoulder
+    far = min(np.linalg.norm(c), 0.998 * (a + b))
+    c /= np.linalg.norm(c)
+    bend = math.acos(max(-1.0, min(1.0, (a * a + far * far - b * b) / (2 * a * far))))
+    out = np.array((-0.25, 0.55 * y, -1.0))  # elbows hang down and a little outward
+    out -= c * (out @ c)
+    out /= np.linalg.norm(out)
+    upper = c * math.cos(bend) + out * math.sin(bend)
+    fore = c * far - upper * a
+    hinge = np.cross(upper, fore)
+    rest = np.cross(e0 - s0, (1.0, 0, 0))
+    r_upper = _axes(upper, hinge) @ _axes(e0 - s0, rest).T
+    r_fore = _axes(fore, hinge) @ _axes(w0 - e0, rest).T
+    # The forearm takes half of the hand's roll, as the two bones in it do.
+    axis = (w0 - e0) / b
+    m = r_fore.T @ hand
+    roll = math.atan2(float(np.array((m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1])) @ axis), float(np.trace(m)) + 1)
+    k = np.array(((0, -axis[2], axis[1]), (axis[2], 0, -axis[0]), (-axis[1], axis[0], 0)))
+    r_fore = r_fore @ (np.eye(3) + math.sin(roll) * k + (1 - math.cos(roll)) * k @ k)
+    for name, r in zip(names, (base[:3, :3].T @ r_upper, r_upper.T @ r_fore, r_fore.T @ hand)):
+        pose[name] = _degrees(r)
+
+
+def grip_frame(sk, mats, side="r"):
+    """Middle, direction and palm side of a hand's grip in a pose."""
+    n = f"grip_{side}"
+    m = mats[n]
+    way = np.array(sk.tail[n]) - np.array(sk.head[n])
+    return (m @ np.append(sk.head[n], 1))[:3], m[:3, :3] @ way / np.linalg.norm(way), m[:3, :3] @ np.array(sk.roll[n])
+
+
+#: right hand in front of and above the shoulders in arm lengths, and rise of the handle in degrees: at the ground, then raised
+SWING = (0.58, -0.56, -45, 0.75, 0.40, 118)
+
+
+def _hold_tool(sk, pose, t):
+    """Both hands on one handle that swings in the middle plane of the body."""
+    lift, mats = _lift(t), sk.matrices(pose)
+    chest = sum((mats[f"upperarm_{s}"] @ np.append(sk.head[f"upperarm_{s}"], 1))[:3] for s in "lr") / 2
+    arm = 0.322 * sk.head["head"][2] / 0.872
+    x0, z0, a0, x1, z1, a1 = SWING
+    angle = math.radians(a0 + (a1 - a0) * lift)
+    along = np.array((math.cos(angle), 0.0, math.sin(angle)))
+    at = chest + arm * np.array((x0 + (x1 - x0) * lift, 0.0, z0 + (z1 - z0) * lift))
+    reach(sk, pose, "r", at, along)
+    # The handle turns inside the hand, so that the head keeps striking in the plane of the swing.
+    hand = sk.matrices(pose)["hand_r"][:3, :3]
+    rest = _axes(np.array(sk.tail["grip_r"]) - np.array(sk.head["grip_r"]), sk.roll["grip_r"])
+    pose["grip_r"] = _degrees(hand.T @ _axes(along, (0, 1, 0)) @ rest.T)
+    reach(sk, pose, "l", at - along * SECOND_GRIP, along)
+
+
+def _hold_radio(sk, pose, t):
+    """The radio's front a hand's breadth from the mouth, leaning away from the face at the top."""
+    m, z = sk.matrices(pose)["head"], sk.head["head"][2]
+    k = z / 1.526
+    at = (m @ np.array((0.185 * k, -0.025 * k, z + 0.005 * k, 1)))[:3]
+    turn = m[:3, :3]
+    reach(sk, pose, "r", at, turn @ np.array((0.12, -0.50, 0.86)), turn @ np.array((-1.0, 0.10, 0.10)))
+
+
+#: clip -> function that puts the hands on what they hold
+HOLDS = {"work": _hold_tool, "radio": _hold_radio}
+
+
 def grounded(sk, name, t, flight=True):
     """Pose at phase t with the pelvis moved so that the lowest point of either shoe touches the ground."""
     seconds, f = ANIMATIONS[name]
@@ -270,6 +381,8 @@ def grounded(sk, name, t, flight=True):
     for side, y in (("l", 1), ("r", -1)):
         rx, ry, rz = pose[f"upperarm_{side}"]
         pose[f"upperarm_{side}"] = (rx + y * sk.clearance, ry, rz)
+    if name in HOLDS:
+        HOLDS[name](sk, pose, t % 1.0)
     mats = sk.matrices(pose)
     k = sk.head["head"][2] / (0.872 * 1.75)
     low = min((mats[f"{b}_{s}"] @ np.array((x * k, sk.head[f"foot_{s}"][1], z, 1)))[2] for s in "lr" for b, pts in (("foot", ((-0.075, 0), (0.09, 0))), ("ball", ((0.10, 0), (0.185, 0.01)))) for x, z in pts)

@@ -215,6 +215,18 @@ function detail(a, distance) {
   }
   if (a.near?.parts.length && a.near.shown !== near) { a.near.shown = near; a.near.parts.forEach(o => { o.visible = near; }); a.near.light.forEach(o => { o.visible = !near; }); }
 }
+/** Put a tool in the right hand. Its model is built in the frame of the grip bone, so it needs no offset. */
+async function equip(a, id) {
+  if ((a.tool || null) === (id || null)) return;
+  a.tool = id; a.held?.removeFromParent(); a.held = null;
+  const bone = id && a.object.getObjectByName('grip_r');
+  if (!bone) return;
+  const g = await model(id, 1);
+  if (a.tool !== id) return;
+  a.held = g.scene.clone();
+  a.held.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  bone.add(a.held);
+}
 function play(a, name) { if (a.playing === name || !a.act[name]) return; const next = a.act[name].reset().play(); if (a.playing) next.crossFadeFrom(a.act[a.playing], 0.25); a.playing = name; }
 
 function edgeWidth(x, z) { let best = 1e9, w = 9; for (const e of map.edges) { const dx = e.x2 - e.x1, dy = e.y2 - e.y1, t = Math.max(0, Math.min(1, ((x - e.x1) * dx + (z - e.y1) * dy) / (dx * dx + dy * dy))), r = Math.hypot(e.x1 + dx * t - x, e.y1 + dy * t - z); if (r < best) best = r, w = ROAD[e.kind]; } return w; }
@@ -265,15 +277,15 @@ function motion(dt) {
 /** Crews on foot at scenes and worksites: they have no movement of their own in the simulation, so they are staged around the spot. */
 function standing(dt) {
   const list = [];
-  for (const u of S.units) if (u.status === 'on_scene') for (let i = 0; i < 2; i++) list.push([`s:${u.id}:${i}:${u.vehicle}`, CREW[u.vehicle] || 'municipal_officer', u.x + 5 + 1.6 * i, u.y + 6 + (u.id % 3), i ? 2.4 : -0.6, i ? 'radio' : 'idle']);
-  workers.forEach(([x, z, yaw], i) => list.push([`s:w${i}`, 'construction_worker', x, z, yaw, i % 3 ? 'work' : 'idle']));
+  for (const u of S.units) if (u.status === 'on_scene') for (let i = 0; i < 2; i++) list.push([`s:${u.id}:${i}:${u.vehicle}`, CREW[u.vehicle] || 'municipal_officer', u.x + 5 + 1.6 * i, u.y + 6 + (u.id % 3), i ? 2.4 : -0.6, i ? 'radio' : 'idle', i ? 'tool_radio' : null]);
+  workers.forEach(([x, z, yaw], i) => list.push([`s:w${i}`, 'construction_worker', x, z, yaw, i % 3 ? 'work' : 'idle', [null, 'tool_pickaxe', 'tool_sledgehammer'][i % 3]]));
   const seen = new Set();
-  for (const [k, id, x, z, yaw, clip] of list) {
+  for (const [k, id, x, z, yaw, clip, tool] of list) {
     if (Math.hypot(x - camera.position.x, z - camera.position.z) > 260) continue;
     seen.add(k);
     const a = actors.get(k);
     if (!a) { if (!pending.has(k)) { pending.add(k); figure(id).then(v => { v.person = true; live.add(v.object); actors.set(k, v); }).catch(() => {}).finally(() => pending.delete(k)); } continue; }
-    a.object.position.set(x, 0.1, z); a.object.rotation.y = yaw; play(a, clip); a.mixer.update(Math.min(dt, 0.1) * (speed ? 1 : 0));
+    a.object.position.set(x, 0.1, z); a.object.rotation.y = yaw; play(a, clip); equip(a, tool).catch(() => {}); a.mixer.update(Math.min(dt, 0.1) * (speed ? 1 : 0));
     detail(a, Math.hypot(x - camera.position.x, z - camera.position.z, camera.position.y));
   }
   for (const [k, a] of actors) if (k.startsWith('s:') && !seen.has(k)) { live.remove(a.object); actors.delete(k); }

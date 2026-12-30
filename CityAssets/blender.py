@@ -11,7 +11,7 @@ import mathutils
 import numpy as np
 
 from .core.materials import FINISHES, finish_for
-from .core.skeleton import ANIMATIONS, grounded
+from .core.skeleton import ANIMATIONS, HOLDS, grounded
 from .core.texture import TILES, strands, tile
 
 FPS = 30
@@ -184,8 +184,17 @@ def armature(sk, name):
         b.head, b.tail = sk.head[n], sk.tail[n]
         if p:
             b.parent = arm.edit_bones[p]
+        if n in sk.roll:
+            b.align_roll(mathutils.Vector(sk.roll[n]))
     bpy.ops.object.mode_set(mode="OBJECT")
     return ob
+
+
+def attach(tool, person, bone="grip_r"):
+    """Put a built tool in a hand: its Z runs along the bone and its -Y out of the palm."""
+    person.update_tag()
+    bpy.context.view_layer.update()
+    tool.matrix_world = person.matrix_world @ person.pose.bones[bone].matrix @ mathutils.Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
 
 
 def trim(ob, keep):
@@ -210,7 +219,8 @@ def set_pose(ob, pose):
         rx, ry, rz = pose.get(pb.name, (0, 0, 0))
         q = mathutils.Euler((math.radians(rx), math.radians(ry), math.radians(rz)), "XYZ").to_quaternion()
         pb.rotation_mode = "QUATERNION"
-        pb.rotation_quaternion = rest.inverted() @ q @ rest
+        q = rest.inverted() @ q @ rest
+        pb.rotation_quaternion = -q if q.dot(pb.rotation_quaternion) < 0 else q  # neighbouring keys stay on the short way round
         if pb.name == "pelvis":
             pb.location = rest.inverted() @ mathutils.Vector(pose.get("offset", (0, 0, 0)))
 
@@ -221,7 +231,7 @@ def add_actions(ob, sk):
         act = bpy.data.actions.new(name)
         ob.animation_data.action = act
         frames = round(seconds * FPS)
-        step = 4 if frames > 60 else 2
+        step = 4 if frames > 60 else 1 if name in HOLDS else 2  # a fast swing needs every frame, or a hand drifts off the handle
         marks = sorted(set(range(0, frames, step)) | {frames})
         for fr in marks:
             set_pose(ob, grounded(sk, name, fr / frames))

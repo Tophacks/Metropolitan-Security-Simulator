@@ -6,7 +6,7 @@ Every asset here is original work made by this repository's generators. Nothing 
 
 Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0 (see `Licenses/ASSETS.md`).
 
-89 assets, 3 levels of detail each.
+92 assets, 3 levels of detail each.
 
 ## Vehicle
 
@@ -88,6 +88,14 @@ Licence: generator code is Apache-2.0; exported models and renders are CC BY 4.0
 | `protective_administrative` | Protective Services, administrative uniform | protective_services | 0.37 × 1.23 × 1.75 | 73278 / 22018 / 5250 |  | `a89901ab8381bae4` |
 | `protective_formal` | Protective Services, formal uniform | protective_services | 0.38 × 1.31 × 1.84 | 72970 / 24926 / 5440 |  | `b5147fe91ad41b1d` |
 | `protective_response` | Protective Services, emergency response clothing | protective_services | 0.37 × 1.16 × 1.68 | 87634 / 31454 / 6322 |  | `693da54b43e6e3c1` |
+
+## Tool
+
+| Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
+|---|---|---|---|---|---|---|
+| `tool_pickaxe` | Pickaxe | public_works | 0.5 × 0.06 × 0.85 | 376 / 228 / 36 | held:work_1 | `50220c930d4bfef8` |
+| `tool_sledgehammer` | Sledgehammer | public_works | 0.16 × 0.06 × 0.84 | 368 / 164 / 28 | held:work_2 | `0f38001492270851` |
+| `tool_radio` | Hand-held radio |  | 0.06 × 0.03 × 0.23 | 720 / 232 / 32 | held:radio | `9379681853283e8a` |
 
 ## Building
 
