@@ -160,6 +160,9 @@ class Simulation {
 
     bool engaged(Id unit) const; ///< busy with somebody (Events/Justice.cpp)
 
+    /// Where an officer belongs in the shape in which the group goes to a standoff; false when they go their own way.
+    bool formationSpot(const PoliceContact& k, const std::vector<size_t>& fit, Id officer, Point2& spot) const;
+
   private:
     friend class est::Establishment; ///< Establishment/: officials, divisions, equipment and accountability
 
@@ -592,6 +595,9 @@ class Simulation {
     void aidStep(PoliceContact& k);
     void takeCover(PoliceContact& k);
     Response taskOf(const PoliceContact& k, const std::vector<size_t>& fit, size_t n, size_t speaker) const;
+    // Formation.cpp
+    void leadStep(PoliceContact& k, const std::vector<size_t>& fit, int hurt);
+    double leadPace(const PoliceContact& k, const std::vector<size_t>& fit) const;
     void noteDecision(const PoliceContact& k, const Impression& v, Response next, double distance, int colleagues);
     void concludeDecisions(const PoliceContact& k, const std::string& outcome);
     // What can be seen of ordinary police work (Events/Scene.cpp)

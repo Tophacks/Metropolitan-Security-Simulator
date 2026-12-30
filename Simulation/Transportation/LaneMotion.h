@@ -183,32 +183,33 @@ inline std::vector<TrafficKnot> followTrafficMotion(const std::vector<TrafficKno
     return out;
 }
 
-/// The same plan for a vehicle that cannot go faster than `top`: it falls behind where the plan asks for more, and is at the end
-/// later than planned if it cannot make up for it. Returns whether it is late.
-inline bool capTrafficMotion(std::vector<TrafficKnot>& plan, double top) {
-    if (plan.size() < 2 || top <= 0) return false;
+/// Whoever follows a faster vehicle does not go faster than their own can: they fall behind and arrive later.
+/// Returns whether the plan had to change; it then ends when the end of the road is reached.
+inline bool limitTrafficSpeed(std::vector<TrafficKnot>& plan, double top) {
+    bool fast = false;
+    for (size_t i = 1; i < plan.size(); ++i)
+        fast |= plan[i].metres - plan[i - 1].metres > top * (plan[i].time - plan[i - 1].time) + 1e-6;
+    if (!fast) return false;
     std::vector<TrafficKnot> out{plan.front()};
-    double x = plan.front().metres;
+    double y = plan.front().metres;
     for (size_t i = 1; i < plan.size(); ++i) {
         const TrafficKnot &a = plan[i - 1], &b = plan[i];
-        const double dt = b.time - a.time, reach = x + top * dt;
-        if (dt <= 0) continue;
-        if (reach < b.metres) {
-            x = reach;
+        const double span = b.time - a.time;
+        if (span <= 0) continue;
+        const double speed = (b.metres - a.metres) / span, behind = a.metres - y;
+        if (behind > 1e-9 && speed < top && behind < (top - speed) * span) { // catches up on the way
+            const double t = behind / (top - speed);
+            out.push_back({a.time + t, a.metres + speed * t});
+            y = b.metres;
         } else {
-            if (x < a.metres - 1e-9) { // catches up on the way
-                const double t = (a.metres - x) / (top - (b.metres - a.metres) / dt);
-                if (t > 1e-6 && t < dt - 1e-6) out.push_back({a.time + t, x + top * t});
-            }
-            x = b.metres;
+            y = std::min(b.metres, y + top * span);
         }
-        out.push_back({b.time, x});
+        out.push_back({b.time, y});
     }
-    const double left = plan.back().metres - x;
-    const bool late = left > 1e-6;
-    if (late) out.push_back({plan.back().time + left / top, plan.back().metres});
+    if (const double left = plan.back().metres - y; left > 1e-9)
+        out.push_back({plan.back().time + left / top, plan.back().metres});
     plan = std::move(out);
-    return late;
+    return true;
 }
 
 } // namespace metro

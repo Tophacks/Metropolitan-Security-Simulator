@@ -95,9 +95,10 @@ Id Simulation::carAt(double x, double y) const {
 }
 
 namespace {
-constexpr double kBody = 0.55;     ///< metres between the middles of two people who stand side by side
-constexpr double kBesideCar = 4.5; ///< from the middle of the largest vehicle to somebody at its end
-constexpr size_t kRecent = 200;    ///< whoever is still in the street is among the last ones
+constexpr double kBody = 0.55;         ///< metres between the middles of two people who stand side by side
+constexpr SimTime kTriesToReach = 150; ///< before somebody makes do with being close
+constexpr double kBesideCar = 4.5;     ///< from the middle of the largest vehicle to somebody at its end
+constexpr size_t kRecent = 200;        ///< whoever is still in the street is among the last ones
 /// Calls `each` with the place of everybody who takes part in something in the street. True as soon as `each` is.
 template <class Each> bool anybodyOutside(const World& w, Each each) {
     const Society& s = w.society;
@@ -387,17 +388,14 @@ void Simulation::nextChore(Beat& b) {
     giveRoom(b);
 }
 
-/// Nobody stands where somebody else already stands or is about to, or where a vehicle is.
+/// Nobody stands where somebody else already stands or is about to.
 void Simulation::giveRoom(Beat& b) const {
     const double ux = -std::sin(b.goal.heading), uy = std::cos(b.goal.heading), x = b.goal.x, y = b.goal.y;
-    const bool open = outside(x, y);
-    for (int k = 1; k < 13; ++k) {
-        const bool taken = !clearOfCars(b.goal.x, b.goal.y) || (open && !outside(b.goal.x, b.goal.y)) ||
-                           std::any_of(w.society.beats.begin(), w.society.beats.end(), [&](const Beat& o) {
-                               return o.person != b.person && o.chore != Chore::Return &&
-                                      std::hypot(o.goal.x - b.goal.x, o.goal.y - b.goal.y) < 0.7;
-                           });
-        if (!taken) return;
+    for (int k = 1; k < 9; ++k) {
+        const bool taken = std::any_of(w.society.beats.begin(), w.society.beats.end(), [&](const Beat& o) {
+            return o.person != b.person && o.chore != Chore::Return && std::hypot(o.goal.x - b.goal.x, o.goal.y - b.goal.y) < 0.7;
+        });
+        if (!taken && clearOfCars(b.goal.x, b.goal.y)) return; // nor into a parked car
         const double aside = 0.8 * ((k + 1) / 2) * (k % 2 ? 1 : -1);
         b.goal.x = x + ux * aside, b.goal.y = y + uy * aside;
     }
@@ -458,8 +456,9 @@ void Simulation::beatStep(Id person) {
                 }
     } else {
         const double left = std::hypot(b.goal.x - me.x, b.goal.y - me.y);
-        if (b.chore != Chore::Carry && left < kBesideCar && !clearOfCars(b.goal.x, b.goal.y) && clearOfCars(me.x, me.y))
-            b.goal.x = me.x, b.goal.y = me.y; // a vehicle stands on the spot: from beside it, and not round it for ever
+        const bool taken = !clearOfCars(b.goal.x, b.goal.y) && clearOfCars(me.x, me.y);
+        if (b.chore != Chore::Carry && left < kBesideCar && (taken || w.now - b.until > kTriesToReach))
+            b.goal.x = me.x, b.goal.y = me.y; // a vehicle or something else is in the way: from beside it, not round it for ever
         else if (walkTo(me, b.goal, 1.35), left < 1.5 && left - std::hypot(b.goal.x - me.x, b.goal.y - me.y) < 0.05)
             b.goal.x = me.x, b.goal.y = me.y; // somebody stands there: near enough
         me.id = b.goal.id;

@@ -32,7 +32,8 @@ Point2 wayAt(const World& w, const Edge& e, Id from, bool leaving) {
     return d == 0 ? Point2{1, 0} : Point2{(q.x - p.x) / d, (q.y - p.y) / d};
 }
 /// Stretches the future part of a plan so that it ends at `release`; a longer wait becomes a stop at the end instead.
-void fitTo(std::vector<TrafficKnot>& plan, size_t first, double release, double& end, const auto& again) {
+/// `exact`: never squeezes it. The older cities keep the timing that they have always had.
+void fitTo(std::vector<TrafficKnot>& plan, size_t first, double release, double& end, const auto& again, bool exact) {
     const double begin = plan[first - 1].time;
     if (release - plan.back().time > 0.25 * (plan.back().time - begin) + 1 && end > 0) {
         const std::vector<TrafficKnot> rolling = plan;
@@ -40,7 +41,7 @@ void fitTo(std::vector<TrafficKnot>& plan, size_t first, double release, double&
         plan.resize(first);
         end = 0;
         again();
-        if (plan.back().time > release) { // no time to stop: rolls up more slowly
+        if (exact && plan.back().time > release) { // no time to stop: rolls up more slowly
             plan = rolling;
             end = pace * (plan.back().time - begin) / (release - begin);
         }
@@ -53,6 +54,17 @@ void fitTo(std::vector<TrafficKnot>& plan, size_t first, double release, double&
     } else {
         plan.push_back({release, plan.back().metres});
     }
+}
+/// After a plan was made slower: when its driver reaches the end of the road.
+SimTime arrivalOf(const std::vector<TrafficKnot>& plan, SimTime least) {
+    return std::max(least, static_cast<SimTime>(std::ceil(plan.back().time - 1e-9)));
+}
+/// Waits at the end of the road until `release`.
+void holdUntil(Mover& m, SimTime release) {
+    const double end = static_cast<double>(release), metres = m.trafficMotion.back().metres;
+    if (end - m.trafficMotion.back().time > 1) m.pace = 0;
+    if (end > m.trafficMotion.back().time) m.trafficMotion.push_back({end, metres});
+    m.leaves = release;
 }
 double roomAside(const Edge& e, Id from) { ///< between the lane and what stands at the kerb
     if (!e.points.empty()) {
@@ -113,7 +125,7 @@ void Simulation::planStroll(Mover& m) {
     m.pace = driveTraffic(m.trafficMotion, metres, drive);
     m.leaves = m.entered + std::max<SimTime>(1, static_cast<SimTime>(std::ceil(m.trafficMotion.back().time - begin)));
     double end = 0;
-    fitTo(m.trafficMotion, 1, static_cast<double>(m.leaves), end, [] {});
+    fitTo(m.trafficMotion, 1, static_cast<double>(m.leaves), end, [] {}, w.society.enabled);
 }
 
 /// Plans the way along a road and books the crossing of the junction at its end.
@@ -197,7 +209,7 @@ void Simulation::driveEdge(Id mover, double seconds) {
     const SimTime free = ready;
     if (m.priority) {
         m.leaves = ready;
-        fitTo(m.trafficMotion, tail, static_cast<double>(m.leaves), end, plan);
+        fitTo(m.trafficMotion, tail, static_cast<double>(m.leaves), end, plan, w.society.enabled);
         m.trafficDelay = 0;
         m.pace = end;
         makeWay(mover);
@@ -208,7 +220,7 @@ void Simulation::driveEdge(Id mover, double seconds) {
     if (halt < 0 && overtake(mover, ready)) return;
     m.leaves = reserveTrafficRelease(w, edge, m.node, ready);
     m.trafficDelay = m.leaves - free;
-    fitTo(m.trafficMotion, tail, static_cast<double>(m.leaves), end, plan);
+    fitTo(m.trafficMotion, tail, static_cast<double>(m.leaves), end, plan, w.society.enabled);
     m.pace = end;
     Id& last = e.trafficTail[e.from == m.node ? 0 : 1];
     // Movers are recycled; validate that this is still the predecessor on this directed stretch.
@@ -226,12 +238,10 @@ void Simulation::driveEdge(Id mover, double seconds) {
             } else {
                 m.trafficMotion = followTrafficMotion(m.trafficMotion, lead.trafficMotion, gap);
             }
-            if (w.society.enabled && capTrafficMotion(m.trafficMotion, s.top)) { // too heavy to catch up: a later turn
-                const SimTime there = arrival();
-                m.leaves = reserveTrafficRelease(w, edge, m.node, there);
+            if (limitTrafficSpeed(m.trafficMotion, s.top)) {
+                const SimTime arrives = arrivalOf(m.trafficMotion, m.leaves);
+                holdUntil(m, arrives > m.leaves ? reserveTrafficRelease(w, edge, m.node, arrives) : m.leaves);
                 m.trafficDelay = m.leaves - free;
-                if (m.leaves > there + 1) m.pace = 0;
-                m.trafficMotion.push_back({static_cast<double>(m.leaves), length});
             }
         }
     }
@@ -308,7 +318,7 @@ void Simulation::restream(Id edge, Id from, const std::vector<Order>& orders) {
             release = std::max(release, w.now + 1);
             if (lights) release = nextSignalGreen(far, axis, release);
             if (plan.size() > first) {
-                fitTo(plan, first, static_cast<double>(release), end, rest);
+                fitTo(plan, first, static_cast<double>(release), end, rest, w.society.enabled);
             } else { // already at the line
                 end = 0;
                 if (plan.back().time < static_cast<double>(release)) plan.push_back({static_cast<double>(release), length});
@@ -325,17 +335,13 @@ void Simulation::restream(Id edge, Id from, const std::vector<Order>& orders) {
         if (before && changed) {
             m.trafficMotion = followTrafficMotion(m.trafficMotion, before->trafficMotion,
                                                   (s.length + vehicleLength(kindOf(w, *before))) / 2 + kGap);
-            if (w.society.enabled && capTrafficMotion(m.trafficMotion, s.top)) {
-                const double there = m.trafficMotion.back().time;
-                SimTime release = static_cast<SimTime>(std::ceil(there));
-                if (lights) release = nextSignalGreen(far, axis, release);
-                if (static_cast<double>(release) > there)
-                    m.trafficMotion.push_back({static_cast<double>(release), m.trafficMotion.back().metres});
-                if (static_cast<double>(release) > there + 1) m.pace = 0;
-                m.trafficDelay += release - m.leaves;
-                m.leaves = release;
-                ++m.generation;
-                schedule(m.leaves, EventType::MoverStep, id, m.generation);
+            if (limitTrafficSpeed(m.trafficMotion, s.top)) {
+                const SimTime had = m.leaves;
+                SimTime arrives = arrivalOf(m.trafficMotion, had);
+                if (lights && arrives > had) arrives = nextSignalGreen(far, axis, arrives);
+                holdUntil(m, arrives);
+                m.trafficDelay += arrives - had;
+                if (arrives > had) schedule(m.leaves, EventType::MoverStep, id, ++m.generation);
             }
         }
         before = &m;
@@ -391,10 +397,7 @@ void Simulation::makeWay(Id unit) {
             const SimTime after = std::max(p.leaves, m.leaves + 2);
             if (after > p.leaves) p.trafficMotion.push_back({static_cast<double>(after), length}), p.leaves = after, p.pace = 0;
             p.trafficMotion = followTrafficMotion(p.trafficMotion, m.trafficMotion, gap);
-            if (w.society.enabled && capTrafficMotion(p.trafficMotion, own.top)) {
-                p.leaves = static_cast<SimTime>(std::ceil(p.trafficMotion.back().time)), p.pace = 0;
-                p.trafficMotion.push_back({static_cast<double>(p.leaves), length});
-            }
+            if (limitTrafficSpeed(p.trafficMotion, own.top)) holdUntil(p, arrivalOf(p.trafficMotion, p.leaves));
             break;
         }
         const double gone = trafficTime(p.trafficMotion, std::min(length, passes + gap)) + 1;
@@ -495,7 +498,7 @@ bool Simulation::overtake(Id mover, SimTime ready) {
     const double length = m.trafficMotion.back().metres;
     std::vector<TrafficKnot> plan = m.trafficMotion;
     double end = 0;
-    fitTo(plan, 1, static_cast<double>(ready), end, [] {});
+    fitTo(plan, 1, static_cast<double>(ready), end, [] {}, w.society.enabled);
     for (Id id : lane) {
         if (id == mover) continue;
         const Mover& o = at(w.movers, id);
@@ -519,7 +522,7 @@ bool Simulation::overtake(Id mover, SimTime ready) {
     if (passes.empty()) return false;
     if (follows)
         plan = followTrafficMotion(plan, follows->trafficMotion, (own.length + vehicleLength(kindOf(w, *follows))) / 2 + kGap);
-    if (capTrafficMotion(plan, own.top)) return false; // not fast enough
+    if (limitTrafficSpeed(plan, own.top)) return false; // cannot keep up with whoever is in front
     m.trafficMotion = std::move(plan);
     m.swerves.insert(m.swerves.end(), passes.begin(), passes.end());
     m.pace = std::max(5.0, trafficSpeed(m.trafficMotion, static_cast<double>(ready) - 0.01));

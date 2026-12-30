@@ -7,7 +7,7 @@ import { Destruction, dent } from './destruction.js';
 import { equipment, UNIFORM } from './equipment.js';
 import { SignalView, points } from './signals.js';
 import { Encounters, hold, once, words as told, modelsFrom } from './encounter.js';
-import { basis, grip, release } from './grip.js';
+import { basis, grip, release, astride, stepAside } from './grip.js';
 import { EmergencyView, lean } from './emergency.js';
 import { InteriorView } from './interior.js';
 import { Angles } from './tactical.js';
@@ -281,6 +281,7 @@ async function equip(a, id) {
   a.held.traverse(o => { if (o.isMesh) o.castShadow = true; });
   bone.add(a.held);
 }
+const wrap = v => ((v + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
 function play(a, name) { if (a.playing === name || !a.act[name]) return; const next = a.act[name].reset().play(); if (a.playing) next.crossFadeFrom(a.act[a.playing], 0.25); a.playing = name; }
 
 /** What the simulation says two people are doing with each other, as clips. Those with several differ from person to person. */
@@ -434,6 +435,12 @@ function motion(dt) {
       a.object.rotation.z = (town ? a.object.rotation.z : 0) + a.pitch; a.object.rotation.x = a.roll;
       crews.doors(a, p.doors, dt);
     }
+    if (a.mixer) { // which way they go, against where they look
+      const sharp = Math.min(1, dt * 6), dx = dt > 0 ? (x - (a.x ?? x)) / dt : 0, dz = dt > 0 ? (z - (a.z ?? z)) / dt : 0;
+      a.gx = (a.gx || 0) + (dx - (a.gx || 0)) * sharp; a.gz = (a.gz || 0) + (dz - (a.gz || 0)) * sharp;
+      const off = p.drawn && a.v > 0.25 && Math.hypot(a.gx, a.gz) > 0.2 ? astride(wrap(Math.atan2(a.gz, a.gx) + a.yaw)) : { back: false, turn: 0 };
+      a.aside = (a.aside || 0) + (off.turn - (a.aside || 0)) * sharp; a.back = off.back;
+    }
     a.x = x; a.z = z; a.p = p;
     if (a.mixer) {
       const officers = p.unit !== undefined && !p.moving ? gear.crew(p.unit) : [], me = officers.findIndex(o => o.id === p.id);
@@ -452,9 +459,10 @@ function motion(dt) {
       const heldTool = a.playing === "radio" && p.doing === "radio" && !p.holds ? "tool_radio" :
         a.playing === "work" && a.id === "construction_worker" ? (p.id % 2 ? "tool_pickaxe" : "tool_sledgehammer") : null;
       equip(a, heldTool).catch(() => {});
-      a.mixer.update(Math.min(dt, 0.1) * (a.playing === 'walk' ? Math.min(2, Math.max(0.6, a.v / 1.35)) : speed ? 1 : 0));
+      a.mixer.update(Math.min(dt, 0.1) * (a.playing === 'walk' ? (a.back ? -1 : 1) * Math.min(2, Math.max(0.6, a.v / 1.35)) : speed ? 1 : 0));
       if (!now) limbs(a, p);
       if (!low && !(now && now !== 'aim')) crouch(a, p, dt); else a.low5 = null;
+      if (!low && !now) stepAside(a, a.aside);
       if (!low) grip(a, p, dt * (speed ? 1 : 0), now, ducks(p));
       detail(a, Math.hypot(far, camera.position.y - floor));
     }

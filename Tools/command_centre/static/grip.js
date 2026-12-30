@@ -108,6 +108,19 @@ function reach(a, side, W, w) {
   swing(low, X.o.copy(X.h).sub(X.e), X.f.copy(X.t).sub(X.e));
   turnTo(a, hand, X.qw, w);
 }
+/**
+ * Legs that go where the person goes while chest and weapon stay on the target. `way` is the angle between the two, in radians: the hips
+ * turn into it, and beyond a right angle the person steps backwards. Call `astride` before the clips move and `stepAside` after them.
+ */
+export const astride = way => { const back = Math.abs(way) > 1.75; return { back, turn: Math.max(-1.1, Math.min(1.1, back ? way - Math.sign(way) * Math.PI : way)) }; };
+export function stepAside(a, turn) {
+  if (Math.abs(turn) < 0.02) return;
+  a.held5 ||= new Map();
+  if (!a.bones) { a.bones = {}; a.object.traverse(o => { if (o.isBone) a.bones[o.name] = o; }); }
+  if (!a.bones.pelvis || !a.bones.spine_01) return;
+  a.object.updateMatrixWorld(true);
+  for (const [bone, angle] of [[a.bones.pelvis, -turn], [a.bones.spine_01, turn]]) turnTo(a, bone, X.qc.setFromAxisAngle(UP, angle).multiply(bone.getWorldQuaternion(X.qb)), 1);
+}
 /** Undoes the last grip before the clips move the body again: they do not write bones that stand still in them. */
 export function release(a) { if (a.held5) { for (const [b, r] of a.held5) b.quaternion.copy(r); a.held5.clear(); } }
 

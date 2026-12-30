@@ -15,7 +15,6 @@ constexpr double kAtHand = 4.6; ///< metres to a task from which it is done: a v
 constexpr SimTime kSceneStep = 20;
 constexpr SimTime kPatrolExamines = 30 * kMinute;  ///< without specialists the first crew does what it can
 constexpr SimTime kLongestExamination = 4 * kHour; ///< what has not been found by then never is
-constexpr SimTime kGivesUp = 10 * kMinute;         ///< on the way to a spot that nobody can get to
 constexpr SimTime kNobodyComes = 50 * kMinute;
 constexpr SimTime kFireWatch = 20 * kMinute;
 constexpr double kTapeNear = 0.3, kTapeFar = 3.2; ///< metres from the kerb
@@ -38,10 +37,6 @@ Chore choreOf(TaskKind k) {
     default:
         return Chore::Free;
     }
-}
-/// Work with barriers and findings, which can as well be done from a step further away.
-bool onGround(TaskKind k) {
-    return k == TaskKind::Place || k == TaskKind::Collect || k == TaskKind::Examine || k == TaskKind::Record;
 }
 int urgency(TaskKind k) {
     constexpr int order[] = {3, 6, 5, 4, 7, 2, 1, 0, 6};
@@ -192,7 +187,7 @@ void Simulation::sceneBegins(Id incident, Id unit) {
             const double k0 = kerb(along, s.side);
             const double right = kind == SceneKind::Traffic ? s.side * lerp(0.6, k0 - 0.5, u) : s.side * (k0 + lerp(0.7, 2.8, u));
             const RoadSpot p = streetSpot(street, along, right);
-            if (!clearOfCars(p.x, p.y)) continue;
+            if (!clearOfCars(p.x, p.y) || !outside(p.x, p.y)) continue;
             Finding f;
             f.kind = k, f.x = p.x, f.y = p.y;
             f.strength = r.range(0.2, 0.75);
@@ -368,18 +363,12 @@ void Simulation::sceneStep(Id incident) {
         // Whoever was called away leaves their task to somebody else.
         for (auto& t : s.tasks) {
             if (t.done || t.person == kNone) continue;
-            auto& beats = w.society.beats;
-            const auto busy = std::find_if(beats.begin(), beats.end(), [&](const Beat& b) {
+            const auto& beats = w.society.beats;
+            const bool busy = std::any_of(beats.begin(), beats.end(), [&](const Beat& b) {
                 return b.person == t.person && b.chore == choreOf(t.kind) && at(w.units, b.unit).incident == incident &&
                        std::hypot(b.goal.x - t.x, b.goal.y - t.y) < kAtHand;
             });
-            if (busy == beats.end()) {
-                t.person = kNone;
-            } else if (!busy->there && w.now - busy->until > kGivesUp && onGround(t.kind)) {
-                t.done = true, t.person = kNone;
-                const Place& me = at(w.people, busy->person).body.at;
-                busy->goal.x = me.x, busy->goal.y = me.y;
-            }
+            if (!busy) t.person = kNone;
         }
         s.units.erase(std::remove_if(s.units.begin(), s.units.end(),
                                      [&](Id u) { return at(w.units, u).incident != incident || at(w.units, u).crew.empty(); }),
@@ -599,13 +588,10 @@ bool Simulation::sceneChore(Beat& b) {
         for (auto& t : s->tasks)
             if (t.person == b.person) t.person = kNone; // left when they were called away
         best->person = b.person;
-        if (onGround(best->kind)) // a car may have come to stand there, or it lies behind a wall
-            for (int k = 0; k < 160; ++k) {
-                const double x = best->x + 0.05 * k * std::cos(2.4 * k), y = best->y + 0.05 * k * std::sin(2.4 * k);
-                if (!clearOfCars(x, y) || !outside(x, y)) continue;
-                best->x = x, best->y = y;
-                break;
-            }
+        if (!outside(best->x, best->y)) { // the middle of a long tape may be behind a wall
+            const Point2 ground = freeGround(best->x, best->y);
+            best->x = ground.x, best->y = ground.y;
+        }
         b.chore = choreOf(best->kind);
         b.goal = {PlaceKind::Point, node, best->x, best->y, best->heading};
         b.lasts = best->seconds;

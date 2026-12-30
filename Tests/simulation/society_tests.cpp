@@ -516,6 +516,8 @@ void threat_() {
 void standoff() {
     std::map<std::string, int> outcomes;
     std::set<Response> responses;
+    std::set<Formation> shapes;
+    int led = 0, orders = 0, places = 0, inPlace = 0;
     int teams = 0, changed = 0, yielded = 0, armed = 0, mistaken = 0, reviewed = 0, walls = 0, recorded = 0, saved = 0;
     double fastest = 0;
     std::mutex sums;
@@ -526,6 +528,8 @@ void standoff() {
         std::map<Id, Seen> officers;
         std::map<std::pair<Id, Id>, std::set<Response>> each;
         std::set<Response> chosen;
+        std::set<Formation> formed;
+        int slots = 0, near = 0;
         double quick = 0;
         int kept = 0;
         bool together = false;
@@ -555,6 +559,17 @@ void standoff() {
                     }
                 }
                 together |= !k.helpers.empty();
+                formed.insert(k.formation);
+                CHECK(k.coordinator != kNone || k.order == LeaderOrder::None); // nobody gives orders without a leader
+                std::vector<size_t> fit;
+                for (size_t n = 0; n < k.views.size(); ++n)
+                    if (!k.views[n].hurt) fit.push_back(n);
+                for (size_t n : fit)
+                    if (Point2 spot; s.formationSpot(k, fit, k.views[n].officer, spot)) {
+                        const Place& me = at(w.people, k.views[n].officer).body.at;
+                        ++slots, near += std::hypot(me.x - spot.x, me.y - spot.y) < 2.5;
+                        CHECK(s.outside(spot.x, spot.y));
+                    }
                 if (kept < 1 && k.views.size() > 1 && (w.now - k.since) >= 9) { // a save in the middle of it
                     ++kept;
                     Simulation t;
@@ -569,6 +584,8 @@ void standoff() {
         }
         const std::lock_guard<std::mutex> hold(sums);
         responses.insert(chosen.begin(), chosen.end());
+        shapes.insert(formed.begin(), formed.end());
+        led += w.society.stats.coordinated, orders += w.society.stats.orders, places += slots, inPlace += near;
         fastest = std::max(fastest, quick), saved += kept, teams += together;
         for (const auto& [who, answers] : each) changed += answers.size() > 1;
         for (const auto& k : w.society.contacts)
@@ -605,6 +622,9 @@ void standoff() {
         yielded, mistaken, armed, recorded, reviewed, changed, fastest, teams, saved, walls);
     CHECK(yielded > 15 && mistaken > 0 && yielded > armed && teams > 2 && changed > 60 && saved > 5 && walls > 0);
     CHECK(responses.size() >= 6 && outcomes.size() >= 3 && fastest < 8);
+    std::printf("  %d led by one of the officers, %d orders, %d shapes; near their place in %d of %d looks\n", led, orders,
+                sizeOf(shapes), inPlace, places);
+    CHECK(led > 0 && orders >= led && shapes.size() >= 4 && inPlace * 3 > places && places > 50);
 }
 
 /// A building on fire is left, by most people quickly, and nobody is still waiting in the street once it is over.
@@ -1507,7 +1527,7 @@ void tactics() {
     std::vector<std::thread> all;
     for (int n = 0; n < 3; ++n)
         all.emplace_back([&] {
-            for (uint64_t seed; (seed = next++) <= 14;) town(seed);
+            for (uint64_t seed; (seed = next++) <= 24;) town(seed);
         });
     for (auto& x : all) x.join();
     for (const auto& [what, n] : ends) std::printf("  %s: %d\n", what.c_str(), n);
@@ -2202,7 +2222,7 @@ void entry() {
     std::vector<std::thread> all;
     for (int n = 0; n < 3; ++n)
         all.emplace_back([&] {
-            for (uint64_t seed; (seed = next++) <= 14;) town(seed);
+            for (uint64_t seed; (seed = next++) <= 24;) town(seed);
         });
     for (auto& x : all) x.join();
     for (const auto& [what, n] : ends) std::printf("  %s %d,", what.c_str(), n);

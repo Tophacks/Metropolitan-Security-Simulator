@@ -87,24 +87,24 @@ The view never tells where a missing person is, how many are trapped but not fou
 
 ## Measurements
 
-Release build with GCC, four cores, Town12, after merging `desktop-preview` at 9aea04f73, which is the version in brackets.
+Release build with GCC, four cores, Town12, after merging `desktop-preview` at ef90b5639. In brackets: `desktop-preview` at 9aea04f73, without this work.
 
 | What | Result |
 |---|---|
-| Five simulated days, seeds 1 and 7 | 5.0 s and 4.8 s (5.5 s and 4.8 s) |
-| Vehicles on the road, looked at every hour | 5,472 and 5,169; none stuck in traffic. 6 and 0 looks found a trip of 20 minutes or more ahead: detours, and one long walk (4 and 2) |
-| Incidents open for more than a day | 0 of 156 and 0 of 151 |
-| Mean time to the first crew | 3.4 and 3.5 minutes (3.5 and 3.7) |
-| Accounts from callers, 32 towns for a day | 357 for 334 callers (343 for 324) |
+| Five simulated days, seeds 1 and 7 | 5.2 s and 4.5 s (5.5 s and 4.8 s) |
+| Vehicles on the road, looked at every hour | 5,213 and 5,370. In 3 and 7 looks a trip had 20 minutes or more ahead (4 and 2); those examined in an earlier run were detours round closed roads and one long walk, not queues |
+| Incidents open for more than a day | 0 of 174 and 0 of 165 |
+| Mean time to the first crew | 3.7 and 3.5 minutes (3.5 and 3.7) |
+| Vehicles above their top speed (`emergency.driving`, 2 % allowed) | 0 in 1.13 million looks |
 | Collisions (`emergency.crashes`) | every wreck comes to rest without overlapping the other |
-| Officers on foot inside the outline of a vehicle (`emergency.boarding`) | 22 of 76,476 officer seconds |
+| Officers on foot inside the outline of a vehicle (`emergency.boarding`) | 27 of 81,682 officer seconds |
 | Native Jolt against the portable backend, before the merge | `emergency.dynamics`, `impacts` and `crashes` and `world.clearance` pass with both |
 
 Windows: the first milestone passed all `emergency.*` groups with MSVC on the preview branch. The later code compiles with MinGW; since the merge into `desktop-preview` the MSVC job of the checks builds and tests it. Nobody has played it on Windows yet.
 
 ## For whoever merges this
 
-- The branch contains `desktop-preview` at 041b6c078. Enum values from there keep their numbers; the ones listed under Interfaces come behind them.
+- The branch contains `desktop-preview` at ef90b5639. Enum values from there keep their numbers; the ones listed under Interfaces come behind them.
 - Regenerate instead of merging by hand: `Tests/simulation/reference_hashes.json`, `CityAssets/registry.json`, `ASSET_REGISTRY.md`.
-- `beatStep` moves the goal of somebody whose spot is taken to where they stand, up to 1.5 m away. Whatever compares a goal with a task has to allow for that (`kAtHand` in `SceneControl.cpp`).
-- `society.plots`, `society.assembly`, `society.tactics` and `society.law` ask for rare events in a few towns and may miss them whenever anything changes the sequence.
+- `beatStep` moves the goal of somebody whose spot is taken to where they stand, up to 4.5 m away. Whatever compares a goal with a task has to allow for that (`kAtHand` in `SceneControl.cpp`).
+- `society.plots`, `society.assembly`, `society.factions`, `society.indoors` and `society.standoff` ask for rare events in a few towns and may miss them whenever anything changes the sequence.
