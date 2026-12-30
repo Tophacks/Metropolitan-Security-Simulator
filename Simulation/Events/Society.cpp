@@ -227,8 +227,9 @@ bool Simulation::idle(const Civilian& c) const {
 void Simulation::returnCar(Id civilian) {
     Body& b = at(w.civilians, civilian).body;
     if (b.car == kNone || at(w.vehicles, b.car).owner == civilian) return;
-    b.car = soul(civilian).task;
-    soul(civilian).task = kNone;
+    b.car = kNone;
+    for (const auto& v : w.vehicles)
+        if (v.owner == civilian) b.car = v.id;
 }
 
 /// Takes a person out of the daily routine, to stand where they are.
@@ -251,6 +252,7 @@ void Simulation::setOut(Id civilian, const Place& goal, Errand errand, Id task) 
     p.task = task;
     ++c.chain;
     abandonJourney(c.body);
+    returnCar(civilian);
     c.mover = kNone;
     c.mode = chooseMode(c.body, c.body.at, goal, w.society.rng);
     civilianLeave(c);
@@ -775,8 +777,7 @@ void Simulation::offenceStep(Id id) {
     if (at(s.offences, id).assembly != kNone || inContact(offender)) return;
     if (vehicle != kNone) {
         Civilian& c = at(w.civilians, offender);
-        const Id own = c.body.car;
-        c.body.car = vehicle;
+        c.body.car = vehicle; // their own car is theirs again once they have arrived
         c.mode = TravelMode::Drive;
         ++c.chain;
         c.state = CivilianState::Travelling;
@@ -785,7 +786,7 @@ void Simulation::offenceStep(Id id) {
         soul(offender).errand = Errand::Flee;
         // Left somewhere else in the city, a walk from home.
         journey(MoverKind::Civilian, offender, {PlaceKind::Building, c.home}, TravelMode::Drive);
-        soul(offender).task = own; // their own car is theirs again once they have arrived
+        soul(offender).task = kNone;
         return;
     }
     if (at(s.offences, id).kind == OffenceKind::Disorder && soonest < 1e17) { // still arguing when the crew arrives, perhaps
