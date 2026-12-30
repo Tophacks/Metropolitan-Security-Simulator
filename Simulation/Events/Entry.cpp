@@ -340,6 +340,19 @@ int roomAround(const Interior& plan, int floor, double p, double q) {
 }
 } // namespace
 
+double Simulation::wallBehind(Id building, int floor, double x, double y, double way, double metres) const {
+    const Interior& plan = interior(building);
+    const auto room = [&](double u) { // -2: outside the house
+        double p, q;
+        plan.toPlan(x + u * std::cos(way), y + u * std::sin(way), p, q);
+        return p < 0 || q < 0 || p > plan.length || q > plan.depth ? -2 : roomAround(plan, floor, p, q);
+    };
+    double end = std::max(1.5, metres);
+    const int here = room(end);
+    while (here != -2 && end < metres + 40 && room(end + 0.1) == here) end += 0.1;
+    return end;
+}
+
 /// Through doors and along corridors of one floor. Returns the distance that is left, as the crow flies.
 double Simulation::strideInside(Id building, int floor, Place& me, double x, double y, double metres) const {
     const Interior& plan = interior(building);

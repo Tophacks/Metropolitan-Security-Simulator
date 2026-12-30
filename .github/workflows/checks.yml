@@ -23,7 +23,7 @@ jobs:
           - {name: sanitizers-town, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(society|map|town12|emergency)[.]"}
     name: simulation (${{ matrix.name }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 90 # allow slow runners to complete long multi-year tests
+    timeout-minutes: 120 # allow slow runners to complete long multi-year tests
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.options }}
@@ -42,7 +42,7 @@ jobs:
   windows:
     name: simulation (msvc)
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -907,6 +907,10 @@ void Simulation::defend(PoliceContact& k, size_t view) {
     Civilian& c = at(w.civilians, k.civilian);
     const Place& me = at(w.people, person).body.at;
     const double distance = std::hypot(me.x - c.body.at.x, me.y - c.body.at.y);
+    if (k.building == kNone && !inSight(me.x, me.y, c.body.at.x, c.body.at.y)) { // one of them has stepped behind a corner
+        v.next = w.now + 1, v.response = Response::Observe;
+        return;
+    }
     est::Establishment e(*this);
     const bool firm = distance > 9 || v.danger > 0.85;
     const Id item = e.meansOf(person, firm);

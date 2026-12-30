@@ -581,6 +581,8 @@ class Simulation {
     void holster(int64_t who, Id contact, int64_t target);
     Discharge& discharge(Firearm& f, Id contact, Id incident, int64_t target, bool hit, const std::string& tool);
     void goesWide(Discharge& d);
+    /// How far from (x, y) in the direction `way` the wall is behind somebody at `metres` in a room.
+    double wallBehind(Id building, int floor, double x, double y, double way, double metres) const;
     void startle(Point2 from);
     void reviewDischarges(const PoliceContact& k);
     void seize(PoliceContact& k);

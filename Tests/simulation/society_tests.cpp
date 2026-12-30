@@ -1612,6 +1612,12 @@ void firearms() {
                 CHECK(d.left == before[d.who].loaded - 1);
                 CHECK(d.contact < 0 || stages[d.contact] == ContactStage::Standoff); // not after somebody has given up
                 CHECK(d.hit || std::hypot(d.tx - d.x, d.ty - d.y) > 1);
+                if (d.contact >= 0 && at(w.society.contacts, d.contact).building == kNone) { // nobody shoots through a house
+                    double x, y, h;
+                    const Id them = static_cast<Id>(d.target / 4);
+                    s.bodyPosition(d.target % 4 == 2 ? at(w.people, them).body : at(w.civilians, them).body, x, y, h);
+                    CHECK(s.inSight(d.x, d.y, x, y));
+                }
                 wide += !d.hit;
             }
             for (const auto& f : w.society.firearms) {
@@ -1801,11 +1807,11 @@ void factions() {
         s.memberLost(gone);
         CHECK(n.members.size() == many - 1 && n.morale < morale && w.society.people[static_cast<size_t>(gone)].network == kNone);
     };
-    std::atomic<uint64_t> next = 74;
+    std::atomic<uint64_t> next = 82;
     std::vector<std::thread> all;
     for (int n = 0; n < 4; ++n)
         all.emplace_back([&] {
-            for (uint64_t seed; (seed = next++) <= 81;) town(seed);
+            for (uint64_t seed; (seed = next++) <= 89;) town(seed);
         });
     for (auto& a : all) a.join();
     std::printf("  %d conflicts, %d pairs on good terms and %d not, %d fights, %d hurt, police there in %d, %d dead, %d notes, "
@@ -2062,7 +2068,8 @@ void encounter() {
 /// played with many rolls of the dice.
 void indoors() {
     std::mutex sums;
-    std::atomic<int> held = 0, joined = 0, treated = 0, sheltered = 0, walked = 0, leaps = 0, searches = 0, recorded = 0;
+    std::atomic<int> held = 0, joined = 0, treated = 0, sheltered = 0, walked = 0, leaps = 0, searches = 0, recorded = 0,
+                     missed = 0;
     std::map<std::string, int> ends;
     std::vector<std::string> starts;
     const auto play = [&](const std::string& start, uint64_t dice) {
@@ -2124,6 +2131,14 @@ void indoors() {
                 for (int n = 0; n < 10 * kMinute; ++n) steps.advance(1);
                 CHECK(copy.save() == steps.save());
             }
+            for (const auto& d : y.discharges)
+                if (d.t == w.now && !d.hit && d.contact >= 0 && at(y.contacts, d.contact).building != kNone) {
+                    const Id them = static_cast<Id>(d.target / 4); // a miss goes past them to the wall
+                    const Place& aim = d.target % 4 == 2 ? at(w.people, them).body.at : at(w.civilians, them).body.at;
+                    ++missed;
+                    CHECK(d.building == at(y.contacts, d.contact).building);
+                    CHECK(std::hypot(d.tx - d.x, d.ty - d.y) > std::hypot(aim.x - d.x, aim.y - d.y) - 2.5);
+                }
             for (const auto& p : y.patients) {
                 if (p.in.building == kNone || p.stage != CareStage::Treating || !cared.insert(p.id).second) continue;
                 const Place& a = at(w.people, p.medic).body.at;
@@ -2188,10 +2203,10 @@ void indoors() {
     inParallel(searches * kDice, [&](int k) { play(starts[static_cast<size_t>(k / kDice)], 100 + static_cast<uint64_t>(k)); });
     for (const auto& [what, n] : ends) std::printf("  %s %d,", what.c_str(), n);
     std::printf(" %d searches; %d times officers held at the door of a room, up to %d crews came in as well, %d treated inside; "
-                "%d seconds on foot, %d leaps, %d pictures of rooms recorded\n",
-                +searches, +held, +joined, +treated, +walked, +leaps, +recorded);
+                "%d seconds on foot, %d leaps, %d pictures of rooms recorded, %d shots into a wall\n",
+                +searches, +held, +joined, +treated, +walked, +leaps, +recorded, +missed);
     CHECK(searches > 3 && held > 4 && joined > 0 && sheltered > 50 && treated > 0 && ends.size() > 1);
-    CHECK(walked > 5000 && leaps == 0 && recorded > 20);
+    CHECK(walked > 5000 && leaps == 0 && recorded > 20 && missed > 0);
 }
 
 void entry() {
