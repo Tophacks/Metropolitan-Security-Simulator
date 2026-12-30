@@ -98,8 +98,8 @@ void Simulation::planStroll(Mover& m) {
     const physics::VehicleSpec s = vehicleSpec(kindOf(w, m));
     Stretch drive;
     drive.start = m.stage == Stage::Arrive ? std::min(m.pace, pace * 1.3) : 0;
-    drive.cruise = pace * 1.3; // makes up for getting going and slowing down
-    drive.end = m.stage == Stage::Depart ? pace : 0;
+    drive.cruise = std::min(pace * 1.3, s.top * 0.9); // makes up for getting going and slowing down
+    drive.end = m.stage == Stage::Depart ? std::min(pace, drive.cruise) : 0;
     drive.gain = s.drive * (m.priority ? 0.9 : 0.6), drive.brake = s.brake;
     const double begin = static_cast<double>(m.entered);
     m.trafficMotion.push_back({begin, 0});

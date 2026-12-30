@@ -287,6 +287,9 @@ void Simulation::emergencyArises(Id incident) {
     const std::string key = def(at(w.incidents, incident)).key;
     const double severity = at(w.incidents, incident).severity;
     const Id building = at(w.incidents, incident).building;
+    // Crews drive up to the house itself, not only to the nearest junction.
+    if ((key == "building_collapse" || key == "industrial_accident" || key == "fire") && building != kNone && !spotOf(incident))
+        w.society.spots.push_back({incident, doorstep(building, 1)});
     if ((key == "building_collapse" || key == "industrial_accident") && building != kNone) {
         const bool collapse = key == "building_collapse";
         std::vector<Id> inside, others;

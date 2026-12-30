@@ -234,9 +234,9 @@ void driving() {
                 if (before != was.end() && before->second[3] == v.mover * 1e6 + m.path.size() * 0.0) {
                     speed = std::hypot(x - before->second[0], y - before->second[1]);
                     ++looks;
-                    jumps += speed > 45;
-                    // Nothing on wheels gains or loses more than its tyres allow. A second is a coarse sample, so leave some
-                    // room.
+                    // In a queue a heavy vehicle may catch up with a faster one ahead for some seconds
+                    // (Documentation/EMERGENCY.md).
+                    jumps += speed > 1.2 * vehicleSpec(v.kind).top;
                     sharp += speed - before->second[2] > 9 || before->second[2] - speed > 14;
                 } else if (before == was.end()) {
                     speed = 0;

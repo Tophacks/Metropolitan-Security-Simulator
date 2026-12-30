@@ -233,3 +233,27 @@ def test_entities_are_individuals_that_can_be_looked_up(url):
         assert d["name"] and abs(d["x"] - p["x"]) < 0.1
     assert json.loads(call(url + "/api/entities?x=450&y=350")[1]) == seen
     assert call(url + "/api/entities?x=nan&y=1")[0] == 400
+
+
+def test_demonstrations_are_listed_and_unknown_ones_refused():
+    listed = subprocess.run([BINARY, "demo"], capture_output=True, text=True, cwd=ROOT)
+    assert listed.returncode == 0
+    assert {line.split()[0] for line in listed.stdout.splitlines()[:8]} == {"response", "collision", "crime_scene", "missing_person", "fire", "medical", "recovery", "rescue"}
+    assert subprocess.run([BINARY, "demo", "--name", "nonsense"], capture_output=True, cwd=ROOT).returncode
+
+
+def test_server_begins_with_a_demonstration_and_shows_the_scene_without_secrets():
+    p = subprocess.Popen([sys.executable, ROOT / "Tools/command_centre/server.py", "--port", "0", "--demo", "rescue"], stdout=subprocess.PIPE, text=True)
+    try:
+        base = p.stdout.readline().split()[2].rstrip("/")
+        incident = int(p.stdout.readline().split("follow=scene:")[1].split()[0])
+        with urllib.request.urlopen(base + "/api/state") as r:
+            state = json.load(r)["state"]
+        scene = next(s for s in state["scenes"] if s["incident"] == incident)
+        assert scene["kind"] == "collapse" and len({s["agency"] for s in scene["services"]}) > 1
+        assert "trapped" not in scene  # only those who have been found are reported
+        with urllib.request.urlopen(f"{base}/api/entities?x={scene['x']}&y={scene['y']}") as r:
+            near = json.load(r)
+        assert any(s["incident"] == incident for s in near["scenes"])
+    finally:
+        p.terminate()
