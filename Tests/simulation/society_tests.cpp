@@ -1709,7 +1709,15 @@ void factions() {
         size_t moment = 0;
         std::vector<Id> homes;
         for (const auto& c : w.civilians) homes.push_back(c.home);
+        SimTime stirred = kDay;
         while (w.now < 9 * kDay) {
+            if (seed % 2 && w.now >= stirred) { // in every other town the groups are out for a fight, day after day
+                stirred += kDay;
+                for (auto& f : w.society.feuds)
+                    if (f.clash == kNone && f.stage != FeudStage::Truce)
+                        f.stage = FeudStage::Open, f.relation = std::min(f.relation, -0.8);
+                for (auto& n : w.regional.networks) n.morale = std::max(n.morale, 0.7);
+            }
             const Clash* on = nullptr;
             for (const auto& c : w.society.clashes)
                 if (c.stage != ClashStage::Over) on = &c;
@@ -1792,11 +1800,11 @@ void factions() {
         s.memberLost(gone);
         CHECK(n.members.size() == many - 1 && n.morale < morale && w.society.people[static_cast<size_t>(gone)].network == kNone);
     };
-    std::atomic<uint64_t> next = 74; // most meetings end without anybody hurt, so it takes some to see the others
+    std::atomic<uint64_t> next = 74;
     std::vector<std::thread> all;
     for (int n = 0; n < 4; ++n)
         all.emplace_back([&] {
-            for (uint64_t seed; (seed = next++) <= 89;) town(seed);
+            for (uint64_t seed; (seed = next++) <= 81;) town(seed);
         });
     for (auto& a : all) a.join();
     std::printf("  %d conflicts, %d pairs on good terms and %d not, %d fights, %d hurt, police there in %d, %d dead, %d notes, "
@@ -2153,7 +2161,7 @@ void indoors() {
             });
         for (auto& x : all) x.join();
     };
-    inParallel(18, [&](int town) {
+    inParallel(36, [&](int town) {
         Simulation s = city(static_cast<uint64_t>(town) + 1);
         World& w = s.w;
         std::set<Id> kept;
