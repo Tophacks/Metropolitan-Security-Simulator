@@ -118,6 +118,7 @@ Done in the order that was asked for. A step that is not in this table has not b
 | Groups fight, tire and make peace | Between groups of residents, over days; some neighbours move away | `society.factions` |
 | Cover and movement | Officers choose a vehicle to stand behind, draw within 45 m, and take turns to move when there are two or more | `society.tactics`, seen in the observer |
 | Restraint | Cover and a team on its way both make an officer less ready to use force, unless others are in danger | `Intelligence/Threat.cpp` |
+| Holding a weapon | Both hands close on the weapon by its kind and by what the person does: aimed, low, walking, running, kneeling, reloading. What is not in use hangs in the holster or on the back | `Tests/models/grip.test.mjs` on the exported characters; seen from three sides |
 | Tactical camera | From above; a wedge shows which way everybody with a weapon in the hand looks | Seen in the observer |
 | Recordings | The last 12 encounters, at most 32 MiB; not saved, no effect on the city. While it goes on in a building they show the room and who is in it | `society.replay`, `society.indoors` |
 | Nobody in a wall, a car or somebody else | People walk around each other and around cars, and nobody is sent to a place that is taken | `society.apart` |

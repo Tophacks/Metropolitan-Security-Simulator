@@ -2,6 +2,7 @@
 // Vehicles as physical things, drivers who mind each other, and what the emergency services do. The city is watched second by
 // second, as a camera would see it.
 #include "Emergency/Demonstration.h"
+#include "Physics/Angle.h"
 #include "Institutions/Fleet.h"
 #include "Physics/VehicleDynamics.h"
 #include "Transportation/LaneMotion.h"
@@ -70,6 +71,19 @@ void each(std::vector<uint64_t> seeds, const auto& body) {
 
 void dynamics() {
     using namespace physics;
+    // Angle, cosine and sine, rounded correctly: every compiler has to find these very bits.
+    constexpr double kAngles[][3] = {
+        {0x0p+0, 0x1p+0, 0x0p+0},
+        {0x1.999999999999ap-4, 0x1.fd712f9a817c1p-1, 0x1.98eaecb8bcb2cp-4},
+        {-0x1.921fb54442d18p-1, 0x1.6a09e667f3bcdp-1, -0x1.6a09e667f3bccp-1},
+        {0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, 0x1p+0},
+        {0x1.921fb54442d18p+1, -0x1p+0, 0x1.1a62633145c07p-53},
+        {-0x1.4p+1, -0x1.9a2f7ef858b7dp-1, -0x1.326af0dcfcab1p-1},
+        {0x1.42p+5, -0x1.a93da7c8e5a41p-1, 0x1.1d281012357f2p-1},
+        {-0x1.849p+9, -0x1.a0c81113b6624p-2, 0x1.d3ac15c06e916p-1},
+        {0x1.81cd6c8b43958p+13, 0x1.6b94c3bbe24b8p-1, -0x1.687d5890974a5p-1},
+    };
+    for (const auto& [angle, c, s] : kAngles) CHECK(headingOf(angle).cos == c && headingOf(angle).sin == s);
     std::printf("  %-18s %7s %8s %9s %9s %8s %7s\n", "class", "kg", "0-50 s", "50-0 m", "turning m", "corner", "roll");
     const double dt = 0.01, fast = 50 / 3.6;
     std::map<VehicleKind, double> away, braking, circle;
@@ -239,9 +253,7 @@ void driving() {
                 if (before != was.end() && before->second[3] == v.mover * 1e6 + m.path.size() * 0.0) {
                     speed = std::hypot(x - before->second[0], y - before->second[1]);
                     ++looks;
-                    // In a queue a heavy vehicle may catch up with a faster one ahead for some seconds
-                    // (Documentation/EMERGENCY.md).
-                    jumps += speed > 1.2 * vehicleSpec(v.kind).top;
+                    jumps += speed > 1.02 * vehicleSpec(v.kind).top;
                     sharp += speed - before->second[2] > 9 || before->second[2] - speed > 14;
                 } else if (before == was.end()) {
                     speed = 0;

@@ -420,10 +420,10 @@ std::string ministerAuthority(const World& w, const Command& c) {
 
 int serve(Simulation& sim, const std::string& demo) {
     std::string line, error;
-    Staged staged;
-    if (const Demonstration* d = demonstration(demo)) staged = stageDemonstration(sim, *d);
     const Scenario beginning = sim.w.scenario; // for a new game
     Recorder recorder;
+    Staged staged;
+    if (const Demonstration* d = demonstration(demo)) staged = stageDemonstration(sim, *d);
     while (std::getline(std::cin, line)) {
         Json q;
         std::string reply;

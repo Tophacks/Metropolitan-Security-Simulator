@@ -11,11 +11,11 @@
 namespace metro {
 
 namespace {
+constexpr double kAtHand = 4.6; ///< metres to a task from which it is done: a vehicle may stand on the spot
 constexpr SimTime kSceneStep = 20;
 constexpr SimTime kPatrolExamines = 30 * kMinute;  ///< without specialists the first crew does what it can
 constexpr SimTime kLongestExamination = 4 * kHour; ///< what has not been found by then never is
 constexpr SimTime kGivesUp = 10 * kMinute;         ///< on the way to a spot that nobody can get to
-constexpr double kNearEnough = 1.6;                ///< metres; whoever finds the spot taken works from beside it (see `beatStep`)
 constexpr SimTime kNobodyComes = 50 * kMinute;
 constexpr SimTime kFireWatch = 20 * kMinute;
 constexpr double kTapeNear = 0.3, kTapeFar = 3.2; ///< metres from the kerb
@@ -371,7 +371,7 @@ void Simulation::sceneStep(Id incident) {
             auto& beats = w.society.beats;
             const auto busy = std::find_if(beats.begin(), beats.end(), [&](const Beat& b) {
                 return b.person == t.person && b.chore == choreOf(t.kind) && at(w.units, b.unit).incident == incident &&
-                       std::hypot(b.goal.x - t.x, b.goal.y - t.y) < kNearEnough;
+                       std::hypot(b.goal.x - t.x, b.goal.y - t.y) < kAtHand;
             });
             if (busy == beats.end()) {
                 t.person = kNone;
@@ -596,6 +596,8 @@ bool Simulation::sceneChore(Beat& b) {
     const Id node = at(w.edges, s->edge).from;
     b.there = false;
     if (best) {
+        for (auto& t : s->tasks)
+            if (t.person == b.person) t.person = kNone; // left when they were called away
         best->person = b.person;
         if (onGround(best->kind)) // a car may have come to stand there, or it lies behind a wall
             for (int k = 0; k < 160; ++k) {
@@ -638,7 +640,7 @@ void Simulation::sceneDone(Beat& b) {
     if (found == s.tasks.end()) return;
     SceneTask& t = *found;
     t.person = kNone;
-    if (b.chore != choreOf(t.kind) || std::hypot(b.goal.x - t.x, b.goal.y - t.y) > kNearEnough) return; // called away meanwhile
+    if (b.chore != choreOf(t.kind) || std::hypot(b.goal.x - t.x, b.goal.y - t.y) >= kAtHand) return; // called away meanwhile
     Rng& r = w.emergency.rng;
     const Person& p = at(w.people, b.person);
     const Unit& u = at(w.units, b.unit);

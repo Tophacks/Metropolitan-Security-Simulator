@@ -962,7 +962,8 @@ void law() {
                                  p.state != PleaState::Refused && p.crews > 0 && (p.incident == kNone || p.incident == i);
                     for (const auto& p : w.protocols) basis |= p.lead == inc.lead && p.other == a;
                     for (const auto& j : w.jointOperations) basis |= j.a == inc.lead || j.b == inc.lead;
-                    for (const auto& c : w.society.contacts) basis |= c.incident == i && c.asked; // somebody may be armed
+                    for (const auto& c : w.society.contacts)
+                        basis |= c.incident == i && c.asked; // an officer there called for help
                     CHECK(basis); // nobody works in another service's matter without a reason in the law
                     ++k.lent;
                 }
@@ -1015,6 +1016,7 @@ void law() {
 
 /// More than the services can answer: assistance, an emergency that ends by itself, and a report on it.
 void emergency() {
+    std::atomic<long> planned = 0, fast = 0;
     const auto overrun = [&](uint64_t seed, int answer) {
         Simulation s = city(seed);
         World& w = s.w;
@@ -1026,6 +1028,14 @@ void emergency() {
                                (wave + k) % sizeOf(w.districts), kNone, 0.4})
                           .empty());
             s.advance(10 * kMinute);
+            for (const auto& m : w.movers) { // no vehicle is planned to go faster than it can, wherever the way leads
+                if (!m.active || m.mode != TravelMode::Drive || m.vehicle == kNone) continue;
+                const double top = vehicleSpec(at(w.vehicles, m.vehicle).kind).top;
+                for (size_t k = 1; k < m.trafficMotion.size(); ++k) {
+                    const TrafficKnot &p = m.trafficMotion[k - 1], &q = m.trafficMotion[k];
+                    planned += 1, fast += q.metres - p.metres > top * (q.time - p.time) + 0.01;
+                }
+            }
             for (auto& r : w.requests)
                 if (r.open && r.kind == RequestKind::Emergency && answer >= 0)
                     CHECK(s.apply({0, CommandType::DecideRequest, r.id, answer, kNone, 0}).empty());
@@ -1060,6 +1070,8 @@ void emergency() {
     };
     std::thread a(overrun, 31, 1), b(overrun, 32, 0), c(overrun, 33, -1);
     a.join(), b.join(), c.join();
+    std::printf("  %ld stretches driven, %ld faster than the vehicle can go\n", planned.load(), fast.load());
+    CHECK(planned > 1000 && fast == 0);
 }
 
 /// Pausing, watching second by second and skipping days lead to the same town.

@@ -842,10 +842,10 @@ void obstructions() {
             Simulation rebuilt;
             CHECK(rebuilt.load(live.save()).empty());
             for (Id id = 0; id < sizeOf(live.w.edges); ++id) {
-                const auto& e = at(live.w.edges, id);
-                for (Id from : {e.from, e.to}) {
-                    const int n = live.stationaryObstructions(id, from);
-                    CHECK(n >= 0 && n == rebuilt.stationaryObstructions(id, from));
+                const auto& way = at(live.w.edges, id);
+                for (Id end : {way.from, way.to}) {
+                    const int n = live.stationaryObstructions(id, end);
+                    CHECK(n >= 0 && n == rebuilt.stationaryObstructions(id, end));
                     indexed += n;
                 }
             }

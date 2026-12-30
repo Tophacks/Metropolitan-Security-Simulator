@@ -2,10 +2,10 @@
 // Shows what the simulation has issued to each officer, and what happens to them. This module decides nothing: health, equipment, contacts
 // and outcomes arrive from the core, and only their picture and sound are made here.
 import * as T from './vendor/three.min.js';
+import { LONG, measure } from './grip.js';
 
 /** Uniforms by the name the core uses. "patrol" is left to the vehicle, so that every service keeps its own dress. */
 export const UNIFORM = { plain: 'investigative_agent', traffic: 'traffic_officer', response: 'response_officer', public_order: 'public_order_officer', canine: 'canine_officer', flight: 'flight_officer', marine: 'marine_officer', hazard: 'hazard_officer', rescue: 'rescue_officer', forensic: 'forensic_officer' };
-const LONG = new Set(['patrol_rifle', 'tactical_carbine', 'precision_rifle', 'shotgun']);
 const HIDES = { body_armour: 'vest', specialist_armour: 'vest', protective_helmet: 'headwear' };
 const SHOWN = 45; // real seconds a contact stays visible on the people involved
 
@@ -56,7 +56,7 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
       if (worn.has(k)) continue;
       const holder = new T.Group(); holder.userData = { category: e.category, socket: e.socket }; worn.set(k, holder);
       figure.object.getObjectByName('SOCKET_' + e.socket)?.add(holder);
-      model(e.asset, detail()).then(g => { const m = g.scene.clone(); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); holder.add(m); }).catch(() => worn.delete(k));
+      model(e.asset, detail()).then(g => { const m = g.scene.clone(); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); if (LONG.has(e.category)) measure(holder, m); holder.add(m); }).catch(() => worn.delete(k));
     }
   }
 

@@ -82,7 +82,6 @@ The view never tells where a missing person is, how many are trapped but not fou
 - **Child figure**: plain shapes; the character pack has adults only.
 - **Hoses** run along the ground from the engine round the nearest corner to the crew; they do not collide with anything.
 - **Walking to a task** goes round parked cars where the street is known; somebody may still cut across the corner of a vehicle.
-- **Catching up in a queue**: the follower of a faster car takes over its pace until it reaches its own plan. A bus was seen at 29 m/s for six seconds with a top speed of 25 m/s, once in 1.1 million observations of moving vehicles.
 - **Cut off by closed roads**: crews are let through a barrier when there is no other way. Everybody else takes a detour outside the town for two hours, as before, and is not to be seen meanwhile.
 - **Hospitals on fire**: patients in bed are not evacuated.
 
@@ -101,11 +100,11 @@ Release build with GCC, four cores, Town12, after merging `desktop-preview` at 9
 | Officers on foot inside the outline of a vehicle (`emergency.boarding`) | 22 of 76,476 officer seconds |
 | Native Jolt against the portable backend, before the merge | `emergency.dynamics`, `impacts` and `crashes` and `world.clearance` pass with both |
 
-Windows: the first milestone passed all `emergency.*` groups with MSVC on the preview branch. The later code compiled with MinGW before the merge; it has not been built with MSVC and has not been run on Windows.
+Windows: the first milestone passed all `emergency.*` groups with MSVC on the preview branch. The later code compiles with MinGW; since the merge into `desktop-preview` the MSVC job of the checks builds and tests it. Nobody has played it on Windows yet.
 
 ## For whoever merges this
 
-- The branch contains `desktop-preview` at 9aea04f73. Enum values from there keep their numbers; the ones listed under Interfaces come behind them.
+- The branch contains `desktop-preview` at 041b6c078. Enum values from there keep their numbers; the ones listed under Interfaces come behind them.
 - Regenerate instead of merging by hand: `Tests/simulation/reference_hashes.json`, `CityAssets/registry.json`, `ASSET_REGISTRY.md`.
-- `beatStep` moves the goal of somebody whose spot is taken to where they stand, up to 1.5 m away. Whatever compares a goal with a task has to allow for that (`kNearEnough` in `SceneControl.cpp`).
+- `beatStep` moves the goal of somebody whose spot is taken to where they stand, up to 1.5 m away. Whatever compares a goal with a task has to allow for that (`kAtHand` in `SceneControl.cpp`).
 - `society.plots`, `society.assembly`, `society.tactics` and `society.law` ask for rare events in a few towns and may miss them whenever anything changes the sequence.

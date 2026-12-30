@@ -440,7 +440,7 @@ std::string interiorJson(const Simulation& sim, Id building, bool whole) {
             o.integer("build", look.build);
             o.integer("clothes", look.clothes);
             if (body.health < 1) o.num("health", body.health, 2);
-            if (const Firearm* f = sim.firearmOf(s.who); f && f->drawn) o.integer("drawn", 1);
+            est::writeDrawn(sim, s.who, o);
             if (!officer)
                 for (const auto& k : w.society.contacts)
                     if (k.civilian == id && k.building == building && k.shown && k.stage != ContactStage::Over)

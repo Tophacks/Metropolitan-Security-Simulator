@@ -157,6 +157,15 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
                 if (const Place& p = at(w.people, v.officer).body.at; !sim.outside(p.x, p.y))
                     indoors.insert(4 * int64_t{v.officer} + 2);
         }
+    for (const auto& b : w.society.beats)
+        if (b.in.building != kNone && b.in.from >= 0) indoors.insert(4 * int64_t{b.person} + 2);
+    for (const auto& p : w.society.patients) {
+        if (p.in.building == kNone || p.stage == CareStage::Over) continue;
+        indoors.insert(p.officer != kNone ? 4 * int64_t{p.officer} + 2 : 4 * int64_t{p.civilian} + 1);
+        if (p.unit != kNone)
+            for (Id c : at(w.units, p.unit).crew)
+                if (const Place& a = at(w.people, c).body.at; !sim.outside(a.x, a.y)) indoors.insert(4 * int64_t{c} + 2);
+    }
     for (const auto& b : w.society.beats) // firefighters inside
         if (b.chore == Chore::Inside && b.there) indoors.insert(4 * int64_t{b.person} + 2);
     for (const auto& k : w.emergency.trapped) // nobody can see them
@@ -167,15 +176,6 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
     std::map<int64_t, const Boarding*> doors; // on the way through a door of a vehicle
     for (const auto& b : w.emergency.boardings)
         if (w.now < b.to) doors[b.who] = &b;
-    for (const auto& b : w.society.beats)
-        if (b.in.building != kNone && b.in.from >= 0) indoors.insert(4 * int64_t{b.person} + 2);
-    for (const auto& p : w.society.patients) {
-        if (p.in.building == kNone || p.stage == CareStage::Over) continue;
-        indoors.insert(p.officer != kNone ? 4 * int64_t{p.officer} + 2 : 4 * int64_t{p.civilian} + 1);
-        if (p.unit != kNone)
-            for (Id c : at(w.units, p.unit).crew)
-                if (const Place& a = at(w.people, c).body.at; !sim.outside(a.x, a.y)) indoors.insert(4 * int64_t{c} + 2);
-    }
     const auto person = [&](const Body& b, int kind, Id id) {
         if (indoors.count(4 * int64_t{id} + kind)) return;
         bool moving = false;
@@ -310,7 +310,7 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             if (const auto what = busy.find(e.key); what != busy.end()) o.str("doing", what->second);
             if (const auto h = holds.find(e.id); !e.officer && h != holds.end()) o.str("holds", h->second);
             if (!e.officer) return;
-            if (const Firearm* f = sim.firearmOf(e.key); f && f->drawn) o.integer("drawn", 1);
+            est::writeDrawn(sim, e.key, o);
             const Person& p = at(w.people, e.id);
             o.integer("agency", p.agency);
             if (p.equipped) o.str("uniform", est::uniformOf(sim, p.id)); // off duty they wear their own clothes

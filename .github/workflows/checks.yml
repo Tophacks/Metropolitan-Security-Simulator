@@ -37,7 +37,7 @@ jobs:
       - if: matrix.name == 'gcc'
         run: node --test Tests/command_centre/briefing.test.mjs
       - if: matrix.name == 'gcc'
-        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && node Tests/command_centre/browser.mjs && METRO_REGION=1 node Tests/command_centre/browser.mjs
+        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && node Tests/command_centre/browser.mjs && METRO_REGION=1 node Tests/command_centre/browser.mjs && node Tests/command_centre/records.mjs
         env: {METROSIM: "${{ github.workspace }}/build/metrosim"}
   windows:
     name: simulation (msvc)
@@ -90,10 +90,13 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - run: pip install -r CityAssets/requirements.txt bpy==5.1.0
       - run: OMP_NUM_THREADS=1 python -m CityAssets build --jobs 4
+      - run: node --test Tests/models/grip.test.mjs
       - uses: actions/upload-artifact@v4
         with: {name: models, path: CityAssets/Exports, if-no-files-found: error}
   # The desktop preview is packed only when everything above has passed.
