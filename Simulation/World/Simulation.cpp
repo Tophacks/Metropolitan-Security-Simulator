@@ -18,6 +18,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     // lane occupancy, particularly while vehicles are being created.
     parking_ = std::make_shared<Parking>();
     plans_.clear();
+    grounds_.clear();
     taken_.clear();
     reserved_.clear();
     standing_.clear();
@@ -53,6 +54,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     regionalFound();
     societyFound();
     lawFound();
+    w.engagements.enabled = w.law.enabled;
     w.today.day = 0;
 
     schedule(0, EventType::HourTick);
@@ -108,6 +110,7 @@ std::string Simulation::load(const std::string& text) {
     if (loaded.officers.size() != (loaded.individualOfficers ? loaded.people.size() : 0))
         return "save file: officers are missing";
     w = std::move(loaded);
+    grounds_.clear();
     layRoads(w);
     stamp_.clear();
     if (w.saveVersion >= 4) layoutParking();
@@ -303,7 +306,10 @@ void Simulation::process(const Event& e) {
         beatStep(e.a);
         break;
     case EventType::ContactStep:
-        contactStep(e.a);
+        if (!engagementTakes(e.a)) contactStep(e.a);
+        break;
+    case EventType::EngagementStep:
+        engagementStep(e.a);
         break;
     case EventType::CrowdStep:
         crowdStep(e.a);
@@ -450,7 +456,8 @@ std::string Simulation::apply(Command c) {
             c.type == CommandType::AppointLeader && validBoard && c.a == at(w.establishment.searches, board->a).agency;
         const bool physics = c.type == CommandType::ReportPhysicalDamage || c.type == CommandType::ReportImpact ||
                              directive == est::Directive::ReportImpact;
-        const bool worldInput = physics || c.type == CommandType::TriggerIncident || c.type == CommandType::FocusOfficer;
+        const bool worldInput = physics || c.type == CommandType::TriggerIncident || c.type == CommandType::FocusOfficer ||
+                                c.type == CommandType::StageEngagement;
         if (!sameBoard && !boardAppointment && !worldInput)
             return "the minister is attending an appointment board; wait until the scheduled two hours have elapsed";
     }
@@ -592,6 +599,9 @@ std::string Simulation::apply(Command c) {
         createIncident(c.a, c.b, c.x);
         break;
     }
+    case CommandType::StageEngagement:
+        if (std::string problem = stageEngagement(c); !problem.empty()) return problem;
+        break;
     case CommandType::EnableOfficers:
         if (minds()) return "officers are already individual characters in this city";
         enableOfficers();

@@ -20,6 +20,10 @@ class CognitionProvider;
 namespace physics {
 struct Walker;
 }
+namespace combat {
+class Engine;
+class Ground;
+}
 namespace est {
 class Establishment;
 }
@@ -149,6 +153,7 @@ class Simulation {
     const CognitionProvider* cognition = nullptr;
 
     bool engaged(Id unit) const; ///< busy with somebody (Events/Justice.cpp)
+    const combat::Ground& engagementGround(const combat::Engagement& e) const; ///< worked out once (Combat/Host.cpp)
 
   private:
     friend class est::Establishment; ///< Establishment/: officials, divisions, equipment and accountability
@@ -524,6 +529,18 @@ class Simulation {
     void solved(const Case& f);
     void vehicleFound(Id vehicle);
 
+    // Engagements (Combat/Host.cpp)
+    std::string stageEngagement(const Command& c);
+    bool engagementTakes(Id contact);
+    void engagementStep(Id engagement);
+    void engagementOver(Id engagement);
+    void engagementHolds(Id civilian);
+    void engagementCrews(combat::Engagement& e, combat::Engine& engine, PoliceContact& k);
+    void engagementObstacles(combat::Engagement& e) const;
+    void engagementWays(combat::Engagement& e) const;
+    void engagementHouses(combat::Engagement& e, size_t most) const;
+    combat::Actor fighterOf(int64_t key);
+
     // Casualties (Events/Care.cpp)
     Id newPatient(Id civilian, double harm, Id incident);
     // Entry.cpp: crews inside a building.
@@ -603,6 +620,7 @@ class Simulation {
     std::vector<std::array<int, 2>> stationaryLanes_; ///< derived directional occupancy, indexed by edge
     Call call_;                                       ///< only while createIncident runs
     mutable std::unordered_map<Id, Interior> plans_;
+    mutable std::unordered_map<Id, std::pair<uint64_t, std::shared_ptr<combat::Ground>>> grounds_; ///< of engagements, by number
     mutable std::unordered_map<int64_t, std::vector<Id>> walls_; ///< buildings by 60 m square, for lines of sight
     mutable size_t walled_ = 0;
     Id goal_ = kNone; ///< building that a crew is sent to, only while sendUnit runs

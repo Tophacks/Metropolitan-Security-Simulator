@@ -2,6 +2,7 @@
 // Persistent world state. Plain structs, no behaviour: every field is listed in io(), so saving, loading and hashing cannot drift
 // apart.
 #pragma once
+#include "Combat/Types.h"
 #include "Core/Json.h"
 #include "Core/Rng.h"
 #include "World/Society.h"
@@ -49,6 +50,7 @@ enum class EventType : int {
     OperationStep, ///< a planned arrest
     IndoorStep,    ///< who goes to which room
     Arises,        ///< conditions of a district bring about something: incident type, district
+    EngagementStep, ///< one second of an engagement, see Combat/
     Count
 };
 struct Event {
@@ -1012,6 +1014,7 @@ enum class CommandType : int {
     SetOversightFunding,
     AnswerRecommendation,
     SetProtocol,
+    StageEngagement, ///< for the sandbox: a = scenario, b = officers + 100 opponents + 10000 bystanders, c = seed
     Count
 };
 constexpr const char* kCommandNames[] = {
@@ -1019,7 +1022,8 @@ constexpr const char* kCommandNames[] = {
     "authorise_reform",      "set_cooperation",        "decide_request",  "review_investigation", "set_recovery_budget",
     "prioritise_damage",     "report_physical_damage", "advise_official", "trigger_incident",     "report_impact",
     "enable_officers",       "focus_officer",          "advise_officer",  "set_staffing",         "set_strength",
-    "set_oversight_funding", "answer_recommendation",  "set_protocol"};
+    "set_oversight_funding", "answer_recommendation",  "set_protocol",
+    "stage_engagement"};
 
 /// Every outside influence on the simulation is a command. Scenario + seed + command list reproduces a run exactly.
 struct Command {
@@ -1232,6 +1236,7 @@ struct World {
     Society society;
     LawState law;
     est::State establishment; ///< officials' profiles, divisions, equipment and accountability; see Establishment/
+    combat::Engagements engagements; ///< see Combat/
 };
 inline void io(auto& a, World& v) {
     a("save_version", v.saveVersion);
@@ -1302,6 +1307,8 @@ inline void io(auto& a, World& v) {
     a("regional", v.regional);
     if (std::remove_cvref_t<decltype(a)>::kReading || v.society.enabled) a("society", v.society);
     if (std::remove_cvref_t<decltype(a)>::kReading || v.law.enabled) a("law", v.law);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.engagements.enabled || !v.engagements.list.empty())
+        a("engagements", v.engagements);
 }
 
 } // namespace metro
