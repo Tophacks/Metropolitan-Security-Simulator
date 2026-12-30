@@ -24,28 +24,6 @@ std::string Simulation::stageClash(const Command& c) {
     if (c.b < 0 || many[0] < 1 || many[1] < 1 || many[0] > kMostStaged || many[1] > kMostStaged || guns > 10)
         return "between 1 and 16 on each side, and up to 10 firearms among ten people";
     if (!w.law.enabled) return "this city has no rival groups";
-    if (s.feuds.empty()) feudsDay(); // on the first day the groups do not know each other yet
-    const auto feud = std::find_if(s.feuds.begin(), s.feuds.end(), [](const Feud& f) { return f.clash == kNone; });
-    if (feud == s.feuds.end()) return "every group in this city is busy already";
-    Rng r;
-    r.state = (static_cast<uint64_t>(static_cast<uint32_t>(c.c)) + 1) * 0x9E3779B97F4A7C15ull ^ w.seed;
-
-    // Members of the two groups first, then others who have nothing to do.
-    std::array<std::vector<Id>, 2> who;
-    std::vector<Id> others;
-    for (const Civilian& p : w.civilians)
-        if (idle(p) && !inContact(p.id) && soul(p.id).network == kNone) others.push_back(p.id);
-    for (size_t side = 0; side < 2; ++side) {
-        for (Id m : at(w.regional.networks, side ? feud->b : feud->a).members)
-            if (sizeOf(who[side]) < many[side] && idle(at(w.civilians, m)) && !inContact(m)) who[side].push_back(m);
-        while (sizeOf(who[side]) < many[side] && !others.empty()) {
-            const int n = r.index(sizeOf(others));
-            who[side].push_back(at(others, n));
-            others.erase(others.begin() + n);
-        }
-        if (sizeOf(who[side]) < many[side]) return "not enough people are free at this hour";
-    }
-
     // A street that is long enough, where both sides see each other.
     std::vector<Id> streets;
     for (Id e = 0; e < sizeOf(w.edges); ++e) {
@@ -56,6 +34,29 @@ std::string Simulation::stageClash(const Command& c) {
         if (inSight(a.x, a.y, b.x, b.y)) streets.push_back(e);
     }
     if (streets.empty()) return "there is no street for it on this map";
+    std::vector<Id> others; // who have nothing to do and belong to no group
+    for (const Civilian& p : w.civilians)
+        if (idle(p) && !inContact(p.id) && soul(p.id).network == kNone) others.push_back(p.id);
+    if (sizeOf(others) < many[0] + many[1]) return "not enough people are free at this hour";
+
+    if (s.feuds.empty()) feudsDay(); // on the first day the groups do not know each other yet
+    const auto feud = std::find_if(s.feuds.begin(), s.feuds.end(), [](const Feud& f) { return f.clash == kNone; });
+    if (feud == s.feuds.end()) return "every group in this city is busy already";
+    Rng r;
+    r.state = (static_cast<uint64_t>(static_cast<uint32_t>(c.c)) + 1) * 0x9E3779B97F4A7C15ull ^ w.seed;
+
+    // Members of the two groups first, then others who have nothing to do.
+    std::array<std::vector<Id>, 2> who;
+    for (size_t side = 0; side < 2; ++side) {
+        for (Id m : at(w.regional.networks, side ? feud->b : feud->a).members)
+            if (sizeOf(who[side]) < many[side] && idle(at(w.civilians, m)) && !inContact(m)) who[side].push_back(m);
+        while (sizeOf(who[side]) < many[side]) {
+            const int n = r.index(sizeOf(others));
+            who[side].push_back(at(others, n));
+            others.erase(others.begin() + n);
+        }
+    }
+
     // Of a few of them the one that a patrol reaches soonest, so that there is something to see of the police too.
     Id edge = kNone;
     double least = 1e18;

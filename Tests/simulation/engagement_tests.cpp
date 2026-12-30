@@ -221,8 +221,8 @@ void saves() {
     // Orders that make no sense are refused and change nothing.
     Simulation s = city(3);
     const std::string before = s.save();
-    for (const Command& c :
-         {stage(6, 4, 4, 0, 1), stage(-1, 4, 4, 0, 1), stage(0, 0, 4, 0, 1), stage(0, 4, 17, 0, 1), stage(0, 4, 4, 13, 1)})
+    for (const Command& c : {stage(7, 4, 4, 0, 1), stage(6, 17, 4, 0, 1), stage(6, 4, 4, 11, 1), stage(-1, 4, 4, 0, 1),
+                             stage(0, 0, 4, 0, 1), stage(0, 4, 17, 0, 1), stage(0, 4, 4, 13, 1)})
         CHECK(!s.apply(c).empty());
     CHECK(s.save() == before);
 }
