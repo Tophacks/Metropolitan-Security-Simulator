@@ -33,10 +33,14 @@ RailwayAssets, TransitOps and CognitiveEngine were read for ideas only. No code 
 
 ## Optional CARLA asset imports
 
-Only individually reviewed CARLA-specific CC BY assets may be included through the [vehicle import pipeline](Documentation/CARLA_ASSETS.md). The exact revision, licence version, source, credits, changes and dependency review are retained with each imported asset. No CARLA assets or code are bundled by this integration alone. Unreal Engine and other separately licensed content remain excluded.
+Only individually reviewed CARLA-specific CC BY assets may be included through the [vehicle import pipeline](Documentation/CARLA_ASSETS.md). The exact revision, licence version, source, credits, changes and dependency review are retained with each imported asset. The converted Town12 map and vehicle are included as described below and in the asset notices. This integration does not license other CARLA or Unreal content. Unreal Engine and other separately licensed content remain excluded.
 
 ## CARLA police car
 
 `CityAssets/Imported/CARLA/patrol_car_LOD*.glb` is converted from the police car of CARLA 1.0 (https://carla.org), by the Computer Vision Center
 (CVC) at the Universitat Autonoma de Barcelona and contributors, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 It was simplified, its textures were scaled down, and names and badges of manufacturers were removed. This is no endorsement by its authors.
+
+## Raw CARLA source branch
+
+The separate assets/town12-source branch contains source material under AssetSources/CARLA. Its license file records CC BY 4.0. Review dependency closure and separately licensed content before redistribution. Raw source packages and converted assets require separate provenance checks.
