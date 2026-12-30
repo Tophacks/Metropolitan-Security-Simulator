@@ -77,6 +77,8 @@ class Simulation {
     /// `z`, when asked for, is the height of the ground there; it is 0 everywhere in a generated city.
     void moverPosition(const Mover& m, double& x, double& y, double& heading, double* z = nullptr) const;
     void vehiclePosition(const Vehicle& v, double& x, double& y, double& heading, double* z = nullptr) const;
+    int seatOf(Id vehicle, int64_t who) const;
+    RoadSpot streetSpot(Id edge, double along, double right, bool fromKerb = false) const;
     void bodyPosition(const Body& b, double& x, double& y, double& heading, double* z = nullptr) const;
     void placePosition(const Place& p, double& x, double& y, double& heading, double* z = nullptr) const;
     Id nodeOf(const Place& p) const;
@@ -209,6 +211,53 @@ class Simulation {
     void collide(Incident& inc, Id mover);
     void crashSettled(Id incident);
     void emergencyFound();
+    // Emergency/SceneControl.cpp
+    ControlledScene* controlled(Id incident); ///< while it is not over
+    const ControlledScene* controlled(Id incident) const;
+    bool does(const Unit& u, Capability cap) const;
+    void noteScene(ControlledScene& s, std::string text);
+    void chargeScene(ControlledScene& s, double cost);
+    void sceneBegins(Id incident, Id unit);
+    void sceneArrived(Id unit);
+    std::vector<Id> crewsAt(const ControlledScene& s) const;
+    std::vector<Capability> sceneWants(Id incident) const;
+    bool sceneNeeds(Id incident, const Unit& u) const;
+    bool sceneHolds(Incident& inc);
+    std::vector<Id> sceneKeeps(Id incident, const std::vector<Id>& units);
+    bool sendToScene(ControlledScene& s, Capability cap);
+    void sceneStep(Id incident);
+    void sceneEnds(Id incident, bool orderly);
+    bool hostileAt(Id incident) const;
+    bool sceneChore(Beat& b);
+    void sceneDone(Beat& b);
+    void findingToFile(Id incident, const Finding& f);
+    void sceneToFile(Investigation& v);
+    void roundScene(Mover& m, Id edge);
+    // Emergency/Rescue.cpp
+    void trap(Id patient, Id incident, TrapKind kind, Id vehicle, Id building, double seconds);
+    bool held(Id patient) const;
+    void setFree(Trapped& k, Id person);
+    void fireStep(Id incident);
+    void rescueStep(Id incident);
+    void rescueDone(Beat& b, size_t task);
+    void carried(const Beat& b);
+    void emergencyArises(Id incident);
+    // Emergency/Search.cpp
+    SearchEffort* searchFor(Id incident);
+    const SearchEffort* searchFor(Id incident) const;
+    bool goesMissing(Id incident);
+    bool missingAt(const SearchEffort& s, double& x, double& y) const;
+    void searchBegins(Id incident);
+    void searchSectors(SearchEffort& s);
+    void searchClue(SearchEffort& s);
+    bool searchHolds(Incident& inc) const;
+    void searchStep(Id incident);
+    void searchEnds(Id incident, SearchStage how);
+    // Emergency/Boarding.cpp
+    void throughDoor(int64_t who, Id vehicle, int seat, bool out, SimTime delay = 0);
+    SimTime outOfDoor(int64_t who) const;
+    void mayBreakDown(Id mover, double metres);
+    void breakdown(Id mover, int generation);
     void proceed(Id mover);
     void enterEdge(Id mover);
     void approach(Id mover);
@@ -435,7 +484,6 @@ class Simulation {
     void societyDay();
     void recallPerson(Id civilian, RecallKind kind, Id other, double weight);
     Place doorstep(Id building, double aside = 0) const;
-    RoadSpot streetSpot(Id edge, double along, double right, bool fromKerb = false) const;
     Place kerbBeside(const Place& p, double size, double clear = 0) const;
     const Place* spotOf(Id incident) const;
     bool atLarge(const Civilian& c) const;
@@ -505,6 +553,7 @@ class Simulation {
     void takeUpWork(Id unit);
     void beatStep(Id person);
     void nextChore(Beat& b);
+    void giveRoom(Beat& b) const;
     SimTime walkBack(Id unit); ///< the crew returns to its vehicle; how long that takes
     Point2 aroundCars(const Place& from, const Place& to) const;
     Point2 beside(const Place& them, double angle, double reach) const; ///< the nearest clear spot next to somebody
@@ -636,7 +685,10 @@ class Simulation {
     mutable std::unordered_map<Id, Interior> plans_;
     mutable std::unordered_map<int64_t, std::vector<Id>> walls_; ///< buildings by 60 m square, for lines of sight
     mutable size_t walled_ = 0;
-    Id goal_ = kNone; ///< building that a crew is sent to, only while sendUnit runs
+    Id goal_ = kNone;    ///< building that a crew is sent to, only while sendUnit runs
+    Id sector_ = kNone;  ///< the same for a street to search
+    double along_ = 0.5; ///< and where in it, as a share of its length
+    bool quiet_ = false; ///< the same: without blue lights
     mutable std::vector<Id> prevEdge_;
     mutable std::vector<double> cost_, ahead_;
     mutable std::vector<uint32_t> stamp_;

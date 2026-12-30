@@ -54,6 +54,7 @@ void Simulation::openInvestigation(const Incident& inc) {
             "Conflicting assessments: " + at(w.agencies, inc.lead).shortName + " and " + at(w.agencies, inc.subject).shortName;
     w.investigations.push_back(std::move(v));
     openFile(w.investigations.back());
+    sceneToFile(w.investigations.back());
 }
 
 void Simulation::assignInvestigator(Investigation& v) {

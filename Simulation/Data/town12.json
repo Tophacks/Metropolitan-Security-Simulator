@@ -96,7 +96,9 @@
             "capabilities": [
                 "patrol",
                 "investigation",
-                "tactical"
+                "tactical",
+                "forensic",
+                "command"
             ],
             "jurisdiction": [
                 {
@@ -113,7 +115,9 @@
                         "public_disturbance",
                         "financial_crime",
                         "homicide",
-                        "weapons_offence"
+                        "weapons_offence",
+                        "missing_child",
+                        "lost_hiker"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -131,7 +135,10 @@
                 {
                     "incidents": [
                         "fire",
-                        "medical_emergency"
+                        "medical_emergency",
+                        "building_collapse",
+                        "flooding",
+                        "industrial_accident"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -144,7 +151,9 @@
             "fleet": {
                 "patrol_car": 25,
                 "unmarked_car": 6,
-                "armoured_response": 1
+                "armoured_response": 1,
+                "forensic_van": 2,
+                "command_vehicle": 1
             },
             "policies": {
                 "visible_patrol": 0.6,
@@ -248,7 +257,8 @@
             "capabilities": [
                 "patrol",
                 "investigation",
-                "tactical"
+                "tactical",
+                "forensic"
             ],
             "jurisdiction": [
                 {
@@ -289,7 +299,9 @@
                         "public_disturbance",
                         "arrest_operation",
                         "homicide",
-                        "weapons_offence"
+                        "weapons_offence",
+                        "missing_child",
+                        "lost_hiker"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -302,7 +314,8 @@
             "fleet": {
                 "suv": 11,
                 "unmarked_car": 4,
-                "armoured_response": 1
+                "armoured_response": 1,
+                "forensic_van": 1
             },
             "policies": {
                 "investigation_focus": 0.6,
@@ -398,14 +411,19 @@
             "colour": "#c0392b",
             "capabilities": [
                 "medical",
-                "fire"
+                "fire",
+                "rescue",
+                "command"
             ],
             "jurisdiction": [
                 {
                     "incidents": [
                         "fire",
                         "medical_emergency",
-                        "storm_damage"
+                        "storm_damage",
+                        "building_collapse",
+                        "flooding",
+                        "industrial_accident"
                     ],
                     "district_kinds": [],
                     "road_kinds": [],
@@ -423,7 +441,9 @@
             "patrol_share": 0.0,
             "fleet": {
                 "ambulance": 16,
-                "fire_engine": 10
+                "fire_engine": 10,
+                "rescue_truck": 2,
+                "command_vehicle": 1
             },
             "policies": {
                 "preparedness": 0.7,
@@ -1472,7 +1492,9 @@
                         "false_alarm",
                         "storm_damage",
                         "homicide",
-                        "weapons_offence"
+                        "weapons_offence",
+                        "missing_child",
+                        "lost_hiker"
                     ],
                     "tiers": [
                         "municipal"
@@ -1488,7 +1510,9 @@
                         "missing_person",
                         "traffic_collision",
                         "infrastructure_failure",
-                        "storm_damage"
+                        "storm_damage",
+                        "missing_child",
+                        "lost_hiker"
                     ],
                     "tiers": [
                         "municipal",
@@ -1533,7 +1557,10 @@
                     "matters": [
                         "fire",
                         "medical_emergency",
-                        "storm_damage"
+                        "storm_damage",
+                        "building_collapse",
+                        "flooding",
+                        "industrial_accident"
                     ],
                     "agencies": [
                         "fire_ems"

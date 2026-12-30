@@ -205,6 +205,7 @@ Id Simulation::createIncident(Id type, Id district, double severity, Id parent, 
     const Id made = stored.id;
     const SimTime reported = stored.reported;
     regionalIncident(stored); // may create another one, for somebody hurt in this
+    emergencyArises(made);
     schedule(reported, EventType::IncidentReport, made);
     return made;
 }
@@ -348,7 +349,7 @@ void Simulation::incidentReport(Id id) {
             }
         }
     }
-    if (w.society.enabled) callerWaits(at(w.incidents, id));
+    if (w.society.enabled) callerWaits(at(w.incidents, id)), searchBegins(id);
     Incident& inc = at(w.incidents, id);
     regionalReport(inc, inc.lead, false);
     ++at(w.agencies, inc.lead).stats.handled;
@@ -366,10 +367,19 @@ void Simulation::dispatch(Incident& inc) {
     // Dispatchers act on what they believe. The true needs only show once a crew is on scene.
     auto needs = inc.arrived ? t.needs : believed.needs;
     const bool team = w.law.enabled && teamWanted(inc.id); // a crew has asked for specialists
+    const size_t usual = needs.size();
     if (team) needs.push_back({kCapabilityNames[idx(Capability::Tactical)], 1, 0});
+    for (Capability c : sceneWants(inc.id)) {
+        const auto same = std::find_if(needs.begin() + static_cast<std::ptrdiff_t>(usual), needs.end(),
+                                       [&](const NeedDef& n) { return n.capability == kCapabilityNames[idx(c)]; });
+        if (same == needs.end())
+            needs.push_back({kCapabilityNames[idx(c)], 1, 0});
+        else
+            same->base += 1;
+    }
     for (size_t i = 0; i < needs.size(); ++i) {
         const NeedDef& n = needs[i];
-        const bool asked = team && i + 1 == needs.size();
+        const bool asked = i >= usual;
         if (!asked && inc.arrived && inc.work[i] <= 0) continue;
         const Capability cap = capabilityOf(n);
         const double caution = 0.15 * (effectOf(lead, Policy::Preparedness) - 0.5);
@@ -377,7 +387,7 @@ void Simulation::dispatch(Incident& inc) {
         int missing = w.society.enabled ? unitsJudged(inc, n, seems) : unitsNeeded(n, clamp01(seems + caution));
         const Operation* op = w.law.enabled ? operationAt(inc.id) : nullptr;
         if (asked)
-            missing = 1;
+            missing = static_cast<int>(n.base);
         else if (op)
             missing = cap == Capability::Tactical ? op->specialists : op->crews;         // the commander has decided that
         if (const Scene* s = i == 0 ? sceneOf(inc.id) : nullptr) missing += s->requests; // asked for by the crew on scene
@@ -455,6 +465,8 @@ void Simulation::incidentUpdate(Id id) {
         for (Id u : std::vector<Id>(at(w.incidents, id).units))
             if (at(w.units, u).status == UnitStatus::OnScene) crewLooks(u);
         held = assemblyHolds(at(w.incidents, id)) || operationHolds(at(w.incidents, id));
+        held |= sceneHolds(at(w.incidents, id));
+        held |= searchHolds(at(w.incidents, id));
     }
     {
         Incident& inc = at(w.incidents, id);
@@ -518,7 +530,7 @@ void Simulation::incidentUpdate(Id id) {
             const Id uid = inc.units[k];
             const Unit& u = at(w.units, uid);
             if (u.status != UnitStatus::OnScene) continue;
-            bool needed = false;
+            bool needed = sceneNeeds(id, u);
             for (size_t i = 0; i < t.needs.size(); ++i)
                 needed |= inc.work[i] > 0 && provides(at(w.vehicles, u.vehicle).kind, capabilityOf(t.needs[i])) &&
                           at(w.agencies, u.agency).can[idx(capabilityOf(t.needs[i]))];
@@ -596,12 +608,19 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
         patientsLeft(inc.id);
         operationOver(inc.id);
         auto& spots = w.society.spots;
-        spots.erase(std::remove_if(spots.begin(), spots.end(), [&](const Spot& s) { return s.incident == inc.id; }), spots.end());
+        if (!controlled(inc.id)) { // otherwise the place still matters
+            spots.erase(std::remove_if(spots.begin(), spots.end(), [&](const Spot& s) { return s.incident == inc.id; }),
+                        spots.end());
+            for (const auto& c : w.emergency.crashes)
+                if (c.incident == inc.id)
+                    for (const auto& p : c.parties)
+                        if (at(w.vehicles, p.vehicle).place.kind == PlaceKind::Point) strand(p.vehicle);
+        }
         std::vector<Id> waiting;
         for (const auto& c : w.civilians)
             if (soul(c.id).errand == Errand::Report && soul(c.id).task == inc.id && !inContact(c.id)) waiting.push_back(c.id);
         for (Id c : waiting) goHome(c);
-        if (t.key == "missing_person")
+        if (t.key == "missing_person" && !searchFor(inc.id))
             for (const auto& c : w.civilians)
                 if (soul(c.id).errand == Errand::Missing && soul(c.id).task == inc.id) goHome(c.id);
     }
@@ -660,7 +679,9 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
     if (Official* o = chief(lead); o && inc.severity > 0.6)
         remember(*o, good ? "crisis_resolved" : "crisis_lost", good ? 0.35 : -0.6, inc.severity);
     est::Establishment(*this).incidentClosed(inc, good);
-    for (Id u : units) releaseUnit(u);
+    const std::vector<Id> stay = sceneKeeps(id, units);
+    for (Id u : units)
+        if (!std::count(stay.begin(), stay.end(), u)) releaseUnit(u);
 }
 
 // Regional activity uses its own deterministic stream. No ministerial command drives these systems.
@@ -752,13 +773,7 @@ void Simulation::regionalIncident(Incident& inc) {
             }
             return;
         }
-        if (t.key == "missing_person") {
-            const Id lost = fallsIll(inc.district);
-            const auto& local = at(w.districts, inc.district).buildings;
-            if (lost != kNone && !local.empty())
-                setOut(lost, doorstep(at(local, r.index(sizeOf(local)))), Errand::Missing, inc.id);
-            return;
-        }
+        if (goesMissing(inc.id)) return;
     }
     if (t.lawful && !w.society.enabled) {
         Gathering gathering;

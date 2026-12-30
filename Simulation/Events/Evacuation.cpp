@@ -80,7 +80,8 @@ void Simulation::alarmStep(Id id) {
     }
     for (Id c : hurt) {
         ++s.stats.overcome;
-        newPatient(c, 0.2 + 0.5 * at(w.incidents, incident).severity * r.uniform(), incident);
+        const Id down = newPatient(c, 0.2 + 0.5 * at(w.incidents, incident).severity * r.uniform(), incident);
+        trap(down, incident, TrapKind::Smoke, kNone, building, 60);
     }
     for (Id c : leave) {
         ++s.stats.evacuated;

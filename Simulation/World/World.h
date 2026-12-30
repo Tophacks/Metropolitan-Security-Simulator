@@ -51,6 +51,9 @@ enum class EventType : int {
     IndoorStep,    ///< who goes to which room
     Arises,        ///< conditions of a district bring about something: incident type, district
     CrashSettled,  ///< everything stands after a collision: incident
+    SceneStep,     ///< the state of a scene: incident
+    SearchStep,    ///< of a search for somebody: incident
+    Breakdown,     ///< a vehicle gives up on the road: mover, generation
     Count
 };
 struct Event {

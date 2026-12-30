@@ -224,6 +224,7 @@ def main():
     scenario.add_argument("--town12", action="store_true", help="play Harrowgate on the streets of CARLA's Town12 (656 junctions, 7,544 buildings)")
     ap.add_argument("--seed", default="7")
     ap.add_argument("--civilians")
+    ap.add_argument("--demo", help="begin with an emergency demonstration on the Town12 streets; `metrosim demo` lists them")
     ap.add_argument("--yard", action="store_true", help="serve only the training yard, which needs no simulation core")
     ap.add_argument("--saves", type=Path, default=SAVES, help="folder for saved cities")
     ap.add_argument("--open", action="store_true", help="show the page in the default browser once the city runs")
@@ -232,8 +233,8 @@ def main():
     Handler.experimental_adviser = a.experimental_adviser
     if not a.binary and not a.yard:
         sys.exit("metrosim is not built yet: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build")
-    scenario_file = a.scenario or str(ROOT / "Simulation/Data" / ("town12.json" if a.town12 else "metropolitan_region.json" if a.region else "prototype_district.json"))
-    arguments = ["--scenario", scenario_file, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else [])
+    scenario_file = a.scenario or str(ROOT / "Simulation/Data" / ("town12.json" if a.town12 or a.demo else "metropolitan_region.json" if a.region else "prototype_district.json"))
+    arguments = ["--scenario", scenario_file, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else []) + (["--demo", a.demo] if a.demo else [])
     if not a.yard:
         Handler.city = City(a.binary, arguments)
     Handler.saves = a.saves
@@ -241,9 +242,13 @@ def main():
     server.daemon_threads = True
     here = f"http://127.0.0.1:{server.server_port}/"  # by number: Windows tries IPv6 for "localhost" first, which costs seconds per request
     print(f"Training yard: {here}physical.html" if a.yard else f"Command centre: {here}   3D observer: {here}observer.html   Training yard: {here}physical.html", flush=True)
+    page = "physical.html" if a.yard else ""
+    if a.demo and Handler.city:
+        page = "observer.html?follow=" + Handler.city.ask({"op": "demo"})["follow"]
+        print(f"Demonstration: {here}{page}   (choose Real time to watch it)", flush=True)
     if a.open:
         print("Close this window to stop the city.", flush=True)
-        webbrowser.open(here + ("physical.html" if a.yard else ""))
+        webbrowser.open(here + page)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -30,7 +30,9 @@ SpaceKind kindFor(const Building& b, bool first) {
         return SpaceKind::Staff;
     }
 }
-bool heavy(VehicleKind k) { return k == VehicleKind::FireEngine || k == VehicleKind::ArmouredResponse; }
+bool heavy(VehicleKind k) {
+    return k == VehicleKind::FireEngine || k == VehicleKind::ArmouredResponse || k == VehicleKind::RescueTruck;
+}
 } // namespace
 
 /// The marked spaces of an imported map, and for every building the garage that its doors on the street lead to.

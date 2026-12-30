@@ -114,5 +114,5 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
     if (protectedHit) tone(0.03, 0.16, 240, 0.4);
     if (treated) { tone(0.9, 0.12, 880, 0.12); tone(1.1, 0.12, 1175, 0.12); } // radio chirp: help is on the way
   }
-  return { sound: (tool, at) => sound(tool, at, false, false), crew, stance, dress, watch, frame, toggleSound, show, known: id => { for (const c of crews.values()) for (const o of c.officers) if (o.id === id) return o; return null; } };
+  return { sound: (tool, at) => sound(tool, at, false, false), crew, stance, dress, watch, frame, toggleSound, audio: () => audio, show, known: id => { for (const c of crews.values()) for (const o of c.officers) if (o.id === id) return o; return null; } };
 }

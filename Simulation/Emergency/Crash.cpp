@@ -321,7 +321,7 @@ void Simulation::crashSettled(Id incident) {
     std::vector<CrashParty> parties;
     for (auto& p : found->parties) p.track.clear(), p.track.shrink_to_fit(), parties.push_back(p);
     for (const auto& p : parties) {
-        strand(p.vehicle);
+        if (!w.society.enabled || at(w.incidents, incident).closed) strand(p.vehicle); // else after the examination
         if (p.civilian == kNone) continue;
         Civilian& c = at(w.civilians, p.civilian);
         if (!c.body.at.is(PlaceKind::Vehicle, p.vehicle)) continue;
@@ -340,7 +340,11 @@ void Simulation::crashSettled(Id incident) {
             continue;
         }
         if (p.harm > 0) {
-            newPatient(p.civilian, p.harm, incident);
+            const Id hurt = newPatient(p.civilian, p.harm, incident);
+            Rng& r = w.emergency.rng;
+            const double u = r.uniform();
+            if (car.kind == PlaceKind::Point && u < 1.6 * (p.harm - 0.25))
+                trap(hurt, incident, TrapKind::Vehicle, p.vehicle, kNone, r.range(500, 1500));
         } else if (car.kind == PlaceKind::Point && at(w.incidents, incident).status != IncidentStatus::Resolved) {
             Place beside = car; // the driver waits beside the car for the police
             beside.x -= 2.6 * std::sin(car.heading), beside.y += 2.6 * std::cos(car.heading);

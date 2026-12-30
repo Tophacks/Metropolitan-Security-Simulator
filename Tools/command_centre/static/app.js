@@ -48,6 +48,19 @@ async function order(type, fields, done) {
 
 let map, S, previous, received = 0, interval = 500, tab = 'briefing', agency = null, selected = null;
 const hms = t => [t / 3600 % 24, t / 60 % 60, t % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':');
+/** Scenes and searches that crews run themselves. They go on after the incident is over, and there is nothing to order here. */
+function scenes() {
+  const at = t => `${String(Math.floor(t / 3600 % 24)).padStart(2, '0')}:${String(Math.floor(t / 60 % 60)).padStart(2, '0')}`;
+  const all = [...(S.scenes || []).filter(s => s.stage !== 'over').map(s => ({ ...s, title: `${words(s.kind)} scene, ${s.street}`, facts: [words(s.stage), s.closed ? 'road closed' : null, s.recorded ? `${s.recorded} findings recorded` : null, s.trapped_found ? `${s.freed} of ${s.trapped_found} trapped people freed` : null],
+    lines: s.services.map(v => `${S.agencies[v.agency].short}: ${v.role}${v.leader ? `, led by ${v.leader}` : ''}`), last: s.notes.at(-1) })),
+  ...(S.searches || []).filter(s => s.stage === 'active').map(s => ({ ...s, title: s.kind === 'child' ? 'Search for a missing child' : s.kind === 'hiker' ? 'Search for a lost hiker' : 'Search for a missing person', facts: [`${s.searched} of ${s.streets} streets searched`, `${s.crew_hours} crew hours`], lines: [], last: s.clues.at(-1) }))];
+  if (!all.length) return [];
+  return [h('h3', {}, 'Crews at work'), h('ul', { class: 'list' }, all.map(s => h('li', {},
+    h('div', { class: 'line' }, h('button', { class: 'link', onclick: () => centre(s.x, s.y) }, s.title)),
+    h('div', { class: 'muted' }, s.facts.filter(Boolean).join(', ')), ...s.lines.map(t => h('div', { class: 'muted' }, t)),
+    s.last && h('div', { class: 'muted' }, `${at(s.last.t)} ${s.last.text}`),
+    h('a', { href: `observer.html?follow=scene:${s.incident}`, target: '_blank' }, 'Watch on camera'))))];
+}
 const TABS = { briefing: 'Briefing', incidents: 'Incidents', agencies: 'Agencies', decisions: 'Decisions', recovery: 'Recovery', history: 'History' };
 
 // --- header ---------------------------------------------------------------------------------------------------------------------------
@@ -257,8 +270,8 @@ const panels = {
   },
   incidents() {
     const list = [...S.incidents].sort((a, b) => b.severity - a.severity || a.id - b.id);
-    if (!list.length) return [h('p', { class: 'muted' }, 'Nothing is reported at the moment. Agencies continue their routine work.')];
-    return [h('ul', { class: 'list' }, list.map(i => {
+    if (!list.length && !scenes().length) return [h('p', { class: 'muted' }, 'Nothing is reported at the moment. Agencies continue their routine work.')];
+    return [...scenes(), h('ul', { class: 'list' }, list.map(i => {
       const [c, label] = severity(i.severity);
       return h('li', {},
         h('div', { class: 'line' }, h('button', { class: 'link', onclick: () => { selected = { kind: 'incident', id: i.id }; centre(i.x, i.y); } }, i.type), h('span', { class: 'sev ' + c }, label)),

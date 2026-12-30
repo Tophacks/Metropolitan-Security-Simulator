@@ -116,7 +116,8 @@ void Simulation::careFor(Id unit) {
         });
     };
     for (auto& p : s.patients)
-        if (p.stage == CareStage::Waiting && p.incident == u.incident && (!next || p.harm > next->harm) && !dangerous(p))
+        if (p.stage == CareStage::Waiting && p.incident == u.incident && (!next || p.harm > next->harm) && !dangerous(p) &&
+            !held(p.id))
             next = &p;
     if (!next) return;
     next->unit = unit;
@@ -247,6 +248,8 @@ void Simulation::careStep(Id id) {
         const Id hospital = nearestHospital(them.id);
         if (hospital == kNone) return admit(p);
         them = {PlaceKind::Vehicle, u.vehicle};
+        const int64_t who = c ? 4 * int64_t{p.civilian} + 1 : 4 * int64_t{p.officer} + 2;
+        throughDoor(who, u.vehicle, seatOf(u.vehicle, who), false);
         p.stage = CareStage::Riding;
         p.since = w.now;
         carryAway(p.unit, hospital);

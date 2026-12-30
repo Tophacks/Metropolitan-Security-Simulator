@@ -108,8 +108,9 @@ Point2 Simulation::beside(const Place& them, double angle, double reach) const {
 void Simulation::callerWaits(const Incident& inc) {
     Society& s = w.society;
     const std::string& key = at(w.scenario.incidentTypes, inc.type).key;
-    if (key != "traffic_collision" && key != "property_crime" && key != "missing_person" && key != "security_threat" &&
-        key != "storm_damage" && key != "infrastructure_failure" && key != "violent_crime")
+    if (key != "traffic_collision" && key != "property_crime" && key != "missing_person" && key != "lost_hiker" &&
+        key != "missing_child" && key != "security_threat" && key != "storm_damage" && key != "infrastructure_failure" &&
+        key != "violent_crime")
         return;
     for (const auto& p : s.people)
         if (p.errand == Errand::Report && p.task == inc.id) return;
@@ -190,7 +191,7 @@ void Simulation::takeUpWork(Id unit) {
         b.person = p, b.unit = unit, b.goal = here;
         b.there = p == u.crew[0]; // reports the arrival first
         b.until = w.now + 6;
-        b.next = w.now + 1;
+        b.next = std::max(w.now + 1, outOfDoor(4 * int64_t{p} + 2));
         beats.push_back(b);
         schedule(b.next, EventType::BeatStep, p);
     }
@@ -198,6 +199,7 @@ void Simulation::takeUpWork(Id unit) {
 
 /// The next thing to do, and where. It follows from the kind of incident and from who does what in the crew.
 void Simulation::nextChore(Beat& b) {
+    if (sceneChore(b)) return;
     Rng& r = w.society.rng;
     const Unit& u = at(w.units, b.unit);
     const Vehicle& v = at(w.vehicles, u.vehicle);
@@ -219,10 +221,13 @@ void Simulation::nextChore(Beat& b) {
     if (patrol) {
         b.chore = step % 5 == 4 && member == 0 ? Chore::Radio : Chore::Look;
         reach = 70, b.lasts = static_cast<SimTime>(6 + 16 * u1);
-    } else if (key == "missing_person") {
+    } else if (key == "missing_person" || key == "lost_hiker" || key == "missing_child") {
         b.chore = step % 6 == 5 ? Chore::Radio : Chore::Search;
         reach = 90, b.lasts = static_cast<SimTime>(5 + 9 * u1);
-    } else if (key == "traffic_collision" && (member == 1 || step % 4 == 1)) {
+    } else if (key == "traffic_collision" && (member == 1 || step % 4 == 1) && does(u, Capability::Patrol) &&
+               std::none_of(w.society.beats.begin(), w.society.beats.end(), [&](const Beat& o) {
+                   return o.chore == Chore::Direct && o.person != b.person && at(w.units, o.unit).incident == u.incident;
+               })) {
         b.chore = Chore::Direct; // before the vehicle, where the drivers see it
         b.lasts = static_cast<SimTime>(120 + 120 * u1), onRoad = 1;
     } else if (member == 1 && step % 3) {
@@ -267,7 +272,10 @@ void Simulation::nextChore(Beat& b) {
     else
         along += reach * (2 * u2 - 1);
     along = std::clamp(along, std::min(5.0, e.length / 2), std::max(e.length - 5, e.length / 2));
-    const RoadSpot p = streetSpot(street, along, side * (kerb + (onRoad > 0 ? -0.5 : kPavement + 0.5 * (member % 3))));
+    double aside = onRoad > 0 ? -0.5 : kPavement + 0.5 * (member % 3);
+    if (key == "lost_hiker" && b.chore == Chore::Search) // across the open country, each on a line of their own
+        aside += 45 + 40 * std::cos(0.9 * step + 1.7 * member);
+    const RoadSpot p = streetSpot(street, along, side * (key == "lost_hiker" && member % 4 > 1 ? -1 : 1) * (kerb + aside));
     b.goal = {PlaceKind::Point, node, p.x, p.y, 0};
     if (onRoad > 0)
         b.goal.heading = p.heading + (side > 0 ? 3.14159265358979 : 0);
@@ -275,6 +283,20 @@ void Simulation::nextChore(Beat& b) {
         b.goal.heading = std::atan2(centre.y - p.y, centre.x - p.x);
     else
         b.goal.heading = p.heading + 6.28318530717959 * u2;
+    giveRoom(b);
+}
+
+/// Nobody stands where somebody else already stands or is about to.
+void Simulation::giveRoom(Beat& b) const {
+    const double ux = -std::sin(b.goal.heading), uy = std::cos(b.goal.heading), x = b.goal.x, y = b.goal.y;
+    for (int k = 1; k < 9; ++k) {
+        const bool taken = std::any_of(w.society.beats.begin(), w.society.beats.end(), [&](const Beat& o) {
+            return o.person != b.person && o.chore != Chore::Return && std::hypot(o.goal.x - b.goal.x, o.goal.y - b.goal.y) < 0.7;
+        });
+        if (!taken) return;
+        const double aside = 0.8 * ((k + 1) / 2) * (k % 2 ? 1 : -1);
+        b.goal.x = x + ux * aside, b.goal.y = y + uy * aside;
+    }
 }
 
 void Simulation::beatStep(Id person) {
@@ -286,7 +308,8 @@ void Simulation::beatStep(Id person) {
     Person& p = at(w.people, person);
     Place& me = p.body.at;
     const bool back = b.chore == Chore::Return;
-    if (p.unit != b.unit || p.status != PersonStatus::Active || me.kind != PlaceKind::Point || u.vehicle == kNone ||
+    if (inCare(person) || p.unit != b.unit || p.status != PersonStatus::Active || me.kind != PlaceKind::Point ||
+        u.vehicle == kNone ||
         (!back && (u.mover != kNone || (u.status != UnitStatus::OnScene && u.status != UnitStatus::Patrolling)))) {
         beats.erase(found);
         return;
@@ -297,6 +320,7 @@ void Simulation::beatStep(Id person) {
         const bool direct = std::hypot(way.x - b.goal.x, way.y - b.goal.y) < 0.01;
         if (w.now >= b.until || (stepToward(me, way.x, way.y, 2.4) < 0.3 && direct)) {
             me = {PlaceKind::Vehicle, u.vehicle};
+            throughDoor(4 * int64_t{person} + 2, u.vehicle, seatOf(u.vehicle, 4 * int64_t{person} + 2), false);
             beats.erase(found);
             return;
         }
@@ -323,6 +347,7 @@ void Simulation::beatStep(Id person) {
         const Point2 way = aroundCars(me, b.goal);
         stepToward(me, way.x, way.y, 1.35);
         me.id = b.goal.id;
+        if (b.chore == Chore::Carry) carried(b);
     }
     b.next = w.now + again;
     schedule(b.next, EventType::BeatStep, person);
@@ -345,17 +370,17 @@ SimTime Simulation::walkBack(Id unit) {
     }
     board(u);
     if (out.empty()) return 0;
-    const SimTime time = static_cast<SimTime>(furthest / 1.9) + 4;
+    const SimTime time = static_cast<SimTime>(furthest / 1.9) + 7; // and through the doors
     auto& beats = w.society.beats;
     for (const auto& [p, here] : out) {
         beats.erase(std::remove_if(beats.begin(), beats.end(), [&, who = p](const Beat& b) { return b.person == who; }),
                     beats.end());
         Beat b;
         b.person = p, b.unit = unit, b.chore = Chore::Return;
-        const double left = p == u.crew[0] ? 1 : -1; // the driver's door
-        b.goal = {PlaceKind::Point, nodeOf(v.place), x + 0.4 * std::cos(h) + 1.35 * left * std::sin(h),
-                  y + 0.4 * std::sin(h) - 1.35 * left * std::cos(h), h};
-        b.until = w.now + time;
+        const DoorPlace door = vehicleDoor(v.kind, seatOf(v.id, 4 * int64_t{p} + 2)); // their own
+        b.goal = {PlaceKind::Point, nodeOf(v.place), x + door.x * std::cos(h) - door.y * std::sin(h),
+                  y + door.x * std::sin(h) + door.y * std::cos(h), h};
+        b.until = w.now + time - 3;
         b.next = w.now + 1;
         at(w.people, p).body.at = here;
         beats.push_back(b);

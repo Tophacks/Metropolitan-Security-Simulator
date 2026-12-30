@@ -11,6 +11,7 @@ constexpr int crewSize(VehicleKind k) {
     case VehicleKind::FireEngine:
     case VehicleKind::ArmouredResponse:
     case VehicleKind::CutterVessel:
+    case VehicleKind::RescueTruck:
         return 4;
     case VehicleKind::PatrolCar:
     case VehicleKind::Suv:
@@ -42,6 +43,12 @@ constexpr physics::VehicleSpec vehicleSpec(VehicleKind k) {
         return {8200, 6.5, 2.6, 3.9, 1.25, 1.7, 2.2, 5.8, 4.8, 7.0, 34, 1.1};
     case VehicleKind::Ambulance:
         return {4400, 6.5, 2.2, 3.8, 0.95, 2.3, 2.4, 6.8, 5.6, 6.2, 42, 1.2};
+    case VehicleKind::RescueTruck:
+        return {11500, 8.2, 2.6, 4.6, 1.35, 1.4, 2.0, 5.4, 4.4, 7.6, 32, 1.0};
+    case VehicleKind::CommandVehicle:
+        return {5200, 6.5, 2.2, 3.9, 1.0, 1.9, 2.3, 6.6, 5.4, 6.4, 38, 1.2};
+    case VehicleKind::ForensicVan:
+        return {3400, 6.5, 2.2, 3.8, 0.9, 2.0, 2.4, 6.9, 5.7, 6.2, 40, 1.3};
     case VehicleKind::DeliveryVan:
         return {3100, 6.5, 2.2, 3.8, 0.9, 2.0, 2.4, 6.9, 5.8, 6.2, 38, 1.3};
     case VehicleKind::PrivateSuv:
@@ -80,9 +87,20 @@ constexpr bool patrols(VehicleKind k) {
            k == VehicleKind::PatrolBoat || k == VehicleKind::CutterVessel;
 }
 constexpr double vehiclePrice(VehicleKind k) {
-    constexpr double price[] = {68000, 82000, 52000, 420000, 240000, 780000, 310000, 2600000,
-                                26000, 21000, 38000, 45000,  390000, 160000, 9000000};
+    constexpr double price[] = {68000, 82000, 52000, 420000, 240000, 780000,  310000, 2600000, 26000,
+                                21000, 38000, 45000, 390000, 160000, 9000000, 190000, 115000,  460000};
     return price[static_cast<int>(k)];
+}
+/// Where somebody stands who has just got out of a seat: metres ahead of the middle and to the right of it. The driver sits on
+/// the left; the seats behind those of a cab share the doors at the side, and patients leave an ambulance at the back.
+struct DoorPlace {
+    double x = 0, y = 0;
+};
+constexpr DoorPlace vehicleDoor(VehicleKind k, int seat) {
+    const double length = vehicleLength(k), side = vehicleWidth(k) / 2 + 0.4;
+    if (k == VehicleKind::Ambulance && seat >= 2) return {-length / 2 - 0.6, seat % 2 ? 0.5 : -0.5};
+    const double cab = length > 6 ? length / 2 - 1.7 : 0.4;
+    return {cab - 1.1 * (seat / 2 % 2), seat % 2 ? side : -side};
 }
 /// Whether a vehicle of this class can deliver a capability. The agency must hold the capability as well.
 constexpr bool provides(VehicleKind k, Capability c) {
@@ -98,7 +116,13 @@ constexpr bool provides(VehicleKind k, Capability c) {
     case VehicleKind::Ambulance:
         return c == Capability::Medical;
     case VehicleKind::FireEngine:
-        return c == Capability::Fire;
+        return c == Capability::Fire || c == Capability::Rescue;
+    case VehicleKind::RescueTruck:
+        return c == Capability::Rescue;
+    case VehicleKind::ForensicVan:
+        return c == Capability::Forensic;
+    case VehicleKind::CommandVehicle:
+        return c == Capability::Command;
     case VehicleKind::PatrolBoat:
     case VehicleKind::CutterVessel:
         return c == Capability::Marine;

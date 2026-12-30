@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Vehicles as physical things, drivers who mind each other, and what the emergency services do. The city is watched second by
 // second, as a camera would see it.
+#include "Emergency/Demonstration.h"
 #include "Institutions/Fleet.h"
 #include "Physics/VehicleDynamics.h"
 #include "Transportation/LaneMotion.h"
@@ -333,6 +334,246 @@ void crashes() {
     CHECK(total > 20 && two > 8 && hurt > 5 && unhurt > 5 && resting > 5 && towed > 5);
 }
 
+// --- Scenes, rescue and searches ----------------------------------------------------------------------------------------------
+
+Id typeOf(const Simulation& sim, const std::string& key) {
+    for (Id i = 0; i < sizeOf(sim.w.scenario.incidentTypes); ++i)
+        if (at(sim.w.scenario.incidentTypes, i).key == key) return i;
+    return kNone;
+}
+Id trigger(Simulation& sim, const std::string& key, double severity) {
+    const Id made = sizeOf(sim.w.incidents), type = typeOf(sim, key);
+    Id where = static_cast<Id>(sim.w.seed % sim.w.districts.size());
+    const auto& kinds = at(sim.w.scenario.incidentTypes, type).districtKinds;
+    for (const auto& d : sim.w.districts)
+        if (std::count(kinds.begin(), kinds.end(), kDistrictKindNames[idx(d.kind)])) where = d.id;
+    CHECK(sim.apply(order(CommandType::TriggerIncident, type, where, severity)).empty());
+    return made;
+}
+const ControlledScene* sceneOf(const Simulation& sim, Id incident) {
+    for (const auto& s : sim.w.emergency.scenes)
+        if (s.incident == incident) return &s;
+    return nullptr;
+}
+
+/// Every demonstration reaches its moment, is saved in the middle of the work, and ends the same way in both cities.
+void demonstrate(const std::vector<std::string>& keys) {
+    std::vector<uint64_t> numbers;
+    for (size_t i = 0; i < keys.size(); ++i) numbers.push_back(i);
+    each(numbers, [&](uint64_t i) {
+        const Demonstration& d = *demonstration(keys[i]);
+        Scenario s;
+        CHECK(loadScenario(slurp("town12.json"), slurp("incident_types.json"), s).empty());
+        CHECK(attachMap(slurp("maps/town12.json"), s).empty());
+        prepareDemonstration(d, s);
+        Simulation sim, again;
+        CHECK(sim.create(s, 7).empty());
+        const Staged stage = stageDemonstration(sim, d);
+        CHECK(stage.reached && stage.incident != kNone);
+        const double waited = static_cast<double>(sim.w.now - at(sim.w.incidents, stage.incident).created) / 60;
+        CHECK(again.load(sim.save()).empty() && same(sim, again));
+        CHECK(entitiesJson(sim, stage.x, stage.y, {}) == entitiesJson(again, stage.x, stage.y, {}));
+        bool equal = true;
+        for (int k = 0; k < 20 && equal; ++k) sim.advance(30 * kMinute), again.advance(30 * kMinute), equal = same(sim, again);
+        CHECK(equal);
+        const Incident& inc = at(sim.w.incidents, stage.incident);
+        CHECK(inc.closed > 0);
+        const ControlledScene* q = sceneOf(sim, stage.incident);
+        CHECK(!q || q->stage == SceneStage::Over);
+        std::printf("  %-16s %3.0f min to the moment, closed after %4.0f min%s\n", d.key, waited,
+                    static_cast<double>(inc.closed - inc.created) / 60, equal ? "" : "; DIFFERENT after loading");
+    });
+}
+void demos_a() { demonstrate({"response", "collision", "crime_scene", "missing_person"}); }
+void demos_b() { demonstrate({"fire", "medical", "recovery", "rescue"}); }
+
+void scenes() {
+    std::atomic<int> total = 0, secured = 0, stayed = 0, over = 0, notRecorded = 0, recorded = 0, lost = 0, filed = 0,
+                     services = 0, several = 0, trapped = 0, freed = 0;
+    each({1, 2, 3, 4, 5, 6}, [&](uint64_t seed) {
+        Simulation base = city(seed, 120);
+        base.advanceTo(33 * kHour + static_cast<SimTime>(seed) * 700);
+        for (const char* key :
+             {"traffic_collision", "homicide", "fire", "building_collapse", "industrial_accident", "flooding"}) {
+            Simulation sim = base;
+            const Id made = trigger(sim, key, 0.7);
+            bool wasSecured = false, wasClosed = false, workAfter = false;
+            for (const SimTime end = sim.w.now + 14 * kHour; sim.w.now < end;) {
+                sim.advance(60);
+                const ControlledScene* s = sceneOf(sim, made);
+                if (!s) continue;
+                wasSecured |= s->secured, wasClosed |= s->closed;
+                workAfter |= at(sim.w.incidents, made).closed > 0 && s->stage != SceneStage::Over;
+                if (s->stage == SceneStage::Over) break;
+            }
+            const ControlledScene* s = sceneOf(sim, made);
+            CHECK(s != nullptr);
+            if (!s) continue;
+            ++total, secured += wasSecured, stayed += workAfter, over += s->stage == SceneStage::Over;
+            CHECK(s->cost > 0 && !s->notes.empty() && !s->services.empty());
+            if (s->stage == SceneStage::Over) { // everything has been taken away and the road is open
+                for (const auto& i : s->items) CHECK(!i.there);
+                CHECK(s->units.empty());
+            }
+            std::set<Id> agencies;
+            for (const auto& k : s->services) {
+                agencies.insert(k.agency);
+                CHECK(k.leader != kNone);
+            }
+            services += sizeOf(s->services), several += agencies.size() > 1;
+            int mine = 0;
+            for (const auto& f : s->findings) {
+                recorded += f.recorded, notRecorded += !f.recorded, lost += f.lost, mine += f.recorded;
+                CHECK(!f.recorded || (f.found && f.by != kNone && !f.lost));
+            }
+            if (mine && std::string(key) == "homicide")
+                for (const auto& v : sim.w.investigations) filed += v.incident == made && v.evidence > 0.2;
+            for (const auto& k : sim.w.emergency.trapped)
+                if (k.incident == made) ++trapped, freed += k.freed > 0;
+        }
+    });
+    std::printf(
+        "  %d scenes: %d secured, %d still worked at after the incident was closed, %d over; %d findings recorded, %d not, %d "
+        "lost; %d with several agencies; %d trapped, %d freed; %d files with evidence\n",
+        +total, +secured, +stayed, +over, +recorded, +notRecorded, +lost, +several, +trapped, +freed, +filed);
+    CHECK(total == 36 && secured > 30 && over > 33 && stayed > 12 && several > 15 && filed >= 4);
+    CHECK(recorded > 40 && notRecorded > 8); // investigators miss things
+    CHECK(trapped > 8 && freed > trapped * 0.8);
+}
+
+void search() {
+    std::atomic<int> total = 0, found = 0, alone = 0, suspended = 0, active = 0, clues = 0, wrong = 0;
+    std::atomic<int64_t> minutes = 0, effort = 0;
+    each({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}, [&](uint64_t seed) {
+        Simulation base = city(seed);
+        base.advanceTo(33 * kHour + static_cast<SimTime>(seed) * 700);
+        for (const char* key : {"missing_person", "lost_hiker", "missing_child"}) {
+            Simulation sim = base;
+            const Id made = trigger(sim, key, 0.6);
+            for (const SimTime end = sim.w.now + 30 * kHour; sim.w.now < end;) {
+                sim.advance(5 * kMinute);
+                if (at(sim.w.incidents, made).closed) break;
+            }
+            const SearchEffort* s = nullptr;
+            for (const auto& q : sim.w.emergency.searches)
+                if (q.incident == made) s = &q;
+            CHECK(s != nullptr);
+            if (!s) continue;
+            ++total;
+            found += s->stage == SearchStage::Found, alone += s->stage == SearchStage::Returned;
+            suspended += s->stage == SearchStage::Suspended, active += s->stage == SearchStage::Active;
+            for (const auto& c : s->clues) ++clues, wrong += c.wrong;
+            if (s->stage == SearchStage::Found) {
+                CHECK(s->unitMinutes > 0 && s->ended > s->t);
+                minutes += (s->ended - s->t) / 60;
+            }
+            effort += static_cast<int64_t>(s->unitMinutes);
+        }
+    });
+    std::printf(
+        "  %d searches: %d found after %.0f min on average, %d came back alone, %d suspended, %d still going on; %.1f crew "
+        "hours each; %d reports, %d of them wrong\n",
+        +total, +found, static_cast<double>(minutes) / std::max(1, +found), +alone, +suspended, +active,
+        static_cast<double>(effort) / 60 / total, +clues, +wrong);
+    CHECK(total == 36 && found > 18 && found < 36 && suspended > 0 && clues > 10 && wrong > 0 && minutes > 5 * found);
+}
+
+/// Second by second beside a crew: people leave by a door, walk, and never appear out of nothing or inside a vehicle.
+void boarding() {
+    std::atomic<int64_t> seen = 0, jumps = 0, through = 0, shared = 0, doors = 0, vanish = 0, seats = 0;
+    each({1, 2, 3, 4, 5, 6}, [&](uint64_t seed) {
+        Simulation sim = city(seed, 120);
+        sim.advanceTo(33 * kHour + static_cast<SimTime>(seed) * 700);
+        const char* kinds[] = {"traffic_collision", "homicide", "fire"};
+        const Id made = trigger(sim, kinds[seed % 3], 0.7);
+        std::map<int64_t, std::array<double, 2>> last;
+        for (int second = 0; second < 40 * 60; ++second) {
+            sim.advance(1);
+            const ControlledScene* s = sceneOf(sim, made);
+            if (!s) {
+                last.clear();
+                continue;
+            }
+            Json root;
+            std::string error;
+            CHECK(parseJson(entitiesJson(sim, s->x, s->y, {}), root, error));
+            struct Car {
+                double x, y, h, length, width;
+                Id id;
+            };
+            std::vector<Car> cars;
+            for (const auto& v : root.find("vehicles")->items) {
+                const Vehicle& car = at(sim.w.vehicles, static_cast<Id>(v.find("id")->asInt()));
+                doors += v.find("doors") != nullptr;
+                if (car.place.kind == PlaceKind::Vehicle) continue;
+                cars.push_back({v.find("x")->asDouble(), v.find("y")->asDouble(), v.find("h")->asDouble(),
+                                vehicleLength(car.kind), vehicleWidth(car.kind), car.id});
+            }
+            std::map<int64_t, std::array<double, 2>> now;
+            for (const auto& p : root.find("people")->items) {
+                const int64_t key = p.find("key")->asInt();
+                if (key % 4 != 2) continue; // officers
+                const std::array<double, 2> me{p.find("x")->asDouble(), p.find("y")->asDouble()};
+                if (std::hypot(me[0] - s->x, me[1] - s->y) > 90) continue;
+                ++seen;
+                bool boardingNow = false;
+                for (const auto& b : sim.w.emergency.boardings) boardingNow |= b.who == key && sim.w.now <= b.to;
+                if (const auto was = last.find(key); was != last.end())
+                    jumps += std::hypot(me[0] - was->second[0], me[1] - was->second[1]) > 7;
+                if (!boardingNow)
+                    for (const auto& c : cars) {
+                        const double dx = me[0] - c.x, dy = me[1] - c.y, a = dx * std::cos(c.h) + dy * std::sin(c.h),
+                                     b = dy * std::cos(c.h) - dx * std::sin(c.h);
+                        if (std::abs(a) < c.length / 2 - 0.3 && std::abs(b) < c.width / 2 - 0.25) {
+                            ++through;
+                            break;
+                        }
+                    }
+                for (const auto& [other, place] : now)
+                    shared += !boardingNow && std::hypot(me[0] - place[0], me[1] - place[1]) < 0.2;
+                now[key] = me;
+            }
+            last = std::move(now);
+            for (const auto& u : sim.w.units) { // one seat for one person
+                if (u.incident != made || u.vehicle == kNone) continue;
+                std::set<int> taken;
+                for (Id p : u.crew) seats += !taken.insert(sim.seatOf(u.vehicle, 4 * int64_t{p} + 2)).second;
+            }
+        }
+    });
+    std::printf(
+        "  %lld seconds of officers on foot: %lld jumps, %lld inside a vehicle, %lld on the same spot; doors open for %lld s\n",
+        static_cast<long long>(seen), static_cast<long long>(jumps), static_cast<long long>(through),
+        static_cast<long long>(shared), static_cast<long long>(doors));
+    CHECK(seen > 5000 && doors > 50 && seats == 0);
+    CHECK(jumps * 2000 <= seen && through * 200 <= seen && shared * 200 <= seen);
+}
+
+/// New vehicles belong to agencies, breakdowns are dealt with, and nothing waits for ever.
+void upkeep() {
+    std::atomic<int> breakdowns = 0, scenesOpen = 0, old = 0;
+    each({1, 2, 3}, [&](uint64_t seed) {
+        Simulation sim = city(seed, 120);
+        for (const VehicleKind k : {VehicleKind::CommandVehicle, VehicleKind::ForensicVan, VehicleKind::RescueTruck}) {
+            int n = 0;
+            for (const auto& v : sim.w.vehicles)
+                if (v.kind == k) {
+                    ++n;
+                    CHECK(v.agency != kNone && v.home != kNone);
+                }
+            CHECK(n > 0);
+        }
+        sim.advanceTo(12 * kDay);
+        breakdowns += sim.w.emergency.stats.breakdowns;
+        for (const auto& s : sim.w.emergency.scenes)
+            if (s.stage != SceneStage::Over) ++scenesOpen, old += sim.w.now - s.t > 3 * kDay;
+        for (const auto& u : sim.w.units) CHECK(u.incident == kNone || u.incident < sizeOf(sim.w.incidents));
+    });
+    std::printf("  36 days: %d breakdowns, %d scenes open at the end, %d of them for more than three days\n", +breakdowns,
+                +scenesOpen, +old);
+    CHECK(breakdowns > 0 && old == 0);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -340,7 +581,8 @@ int main(int argc, char** argv) {
     dataFolder = argv[1];
     const std::string group = argv[2];
     const std::map<std::string, void (*)()> groups{
-        {"dynamics", dynamics}, {"impacts", impacts}, {"driving", driving}, {"crashes", crashes}};
+        {"dynamics", dynamics}, {"impacts", impacts}, {"driving", driving}, {"crashes", crashes},   {"demos_a", demos_a},
+        {"demos_b", demos_b},   {"scenes", scenes},   {"search", search},   {"boarding", boarding}, {"upkeep", upkeep}};
     const auto found = groups.find(group);
     if (found == groups.end()) return 2;
     found->second();
