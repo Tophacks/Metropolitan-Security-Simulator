@@ -137,6 +137,7 @@ class Simulation {
     /// The same for a blow measured by a physics engine: the target's material decides what the impulse breaks.
     Id addImpact(TargetKind kind, Id target, double impulse, int cell);
     int cellsOf(TargetKind kind, Id target) const; ///< number of components, or 0 when the target cannot be damaged
+    Id houseAt(double x, double y) const;          ///< the building around this point
     bool outside(double x, double y) const { return inSight(x, y, x, y); } ///< in no building
     bool inSight(double ax, double ay, double bx, double by) const;        ///< no building in between
     physics::Facade facade(const Building& b) const { return physics::facadeOf(b.width, b.depth, b.floors); }
@@ -516,7 +517,8 @@ class Simulation {
     /// Like stepToward, but around people and cars that are in the way. Returns the distance that is left.
     double stride(Place& me, double x, double y, double metres) const;
     bool roomAt(double x, double y, const Place& me, double nearest = 0.6) const; ///< no car there and nobody else
-    bool clearOfCars(double x, double y) const;                                   ///< nobody can stand where a car is parked
+    Id carAt(double x, double y) const;
+    bool clearOfCars(double x, double y) const { return carAt(x, y) == kNone; } ///< nobody can stand where a car is parked
     // Fires in buildings (Events/Evacuation.cpp)
     void fireAlarm(Id incident);
     void alarmStep(Id evacuation);
@@ -570,12 +572,25 @@ class Simulation {
     void walkInside(int64_t who, Id building, int room, int spot, SimTime from);
     Place placeInside(Id building, const IndoorSpot& at_) const;
     void goIn(Operation& op, Id unit);
+    bool startsSearch(Operation& op); ///< false when nobody goes in after all
     bool nextRoom(Operation& op);
     void crewOut(Id unit, Id building);
     void entryStep(Operation& op, const std::vector<Id>& there);
     bool leadOut(PoliceContact& k);
     void leaveHouse(PoliceContact& k);
-    void slipOut(const Operation& op, PoliceContact& k, const std::vector<Id>& there, double luck);
+    void foundInside(PoliceContact& k);
+    double strideInside(Id building, int floor, Place& me, double x, double y, double metres) const;
+    bool goOut(Indoors& in, std::initializer_list<Place*> line) const;
+    void walkIn(Id person, Id building);
+    bool walkingOut(Id person) const;
+    void walkOut(Id person, Id building, int floor, SimTime wait);
+    bool seesPerson(const PoliceContact& k, double x, double y) const; ///< through the open door of the room, if it is indoors
+    bool indoorMoves(PoliceContact& k, Impression& v, size_t n, Id hurt);
+    void comeInside(PoliceContact& k);
+    void throughBack(PoliceContact& k);
+    void enter(Id person, Id building);
+    bool reachInside(Patient& p, Id person, double side);
+    void slipOut(const Operation& op, PoliceContact& k, const std::vector<Id>& there);
 
     // Threats.cpp: groups that last, what they plan, and what it does to the city.
     void groupsFound();

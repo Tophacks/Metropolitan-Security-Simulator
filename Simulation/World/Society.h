@@ -462,6 +462,22 @@ inline void io(auto& a, Custody& v) {
 enum class CareStage : int { Waiting, Reaching, Treating, Loading, Riding, Over, Count };
 constexpr const char* kCareStageNames[] = {"waiting", "reaching", "treating", "loading", "riding", "over"};
 /// Somebody hurt or ill, from the event until they are in hospital or go home.
+/// On the way through a building on foot: from (p, q) of the plan since `at`. The places are those in the world.
+struct Indoors {
+    Id building = kNone;
+    int floor = 0, from = 0; ///< now, and when they set out; -1: they are still going to the main door
+    SimTime at = 0;
+    double p = 0, q = 0;
+};
+inline void io(auto& a, Indoors& v) {
+    a("b", v.building);
+    a("f", v.floor);
+    a("w", v.from);
+    a("t", v.at);
+    a("p", v.p);
+    a("q", v.q);
+}
+
 struct Patient {
     Id id = kNone, civilian = kNone, incident = kNone, unit = kNone, medic = kNone;
     Id officer = kNone; ///< instead of a resident
@@ -469,6 +485,7 @@ struct Patient {
     double harm = 0.3;
     SimTime t = 0, since = 0, until = 0, reached = 0;
     std::string outcome;
+    Indoors in; ///< lies in a room
 };
 inline void io(auto& a, Patient& v) {
     a("id", v.id);
@@ -484,6 +501,7 @@ inline void io(auto& a, Patient& v) {
     a("r", v.reached);
     a("off", v.officer);
     a("out", v.outcome);
+    a("in", v.in);
 }
 
 enum class Cause : int { Policing, LivingCosts, Services, Safety, Environment, Count };
@@ -679,6 +697,7 @@ struct Beat {
     SimTime lasts = 0; ///< how long the present task takes once there
     SimTime until = 0; ///< end of the present task; on the way back, the moment the vehicle leaves
     SimTime next = 0;  ///< when its event comes
+    Indoors in;        ///< still on the way out of a building
 };
 inline void io(auto& a, Beat& v) {
     a("p", v.person);
@@ -690,6 +709,7 @@ inline void io(auto& a, Beat& v) {
     a("l", v.lasts);
     a("t", v.until);
     a("e", v.next);
+    a("in", v.in);
 }
 
 /// Somebody in a room of a building where such things matter: a station, a headquarters, a hospital, a home that is searched. The

@@ -41,6 +41,9 @@ Id Simulation::newPatient(Id civilian, double harm, Id incident) {
     p.incident = incident;
     p.harm = clamp01(harm);
     p.t = p.since = w.now;
+    for (const auto& k : s.contacts)
+        if (k.civilian == civilian && k.stage != ContactStage::Over && k.building != kNone)
+            p.in.building = k.building, p.in.floor = p.in.from = k.floor;
     s.patients.push_back(p);
     // Where no ambulance is on its way anyway, somebody calls one.
     bool medical = false;
@@ -79,6 +82,10 @@ void Simulation::officerDown(Id officer, double harm, Id incident) {
     p.harm = std::min(w.law.enabled ? 1.0 : 0.8, harm);
     p.t = p.since = w.now;
     const Place here = b.at;
+    for (const auto& k : s.contacts)
+        if (k.building != kNone && k.stage != ContactStage::Over &&
+            std::any_of(k.views.begin(), k.views.end(), [&](const Impression& v) { return v.officer == officer; }))
+            p.in.building = k.building, p.in.floor = p.in.from = k.floor;
     s.patients.push_back(p);
     const Call before = call_;
     call_ = {};
@@ -192,8 +199,9 @@ void Simulation::careStep(Id id) {
     Place &them = body.at, &me = m.body.at;
     double vx, vy, vh;
     vehiclePosition(at(w.vehicles, u.vehicle), vx, vy, vh);
-    if (me.kind != PlaceKind::Point) me = {PlaceKind::Point, them.id, vx + 2 * std::sin(vh), vy - 2 * std::cos(vh), vh};
-    me.id = them.id;
+    if (me.kind != PlaceKind::Point && !(p.in.building != kNone && me.is(PlaceKind::Building, p.in.building)))
+        me = {PlaceKind::Point, them.id, vx + 2 * std::sin(vh), vy - 2 * std::cos(vh), vh};
+    if (me.kind == PlaceKind::Point) me.id = them.id;
     Place* other = nullptr;
     for (Id x : u.crew)
         if (x != p.medic && at(w.people, x).body.at.kind == PlaceKind::Point && !other)
@@ -202,6 +210,16 @@ void Simulation::careStep(Id id) {
     bool slow = false; // the second one is still on the way
     switch (p.stage) {
     case CareStage::Reaching: {
+        if (p.in.building != kNone) {
+            for (Id x : u.crew)
+                if (x != p.medic) reachInside(p, x, -1);
+            if (!reachInside(p, p.medic, 1) && w.now < p.until) break;
+            p.stage = CareStage::Treating;
+            p.reached = p.since = w.now;
+            if (!c) takenFromCrew(p.officer);
+            p.until = w.now + static_cast<SimTime>(r.range(150, 300) + 500 * p.harm);
+            break;
+        }
         const Point2 near = beside(them, 0, 0.7), far = beside(them, 2.72, 1.0);
         if (other) stride(*other, far.x, far.y, 1.7);
         if (stride(me, near.x, near.y, 1.8) > 0.1 && w.now < p.until) break;
@@ -213,7 +231,10 @@ void Simulation::careStep(Id id) {
         break;
     }
     case CareStage::Treating: {
-        if (other) {
+        if (p.in.building != kNone) {
+            for (Id x : u.crew)
+                if (x != p.medic) slow |= !reachInside(p, x, -1);
+        } else if (other) {
             if (const Point2 far = beside(them, 2.72, 1.0); std::hypot(other->x - far.x, other->y - far.y) > 0.1)
                 stride(*other, far.x, far.y, 1.7), again = 1, slow = true;
             other->heading = std::atan2(them.y - other->y, them.x - other->x);
@@ -236,6 +257,7 @@ void Simulation::careStep(Id id) {
             p.outcome = "treated at the scene";
             p.until = w.now;
             const Id unit = p.unit;
+            if (p.in.building != kNone && c) them = doorstep(p.in.building); // may go in again, where they live
             if (c)
                 c->state = CivilianState::Errand, goHome(p.civilian);
             else
@@ -247,9 +269,17 @@ void Simulation::careStep(Id id) {
         p.stage = CareStage::Loading;
         p.since = w.now;
         p.until = w.now + 6 * kMinute;
+        if (p.in.building != kNone)
+            interior(p.in.building).toPlan(them.x, them.y, p.in.p, p.in.q), p.in.at = w.now, p.in.from = p.in.floor;
         break;
     }
     case CareStage::Loading: { // carried to the back of the ambulance
+        if (p.in.building != kNone) {
+            const Id house = p.in.building;
+            if (other ? goOut(p.in, {&me, &them, other}) : goOut(p.in, {&me, &them})) break;
+            me = doorstep(house, 0.9), them = doorstep(house);
+            if (other) *other = doorstep(house, -0.9);
+        }
         const double bx = vx - 3.6 * std::cos(vh), by = vy - 3.6 * std::sin(vh);
         const double left = stride(them, bx, by, 0.9);
         me.x = them.x + 0.9 * std::cos(them.heading), me.y = them.y + 0.9 * std::sin(them.heading), me.heading = them.heading;

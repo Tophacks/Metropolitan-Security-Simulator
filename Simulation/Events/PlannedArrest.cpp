@@ -351,12 +351,15 @@ void Simulation::operationEncounter(Operation& op) {
         for (Id u : there)
             if (u != k.unit && !provides(at(w.vehicles, at(w.units, u).vehicle).kind, Capability::Medical))
                 for (Id p : at(w.units, u).crew)
-                    if (Place& here = at(w.people, p).body.at; here.kind == PlaceKind::Point)
-                        here = {PlaceKind::Building, op.building};
+                    if (at(w.people, p).body.at.kind == PlaceKind::Point) walkIn(p, op.building);
         return schedule(w.now + r.between(6, 14) * kMinute, EventType::OperationStep, op.id);
     }
 
     if (op.inside) return entryStep(op, there);
+    if (op.entrant != kNone && op.contact == kNone) {
+        if (!startsSearch(op)) return operationEnds(op, OpResult::BrokenOff, "the crews come out again");
+        return schedule(w.now + 1, EventType::OperationStep, op.id);
+    }
     if (there.empty()) return schedule(w.now + 30, EventType::OperationStep, op.id);
     std::stable_partition(there.begin(), there.end(),
                           [&](Id u) { return provides(at(w.vehicles, at(w.units, u).vehicle).kind, Capability::Patrol); });
@@ -442,7 +445,7 @@ void Simulation::operationEncounter(Operation& op) {
     if (u > 1 - bolts) { // through the back
         const Id contact = out("the person tries to get away");
         if (contact != kNone) {
-            slipOut(op, at(w.society.contacts, contact), there, v);
+            slipOut(op, at(w.society.contacts, contact), there);
             again();
         }
         return;
@@ -485,8 +488,7 @@ void Simulation::operationEnds(Operation& op, OpResult result, const std::string
     if (went) // out of the house again
         for (Id u : at(w.incidents, op.incident).units)
             for (Id p : at(w.units, u).crew)
-                if (Place& here = at(w.people, p).body.at; here.kind == PlaceKind::Building && here.id == op.building)
-                    here = doorstep(op.building, 0.7 * (p % 3 - 1));
+                if (at(w.people, p).body.at.is(PlaceKind::Building, op.building)) walkOut(p, op.building, 0, 2 * (p % 3));
     op.stage = OpStage::Over;
     op.result = result;
     op.closed = w.now;

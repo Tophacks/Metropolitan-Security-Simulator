@@ -200,7 +200,7 @@ void Simulation::gather(PoliceContact& k) {
     const Incident& inc = at(w.incidents, k.incident);
     const auto there = [&](Id unit) { return at(w.units, unit).status == UnitStatus::OnScene; };
     k.helpers.erase(std::remove_if(k.helpers.begin(), k.helpers.end(), [&](Id u) { return !there(u); }), k.helpers.end());
-    if (k.stage == ContactStage::Standoff)
+    if (k.stage == ContactStage::Standoff && k.building == kNone)
         for (Id u : inc.units) {
             const Unit& other = at(w.units, u);
             if (u == k.unit || !there(u) || other.crew.empty() || engaged(u) ||
@@ -249,7 +249,7 @@ bool Simulation::perceive(PoliceContact& k) {
         bodyPosition(b, a, c, g);
         threat::Sight s;
         s.distance = std::hypot(a - x, c - y);
-        s.clear = s.distance < 80 && inSight(a, c, x, y);
+        s.clear = s.distance < 80 && seesPerson(k, a, c);
         s.light = daylight(w.now);
         s.object = k.carries, s.shown = k.shown, s.stance = k.stance;
         threat::look(v, observerOf(v.officer), s, w.society.rng);
@@ -380,6 +380,7 @@ void Simulation::subjectMoves(PoliceContact& k) {
 
 /// Behind the corner of a house, if one is near where none of the officers can see it.
 void Simulation::takeCover(PoliceContact& k) {
+    if (k.building != kNone) return;
     const Place& me = at(w.civilians, k.civilian).body.at;
     double least = 30;
     for (const auto& b : w.buildings) {
@@ -477,7 +478,12 @@ void Simulation::standoffStep(PoliceContact& k) {
         for (const auto& v : k.views)
             if (const Place& a = at(w.people, v.officer).body.at; !v.hurt && std::hypot(a.x - them.x, a.y - them.y) < nearest)
                 nearest = std::hypot(a.x - them.x, a.y - them.y), goal = &a;
-        if (goal && nearest > 1.2) walkTo(them, *goal, std::min(3.4, nearest - 1.0));
+        if (goal && nearest > 1.2) {
+            if (k.building != kNone)
+                strideInside(k.building, k.floor, them, goal->x, goal->y, std::min(3.0, nearest - 1.0));
+            else
+                walkTo(them, *goal, std::min(3.4, nearest - 1.0));
+        }
     }
     if (k.hiding && std::hypot(k.hideX - them.x, k.hideY - them.y) > 0.3) {
         them.heading = std::atan2(k.hideY - them.y, k.hideX - them.x);
@@ -489,6 +495,7 @@ void Simulation::standoffStep(PoliceContact& k) {
         const bool known = std::any_of(k.views.begin(), k.views.end(), [](const Impression& v) { return v.armed > 0.5; });
         if (k.offence == kNone && k.file == kNone && !(k.carries == Carries::Weapon && known)) return finish("walked away");
         if (k.carries == Carries::Weapon && known) threatened(k);
+        if (k.building != kNone) throughBack(k);
         k.ran = true, k.shown = false;
         k.stage = ContactStage::Chase, k.since = w.now, k.until = w.now + 4 * kMinute;
         return schedule(w.now + 1, EventType::ContactStep, k.id);
@@ -525,7 +532,10 @@ void Simulation::standoffStep(PoliceContact& k) {
         for (size_t i : fit)
             if (k.views[i].unit == k.unit) k.officer = k.views[i].officer;
 
-    if ((w.now - k.since) % 3 == 0) { // who else is near enough to come to harm
+    if (k.building != kNone) {
+        k.bystanders = 0;
+        if (k.asked && w.now - k.asked > kRadioDelay) comeInside(k);
+    } else if ((w.now - k.since) % 3 == 0) { // who else is near enough to come to harm
         const bool cleared =
             std::any_of(fit.begin(), fit.end(), [&](size_t i) { return k.views[i].response == Response::Contain; });
         std::vector<Id> leave;
@@ -575,7 +585,7 @@ void Simulation::standoffStep(PoliceContact& k) {
         }
         ++w.society.stats.coordinated;
     }
-    teamStep(k, fit, speaker, hurt != kNone);
+    if (k.building == kNone) teamStep(k, fit, speaker, hurt != kNone);
     if (k.stage != ContactStage::Standoff) return schedule(w.now + 1, EventType::ContactStep, k.id);
     size_t defender = k.views.size();
     for (size_t n = 0; n < fit.size(); ++n) {
@@ -650,6 +660,10 @@ void Simulation::standoffStep(PoliceContact& k) {
             me = {PlaceKind::Point, them.id, x, y, h};
         }
         me.id = them.id;
+        if (k.building != kNone) {
+            away += indoorMoves(k, v, n, hurt);
+            continue;
+        }
         const double dx = me.x - them.x, dy = me.y - them.y, distance = std::max(0.1, std::hypot(dx, dy));
         double gx = me.x, gy = me.y, pace = 1.6;
         const auto ring = [&](double radius, double turn) {

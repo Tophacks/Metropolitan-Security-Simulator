@@ -25,7 +25,8 @@ void cut(std::vector<EntityView>& list, double x, double y, int most) {
     if (sizeOf(list) > most) list.resize(static_cast<size_t>(most));
 }
 
-/// What people who are busy with each other can be seen doing, by EntityView::key. Everybody else walks or stands.
+} // namespace
+
 std::map<int64_t, const char*> doings(const World& w) {
     std::map<int64_t, const char*> out;
     const Society& s = w.society;
@@ -121,7 +122,6 @@ std::map<int64_t, const char*> doings(const World& w) {
     }
     return out;
 }
-} // namespace
 
 std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double y, const EntityBudget& budget) {
     const World& w = sim.w;
@@ -152,7 +152,19 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
         if (k.building != kNone && k.stage != ContactStage::Over) {
             indoors.insert(4 * int64_t{k.civilian} + 1);
             for (Id c : at(w.units, k.unit).crew) indoors.insert(4 * int64_t{c} + 2);
+            for (const auto& v : k.views)
+                if (const Place& p = at(w.people, v.officer).body.at; !sim.outside(p.x, p.y))
+                    indoors.insert(4 * int64_t{v.officer} + 2);
         }
+    for (const auto& b : w.society.beats)
+        if (b.in.building != kNone && b.in.from >= 0) indoors.insert(4 * int64_t{b.person} + 2);
+    for (const auto& p : w.society.patients) {
+        if (p.in.building == kNone || p.stage == CareStage::Over) continue;
+        indoors.insert(p.officer != kNone ? 4 * int64_t{p.officer} + 2 : 4 * int64_t{p.civilian} + 1);
+        if (p.unit != kNone)
+            for (Id c : at(w.units, p.unit).crew)
+                if (const Place& a = at(w.people, c).body.at; !sim.outside(a.x, a.y)) indoors.insert(4 * int64_t{c} + 2);
+    }
     const auto person = [&](const Body& b, int kind, Id id) {
         if (indoors.count(4 * int64_t{id} + kind)) return;
         bool moving = false;

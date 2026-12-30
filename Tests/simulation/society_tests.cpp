@@ -4,6 +4,7 @@
 #include "Institutions/Fleet.h"
 #include "Intelligence/Threat.h"
 #include "Physics/Crowd.h"
+#include "World/Interior.h"
 #include "World/Replay.h"
 #include "World/Simulation.h"
 #include "World/View.h"
@@ -234,8 +235,15 @@ void contact() {
         for (size_t i = oldPatients; i < patients.size(); ++i) {
             const Patient& p = patients[i];
             care[p.id].insert(p.stage);
-            const Civilian& c = at(w.civilians, p.civilian);
             if (p.stage == CareStage::Over) continue;
+            if (p.civilian == kNone) { // an officer who was hurt
+                const Body& hurt = at(w.people, p.officer).body;
+                if (p.stage != CareStage::Riding) follow(officers, p.officer, hurt);
+                if (p.stage == CareStage::Riding) CHECK(hurt.at.is(PlaceKind::Vehicle, at(w.units, p.unit).vehicle));
+                if (p.stage == CareStage::Treating) follow(officers, p.medic, at(w.people, p.medic).body);
+                continue;
+            }
+            const Civilian& c = at(w.civilians, p.civilian);
             CHECK(c.state == CivilianState::AwaitingCare);
             if (p.stage == CareStage::Riding) {
                 const Vehicle& v = at(w.vehicles, at(w.units, p.unit).vehicle);
@@ -252,7 +260,9 @@ void contact() {
         if (k.purpose == Purpose::Interview && k.outcome == "heard as a witness") CHECK(seen.count(ContactStage::Talk));
         if (!seen.count(ContactStage::Transport)) continue;
         ++arrests;
-        CHECK(seen.count(ContactStage::Approach) && seen.count(ContactStage::Restrain) && seen.count(ContactStage::Escort));
+        // Whoever gets out through the back of a house is run after at once; nobody walks up to them.
+        CHECK(seen.count(ContactStage::Approach) || (k.ran && seen.count(ContactStage::Chase)));
+        CHECK(seen.count(ContactStage::Restrain) && seen.count(ContactStage::Escort));
         CHECK(k.offence != kNone || k.file != kNone); // nobody is detained without a reason on file
     }
     for (const auto& p : w.society.patients) {
@@ -1918,6 +1928,121 @@ void encounter() {
 
 /// Officers go in where somebody will not come out: from room to room, a find in one of them or an empty house, and the way back
 /// out to the street, the same for whoever looks at the plan of the house and for whoever looks at the street.
+/// Somebody with a weapon is found in a room: the officers hold at its door, others come in on foot, and whoever is hurt is
+/// treated where they lie. Everybody walks in and out through the building; nobody appears at the other end of it. Each search is
+/// played with several rolls of the dice.
+void indoors() {
+    std::mutex sums;
+    std::atomic<int> held = 0, joined = 0, treated = 0, sheltered = 0, walked = 0, leaps = 0, searches = 0;
+    std::map<std::string, int> ends;
+    std::vector<std::string> starts;
+    const auto play = [&](const std::string& start, uint64_t dice) {
+        Simulation s;
+        CHECK(s.load(start).empty());
+        World& w = s.w;
+        Society& y = w.society;
+        y.rng = Rng(dice);
+        std::map<Id, Seen> seen;
+        std::set<Id> met, cared;
+        bool saved = false;
+        const auto where = [&](Id officer, Seen& at_) {
+            const Place& here = at(w.people, officer).body.at;
+            at_.t = w.now;
+            if (here.kind == PlaceKind::Point) return at_.x = here.x, at_.y = here.y, true;
+            if (here.kind != PlaceKind::Building) return false;
+            for (const auto& stay : y.stays)
+                if (stay.who == 4 * int64_t{officer} + 2 && stay.building == here.id) {
+                    const Interior& plan = s.interior(here.id);
+                    const IndoorSpot spot = indoorAt(plan, stay, w.now);
+                    return plan.toWorld(spot.p, spot.q, at_.x, at_.y), true;
+                }
+            return false;
+        };
+        for (const SimTime end = w.now + 40 * kMinute; w.now < end;) {
+            s.advance(1);
+            for (const auto& k : y.contacts) {
+                if (k.building == kNone || k.stage != ContactStage::Standoff) continue;
+                held += met.insert(k.id).second;
+                if (const int n = sizeOf(k.helpers); n > joined) joined = n;
+                const Building& b = at(w.buildings, k.building);
+                const Place& them = at(w.civilians, k.civilian).body.at;
+                CHECK(std::hypot(them.x - b.x, them.y - b.y) < std::hypot(b.width, b.depth) / 2 + 0.5);
+                for (const auto& v : k.views) sheltered += v.sheltered;
+                if (saved || w.now - k.since < 3) continue;
+                saved = true;
+                const std::string plan = interiorJson(s, k.building); // who looks at the plan sees them in the room
+                CHECK(plan.find("\"key\":" + std::to_string(4 * int64_t{k.civilian} + 1)) != std::string::npos);
+                CHECK(plan.find("\"key\":" + std::to_string(4 * int64_t{k.officer} + 2)) != std::string::npos);
+                Simulation copy;
+                CHECK(copy.load(s.save()).empty());
+                Simulation steps = copy;
+                copy.advance(10 * kMinute);
+                for (int n = 0; n < 10 * kMinute; ++n) steps.advance(1);
+                CHECK(copy.save() == steps.save());
+            }
+            for (const auto& p : y.patients) {
+                if (p.in.building == kNone || p.stage != CareStage::Treating || !cared.insert(p.id).second) continue;
+                const Place& a = at(w.people, p.medic).body.at;
+                const Place& b = p.officer != kNone ? at(w.people, p.officer).body.at : at(w.civilians, p.civilian).body.at;
+                CHECK(std::hypot(a.x - b.x, a.y - b.y) < 2);
+                ++treated;
+            }
+            for (const auto& u : w.units) {
+                if (u.status != UnitStatus::OnScene) continue;
+                for (Id q : u.crew) {
+                    Seen now;
+                    if (!where(q, now)) continue;
+                    if (const auto i = seen.find(q); i != seen.end() && w.now - i->second.t == 1)
+                        ++walked, leaps += std::hypot(now.x - i->second.x, now.y - i->second.y) > 8;
+                    seen[q] = now;
+                }
+            }
+        }
+        std::lock_guard<std::mutex> lock(sums);
+        for (Id k : met)
+            if (at(y.contacts, k).stage == ContactStage::Over) ++ends[at(y.contacts, k).outcome];
+    };
+    const auto inParallel = [](int count, const auto& work) {
+        std::atomic<int> next = 0;
+        std::vector<std::thread> all;
+        for (int n = 0; n < 3; ++n)
+            all.emplace_back([&] {
+                for (int k; (k = next++) < count;) work(k);
+            });
+        for (auto& x : all) x.join();
+    };
+    inParallel(10, [&](int town) {
+        Simulation s = city(static_cast<uint64_t>(town) + 1);
+        World& w = s.w;
+        std::set<Id> kept;
+        while (w.now < 9 * kDay && kept.size() < 2) {
+            for (const auto& o : w.society.operations) {
+                if (o.stage != OpStage::Travel) continue;
+                Character& p = at(w.society.people, o.suspect); // people who will not open and have got hold of something
+                p.impulse = 0.8, p.anger = 0.95, p.conscience = 0, at(w.civilians, o.suspect).trust = 0.05;
+                if (p.network == kNone) p.network = 0;
+                at(w.regional.networks, p.network).arms = 5;
+            }
+            s.advance(10);
+            for (const auto& o : w.society.operations)
+                if (o.inside && o.stage == OpStage::Encounter && o.contact == kNone && kept.insert(o.id).second) {
+                    std::lock_guard<std::mutex> lock(sums);
+                    starts.push_back(s.save());
+                }
+        }
+    });
+    std::sort(starts.begin(), starts.end());
+    searches = sizeOf(starts);
+    constexpr int kDice = 8;
+    inParallel(searches * kDice, [&](int k) { play(starts[static_cast<size_t>(k / kDice)], 100 + static_cast<uint64_t>(k)); });
+    for (const auto& [what, n] : ends) std::printf("  %s %d,", what.c_str(), n);
+    std::printf(" %d searches; %d times officers held at the door of a room, up to %d crews came in as well, %d treated inside; "
+                "%d seconds on foot, %d leaps\n",
+                +searches, +held, +joined, +treated, +walked, +leaps);
+    CHECK(searches > 5 && held > 4 && joined > 0 && sheltered > 50 && treated > 0 && ends.size() > 1);
+    CHECK(walked > 5000 && leaps == 0);
+}
+
 void entry() {
     std::map<std::string, int> ends;
     std::mutex sums;
@@ -2002,15 +2127,33 @@ int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
     const std::string group = argv[2];
-    const std::map<std::string, void (*)()> groups{{"crowd", crowd},         {"apart", apart},         {"crime", crime},
-                                                   {"contact", contact},     {"assembly", assembly},   {"judgement", judgement},
-                                                   {"saves", saves},         {"sanity", sanity},       {"threat", threat_},
-                                                   {"standoff", standoff},   {"pace", pace},           {"inquiry", inquiry},
-                                                   {"alarm", alarm},         {"scene", scene},         {"firearms", firearms},
-                                                   {"factions", factions},   {"replay", replay},       {"law", law},
-                                                   {"emergency", emergency}, {"operation", operation}, {"tactics", tactics},
-                                                   {"interior", interior},   {"plots", plots},         {"acceptance", acceptance},
-                                                   {"encounter", encounter}, {"entry", entry}};
+    const std::map<std::string, void (*)()> groups{{"crowd", crowd},
+                                                   {"apart", apart},
+                                                   {"indoors", indoors},
+                                                   {"crime", crime},
+                                                   {"contact", contact},
+                                                   {"assembly", assembly},
+                                                   {"judgement", judgement},
+                                                   {"saves", saves},
+                                                   {"sanity", sanity},
+                                                   {"threat", threat_},
+                                                   {"standoff", standoff},
+                                                   {"pace", pace},
+                                                   {"inquiry", inquiry},
+                                                   {"alarm", alarm},
+                                                   {"scene", scene},
+                                                   {"firearms", firearms},
+                                                   {"factions", factions},
+                                                   {"replay", replay},
+                                                   {"law", law},
+                                                   {"emergency", emergency},
+                                                   {"operation", operation},
+                                                   {"tactics", tactics},
+                                                   {"interior", interior},
+                                                   {"plots", plots},
+                                                   {"acceptance", acceptance},
+                                                   {"encounter", encounter},
+                                                   {"entry", entry}};
     const auto found = groups.find(group);
     if (found == groups.end()) return 2;
     found->second();

@@ -24,6 +24,9 @@ struct AgentView {
 /// Everything moving on the network, ranked by distance from the observer and cut to the budget.
 std::vector<AgentView> visibleAgents(const Simulation& sim, double observerX, double observerY, const FidelityBudget& budget);
 
+/// What people who are busy with each other can be seen doing, by EntityView::key. Everybody else walks or stands.
+std::map<int64_t, const char*> doings(const World& w);
+
 /// A person or vehicle that can be seen from outside.
 struct EntityView {
     int64_t key = 0; ///< for life: vehicles 4 * id, residents 4 * id + 1, officers 4 * id + 2

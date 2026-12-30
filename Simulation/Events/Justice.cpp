@@ -166,6 +166,10 @@ void Simulation::contactStep(Id id) {
         me = {PlaceKind::Point, them.id, x, y, h};
     }
     me.id = them.id;
+    if (k.building != kNone && k.stage == ContactStage::Approach) {
+        foundInside(k);
+        return schedule(w.now + 1, EventType::ContactStep, id);
+    }
     const Officer* mind_ = minds() ? &officer(k.officer) : nullptr;
     const double tact = mind_ ? 0.5 * mind_->skill(Craft::DeEscalation) + 0.5 * mind_->skill(Craft::Communication) : 0.5;
     const double judgement = mind_ ? mind_->skill(Craft::Judgement) : 0.5;
@@ -188,7 +192,10 @@ void Simulation::contactStep(Id id) {
                         goal = spot;
                         break;
                     }
-            stride(b, goal.x, goal.y, 2.4);
+            if (k.building != kNone)
+                strideInside(k.building, k.floor, b, goal.x, goal.y, 2.4);
+            else
+                stride(b, goal.x, goal.y, 2.4);
         } else
             b.heading = std::atan2(them.y - b.y, them.x - b.x);
     };
