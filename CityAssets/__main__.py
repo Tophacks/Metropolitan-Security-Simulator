@@ -87,7 +87,7 @@ def registry_markdown(entries):
            "Geometry digests identify the exact shape; CI regenerates every asset and compares them.", "",
            "Licence: generator code is Apache-2.0; original generated models and renders are CC BY 4.0 (see `Licenses/ASSETS.md`).", "",
            f"{len(entries)} assets, {LODS} levels of detail each.", ""]
-    for cat in ("vehicle", "vessel", "aircraft", "character", "equipment", "building", "infrastructure", "fracture"):
+    for cat in ("vehicle", "vessel", "aircraft", "character", "equipment", "tool", "building", "infrastructure", "fracture"):
         out += [f"## {cat.capitalize()}", "", "| Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |", "|---|---|---|---|---|---|---|"]
         for e in entries:
             if e["category"] == cat:

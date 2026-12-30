@@ -84,10 +84,26 @@ Steps 1 to 5 need only NumPy, so CI checks every shape without Blender. The same
 
 Blend shapes use the common facial-capture names (`jawOpen`, `eyeBlinkLeft`). That set has 52. The 15 missing ones are `tongueOut`, `jawForward`, `mouthClose`, `mouthLeft`, `mouthRight`, and the left and right or upper and lower forms of cheek squint, dimple, press, roll and shrug. Nothing in the simulation or the observer plays any of them yet.
 
+## Held tools
+
+`tool_pickaxe`, `tool_sledgehammer` and `tool_radio` are models of their own, defined in `CityAssets/Specifications/tools.json` and built by `generators/tools.py`. They are not part of any character, so character budgets are unaffected.
+
+Every skeleton has two extra bones, `grip_r` and `grip_l`, in the middle of the closed hand. **Attach a tool to `grip_r` with no offset**: the bone runs along the handle and its Z axis points out of the palm. In a new tool put the origin where the right hand holds it, +Z toward the working end and -Y out of the palm, with a handle 32 mm thick.
+
+| Clip | Holds | How |
+|---|---|---|
+| `work` | pickaxe or sledgehammer | both arms are solved for each body, so both hands stay on the handle |
+| `radio` | radio | the right arm is solved to bring it before the mouth |
+
+A clip does not bring its tool along: the viewer has to attach it. The browser observer does, and `bindings.json` lists the pairs under `held`.
+
+![Tools in use](../CityAssets/Renders/people_tools.jpg)
+![Grips](../CityAssets/Renders/people_grips.jpg)
+
 ## Compatibility
 
 - The 13 earlier ids are unchanged and still mean the same people.
-- The 23 earlier bones keep their names and parents. Thirty finger bones are new.
+- The 23 earlier bones keep their names and parents. Thirty finger bones and two grip bones are new.
 - Animation clip names, sockets and file names are unchanged.
 - Files are larger: about 9 to 13 MB, 2.6 to 3.5 MB and 0.7 to 0.9 MB for the three levels. The full model was 0.6 MB before.
 - The light level now carries the animation clips too. The browser observer uses it for everyone and swaps in the LOD1 model, or LOD0 at high detail, only near the camera.
@@ -146,8 +162,10 @@ Judged from the renders on this page.
 **Hands**
 - Up close they look like good game models, not like skin. Knuckles, veins and creases are mostly painted, so they stay the same when a hand closes, and the fingers are a little too even and tube-like.
 - Every hand has the same proportions, scaled by height and build, with the same palm lines. Nails are plain plates without a cuticle.
-- Clips use a relaxed hand, a loose fist, a grip and a raised hand for the radio. Nothing is held yet: the working grip closes around empty air.
+- Clips use a relaxed hand, a loose fist, a grip and a raised hand for the radio. The grip is shaped for a 32 mm handle on an average hand; on small and large hands, and in gloves, fingers sink into it or stand off by a few millimetres.
 - Fingers move with the clip as a group. The far level has no painted detail, and its thumb joins the wrist too high.
+- The tool swing ends at about shin height above flat ground, as if it struck rubble, and the hands do not slide along the handle as a real worker's would. Between two frames of the fast downswing the left hand drifts up to 6 mm off its place. Wrists bend up to 50 degrees on the way.
+- Officers and paramedics who wear a radio on the chest hold a second one in the hand.
 - Gloves are a slightly thicker hand of one colour, without seams.
 
 ![Hands](../CityAssets/Renders/people_hands.jpg)
