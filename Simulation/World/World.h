@@ -51,9 +51,11 @@ enum class EventType : int {
     IndoorStep,    ///< who goes to which room
     Arises,        ///< conditions of a district bring about something: incident type, district
     CrashSettled,  ///< everything stands after a collision: incident
-    SceneStep,     ///< the state of a scene: incident
-    SearchStep,    ///< of a search for somebody: incident
-    Breakdown,     ///< a vehicle gives up on the road: mover, generation
+    ClashPlanned,  ///< two groups call their people: feud
+    ClashStep,
+    SceneStep,  ///< the state of a scene: incident
+    SearchStep, ///< of a search for somebody: incident
+    Breakdown,  ///< a vehicle gives up on the road: mover, generation
     Count
 };
 struct Event {
@@ -1074,6 +1076,9 @@ struct CrimeNetwork {
     double funds = 0; ///< what their offences brought in
     int arms = 0;     ///< illegal weapons in the hands of the group
     int joined = 0, left = 0;
+    Id leader = kNone;
+    double morale = 0.6, fatigue = 0;
+    int clashes = 0, hurt = 0, dead = 0, successions = 0;
 };
 inline void io(auto& a, CrimeNetwork& v) {
     a("district", v.district);
@@ -1086,6 +1091,15 @@ inline void io(auto& a, CrimeNetwork& v) {
         a("arms", v.arms);
         a("joined", v.joined);
         a("left", v.left);
+    }
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.leader != kNone || v.dead) {
+        a("leader", v.leader);
+        a("morale", v.morale);
+        a("fatigue", v.fatigue);
+        a("clashes", v.clashes);
+        a("hurt", v.hurt);
+        a("dead", v.dead);
+        a("successions", v.successions);
     }
 }
 struct CrimeLink {

@@ -185,6 +185,10 @@ void Simulation::indoorStep() {
             put(4 * int64_t{p.id} + 2, {b, op->room, Search, 0});
             continue;
         }
+        if (const Stay* old = was(4 * int64_t{p.id} + 2); old && p.unit != kNone && !service(at(w.buildings, b).kind)) {
+            if (old->building == b) put(4 * int64_t{p.id} + 2, {b, old->room, old->act, 0}); // on the way to help somebody
+            continue;
+        }
         if (!service(at(w.buildings, b).kind) || !indoorWish(p, kind, choice, act)) continue;
         put(4 * int64_t{p.id} + 2, {b, roomFor(interior(b), kind, choice), act, p.unit != kNone});
     }
@@ -230,7 +234,7 @@ const Operation* Simulation::operationSearching(Id unit) const {
 }
 
 /// What a camera inside shows. Homes stay private: their rooms can be seen, the people in them only while the police are there.
-std::string interiorJson(const Simulation& sim, Id building) {
+std::string interiorJson(const Simulation& sim, Id building, bool whole) {
     const World& w = sim.w;
     const Building& b = at(w.buildings, building);
     const Interior& plan = sim.interior(building);
@@ -262,27 +266,53 @@ std::string interiorJson(const Simulation& sim, Id building) {
     }
     // An encounter in one of the rooms.
     std::vector<const Moment*> lately;
+    const auto busy = doings(w);
+    const auto show = [&](int64_t who, const Place& there, int floor, const char* act, bool moving) {
+        if (there.kind != PlaceKind::Point || !known.insert(who).second) return;
+        IndoorSpot spot;
+        spot.floor = floor;
+        plan.toPlan(there.x, there.y, spot.p, spot.q);
+        const double c = std::cos(there.heading), v = std::sin(there.heading);
+        spot.heading = std::atan2(c * plan.qx + v * plan.qy, c * plan.px + v * plan.py);
+        spot.moving = moving;
+        people.push_back({who, spot, act, "stand"});
+    };
+    const auto does = [&](int64_t who, const char* otherwise) {
+        const auto i = busy.find(who);
+        return i == busy.end() ? otherwise : i->second;
+    };
+    for (const auto& p : w.society.patients) {
+        if (p.in.building != building || p.stage == CareStage::Over) continue;
+        const bool carried = p.stage == CareStage::Loading;
+        const int64_t who = p.officer != kNone ? 4 * int64_t{p.officer} + 2 : 4 * int64_t{p.civilian} + 1;
+        show(who, p.officer != kNone ? at(w.people, p.officer).body.at : at(w.civilians, p.civilian).body.at, p.in.floor,
+             does(who, "lie"), carried);
+        if (p.unit != kNone)
+            for (Id c : at(w.units, p.unit).crew)
+                if (const Place& a = at(w.people, c).body.at; a.kind == PlaceKind::Point && sim.houseAt(a.x, a.y) == building)
+                    show(4 * int64_t{c} + 2, a, p.in.floor, does(4 * int64_t{c} + 2, carried ? "carry" : "treat"), carried);
+        police = true;
+    }
+    for (const auto& b_ : w.society.beats)
+        if (b_.in.building == building && b_.in.from >= 0)
+            show(4 * int64_t{b_.person} + 2, at(w.people, b_.person).body.at, b_.in.floor, "guard", true), police = true;
     for (const auto& k : w.society.contacts) {
         if (k.building != building || k.stage == ContactStage::Over) continue;
-        const auto show = [&](int64_t who, const Place& there, const char* act) {
-            IndoorSpot spot;
-            spot.floor = k.floor;
-            plan.toPlan(there.x, there.y, spot.p, spot.q);
-            const double c = std::cos(there.heading), v = std::sin(there.heading);
-            spot.heading = std::atan2(c * plan.qx + v * plan.qy, c * plan.px + v * plan.py);
-            spot.moving = k.stage == ContactStage::Escort;
-            known.insert(who);
-            people.push_back({who, spot, act, "stand"});
-        };
-        const bool fight = k.stage == ContactStage::Struggle;
-        show(4 * int64_t{k.civilian} + 1, at(w.civilians, k.civilian).body.at, fight ? "struggle" : "held");
+        const bool fight = k.stage == ContactStage::Struggle, led = k.stage == ContactStage::Escort;
+        const bool armed = k.stage == ContactStage::Standoff || k.stage == ContactStage::Aid;
+        const int64_t they = 4 * int64_t{k.civilian} + 1;
+        show(they, at(w.civilians, k.civilian).body.at, k.floor, fight ? "struggle" : armed ? does(they, "stand") : "held", led);
         for (Id x : at(w.units, k.unit).crew)
-            if (const Place& there = at(w.people, x).body.at; there.kind == PlaceKind::Point)
-                show(4 * int64_t{x} + 2, there,
-                     x != k.officer                      ? "guard"
-                     : fight                             ? "struggle"
-                     : k.stage == ContactStage::Restrain ? "handcuff"
-                                                         : "escort");
+            show(4 * int64_t{x} + 2, at(w.people, x).body.at, k.floor,
+                 armed                               ? does(4 * int64_t{x} + 2, "guard")
+                 : x != k.officer                    ? "guard"
+                 : fight                             ? "struggle"
+                 : k.stage == ContactStage::Restrain ? "handcuff"
+                                                     : "escort",
+                 led);
+        for (const auto& v : k.views)
+            if (const Place& a = at(w.people, v.officer).body.at; a.kind == PlaceKind::Point && sim.houseAt(a.x, a.y) == building)
+                show(4 * int64_t{v.officer} + 2, a, k.floor, does(4 * int64_t{v.officer} + 2, "guard"), false);
         police = true;
         for (auto m = w.society.moments.rbegin(); m != w.society.moments.rend() && w.now - m->t < 60; ++m)
             if (m->contact == k.id) lately.insert(lately.begin(), &*m);
@@ -336,46 +366,48 @@ std::string interiorJson(const Simulation& sim, Id building) {
         Obj j(out);
         j.integer("now", w.now);
         j.integer("building", building);
-        j.str("name", b.name);
-        j.str("kind", nameOf(kBuildingKindNames, b.kind));
-        j.integer("floors", plan.floors);
-        j.num("height", kFloorHeight, 2);
-        j.num("length", plan.length, 2);
-        j.num("depth", plan.depth, 2);
-        j.num("x", plan.x, 3);
-        j.num("y", plan.y, 3);
-        j.num("z", plan.z, 3);
-        j.num("px", plan.px, 5);
-        j.num("py", plan.py, 5);
-        j.num("qx", plan.qx, 5);
-        j.num("qy", plan.qy, 5);
-        j.num("entry", plan.entry, 2);
-        j.num("aisle_width", kAisleWidth, 2);
-        list(j.key("aisles"), plan.aisles, [&](double q) { appendNumber(out, std::round(q * 100) / 100); });
-        if (closed) j.integer("private", 1);
-        list(j.key("rooms"), plan.rooms, [&](const Room& r) {
-            Obj o(out);
-            o.str("kind", nameOf(kRoomKindNames, r.kind));
-            o.integer("floor", r.floor);
-            o.num("p0", r.p0, 2);
-            o.num("q0", r.q0, 2);
-            o.num("p1", r.p1, 2);
-            o.num("q1", r.q1, 2);
-            o.num("door_p", r.doorP, 2);
-            o.num("door_q", r.doorQ, 2);
-            std::vector<const Seat*> things;
-            for (const auto& s : r.spots)
-                if (*s.item) things.push_back(&s);
-            list(o.key("items"), things, [&](const Seat* s) {
-                Obj i(out);
-                i.str("kind", s->item);
-                i.num("p", s->ip, 2);
-                i.num("q", s->iq, 2);
-                i.num("h", s->heading, 3);
-                i.num("w", s->iw, 2);
-                i.num("d", s->id, 2);
+        if (whole) {
+            j.str("name", b.name);
+            j.str("kind", nameOf(kBuildingKindNames, b.kind));
+            j.integer("floors", plan.floors);
+            j.num("height", kFloorHeight, 2);
+            j.num("length", plan.length, 2);
+            j.num("depth", plan.depth, 2);
+            j.num("x", plan.x, 3);
+            j.num("y", plan.y, 3);
+            j.num("z", plan.z, 3);
+            j.num("px", plan.px, 5);
+            j.num("py", plan.py, 5);
+            j.num("qx", plan.qx, 5);
+            j.num("qy", plan.qy, 5);
+            j.num("entry", plan.entry, 2);
+            j.num("aisle_width", kAisleWidth, 2);
+            list(j.key("aisles"), plan.aisles, [&](double q) { appendNumber(out, std::round(q * 100) / 100); });
+            if (closed) j.integer("private", 1);
+            list(j.key("rooms"), plan.rooms, [&](const Room& r) {
+                Obj o(out);
+                o.str("kind", nameOf(kRoomKindNames, r.kind));
+                o.integer("floor", r.floor);
+                o.num("p0", r.p0, 2);
+                o.num("q0", r.q0, 2);
+                o.num("p1", r.p1, 2);
+                o.num("q1", r.q1, 2);
+                o.num("door_p", r.doorP, 2);
+                o.num("door_q", r.doorQ, 2);
+                std::vector<const Seat*> things;
+                for (const auto& s : r.spots)
+                    if (*s.item) things.push_back(&s);
+                list(o.key("items"), things, [&](const Seat* s) {
+                    Obj i(out);
+                    i.str("kind", s->item);
+                    i.num("p", s->ip, 2);
+                    i.num("q", s->iq, 2);
+                    i.num("h", s->heading, 3);
+                    i.num("w", s->iw, 2);
+                    i.num("d", s->id, 2);
+                });
             });
-        });
+        }
         list(j.key("moments"), lately, [&](const Moment* m) {
             Obj o(out);
             o.integer("t", m->t);
@@ -408,6 +440,11 @@ std::string interiorJson(const Simulation& sim, Id building) {
             o.integer("build", look.build);
             o.integer("clothes", look.clothes);
             if (body.health < 1) o.num("health", body.health, 2);
+            if (const Firearm* f = sim.firearmOf(s.who); f && f->drawn) o.integer("drawn", 1);
+            if (!officer)
+                for (const auto& k : w.society.contacts)
+                    if (k.civilian == id && k.building == building && k.shown && k.stage != ContactStage::Over)
+                        o.str("holds", k.carries != Carries::Weapon ? "phone" : k.distant ? "sidearm" : "bar");
             if (!officer) return;
             const Person& p = at(w.people, id);
             o.integer("id", id);

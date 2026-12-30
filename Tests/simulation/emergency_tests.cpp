@@ -226,6 +226,11 @@ void driving() {
                     continue;
                 }
                 const Mover& m = at(s.w.movers, v.mover);
+                if (m.stage == Stage::Network && m.path.empty()) { // cut off: on a detour outside the town, and not to be seen
+                    CHECK(m.kind != MoverKind::Unit);
+                    was.erase(v.id);
+                    continue;
+                }
                 blue += m.priority && !m.swerves.empty();
                 double x, y, h;
                 s.vehiclePosition(v, x, y, h);

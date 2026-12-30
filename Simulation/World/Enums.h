@@ -110,8 +110,9 @@ constexpr const char* kVehicleKindNames[] = {"patrol_car",   "suv",
 enum class VehicleStatus : int { Available, InUse, AwaitingRepair, InRepair, WrittenOff, Servicing, Count };
 constexpr const char* kVehicleStatusNames[] = {"available", "in_use", "awaiting_repair", "in_repair", "written_off", "servicing"};
 
-enum class PersonStatus : int { Active, Training, Injured, Suspended, Retired, Resigned, Dismissed, Count };
-constexpr const char* kPersonStatusNames[] = {"active", "training", "injured", "suspended", "retired", "resigned", "dismissed"};
+enum class PersonStatus : int { Active, Training, Injured, Suspended, Retired, Resigned, Dismissed, Deceased, Count };
+constexpr const char* kPersonStatusNames[] = {"active",  "training", "injured",   "suspended",
+                                              "retired", "resigned", "dismissed", "deceased"};
 
 enum class Policy : int {
     VisiblePatrol,

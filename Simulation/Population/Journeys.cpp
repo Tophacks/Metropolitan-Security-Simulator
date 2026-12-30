@@ -160,7 +160,9 @@ bool Simulation::rostered(const Person& p, SimTime start) const {
 void Simulation::officerMoves(Id person) {
     Person& p = at(w.people, person);
     Body& b = p.body;
-    if (b.mover != kNone || p.home == kNone || (p.status == PersonStatus::Injured && inCare(person))) return;
+    if (b.mover != kNone || p.home == kNone || p.status == PersonStatus::Deceased ||
+        (p.status == PersonStatus::Injured && inCare(person)))
+        return;
     if (p.unit != kNone) {
         const Unit& u = at(w.units, p.unit);
         const Vehicle& v = at(w.vehicles, u.vehicle);
@@ -211,8 +213,9 @@ void Simulation::alight(const Unit& u) {
         Body& b = at(w.people, p).body;
         if (atBase(v)) {
             b.at = {PlaceKind::Building, v.home};
-        } else {
-            // With parked cars beside the vehicle there is only room next to its doors.
+        } else if (!w.society.enabled || b.at.kind != PlaceKind::Point) { // whoever is out on foot already stays there
+            // With parked cars beside the vehicle there is only room next to its doors: the driver's on the left, the others
+            // right.
             const bool doors = w.society.enabled;
             const DoorPlace door = vehicleDoor(v.kind, k);
             const double ahead = doors ? door.x : 1.4 - 1.5 * (k % 3), aside = doors ? door.y : 2.1 + 1.1 * (k / 3);

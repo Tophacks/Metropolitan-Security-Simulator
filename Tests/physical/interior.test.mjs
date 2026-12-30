@@ -49,6 +49,15 @@ test('the camera that follows somebody stays in their room, whatever the angle',
   }
 });
 
+test('the camera of an encounter has both sides in the picture', async () => {
+  const { v } = view(), camera = new T.PerspectiveCamera(45, 16 / 9, 0.1, 200), who = [officer({ act: 'cover' }), { key: 41, floor: 0, p: 18, q: 10.5, h: 0, act: 'threaten', pose: 'stand', build: 0, clothes: 0 }];
+  v.receive(plan(100, who)); v.frame(0.1, 1); await settle(); v.frame(0.1, 1);
+  for (const high of [true, false]) for (let yaw = 0; yaw < 6.3; yaw += 0.4) {
+    v.centre = null; v.frameAll(camera, [42, 41], yaw, 0, 0.1, high); camera.updateMatrixWorld();
+    for (const p of who) { const at = new T.Vector3(p.p, 1, p.q).project(camera); assert.ok(Math.abs(at.x) < 0.95 && Math.abs(at.y) < 0.95 && at.z < 1, `${high} ${yaw} ${at.x} ${at.y}`); }
+  }
+});
+
 test('a home does not tell who is in it', () => {
   const { v } = view();
   v.receive({ ...plan(100, []), private: 1 });

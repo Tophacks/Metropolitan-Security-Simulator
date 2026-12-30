@@ -75,8 +75,16 @@ Id Simulation::startContact(Id unit, Id civilian, Purpose purpose, Id incident, 
         bodyPosition(c.body, here.x, here.y, here.heading);
         here.kind = PlaceKind::Point, here.id = node;
     }
+    const Point2 free = freeGround(here.x, here.y);
+    here.x = free.x, here.y = free.y;
     const Errand errand = soul(civilian).errand;
     const Id task = soul(civilian).task;
+    for (int n = 0; n < 24 && !roomAt(here.x, here.y, c.body.at, 0.55); ++n) { // a step aside where others stand
+        const double turn = here.heading + 0.7853981633974483 * n, reach = 0.8 + 0.6 * (n / 8);
+        if (const double x = here.x + reach * std::cos(turn), y = here.y + reach * std::sin(turn);
+            outside(x, y) && roomAt(x, y, c.body.at, 0.55))
+            here.x = x, here.y = y;
+    }
     stepOut(c, here);
     soul(civilian).errand = errand == Errand::Assemble ? errand : Errand::Flee;
     soul(civilian).task = errand == Errand::Assemble ? task : kNone;
@@ -103,7 +111,8 @@ Id Simulation::startContact(Id unit, Id civilian, Purpose purpose, Id incident, 
         if (k.carries == Carries::Weapon) {
             const double kind = s.rng.uniform();
             k.distant = kind < (planned ? 0.45 : 0.25);
-            k.tries = s.rng.between(1, 4);
+            k.tries = 2 * s.rng.between(1, 4);
+            if (k.distant) firearm(4 * int64_t{civilian} + 1, kNone);
         }
     }
     s.contacts.push_back(k);
@@ -118,6 +127,10 @@ void Simulation::endContact(PoliceContact& k, const std::string& outcome) {
     k.until = w.now;
     k.outcome = outcome;
     leaveHouse(k);
+    for (const auto& v : k.views)
+        if (!v.hurt) holster(4 * int64_t{v.officer} + 2, k.id, 4 * int64_t{k.civilian} + 1);
+    holster(4 * int64_t{k.civilian} + 1, k.id, 4 * int64_t{k.officer} + 2);
+    reviewDischarges(k);
     if (w.law.enabled)
         for (const auto& v : k.views)
             if (v.hurt && inCare(v.officer)) takenFromCrew(v.officer); // an ambulance is coming for them
@@ -149,12 +162,17 @@ void Simulation::contactStep(Id id) {
     Person& q = at(w.people, k.officer);
     const Vehicle& v = at(w.vehicles, u.vehicle);
     Place &me = q.body.at, &them = c.body.at;
+    if (k.building == kNone && comesOut(k.officer)) return schedule(w.now + 1, EventType::ContactStep, id);
     if (me.kind != PlaceKind::Point) { // the station yard: the crew walks out of the door
         double x, y, h;
         bodyPosition(q.body, x, y, h);
         me = {PlaceKind::Point, them.id, x, y, h};
     }
     me.id = them.id;
+    if (k.building != kNone && k.stage == ContactStage::Approach) {
+        foundInside(k);
+        return schedule(w.now + 1, EventType::ContactStep, id);
+    }
     const Officer* mind_ = minds() ? &officer(k.officer) : nullptr;
     const double tact = mind_ ? 0.5 * mind_->skill(Craft::DeEscalation) + 0.5 * mind_->skill(Craft::Communication) : 0.5;
     const double judgement = mind_ ? mind_->skill(Craft::Judgement) : 0.5;
@@ -163,9 +181,9 @@ void Simulation::contactStep(Id id) {
         if (u.crew.size() < 2) return;
         const Id second = u.crew[0] == k.officer ? u.crew[1] : u.crew[0];
         Place& b = at(w.people, second).body.at;
-        if (b.kind != PlaceKind::Point) return;
+        if (b.kind != PlaceKind::Point || inCare(second)) return;
         b.id = me.id;
-        const bool near = std::hypot(b.x - me.x, b.y - me.y) <= 2.2;
+        const bool near = std::hypot(b.x - me.x, b.y - me.y) <= 2.2 && std::hypot(b.x - them.x, b.y - them.y) > 0.6;
         if (!near || (k.stage == ContactStage::Talk && !clearOfCars(b.x, b.y))) {
             Point2 goal{me.x - behind * std::cos(me.heading) - 1.1 * std::sin(me.heading),
                         me.y - behind * std::sin(me.heading) + 1.1 * std::cos(me.heading)};
@@ -177,7 +195,10 @@ void Simulation::contactStep(Id id) {
                         goal = spot;
                         break;
                     }
-            stepToward(b, goal.x, goal.y, 2.4);
+            if (k.building != kNone)
+                strideInside(k.building, k.floor, b, goal.x, goal.y, 2.4);
+            else
+                stride(b, goal.x, goal.y, 2.4);
         } else
             b.heading = std::atan2(them.y - b.y, them.x - b.x);
     };
@@ -195,7 +216,10 @@ void Simulation::contactStep(Id id) {
         } else if (k.shown && k.carries == Carries::Harmless && u1 < 0.1) {
             k.shown = false;
         }
-        if (perceive(k) && (k.stage != ContactStage::Chase || away < 20)) {
+        // Somebody who has started to run runs for a while before they are made to stop and turn round.
+        const bool chase = k.stage == ContactStage::Chase;
+        if (perceive(k) && (!chase || (away < 20 && w.now - k.since >= 10))) {
+            if (chase && k.stance == Stance::Leaving) k.stance = k.shown ? Stance::Holding : Stance::Uneasy;
             if (!k.standoff) {
                 ++s.stats.standoffs;
                 moment(k, MomentKind::Call, k.officer, false);
@@ -210,14 +234,14 @@ void Simulation::contactStep(Id id) {
     case ContactStage::Approach: {
         const Point2 way = aroundCars(me, them);
         const bool direct = std::hypot(way.x - them.x, way.y - them.y) < 0.01;
-        if (!direct) stepToward(me, way.x, way.y, 1.6);
+        if (!direct) stride(me, way.x, way.y, 1.6);
         const double left = direct ? walkTo(me, them, 1.6) : std::hypot(me.x - them.x, me.y - them.y);
         partner(1.0);
         if (left < 1.3) {
             const double facing = std::atan2(me.y - them.y, me.x - them.x);
             them.heading = facing;
             for (const double turn : {0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3.1})
-                if (clearOfCars(them.x + 1.2 * std::cos(facing + turn), them.y + 1.2 * std::sin(facing + turn))) {
+                if (roomAt(them.x + 1.2 * std::cos(facing + turn), them.y + 1.2 * std::sin(facing + turn), me)) {
                     them.heading = facing + turn;
                     break;
                 }
@@ -294,7 +318,7 @@ void Simulation::contactStep(Id id) {
             const bool end = on ? foot.along > e.length - 8 : foot.along < 8;
             if (end) them.id = on ? e.to : e.from; // on into the next street
             const RoadSpot& to = on ? f : g;
-            stepToward(them, to.x, to.y, (3.6 + 2.6 * p.impulse) * fit);
+            stride(them, to.x, to.y, (3.6 + 2.2 * p.impulse) * fit);
         }
         const double gap = walkTo(me, them, (3.8 + 1.4 * q.skill) * (1 - 0.35 * q.fatigue));
         q.fatigue = std::min(1.0, q.fatigue + 0.0008);
@@ -356,6 +380,7 @@ void Simulation::contactStep(Id id) {
         me.x = them.x - 0.55 * std::cos(them.heading), me.y = them.y - 0.55 * std::sin(them.heading), me.heading = them.heading;
         partner(0.4);
         if (w.now < k.until) break;
+        seize(k);
         k.carries = Carries::Nothing, k.shown = false, k.stance = Stance::Calm; // searched
         moment(k, MomentKind::Restrained, k.officer, false, true);
         ++s.stats.arrests;
@@ -365,6 +390,14 @@ void Simulation::contactStep(Id id) {
             q.name + " (" + at(w.agencies, q.agency).shortName + ") detains a person in " +
                 at(w.districts, at(w.incidents, k.incident).district).name + (k.force ? " after resistance." : "."),
             q.agency, k.incident);
+        if (k.wound > 0) { // a hospital comes before a cell
+            const double harm = k.wound;
+            k.wound = 0, k.hurt = true;
+            enterStage(ContactStage::Aid, 45 * kMinute);
+            moment(k, MomentKind::Aid, k.officer, false);
+            newPatient(k.civilian, harm, k.incident);
+            break;
+        }
         enterStage(ContactStage::Escort, 10 * kMinute);
         break;
     case ContactStage::Escort: {
@@ -372,7 +405,7 @@ void Simulation::contactStep(Id id) {
         double x, y, h;
         vehiclePosition(v, x, y, h);
         const double gx = x + 1.5 * std::sin(h), gy = y - 1.5 * std::cos(h);
-        const double left = stepToward(them, gx, gy, 1.15);
+        const double left = stride(them, gx, gy, 1.15);
         me.x = them.x - 0.45 * std::cos(them.heading) - 0.45 * std::sin(them.heading);
         me.y = them.y - 0.45 * std::sin(them.heading) + 0.45 * std::cos(them.heading);
         me.heading = them.heading;
@@ -493,6 +526,7 @@ void Simulation::crewLooks(Id unit) {
         return;
     }
     if (!at(w.agencies, u.agency).can[idx(Capability::Patrol)] || engaged(unit)) return;
+    if (const Clash* c = clashAt(incident); c && c->stage != ClashStage::Over) return; // see clashPoliced
     double x, y, h;
     vehiclePosition(at(w.vehicles, u.vehicle), x, y, h);
     const auto near = [&](Id civilian, double reach) {

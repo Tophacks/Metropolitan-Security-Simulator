@@ -248,6 +248,7 @@ IndoorSpot indoorAt(const Interior& plan, const Stay& s, SimTime now) {
     Seat goal;
     goal.p = (to.p0 + to.p1) / 2, goal.q = (to.q0 + to.q1) / 2;
     if (s.spot >= 0 && s.spot < static_cast<int>(to.spots.size())) goal = to.spots[static_cast<size_t>(s.spot)];
+    if (s.spot == kFrontDoor) goal.p = plan.entry, goal.q = 0.3, goal.heading = -kRightAngle;
     out = {to.floor, goal.p, goal.q, goal.heading, false};
 
     struct Turn {

@@ -14,6 +14,8 @@ namespace {
 constexpr SimTime kSceneStep = 20;
 constexpr SimTime kPatrolExamines = 30 * kMinute;  ///< without specialists the first crew does what it can
 constexpr SimTime kLongestExamination = 4 * kHour; ///< what has not been found by then never is
+constexpr SimTime kGivesUp = 10 * kMinute;         ///< on the way to a spot that nobody can get to
+constexpr double kNearEnough = 1.6;                ///< metres; whoever finds the spot taken works from beside it (see `beatStep`)
 constexpr SimTime kNobodyComes = 50 * kMinute;
 constexpr SimTime kFireWatch = 20 * kMinute;
 constexpr double kTapeNear = 0.3, kTapeFar = 3.2; ///< metres from the kerb
@@ -36,6 +38,10 @@ Chore choreOf(TaskKind k) {
     default:
         return Chore::Free;
     }
+}
+/// Work with barriers and findings, which can as well be done from a step further away.
+bool onGround(TaskKind k) {
+    return k == TaskKind::Place || k == TaskKind::Collect || k == TaskKind::Examine || k == TaskKind::Record;
 }
 int urgency(TaskKind k) {
     constexpr int order[] = {3, 6, 5, 4, 7, 2, 1, 0, 6};
@@ -362,12 +368,18 @@ void Simulation::sceneStep(Id incident) {
         // Whoever was called away leaves their task to somebody else.
         for (auto& t : s.tasks) {
             if (t.done || t.person == kNone) continue;
-            const auto& beats = w.society.beats;
-            const bool busy = std::any_of(beats.begin(), beats.end(), [&](const Beat& b) {
+            auto& beats = w.society.beats;
+            const auto busy = std::find_if(beats.begin(), beats.end(), [&](const Beat& b) {
                 return b.person == t.person && b.chore == choreOf(t.kind) && at(w.units, b.unit).incident == incident &&
-                       std::hypot(b.goal.x - t.x, b.goal.y - t.y) < 0.1;
+                       std::hypot(b.goal.x - t.x, b.goal.y - t.y) < kNearEnough;
             });
-            if (!busy) t.person = kNone;
+            if (busy == beats.end()) {
+                t.person = kNone;
+            } else if (!busy->there && w.now - busy->until > kGivesUp && onGround(t.kind)) {
+                t.done = true, t.person = kNone;
+                const Place& me = at(w.people, busy->person).body.at;
+                busy->goal.x = me.x, busy->goal.y = me.y;
+            }
         }
         s.units.erase(std::remove_if(s.units.begin(), s.units.end(),
                                      [&](Id u) { return at(w.units, u).incident != incident || at(w.units, u).crew.empty(); }),
@@ -585,6 +597,13 @@ bool Simulation::sceneChore(Beat& b) {
     b.there = false;
     if (best) {
         best->person = b.person;
+        if (onGround(best->kind)) // a car may have come to stand there, or it lies behind a wall
+            for (int k = 0; k < 160; ++k) {
+                const double x = best->x + 0.05 * k * std::cos(2.4 * k), y = best->y + 0.05 * k * std::sin(2.4 * k);
+                if (!clearOfCars(x, y) || !outside(x, y)) continue;
+                best->x = x, best->y = y;
+                break;
+            }
         b.chore = choreOf(best->kind);
         b.goal = {PlaceKind::Point, node, best->x, best->y, best->heading};
         b.lasts = best->seconds;
@@ -619,7 +638,7 @@ void Simulation::sceneDone(Beat& b) {
     if (found == s.tasks.end()) return;
     SceneTask& t = *found;
     t.person = kNone;
-    if (b.chore != choreOf(t.kind) || std::hypot(b.goal.x - t.x, b.goal.y - t.y) > 0.1) return; // called away meanwhile
+    if (b.chore != choreOf(t.kind) || std::hypot(b.goal.x - t.x, b.goal.y - t.y) > kNearEnough) return; // called away meanwhile
     Rng& r = w.emergency.rng;
     const Person& p = at(w.people, b.person);
     const Unit& u = at(w.units, b.unit);

@@ -24,6 +24,17 @@ Id Simulation::newPatient(Id civilian, double harm, Id incident) {
     else
         here.id = c.mover != kNone ? at(w.movers, c.mover).node : nodeOf(c.body.at),
         bodyPosition(c.body, here.x, here.y, here.heading);
+    if (!clearOfCars(here.x, here.y)) { // out of the car, or from between two of them
+        const Point2 p = beside(here, here.heading + 1.5707963267949, 1.3);
+        here.x = p.x, here.y = p.y;
+    }
+    const bool found = std::any_of(s.contacts.begin(), s.contacts.end(), [&](const PoliceContact& k) {
+        return k.civilian == civilian && k.stage != ContactStage::Over && k.building != kNone;
+    });
+    if (!found) { // hurt in the street: not within a wall
+        const Point2 p = freeGround(here.x, here.y);
+        here.x = p.x, here.y = p.y;
+    }
     if (soul(civilian).errand == Errand::Assemble) assemblyLost(soul(civilian).task, civilian);
     stepOut(c, here);
     soul(civilian).errand = Errand::None, soul(civilian).task = kNone;
@@ -37,6 +48,9 @@ Id Simulation::newPatient(Id civilian, double harm, Id incident) {
     p.incident = incident;
     p.harm = clamp01(harm);
     p.t = p.since = w.now;
+    for (const auto& k : s.contacts)
+        if (k.civilian == civilian && k.stage != ContactStage::Over && k.building != kNone)
+            p.in.building = k.building, p.in.floor = p.in.from = k.floor;
     s.patients.push_back(p);
     // Where no ambulance is on its way anyway, somebody calls one.
     bool medical = false;
@@ -72,9 +86,13 @@ void Simulation::officerDown(Id officer, double harm, Id incident) {
     }
     Patient p;
     p.id = sizeOf(s.patients), p.officer = officer, p.incident = incident;
-    p.harm = std::min(0.8, harm);
+    p.harm = std::min(w.law.enabled ? 1.0 : 0.8, harm);
     p.t = p.since = w.now;
     const Place here = b.at;
+    for (const auto& k : s.contacts)
+        if (k.building != kNone && k.stage != ContactStage::Over && houseAt(here.x, here.y) == k.building &&
+            std::any_of(k.views.begin(), k.views.end(), [&](const Impression& v) { return v.officer == officer; }))
+            p.in.building = k.building, p.in.floor = p.in.from = k.floor;
     s.patients.push_back(p);
     const Call before = call_;
     call_ = {};
@@ -101,6 +119,12 @@ void Simulation::takenFromCrew(Id officer) {
     if (minds()) shiftEnd(officer);
 }
 
+bool Simulation::fitToGo(Id unit) {
+    for (Id p : std::vector<Id>(at(w.units, unit).crew))
+        if (inCare(p)) takenFromCrew(p);
+    return !at(w.units, unit).crew.empty();
+}
+
 /// A medical crew at an incident takes the next person who waits there.
 void Simulation::careFor(Id unit) {
     Society& s = w.society;
@@ -109,6 +133,8 @@ void Simulation::careFor(Id unit) {
     Patient* next = nullptr;
     const auto dangerous = [&](const Patient& p) { // they wait at a distance until somebody has ended it
         const Place& there = p.officer != kNone ? at(w.people, p.officer).body.at : at(w.civilians, p.civilian).body.at;
+        for (const auto& c : s.clashes)
+            if (c.stage == ClashStage::Open && std::hypot(c.x - there.x, c.y - there.y) < 80) return true;
         return std::any_of(s.contacts.rbegin(), s.contacts.rend(), [&](const PoliceContact& k) {
             const Place& risk = at(w.civilians, k.civilian).body.at;
             return k.stage == ContactStage::Standoff && k.stance != Stance::Yielding && risk.kind == PlaceKind::Point &&
@@ -181,8 +207,9 @@ void Simulation::careStep(Id id) {
     Place &them = body.at, &me = m.body.at;
     double vx, vy, vh;
     vehiclePosition(at(w.vehicles, u.vehicle), vx, vy, vh);
-    if (me.kind != PlaceKind::Point) me = {PlaceKind::Point, them.id, vx + 2 * std::sin(vh), vy - 2 * std::cos(vh), vh};
-    me.id = them.id;
+    if (me.kind != PlaceKind::Point && !(p.in.building != kNone && me.is(PlaceKind::Building, p.in.building)))
+        me = {PlaceKind::Point, them.id, vx + 2 * std::sin(vh), vy - 2 * std::cos(vh), vh};
+    if (me.kind == PlaceKind::Point) me.id = them.id;
     Place* other = nullptr;
     for (Id x : u.crew)
         if (x != p.medic && at(w.people, x).body.at.kind == PlaceKind::Point && !other)
@@ -191,9 +218,25 @@ void Simulation::careStep(Id id) {
     bool slow = false; // the second one is still on the way
     switch (p.stage) {
     case CareStage::Reaching: {
+        if (p.in.building != kNone) {
+            for (Id x : u.crew)
+                if (x != p.medic) reachInside(p, x, -1);
+            if (!reachInside(p, p.medic, 1) && w.now < p.until + 15 * kMinute) break; // still on the stairs
+            p.stage = CareStage::Treating;
+            p.reached = p.since = w.now;
+            if (!c) takenFromCrew(p.officer);
+            p.until = w.now + static_cast<SimTime>(r.range(150, 300) + 500 * p.harm);
+            break;
+        }
         const Point2 near = beside(them, 0, 0.7), far = beside(them, 2.72, 1.0);
-        if (other) stepToward(*other, far.x, far.y, 1.7);
-        if (stepToward(me, near.x, near.y, 1.8) > 0.1 && w.now < p.until) break;
+        const auto go = [&](Place& who, const Point2& spot, double pace) { // by the streets when a house is in between
+            Place goal = them;
+            goal.x = spot.x, goal.y = spot.y;
+            return walkTo(who, goal, pace);
+        };
+        if (other) go(*other, far, 1.7);
+        const double enough = outside(near.x, near.y) ? 0.1 : 2.5; // against a wall: from the free side
+        if (const double left = go(me, near, 1.8); left > enough && w.now < p.until + (left > 3 ? 15 * kMinute : 0)) break;
         me.heading = std::atan2(them.y - me.y, them.x - me.x);
         p.stage = CareStage::Treating;
         p.reached = p.since = w.now;
@@ -202,16 +245,20 @@ void Simulation::careStep(Id id) {
         break;
     }
     case CareStage::Treating: {
-        if (other) {
+        if (p.in.building != kNone) {
+            for (Id x : u.crew)
+                if (x != p.medic) slow |= !reachInside(p, x, -1);
+        } else if (other) {
             if (const Point2 far = beside(them, 2.72, 1.0); std::hypot(other->x - far.x, other->y - far.y) > 0.1)
-                stepToward(*other, far.x, far.y, 1.7), again = 1, slow = true;
+                stride(*other, far.x, far.y, 1.7), again = 1, slow = true;
             other->heading = std::atan2(them.y - other->y, them.x - other->x);
         }
         if (w.now < p.until) {
             if (!slow) again = std::min<SimTime>(10, p.until - w.now);
             break;
         }
-        if (c && p.harm > 0.86 && r.chance(std::min(0.85, 4 * (p.harm - 0.86) * (1.4 - m.skill)))) return lose(p);
+        if ((c || w.law.enabled) && p.harm > 0.86 && r.chance(std::min(0.85, 4 * (p.harm - 0.86) * (1.4 - m.skill))))
+            return c ? lose(p) : loseOfficer(p);
         ++s.stats.treated;
         p.harm = std::max(0.05, p.harm - 0.08 - 0.12 * m.skill);
         if (c) {
@@ -224,6 +271,7 @@ void Simulation::careStep(Id id) {
             p.outcome = "treated at the scene";
             p.until = w.now;
             const Id unit = p.unit;
+            if (p.in.building != kNone && c) them = doorstep(p.in.building); // may go in again, where they live
             if (c)
                 c->state = CivilianState::Errand, goHome(p.civilian);
             else
@@ -235,11 +283,19 @@ void Simulation::careStep(Id id) {
         p.stage = CareStage::Loading;
         p.since = w.now;
         p.until = w.now + 6 * kMinute;
+        if (p.in.building != kNone)
+            interior(p.in.building).toPlan(them.x, them.y, p.in.p, p.in.q), p.in.at = w.now, p.in.from = p.in.floor;
         break;
     }
     case CareStage::Loading: { // carried to the back of the ambulance
+        if (p.in.building != kNone) {
+            const Id house = p.in.building;
+            if (other ? goOut(p.in, {&me, &them, other}) : goOut(p.in, {&me, &them})) break;
+            me = doorstep(house, 0.9), them = doorstep(house);
+            if (other) *other = doorstep(house, -0.9);
+        }
         const double bx = vx - 3.6 * std::cos(vh), by = vy - 3.6 * std::sin(vh);
-        const double left = stepToward(them, bx, by, 0.9);
+        const double left = stride(them, bx, by, 0.9);
         me.x = them.x + 0.9 * std::cos(them.heading), me.y = them.y + 0.9 * std::sin(them.heading), me.heading = them.heading;
         if (other)
             other->x = them.x - 0.9 * std::cos(them.heading), other->y = them.y - 0.9 * std::sin(them.heading),
@@ -311,10 +367,43 @@ void Simulation::lose(Patient& p) {
             soul(t.other).joy *= 0.5;
         }
     homicide(p.civilian);
+    memberLost(p.civilian);
     District& d = at(w.districts, at(w.incidents, incident).district);
     d.confidence = clamp01(d.confidence - 0.004);
     log(LogCategory::Population, 2, identityOf(c.body.look).name + " has died after an emergency in " + d.name + ".", kNone,
         incident);
+    if (unit != kNone && !engaged(unit)) crewFree(unit);
+}
+
+/// An officer dies in service. The place in the agency is vacant until somebody has been recruited and trained, and colleagues
+/// carry it.
+void Simulation::loseOfficer(Patient& p) {
+    Person& q = at(w.people, p.officer);
+    Agency& ag = at(w.agencies, q.agency);
+    const Id unit = p.unit, incident = p.incident;
+    p.stage = CareStage::Over, p.outcome = "died", p.until = w.now;
+    ++w.society.stats.deaths, ++w.society.stats.officersLost;
+    if (q.official != kNone) {
+        for (int k = 0; k < sizeOf(ag.positions); ++k)
+            if (at(ag.positions, k).holder == q.official) vacate(ag, k, "died in service");
+        at(w.officials, q.official).available = false;
+    }
+    takenFromCrew(q.id);
+    q.status = PersonStatus::Deceased;
+    leaveService(q);
+    abandonJourney(q.body);
+    q.body.at = {}, q.body.health = 0;
+    ++ag.stats.left, ++ag.monthStats.left;
+    for (auto& x : w.people)
+        if (x.agency == ag.id && x.status < PersonStatus::Retired) {
+            x.morale = clamp01(x.morale - 0.04);
+            if (minds()) mind(x.id).stress = clamp01(mind(x.id).stress + 0.05);
+        }
+    District& d = at(w.districts, at(w.incidents, incident).district);
+    d.confidence = clamp01(d.confidence - 0.006);
+    w.society.cabinet = clamp01(w.society.cabinet - 0.01);
+    log(LogCategory::Agency, 3, q.name + " of the " + ag.shortName + " has died of injuries suffered on duty in " + d.name + ".",
+        ag.id, incident);
     if (unit != kNone && !engaged(unit)) crewFree(unit);
 }
 

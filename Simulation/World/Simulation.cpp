@@ -18,6 +18,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     // lane occupancy, particularly while vehicles are being created.
     parking_ = std::make_shared<Parking>();
     plans_.clear();
+    walled_ = 0;
     taken_.clear();
     reserved_.clear();
     standing_.clear();
@@ -315,6 +316,12 @@ void Simulation::process(const Event& e) {
         break;
     case EventType::BeatStep:
         beatStep(e.a);
+        break;
+    case EventType::ClashPlanned:
+        clashPlanned(e.a);
+        break;
+    case EventType::ClashStep:
+        clashStep(e.a);
         break;
     case EventType::ContactStep:
         contactStep(e.a);

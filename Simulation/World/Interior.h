@@ -72,6 +72,8 @@ constexpr double kFloorHeight = 3.4, kAisleWidth = 2.2;
 
 Interior interiorOf(const Building& b);
 
+constexpr int kFrontDoor = -2; ///< Stay::spot of somebody who goes through the hall to the main door
+
 /// Where somebody inside is at a moment, on the way from one place to the next.
 struct IndoorSpot {
     int floor = 0;

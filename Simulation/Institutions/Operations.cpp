@@ -186,7 +186,9 @@ void Simulation::shiftChange() {
     // Those who are off go home, those called in at short notice come, and the next shift sets out in time.
     const SimTime next = endOfShift(w.now);
     for (const auto& p : w.people) {
-        if (p.home == kNone || (p.status >= PersonStatus::Retired && p.body.at.is(PlaceKind::Building, p.home))) continue;
+        if (p.home == kNone || p.status == PersonStatus::Deceased ||
+            (p.status >= PersonStatus::Retired && p.body.at.is(PlaceKind::Building, p.home)))
+            continue;
         schedule(w.now + (p.onDuty ? 1 : 4 + p.id * 7 % 15) * kMinute, EventType::OfficerMoves, p.id);
         if (p.status != PersonStatus::Active || holdsPost(p) || !rostered(p, next)) continue;
         const Building &a = at(w.buildings, p.home), &b = at(w.buildings, p.station);
@@ -399,7 +401,8 @@ void Simulation::leaveCrew(Id person) {
         if (u.crew.size() == 1) haltVehicle(u.vehicle), u.mover = kNone, alight(u);
         double x, y, h;
         vehiclePosition(at(w.vehicles, u.vehicle), x, y, h);
-        p.body.at = {PlaceKind::Point, nodeOf({PlaceKind::Vehicle, u.vehicle}), x, y, h};
+        if (!w.society.enabled || p.body.at.kind != PlaceKind::Point)
+            p.body.at = {PlaceKind::Point, nodeOf({PlaceKind::Vehicle, u.vehicle}), x, y, h};
         if (u.crew.size() > 1) {
             u.crew.erase(std::find(u.crew.begin(), u.crew.end(), person));
             p.unit = kNone;
@@ -677,6 +680,7 @@ void Simulation::releaseUnit(Id unit) {
         return;
     }
     u.incident = kNone;
+    if (w.society.enabled) fitToGo(unit); // whoever lies there waiting for an ambulance does not drive on to the next call
     const Vehicle& v = at(w.vehicles, u.vehicle);
     // Crews kept past the end of their shift, and crews of a vehicle that is now damaged, go off duty.
     if (u.crew.empty() || w.now >= u.shiftEnds || v.status != VehicleStatus::InUse) return standDown(unit);

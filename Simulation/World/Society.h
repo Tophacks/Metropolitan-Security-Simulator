@@ -17,7 +17,7 @@
 namespace metro {
 
 /// What a resident is out for, beyond the daily routine.
-enum class Errand : int { None, Offend, Meet, Missing, Assemble, Flee, Evacuate, Report, Count };
+enum class Errand : int { None, Offend, Meet, Missing, Assemble, Flee, Evacuate, Report, Fight, Count };
 
 enum class OffenceKind : int {
     ShopTheft,
@@ -250,7 +250,10 @@ struct Impression {
     bool sees = false, seen = false, yields = false; ///< sees the person; saw something in a hand; believes they give up
     bool hurt = false, sheltered = false;
     Response response = Response::Observe;
-    SimTime next = 0; ///< when the officer thinks again
+    SimTime next = 0;    ///< when the officer thinks again
+    bool covers = false; ///< stands still and watches while a colleague moves
+    bool chosen = false; ///< has picked something to stand behind, with the spot in x and y
+    double x = 0, y = 0;
 };
 inline void io(auto& a, Impression& v) {
     a("o", v.officer);
@@ -263,6 +266,10 @@ inline void io(auto& a, Impression& v) {
     a("y", v.yields);
     a("h", v.hurt);
     a("c", v.sheltered);
+    a("cv", v.covers);
+    a("cb", v.chosen);
+    a("cx", v.x);
+    a("cy", v.y);
     a("r", v.response);
     a("n", v.next);
 }
@@ -328,6 +335,7 @@ struct PoliceContact {
     int floor = 0, wayFloor = 0;
     SimTime wayAt = 0; ///< when they set out for the door, and from where in the plan
     double wayP = 0, wayQ = 0;
+    double wound = 0; ///< of the person, who has not gone down
 };
 inline void io(auto& a, PoliceContact& v) {
     a("id", v.id);
@@ -375,6 +383,7 @@ inline void io(auto& a, PoliceContact& v) {
     a("wt", v.wayAt);
     a("wp", v.wayP);
     a("wq", v.wayQ);
+    a("wo", v.wound);
 }
 /// Something that could be seen or heard during a contact, at the second when it happened. The observer draws these and nothing
 /// else, and together they are the history of the encounter. The kinds are abstract game events.
@@ -396,11 +405,16 @@ enum class MomentKind : int {
     TeamMoves,
     Aid,
     HandOver,
+    Draw,
+    Holster,
+    Reload,
+    Wounded, ///< and still on their feet
+    Meet,    ///< two groups face each other
     Count
 };
-constexpr const char* kMomentNames[] = {"call",     "show",      "put_down",   "give_up", "attack",   "force",
-                                        "fall",     "grapple",   "restrained", "board",   "cover",    "flee",
-                                        "ask_help", "team_here", "team_moves", "aid",     "hand_over"};
+constexpr const char* kMomentNames[] = {
+    "call", "show",     "put_down",  "give_up",    "attack", "force",     "fall", "grapple", "restrained", "board",   "cover",
+    "flee", "ask_help", "team_here", "team_moves", "aid",    "hand_over", "draw", "holster", "reload",     "wounded", "meet"};
 struct Moment {
     SimTime t = 0;
     Id contact = kNone;
@@ -448,6 +462,22 @@ inline void io(auto& a, Custody& v) {
 enum class CareStage : int { Waiting, Reaching, Treating, Loading, Riding, Over, Count };
 constexpr const char* kCareStageNames[] = {"waiting", "reaching", "treating", "loading", "riding", "over"};
 /// Somebody hurt or ill, from the event until they are in hospital or go home.
+/// On the way through a building on foot: from (p, q) of the plan since `at`. The places are those in the world.
+struct Indoors {
+    Id building = kNone;
+    int floor = 0, from = 0; ///< now, and when they set out; -1: they are still going to the main door
+    SimTime at = 0;
+    double p = 0, q = 0;
+};
+inline void io(auto& a, Indoors& v) {
+    a("b", v.building);
+    a("f", v.floor);
+    a("w", v.from);
+    a("t", v.at);
+    a("p", v.p);
+    a("q", v.q);
+}
+
 struct Patient {
     Id id = kNone, civilian = kNone, incident = kNone, unit = kNone, medic = kNone;
     Id officer = kNone; ///< instead of a resident
@@ -455,6 +485,7 @@ struct Patient {
     double harm = 0.3;
     SimTime t = 0, since = 0, until = 0, reached = 0;
     std::string outcome;
+    Indoors in; ///< lies in a room
 };
 inline void io(auto& a, Patient& v) {
     a("id", v.id);
@@ -470,6 +501,7 @@ inline void io(auto& a, Patient& v) {
     a("r", v.reached);
     a("off", v.officer);
     a("out", v.outcome);
+    a("in", v.in);
 }
 
 enum class Cause : int { Policing, LivingCosts, Services, Safety, Environment, Count };
@@ -681,6 +713,7 @@ struct Beat {
     SimTime lasts = 0; ///< how long the present task takes once there
     SimTime until = 0; ///< end of the present task; on the way back, the moment the vehicle leaves
     SimTime next = 0;  ///< when its event comes
+    Indoors in;        ///< still on the way out of a building
 };
 inline void io(auto& a, Beat& v) {
     a("p", v.person);
@@ -692,6 +725,7 @@ inline void io(auto& a, Beat& v) {
     a("l", v.lasts);
     a("t", v.until);
     a("e", v.next);
+    a("in", v.in);
 }
 
 /// Somebody in a room of a building where such things matter: a station, a headquarters, a hospital, a home that is searched. The
@@ -801,6 +835,155 @@ inline void io(auto& a, Operation& v) {
 }
 
 /// Totals. Those above the line are known to the authorities; the others are the truth, for tests only.
+/// A firearm in somebody's possession, from the first time that it matters.
+struct Firearm {
+    int64_t who = 0; ///< key as in Stay
+    Id item = kNone; ///< the piece of equipment that it is, for officers
+    int loaded = 0, spare = 0, fired = 0;
+    bool drawn = false;
+    SimTime ready = 0; ///< until then the hands are busy with it
+};
+inline void io(auto& a, Firearm& v) {
+    a("w", v.who);
+    a("i", v.item);
+    a("l", v.loaded);
+    a("s", v.spare);
+    a("f", v.fired);
+    a("d", v.drawn);
+    a("r", v.ready);
+}
+
+/// One use of a firearm, and what came of it. The most recent ones are kept.
+struct Discharge {
+    int id = 0;
+    SimTime t = 0;
+    int64_t who = 0, target = 0, struck = 0; ///< `struck` is somebody else who was in the way
+    Id contact = kNone, incident = kNone, vehicle = kNone, building = kNone, inquiry = kNone;
+    double x = 0, y = 0, tx = 0, ty = 0; ///< from where, and where it ended
+    bool hit = false;
+    bool danger = false; ///< the truth: whether the target was a danger to anybody at that second
+    double believed = 0; ///< how great the danger seemed to the one who fired
+    int left = 0;
+    std::string tool;
+};
+inline void io(auto& a, Discharge& v) {
+    a("id", v.id);
+    a("t", v.t);
+    a("w", v.who);
+    a("to", v.target);
+    a("st", v.struck);
+    a("k", v.contact);
+    a("i", v.incident);
+    a("v", v.vehicle);
+    a("b", v.building);
+    a("q", v.inquiry);
+    a("x", v.x);
+    a("y", v.y);
+    a("tx", v.tx);
+    a("ty", v.ty);
+    a("h", v.hit);
+    a("d", v.danger);
+    a("be", v.believed);
+    a("l", v.left);
+    a("tool", v.tool);
+}
+
+/// How two groups stand to each other, over weeks.
+enum class FeudStage : int { Peace, Tense, Open, Truce, Count };
+constexpr const char* kFeudStageNames[] = {"peace", "tense", "open", "truce"};
+struct FeudNote {
+    SimTime t = 0;
+    std::string text;
+};
+inline void io(auto& a, FeudNote& v) {
+    a("t", v.t);
+    a("x", v.text);
+}
+struct Feud {
+    Id id = kNone, a = kNone, b = kNone; ///< indices of the groups
+    double relation = 0;                 ///< -1 enemies .. 1 partners
+    FeudStage stage = FeudStage::Peace;
+    SimTime since = 0, until = 0, last = 0; ///< of the stage; end of a truce; the last meeting
+    Id clash = kNone;                       ///< the one that goes on now
+    int clashes = 0, hurtA = 0, hurtB = 0;
+    std::vector<FeudNote> notes;
+};
+inline void io(auto& a, Feud& v) {
+    a("id", v.id);
+    a("a", v.a);
+    a("b", v.b);
+    a("r", v.relation);
+    a("st", v.stage);
+    a("s", v.since);
+    a("u", v.until);
+    a("l", v.last);
+    a("c", v.clash);
+    a("n", v.clashes);
+    a("ha", v.hurtA);
+    a("hb", v.hurtB);
+    a("notes", v.notes);
+}
+
+/// Two groups in one street, everybody with a mind of their own.
+struct Fighter {
+    Id civilian = kNone;
+    int side = 0;
+    bool armed = false, distant = false, shown = false, fired = false, cover = false, gone = false,
+         down = false;                           ///< `fired`: at them
+    double nerve = 0.5, wound = 0, x = 0, y = 0; ///< where they mean to stand
+    SimTime next = 0;
+};
+inline void io(auto& a, Fighter& v) {
+    a("c", v.civilian);
+    a("s", v.side);
+    a("a", v.armed);
+    a("d", v.distant);
+    a("sh", v.shown);
+    a("f", v.fired);
+    a("co", v.cover);
+    a("g", v.gone);
+    a("do", v.down);
+    a("n", v.nerve);
+    a("w", v.wound);
+    a("x", v.x);
+    a("y", v.y);
+    a("t", v.next);
+}
+enum class ClashStage : int { Gathering, Facing, Open, Over, Count };
+constexpr const char* kClashStageNames[] = {"gathering", "facing", "open", "over"};
+struct Clash {
+    Id id = kNone, feud = kNone, district = kNone, edge = kNone, offence = kNone, incident = kNone;
+    ClashStage stage = ClashStage::Gathering;
+    double x = 0, y = 0;
+    SimTime called = 0, since = 0, police = 0, until = 0; ///< `police`: since when crews have been there
+    int hurtA = 0, hurtB = 0;
+    bool loud = false;
+    std::vector<Fighter> fighters;
+    std::string outcome;
+};
+inline void io(auto& a, Clash& v) {
+    a("id", v.id);
+    a("f", v.feud);
+    a("d", v.district);
+    a("e", v.edge);
+    a("o", v.offence);
+    a("i", v.incident);
+    a("st", v.stage);
+    a("x", v.x);
+    a("y", v.y);
+    a("c", v.called);
+    a("s", v.since);
+    a("p", v.police);
+    a("u", v.until);
+    a("ha", v.hurtA);
+    a("hb", v.hurtB);
+    a("ld", v.loud);
+    a("who", v.fighters);
+    a("out", v.outcome);
+}
+/// Moments and discharges of a clash carry this instead of the number of a police contact.
+constexpr Id clashKey(Id clash) { return -100000 - clash; }
+
 struct SocietyStats {
     int reported = 0, opened = 0, charged = 0, unsolved = 0, contacts = 0, arrests = 0, released = 0, wrongful = 0, escaped = 0;
     int forceUsed = 0, disproportionate = 0, treated = 0, admitted = 0, deaths = 0, assemblies = 0, disorderly = 0,
@@ -815,9 +998,25 @@ struct SocietyStats {
     int callers = 0, accounts = 0, chats = 0;        ///< residents who waited for the police at a scene, and those who were heard
     // ---
     int committed = 0, abandoned = 0, meetings = 0, witnessed = 0, unnoticed = 0;
+    int discharges = 0, strays = 0, vehiclesStruck = 0, seized = 0, officersLost = 0, held = 0; ///< `held`: decided not to fire
+    int feuds = 0, truces = 0, clashes = 0, clashesOpen = 0, clashesTalked = 0, clashFled = 0, clashContacts = 0, movedAway = 0;
     int takenForFailure = 0, joinedGroups = 0, leftGroups = 0;
 };
 inline void io(auto& a, SocietyStats& v) {
+    a("feuds", v.feuds);
+    a("truces", v.truces);
+    a("clashes", v.clashes);
+    a("cl_open", v.clashesOpen);
+    a("cl_talk", v.clashesTalked);
+    a("cl_fled", v.clashFled);
+    a("cl_met", v.clashContacts);
+    a("moved", v.movedAway);
+    a("shots", v.discharges);
+    a("strays", v.strays);
+    a("cars_hit", v.vehiclesStruck);
+    a("seized", v.seized);
+    a("o_lost", v.officersLost);
+    a("no_shot", v.held);
     a("teams", v.teams);
     a("teams_no", v.teamsRefused);
     a("teams_go", v.teamsMoved);
@@ -913,6 +1112,10 @@ struct Society {
     Rng plots;               ///< of the groups and the threats that come from them
     Id radical = kNone;      ///< index of the network that wants to frighten the government
     std::vector<Disruption> disruptions;
+    std::vector<Firearm> firearms; ///< by `who`
+    std::vector<Discharge> discharges;
+    std::vector<Feud> feuds;
+    std::vector<Clash> clashes;
     double cabinet = 0.6; ///< confidence of the government in the ministry
 };
 inline void io(auto& a, Society& v) {
@@ -931,6 +1134,10 @@ inline void io(auto& a, Society& v) {
     a("stolen", v.stolen);
     a("release", v.releaseAfter);
     a("external", v.external);
+    a("arms", v.firearms);
+    a("feuds", v.feuds);
+    a("clashes", v.clashes);
+    a("shots", v.discharges);
     a("plots", v.plots.state);
     a("radical", v.radical);
     a("outages", v.disruptions);

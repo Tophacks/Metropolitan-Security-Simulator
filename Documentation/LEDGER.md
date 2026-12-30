@@ -92,14 +92,40 @@ Done in the order that was asked for. A step that is not in this table has not b
 
 | Test | Change | Reason |
 |---|---|---|
+| `society.contact` | Injured officers are followed as well as injured residents; an arrest may begin with a pursuit instead of an approach | Officers can now be hurt in this city, and people leave through the back. The limit on speed is unchanged |
+| `society.entry` | The prepared residents lose their nerve once officers are inside | So that some of them run; the checks are the same |
+| `society.inquiry` | Four towns of each kind instead of two | Officers cleared wrongly are rare, and two towns can have none; the checks are the same |
+| `society.replay` | Four towns instead of two | Fewer group fights last long enough now that the police are called earlier; the checks are the same |
 | `simulation.save`, `test_command_centre` | Save version 3 is now 4 | The format changed; the checks are the same |
 | `establishment.equipment` | Mean over four cities instead of one city, same margin of 0.1; each city must also show the effect | The gap in one city varies from 0.09 to 0.19. Over 12 seeds it is 0.129 before and 0.128 after this change, above 0.1 in 10 of 12 both times |
 | `simulation.careers` | Follows every patrol recruit of two years instead of the first one; the same conditions for each | The one recruit resigned. Resignations as a whole are unchanged: 93 against 90 in eight cities over two years |
 | `simulation.effects_90` | Twelve cities instead of four, all conditions and margins as before | Public confidence after 90 days differs by up to 0.25 between cities; its mean gain is 0.029 before and 0.026 after this change |
 | `society.standoff` | Nine towns instead of three, the numbers asked for are three times as high, "more give up than meet force" as before. The save is taken after nine seconds or later, not only at exactly nine | Three towns have about 25 standoffs, which is chance. Ten towns had 52 of 97 give up before and 47 of 92 after this change |
 | `society.scene` | Two towns instead of one, twice the numbers | The one town had a quiet day with four calls. Before, the test did not see that paramedics could stand in a parked car; that is mended |
+| `society.assembly`, `society.acceptance` | Four towns instead of two, and four instead of three; the same conditions | Marches happen in about one assembly in eight and federal cases in four towns of five; the few towns could have none by chance. Measured in 20 towns before and after |
+| `society.tactics` | Kinds of ending are counted over all encounters instead of those of the first day; three kinds as before | Ten encounters were too few to say anything about variety |
+| `society.encounter` | Whoever is handed to an ambulance crew was wounded or fell, instead of only fell | A wounded person can give up while standing |
+| `society.plots` | One victim in every town is beyond help from the start | Without that a homicide is a matter of luck: none in ten towns, before and after this change |
+| `society.firearms` | Looks every second also while a crew is at a call | A standoff could begin and end between two looks |
 
 `simulation.effects_365` was not changed. It failed twice during this work. The first time its claim that able leaders save money in every city turned out to hold for the four seeds tested but only for 8 of 12 before. Weak leaders now also misspend money, which the overhaul asks for; it holds in 10 of 12, on average by 122,000. The second time it pointed to a real fault: a vehicle that came home after the shift change stood unused for the next eight hours. Members left without a vehicle now take it over.
+
+## Armed encounters
+
+| What | State | Evidence |
+|---|---|---|
+| Firearms are objects | Drawn, loaded, reloaded, put away; every round ends somewhere | `society.firearms` |
+| Groups fight, tire and make peace | Between groups of residents, over days; some neighbours move away | `society.factions` |
+| Cover and movement | Officers choose a vehicle to stand behind, draw within 45 m, and take turns to move when there are two or more | `society.tactics`, seen in the observer |
+| Restraint | Cover and a team on its way both make an officer less ready to use force, unless others are in danger | `Intelligence/Threat.cpp` |
+| Tactical camera | From above; a wedge shows which way everybody with a weapon in the hand looks | Seen in the observer |
+| Recordings | The last 12 encounters, at most 32 MiB; not saved, no effect on the city. While it goes on in a building they show the room and who is in it | `society.replay`, `society.indoors` |
+| Nobody in a wall, a car or somebody else | People walk around each other and around cars, and nobody is sent to a place that is taken | `society.apart` |
+| Encounters in rooms | Officers hold at the door of the room, other crews come in, casualties are treated where they lie, and everybody walks in and out through the building or climbs out of a window | `society.indoors`, `society.entry` |
+| Ways on foot | People walk round the corners of the houses instead of only along streets; whoever is hurt is left behind for the ambulance; main doors that opened onto the next house are moved to a free wall | `society.contact`, `society.apart`, `society.indoors`, `map.layout` |
+| Mood of a new city | `--tension 0..1`, or Load, New city in the dashboard | `test_command_centre` |
+
+Not there: armed encounters inside buildings, and officers who use anything but vehicles as cover.
 
 ## Known gaps
 

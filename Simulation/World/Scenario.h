@@ -252,9 +252,11 @@ struct Tuning {
     double monthlyWage = 6200;     ///< crown currency per employee
     double blockMetres = 120;
     int busesPerDistrict = 3, deliveryVans = 6;
+    double tension = 0; ///< 0..1: how quick to anger the residents of a new city are, and how well armed its groups
 };
 template <class A> void io(A& a, Tuning& v) {
     a("incident_rate", v.incidentRate);
+    if (std::remove_cvref_t<A>::kReading || v.tension > 0) a("tension", v.tension);
     a("repair_duration", v.repairDuration);
     a("repair_cost", v.repairCost);
     a("annual_recovery_budget", v.annualRecoveryBudget);

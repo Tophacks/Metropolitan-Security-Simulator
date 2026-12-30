@@ -70,8 +70,9 @@ Choice weigh(const Impression& v, const Observer& o, const Setting& s, Rng& r) {
     worth(Response::Withdraw) =
         0.02 + 0.6 * risk + 0.3 * o.nerves + 0.2 * o.fatigue - 0.45 * others - 0.25 * team - 0.35 * o.duty;
     if (s.means && !v.yields && v.sees && v.armed > 0.5 && v.danger > kImmediate)
-        worth(Response::Defend) =
-            1.45 * v.danger - 0.35 * o.restraint - 0.4 * o.judgement * v.doubt - 0.15 * o.kindness + 0.15 * others - 0.1;
+        // Behind cover there is time, unless others are in the way of harm; and so there is when a team is coming.
+        worth(Response::Defend) = 1.45 * v.danger * (s.sheltered ? 0.7 + 0.3 * others : 1) - (s.help ? 0.25 * o.judgement : 0) -
+                                  0.35 * o.restraint - 0.4 * o.judgement * v.doubt - 0.15 * o.kindness + 0.15 * others - 0.1;
     if (v.yields || v.armed < 0.3)
         worth(Response::Apprehend) =
             (v.yields ? 0.95 : 0.75) - 1.2 * risk - 0.35 * v.doubt + 0.08 * team - 0.15 * (s.distance > 30);

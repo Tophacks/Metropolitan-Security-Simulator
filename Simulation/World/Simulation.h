@@ -8,6 +8,7 @@
 #include "World/World.h"
 
 #include <memory>
+#include <set>
 #include <unordered_map>
 
 namespace metro {
@@ -53,7 +54,8 @@ class Simulation {
     std::string apply(Command c);
 
     // --- Transportation/ ----------------------------------------------------------------------------------------------------
-    std::vector<Id> findPath(Id from, Id to, bool water, bool emergency, bool landDriver = false) const;
+    /// `through`: also along closed roads, for crews that are let past the barrier.
+    std::vector<Id> findPath(Id from, Id to, bool water, bool emergency, bool landDriver = false, bool through = false) const;
     /// Stopped vehicles occupying the directed lane, excluding designated parking spaces.
     int stationaryObstructions(Id edge, Id from) const;
     SimTime obstructionDelay(Id edge, Id from) const;
@@ -84,6 +86,10 @@ class Simulation {
     Id nodeOf(const Place& p) const;
     Point2 doorOf(const Building& b) const;
     const Parking& parking() const { return *parking_; }
+    bool fights(const Fighter& f) const; ///< takes part in a clash at this second
+    Firearm& firearm(int64_t who, Id item);
+    void memberLost(Id civilian);                ///< a member of a group is gone for good
+    const Firearm* firearmOf(int64_t who) const; ///< nullptr until it has mattered
     const Interior& interior(Id building) const; ///< its rooms, worked out once
     /// The entry in which a crew looks for somebody in a house at the moment.
     const Operation* operationInside(Id unit) const;
@@ -135,7 +141,9 @@ class Simulation {
     /// The same for a blow measured by a physics engine: the target's material decides what the impulse breaks.
     Id addImpact(TargetKind kind, Id target, double impulse, int cell);
     int cellsOf(TargetKind kind, Id target) const; ///< number of components, or 0 when the target cannot be damaged
-    bool inSight(double ax, double ay, double bx, double by) const; ///< no building in between
+    Id houseAt(double x, double y) const;          ///< the building around this point
+    bool outside(double x, double y) const { return inSight(x, y, x, y); } ///< in no building
+    bool inSight(double ax, double ay, double bx, double by) const;        ///< no building in between
     physics::Facade facade(const Building& b) const { return physics::facadeOf(b.width, b.depth, b.floors); }
     physics::Material materialOf(TargetKind kind, Id target) const;
     Id streetInFront(const Building& b) const;
@@ -528,6 +536,13 @@ class Simulation {
     void endContact(PoliceContact& k, const std::string& outcome);
     void contactStep(Id contact);
     // Possible danger (Events/Standoff.cpp)
+    void openDoors();
+    void indexWalls() const;
+    void buildingsAround(double x, double y, double reach, std::set<Id>& out) const;
+    bool cornerOf(int64_t corner, Point2& at_) const;
+    std::vector<std::pair<int64_t, double>> cornersFrom(double x, double y) const;
+    Point2 freeGround(double x, double y) const; ///< the place itself, or the nearest one outside the walls
+    bool footpath(const Place& me, double x, double y, Point2& first) const;
     double walkTo(Place& me, const Place& goal, double metres) const; ///< on foot, around buildings; returns what is left
     threat::Observer observerOf(Id person) const;
     double expectation(Id person, Id district) const;
@@ -538,8 +553,39 @@ class Simulation {
     void subjectMoves(PoliceContact& k);
     void defend(PoliceContact& k, size_t view);
     void moment(const PoliceContact& k, MomentKind kind, Id officer, bool byPerson, bool effect = false, std::string tool = {});
+    void keepMoment(Moment m);
+    // Factions.cpp
+    Id groupLeader(const CrimeNetwork& n) const;
+    void feudNote(Feud& f, const std::string& text);
+    void residentsMove();
+    void feudsDay();
+    void clashPlanned(Id feud);
+    Clash* clashAt(Id incident);
+    void clashMoment(const Clash& c, MomentKind kind, Id who, Id target, bool effect, const std::string& tool = {});
+    void clashHeard(Clash& c, bool loud);
+    void clashHurts(Id clash, int victim, Id by, double harm);
+    int opponent(const Clash& c, const Fighter& me, double& away) const;
+    void clashPoliced(Id clash);
+    bool coverNear(const PoliceContact& k, const Impression& v, Point2& spot) const;
+    void clashStep(Id id);
+    void clashOver(Id id, const std::string& outcome);
+    bool clashHolds(Incident& inc);
+    // Firearms.cpp
+    const Body& bodyOf(int64_t who) const;
+    void handles(Id contact, MomentKind kind, int64_t who, int64_t target, const std::string& tool = {});
+    bool readyToFire(Firearm& f, Id contact, int64_t target);
+    void holster(int64_t who, Id contact, int64_t target);
+    Discharge& discharge(Firearm& f, Id contact, Id incident, int64_t target, bool hit, const std::string& tool);
+    void goesWide(Discharge& d);
+    void startle(Point2 from);
+    void reviewDischarges(const PoliceContact& k);
+    void seize(PoliceContact& k);
+    void firearmsDay();
+    void loseOfficer(Patient& p);
     void officerDown(Id officer, double harm, Id incident);
     void takenFromCrew(Id officer);
+    bool fitToGo(Id unit);               ///< leaves those who wait for an ambulance; false if nobody remains
+    Place outdoors(const Body& b) const; ///< the same spot as a point in the open
     bool inCare(Id officer) const;
     void teamStep(PoliceContact& k, const std::vector<size_t>& fit, size_t speaker, bool hurt);
     bool teamWanted(Id incident) const;
@@ -558,7 +604,11 @@ class Simulation {
     SimTime walkBack(Id unit); ///< the crew returns to its vehicle; how long that takes
     Point2 aroundCars(const Place& from, const Place& to) const;
     Point2 beside(const Place& them, double angle, double reach) const; ///< the nearest clear spot next to somebody
-    bool clearOfCars(double x, double y) const;                         ///< nobody can stand where a car is parked
+    /// Like stepToward, but around people and cars that are in the way. Returns the distance that is left.
+    double stride(Place& me, double x, double y, double metres) const;
+    bool roomAt(double x, double y, const Place& me, double nearest = 0.6) const; ///< no car there and nobody else
+    Id carAt(double x, double y) const;
+    bool clearOfCars(double x, double y) const { return carAt(x, y) == kNone; } ///< nobody can stand where a car is parked
     // Fires in buildings (Events/Evacuation.cpp)
     void fireAlarm(Id incident);
     void alarmStep(Id evacuation);
@@ -612,12 +662,26 @@ class Simulation {
     void walkInside(int64_t who, Id building, int room, int spot, SimTime from);
     Place placeInside(Id building, const IndoorSpot& at_) const;
     void goIn(Operation& op, Id unit);
+    bool startsSearch(Operation& op); ///< false when nobody goes in after all
     bool nextRoom(Operation& op);
     void crewOut(Id unit, Id building);
     void entryStep(Operation& op, const std::vector<Id>& there);
     bool leadOut(PoliceContact& k);
     void leaveHouse(PoliceContact& k);
-    void slipOut(const Operation& op, PoliceContact& k, const std::vector<Id>& there, double luck);
+    void foundInside(PoliceContact& k);
+    double strideInside(Id building, int floor, Place& me, double x, double y, double metres) const;
+    bool goOut(Indoors& in, std::initializer_list<Place*> line) const;
+    void walkIn(Id person, Id building);
+    bool walkingOut(Id person) const;
+    bool comesOut(Id officer); ///< still inside the house that was searched, on the way to the door
+    void walkOut(Id person, Id building, int floor, SimTime wait);
+    bool seesPerson(const PoliceContact& k, double x, double y) const; ///< through the open door of the room, if it is indoors
+    bool indoorMoves(PoliceContact& k, Impression& v, size_t n, Id hurt);
+    void comeInside(PoliceContact& k);
+    void throughBack(PoliceContact& k);
+    void enter(Id person, Id building);
+    bool reachInside(Patient& p, Id person, double side);
+    void slipOut(const Operation& op, PoliceContact& k, const std::vector<Id>& there);
 
     // Threats.cpp: groups that last, what they plan, and what it does to the city.
     void groupsFound();
@@ -686,6 +750,7 @@ class Simulation {
     mutable std::unordered_map<Id, Interior> plans_;
     mutable std::unordered_map<int64_t, std::vector<Id>> walls_; ///< buildings by 60 m square, for lines of sight
     mutable size_t walled_ = 0;
+    mutable std::unordered_map<int64_t, std::vector<std::pair<int64_t, double>>> corners_; ///< what each corner of a house sees
     Id goal_ = kNone;    ///< building that a crew is sent to, only while sendUnit runs
     Id sector_ = kNone;  ///< the same for a street to search
     double along_ = 0.5; ///< and where in it, as a share of its length

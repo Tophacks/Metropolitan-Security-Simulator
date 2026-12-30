@@ -161,6 +161,11 @@ Id Establishment::meansOf(Id person, bool firm) {
     return found;
 }
 
+bool Establishment::firearm(Id item) const {
+    const Category c = at(e.models, at(e.items, item).model).category;
+    return c == Category::Sidearm || c == Category::Carbine;
+}
+
 std::string Establishment::toolOf(Id item) const {
     return kCategoryNames[static_cast<int>(at(e.models, at(e.items, item).model).category)];
 }

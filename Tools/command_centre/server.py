@@ -138,6 +138,12 @@ class Handler(BaseHTTPRequestHandler):
             if len(at) != 2:
                 return self.send({"error": "x and y must be coordinates in metres"}, status=400)
             return self.send(city.ask({"op": url.path[5:], **at}, raw=True).strip())
+        if url.path == "/api/replays":
+            return self.send(city.ask({"op": "replays"}, raw=True).strip())
+        if url.path == "/api/replay":
+            if not all(re.fullmatch(r"\d{1,9}", q.get(k, "")) for k in ("id", "from")):
+                return self.send({"error": "id and from must be numbers"}, status=400)
+            return self.send(city.ask({"op": "replay", "id": int(q["id"]), "from": int(q["from"])}, raw=True).strip())
         if url.path == "/api/saves":
             return self.send(sorted(p.name.removesuffix(".save.json") for p in self.saves.glob("*.save.json")))
         path = unquote(url.path)
@@ -181,6 +187,15 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(hours, (int, float)) or not 0 < hours <= 24 * 31:
                 return {"error": "can skip between 0 and 744 hours"}
             return city.ask({"op": "advance", "seconds": int(hours * 3600)})
+        if path == "/api/new":
+            seed, tension = q.get("seed"), q.get("tension")
+            if type(seed) is not int or not 0 < seed < 10**9 or not isinstance(tension, (int, float)) or not 0 <= tension <= 1:
+                return {"error": "a new city needs a number from 1 and a tension from 0 to 1"}
+            city.set_speed(0)
+            reply = city.ask({"op": "new", "seed": seed, "tension": tension})
+            city.map = city.ask({"op": "map"}, raw=True)
+            city.clock_generation += 1
+            return reply
         if path == "/api/command":
             return city.ask({"op": "minister_command", **{k: q[k] for k in ("type", "a", "b", "c", "x") if k in q}})
         if path == "/api/adviser":
@@ -225,6 +240,7 @@ def main():
     ap.add_argument("--seed", default="7")
     ap.add_argument("--civilians")
     ap.add_argument("--demo", help="begin with an emergency demonstration on the Town12 streets; `metrosim demo` lists them")
+    ap.add_argument("--tension", help="0 calm to 1 troubled: temper of the residents of a new city")
     ap.add_argument("--yard", action="store_true", help="serve only the training yard, which needs no simulation core")
     ap.add_argument("--saves", type=Path, default=SAVES, help="folder for saved cities")
     ap.add_argument("--open", action="store_true", help="show the page in the default browser once the city runs")
@@ -234,7 +250,7 @@ def main():
     if not a.binary and not a.yard:
         sys.exit("metrosim is not built yet: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build")
     scenario_file = a.scenario or str(ROOT / "Simulation/Data" / ("town12.json" if a.town12 or a.demo else "metropolitan_region.json" if a.region else "prototype_district.json"))
-    arguments = ["--scenario", scenario_file, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else []) + (["--demo", a.demo] if a.demo else [])
+    arguments = ["--scenario", scenario_file, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else []) + (["--tension", a.tension] if a.tension else []) + (["--demo", a.demo] if a.demo else [])
     if not a.yard:
         Handler.city = City(a.binary, arguments)
     Handler.saves = a.saves
