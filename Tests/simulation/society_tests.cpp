@@ -1507,7 +1507,7 @@ void tactics() {
     std::vector<std::thread> all;
     for (int n = 0; n < 3; ++n)
         all.emplace_back([&] {
-            for (uint64_t seed; (seed = next++) <= 14;) town(seed);
+            for (uint64_t seed; (seed = next++) <= 24;) town(seed);
         });
     for (auto& x : all) x.join();
     for (const auto& [what, n] : ends) std::printf("  %s: %d\n", what.c_str(), n);
@@ -2202,7 +2202,7 @@ void entry() {
     std::vector<std::thread> all;
     for (int n = 0; n < 3; ++n)
         all.emplace_back([&] {
-            for (uint64_t seed; (seed = next++) <= 14;) town(seed);
+            for (uint64_t seed; (seed = next++) <= 24;) town(seed);
         });
     for (auto& x : all) x.join();
     for (const auto& [what, n] : ends) std::printf("  %s %d,", what.c_str(), n);

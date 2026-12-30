@@ -187,7 +187,7 @@ void Simulation::sceneBegins(Id incident, Id unit) {
             const double k0 = kerb(along, s.side);
             const double right = kind == SceneKind::Traffic ? s.side * lerp(0.6, k0 - 0.5, u) : s.side * (k0 + lerp(0.7, 2.8, u));
             const RoadSpot p = streetSpot(street, along, right);
-            if (!clearOfCars(p.x, p.y)) continue;
+            if (!clearOfCars(p.x, p.y) || !outside(p.x, p.y)) continue;
             Finding f;
             f.kind = k, f.x = p.x, f.y = p.y;
             f.strength = r.range(0.2, 0.75);
@@ -588,6 +588,10 @@ bool Simulation::sceneChore(Beat& b) {
         for (auto& t : s->tasks)
             if (t.person == b.person) t.person = kNone; // left when they were called away
         best->person = b.person;
+        if (!outside(best->x, best->y)) { // the middle of a long tape may be behind a wall
+            const Point2 ground = freeGround(best->x, best->y);
+            best->x = ground.x, best->y = ground.y;
+        }
         b.chore = choreOf(best->kind);
         b.goal = {PlaceKind::Point, node, best->x, best->y, best->heading};
         b.lasts = best->seconds;

@@ -183,4 +183,33 @@ inline std::vector<TrafficKnot> followTrafficMotion(const std::vector<TrafficKno
     return out;
 }
 
+/// Whoever follows a faster vehicle does not go faster than their own can: they fall behind and arrive later.
+/// Returns whether the plan had to change; it then ends when the end of the road is reached.
+inline bool limitTrafficSpeed(std::vector<TrafficKnot>& plan, double top) {
+    bool fast = false;
+    for (size_t i = 1; i < plan.size(); ++i)
+        fast |= plan[i].metres - plan[i - 1].metres > top * (plan[i].time - plan[i - 1].time) + 1e-6;
+    if (!fast) return false;
+    std::vector<TrafficKnot> out{plan.front()};
+    double y = plan.front().metres;
+    for (size_t i = 1; i < plan.size(); ++i) {
+        const TrafficKnot &a = plan[i - 1], &b = plan[i];
+        const double span = b.time - a.time;
+        if (span <= 0) continue;
+        const double speed = (b.metres - a.metres) / span, behind = a.metres - y;
+        if (behind > 1e-9 && speed < top && behind < (top - speed) * span) { // catches up on the way
+            const double t = behind / (top - speed);
+            out.push_back({a.time + t, a.metres + speed * t});
+            y = b.metres;
+        } else {
+            y = std::min(b.metres, y + top * span);
+        }
+        out.push_back({b.time, y});
+    }
+    if (const double left = plan.back().metres - y; left > 1e-9)
+        out.push_back({plan.back().time + left / top, plan.back().metres});
+    plan = std::move(out);
+    return true;
+}
+
 } // namespace metro
