@@ -166,7 +166,8 @@ class Wear:
             rings = line(x * 8 + side * 9, ay * 8, z * 40 + x * 20 + ay * 9 + wob * 5, 2)
             fan = line(x * 10 + side * 5, ay * 10 + z * 14, z * 34 - ay * 60, 9)  # from the crotch outward
             down = line(x * 24 + side * 3, ay * 24, z * 4.5 + wob, 3)
-            return k * ((0.0062 * knee * (1.25 - 0.6 * front) + 0.0085 * hem) * rings + 0.0060 * crotch * front * fan + (0.0024 + 0.0022 * big) * down)
+            pull = line(x * 7 + side * 8 + ay * 5, ay * 9, z * 30 + x * 26 * side + wob * 4, 12)  # slanting across the thigh
+            return k * (0.0062 * bump(z, 0.395, 0.050) * (0.35 + 0.65 * big) * pull + (0.0088 * knee * (1.25 - 0.6 * front) + 0.0100 * hem + 0.0022 * big) * rings + 0.0085 * crotch * front * fan + (0.0028 + 0.0036 * big) * down)
         if self.base == "arm":
             s, e, w = (np.array(bd.skeleton.head[b]) for b in ("upperarm_l", "lowerarm_l", "hand_l"))
             q = p * np.stack((np.ones(len(p)), side, np.ones(len(p))), 1) - s
@@ -174,13 +175,13 @@ class Wear:
             elbow, cuff, cap = bump(a, 0.54, 0.14), bump(a, 0.93, 0.09), bump(a, 0.10, 0.10)
             rings = line(x * 8 + side * 9, z * 7, a * 14 + x * 12 + wob * 2, 4)
             down = line(x * 22 + side * 2, (z + a) * 14, a * 3.5 + wob, 10)
-            return k * ((0.0062 * elbow + 0.0048 * cuff + 0.0012) * rings + (0.0020 + 0.0030 * cap + 0.0014 * big) * down)
+            return k * ((0.0090 * elbow + 0.0062 * cuff + 0.0022 * big + 0.0010) * rings + (0.0026 + 0.0022 * cap + 0.0024 * big) * down)
         waist, pit = bump(z, 0.600, 0.045), np.exp(-(((ay - 0.135) / 0.065) ** 2 + ((z - 0.745) / 0.055) ** 2))
         long = line(x * 14 + side * 5, p[:, 1] / k * 14, z * 5 + wob, 5)
         slant = line(x * 6 + side * 7, (z * 1.75 - 0.9 * ay) * 25 + wob, ay * 5, 6)
         across = line(x * 5 + 2, p[:, 1] / k * 5, z * 52 + 10 * ay + wob * 2, 7)
         drape = smooth(0.71, 0.58, z)
-        return k * ((0.0010 + 0.0044 * drape * (0.4 + 0.6 * big)) * long + (0.0066 * pit + 0.0022 * big * smooth(0.66, 0.72, z)) * slant + 0.0052 * waist * big * across)
+        return k * ((0.0016 + 0.0060 * drape * (0.4 + 0.6 * big)) * long + (0.0085 * pit + 0.0026 * big * smooth(0.64, 0.72, z)) * slant + 0.0075 * waist * big * across)
 
     def __call__(self, p):
         bd = self.bd

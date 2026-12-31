@@ -173,43 +173,100 @@ def canister(spec, lod):
     return a
 
 
+def _chest(y, z, side, room, stiff=0.0):
+    """Point of the reference torso `room` metres outside its surface; `stiff` flattens the curve, as a hard plate does."""
+    f = min(0.812, z / REFERENCE["h"] + 0.72)
+    w, df, db = torso_at(REFERENCE, f * (1 - stiff) + 0.725 * stiff)
+    rx, w = (df + db) / 2 + room, w + room + 0.10 * stiff
+    return (df - db) / 2 + side * rx * max(0.0, 1 - abs(y / w) ** 2.35) ** (1 / 2.35), y, z
+
+
+def _panel(m, outline, side, room, thick, role, n, stiff=0.0, edge=0.004):
+    """A padded panel on the chest or back. `outline` lists (half width, z) from the bottom up; the rim is rounded over `edge`."""
+    rows = []
+    for k, (half, z) in enumerate(outline):
+        ys = [half * (2 * i / n - 1) for i in range(n + 1)]
+        rim = k in (0, len(outline) - 1)
+        out = [_chest(y, z, side, room + thick * (0.55 if rim else 0.62 if i in (0, n) else 1.0), stiff) for i, y in enumerate(ys)]
+        rows.append(out + [_chest(y, z, side, room - 0.004, stiff) for y in ys[::-1]])
+    m.loft(rows, role, smooth=True)
+
+
+def _pouch(m, y, z, side, room, size, role, lod, flap=None, stiff=0.0, tip=None):
+    """A pouch of (width, height, depth) sewn to the panel, with a lid or with something looking out of its top."""
+    a, b = _chest(y - 0.01, z, side, room, stiff), _chest(y + 0.01, z, side, room, stiff)
+    turn = math.atan2(b[1] - a[1], b[0] - a[0]) - math.pi / 2
+    x, _, _ = _chest(y, z, side, room, stiff)
+    w, h, d = size
+    nx, ny = side * math.cos(turn), side * math.sin(turn)
+    m.box((x + nx * d * 0.42, y + ny * d * 0.42, z), (d, w, h), role, 0.007 if lod == 0 else 0, rot_z=turn, taper=(0.86, 0.96))
+    if lod:
+        return
+    if tip:
+        m.box((x + nx * d * 0.42, y + ny * d * 0.42, z + h / 2 + 0.008), (d * 0.52, w * 0.70, 0.030), tip, 0.003, rot_z=turn)
+    if flap:
+        m.box((x + nx * d * 0.50, y + ny * d * 0.50, z + h * 0.34), (d * 1.02, w * 1.05, h * 0.34), flap, 0.004, rot_z=turn)
+
+
 def armour(spec, lod):
-    """Vest over the reference torso. The origin is on the spine at chest height."""
+    """Vest over the reference torso. The origin is on the spine at chest height.
+
+    A soft shell closes around the body; panels, rows of webbing and pouches lie on it. `plates` adds stiff front and back panels with rounded
+    corners and padded upper arms, `strap` a loop at the back by which others can pull the wearer away.
+    """
     a, m, g, _ = start(spec, lod, "vest")
-    seg, k = (22, 14, 8)[lod], g["thickness"]
-    r, f = torso_rings(REFERENCE, g["low"], 0.812, (12, 7, 4)[lod], seg, 0.018 + k)
-    shift = lambda rows: [[(x, y, z - CHEST) for x, y, z in q] for q in rows]
-
-    def role(q, i):
-        if not 0 <= q < len(f) - 1:
-            return "shell"
-        x = (r[q][i][0] + r[q][(i + 1) % seg][0]) / 2
-        return "shell" if abs(x) > 0.045 else "side"
-
-    m.loft(shift(r), role)
-    _, df, db = torso_at(REFERENCE, 0.715)
-    front, back, bev = df + 0.018 + k, -db - 0.018 - k, 0.012 if lod == 0 else 0
-    if g.get("plates"):
-        for x, s in ((front, 1), (back, -1)):
-            m.box((x + s * 0.008, 0, 0.0), (0.034, 0.25, 0.27), "plate", bev, taper=(0.8, 0.84))
-        for s in (1, -1):  # shoulder and upper-arm caps
-            m.loft([ring(0.0, s * 0.185, 0.115 + z, q, q * 0.8, max(6, seg // 2), 0.9) for z, q in ((-0.055, 0.074), (0.0, 0.080), (0.030, 0.050), (0.036, 0.010))], "plate")
-        if g.get("collar"):
-            m.loft(shift([ring(-0.008, 0, z * 1.75, x, x * 1.02, seg, 1) for z, x in ((0.800, 0.112), (0.846, 0.098))]), "shell")
+    seg, k, n = (24, 14, 8)[lod], g["thickness"], ((6 if g.get("plates") else 8), 4, 2)[lod]
+    hard, room = bool(g.get("plates")), 0.018 + 0.55 * k
+    carrier = hard or g.get("strap")
+    r, f = torso_rings(REFERENCE, g["low"], 0.812, (12, 7, 4)[lod], seg, room)
+    m.loft([[(x, y, z - CHEST) for x, y, z in q] for q in r], lambda q, i: "side" if 0 <= q < len(f) - 1 and carrier else "shell")
+    low, stiff = (g["low"] - 0.72) * REFERENCE["h"], 0.45 if hard else 0.20
+    top = 0.118
+    body = [(0.128, low + 0.006), (0.140, low + 0.016), (0.146, low + 0.070), (0.144, 0.010), (0.128, 0.050), (0.104, 0.090), (0.096, top - 0.008), (0.086, top)]
+    if lod:
+        body = [body[i] for i in ((0, 2, 3, 5, 7) if lod == 1 else (0, 3, 7))]
+    for side in (1, -1):
+        _panel(m, body, side, room, 0.014 + (0.010 if hard else 0.0), "shell", n, stiff)
+        if hard:  # the plate shows through its cover
+            _panel(m, [(0.092, -0.115), (0.106, -0.100), (0.108, 0.020), (0.076, 0.082), (0.066, 0.090)][:: 1 if lod < 2 else 2], side, room + 0.020, 0.009, "plate", max(2, n - 2), stiff)
+    face = room + 0.014 + (0.019 if hard else 0.0)
     if lod < 2:
-        n = g.get("pouches", 3)
-        for i in range(n):
-            y = (i - (n - 1) / 2) * 0.078
-            m.box((front + (0.018 if g.get("plates") else 0.004) - abs(y) * 0.18, y, (0.645 - 0.72) * 1.75), (0.036, 0.066, 0.095), "pouch", 0.008 if lod == 0 else 0, rot_z=y * 2.4)
-        for i in range(g.get("upper", 0)):  # a second row on the chest, for small things
-            y = (i - (g["upper"] - 1) / 2) * 0.092
-            m.box((front + (0.024 if g.get("plates") else 0.006) - abs(y) * 0.16, y, 0.012), (0.024, 0.078, 0.060), "pouch", 0.006 if lod == 0 else 0, rot_z=y * 2.0)
-        if g.get("strap"):  # a loop at the back by which others can pull the wearer away
-            m.beam((back - 0.030, -0.055, 0.128), (back - 0.030, 0.055, 0.128), 0.018, "accent", 0.012)
-            for y in (-0.055, 0.055):
-                m.beam((back - 0.030, y, 0.132), (back + 0.010, y, 0.110), 0.016, "accent", 0.010)
-        m.box((back - (0.022 if g.get("plates") else -0.004), 0, 0.075), (0.012, 0.21, 0.050), "band")
-        m.box((front + (0.020 if g.get("plates") else 0.002), 0.055, 0.075), (0.012, 0.080, 0.030), "band")
+        rows = 5 if lod == 0 else 2
+        for side in (1, -1):
+            for i in range(rows):  # webbing
+                z = low + 0.045 + (0.155 if rows > 2 else 0.110) * i / (rows - 1)
+                half = 0.126 if not hard else 0.100
+                _panel(m, [(half, z - 0.0085), (half, z + 0.0085)], side, face - 0.001, 0.0030, "webbing", (3 if hard else 4) if lod == 0 else 2, stiff)
+        count = g.get("pouches", 3)
+        wide = min(0.074, 0.250 / count)
+        for i in range(count):
+            y = (i - (count - 1) / 2) * (wide + 0.005)
+            _pouch(m, y, low + 0.076, 1, face, (wide, 0.104, 0.032), "pouch", lod, tip="trim" if abs(i - (count - 1) / 2) <= 1 else None, flap=None if abs(i - (count - 1) / 2) <= 1 else "pouch", stiff=stiff)
+        if carrier:
+            _pouch(m, -0.052, low + 0.186, 1, face, (0.076, 0.062, 0.022), "pouch", lod, flap="pouch", stiff=stiff)
+            _pouch(m, 0.062, low + 0.180, 1, face, (0.052, 0.090, 0.028), "pouch", lod, tip="trim", stiff=stiff)
+            if not g.get("collar"):
+                _pouch(m, 0.0, low + 0.130, -1, face, (0.150, 0.150, 0.040), "pouch", lod, flap="pouch", stiff=stiff)
+        for i in range(max(0, g.get("upper", 0) - 2)):
+            _pouch(m, 0.004 + 0.040 * i, low + 0.200, 1, face, (0.030, 0.050, 0.020), "pouch", lod, stiff=stiff)
+        for s in (1, -1):  # padded straps over the shoulder, with buckles in front
+            x, _, _ = _chest(s * 0.074, top - 0.020, 1, room + 0.014, stiff)
+            m.box((x, s * 0.074, top - 0.020), (0.010, 0.040, 0.026), "trim", 0.003 if lod == 0 else 0, rot_z=s * 0.30)
+        if g.get("strap"):
+            x = _chest(0, 0.106, -1, room + 0.010, stiff)[0]
+            m.beam((x - 0.020, -0.050, 0.112), (x - 0.020, 0.050, 0.112), 0.010, "accent", 0.020)
+            for y in (-0.050, 0.050):
+                m.beam((x - 0.020, y, 0.112), (x + 0.012, y, 0.104), 0.010, "accent", 0.020)
+        _panel(m, [(0.092, 0.058), (0.092, 0.102)], -1, room + 0.014 + (0.010 if hard else 0), 0.0035, "band", 4, stiff)
+        _panel(m, [(0.052, 0.072), (0.052, 0.098)], 1, room + 0.014 + (0.010 if hard else 0), 0.0035, "band", 4, stiff)
+    if hard:
+        for s in (1, -1):  # padding over the upper arm, open underneath
+            rows = []
+            for z, q, cut in ((-0.085, 0.066, 0.9), (-0.080, 0.072, 1.0), (-0.030, 0.079, 1.0), (0.012, 0.072, 1.0), (0.034, 0.050, 1.0), (0.040, 0.020, 1.0)):
+                rows.append([(x, max(y * s, 0.168) * s, z0) for x, y, z0 in ring(-0.004, s * 0.190, 0.112 + z, q * cut, q * 0.70 * cut, (8, 8, 6)[lod], 0.9)])
+            m.loft(rows if lod == 0 else rows[1::2], "shell")
+        if g.get("collar"):
+            m.loft([[(x, y, z - CHEST) for x, y, z in ring(-0.008, 0, z * 1.75, x, x * 1.02, seg, 1)] for z, x in ((0.800, 0.112), (0.840, 0.104), (0.846, 0.098))], "shell")
     return a
 
 
@@ -222,39 +279,78 @@ def skull(f, pad):
     return (d - e) / 2, (d + e) / 2, w
 
 
+def _brim(t, low, ears):
+    """Lower edge of a helmet at azimuth `t`, as a height fraction: brow in front, cut up over the ears, down behind."""
+    c = math.cos(t)
+    ear = math.exp(-((abs(t) - 1.62) / 0.42) ** 2)
+    front, back = 0.735, low - 0.04
+    base = front + (back - front) * (0.5 - 0.5 * math.tanh((c + 0.42) * 5.0))
+    return base + (ears - base) * ear
+
+
 def helmet(spec, lod):
     """Shell with a cut-away face; the origin is the centre of the head."""
     a, m, g, _ = start(spec, lod, "helmet")
-    seg, n, pad = (24, 14, 8)[lod], (9, 5, 3)[lod], g["pad"]
-    low, brow = g["low"], 0.70
-    rows = []
-    for k in range(n + 1):
-        f = low + (1.0 - low) * (1 - (1 - k / n) ** 1.4)
-        cx, rx, w = skull(f, pad)
-        q = ring(cx, 0, (f - 0.5) * HEAD + pad * max(0, (f - 0.8) / 0.2), rx, w, seg, 0.95)
-        if f < brow:
-            q = [(min(x, 0.028), y, z) for x, y, z in q]
-        rows.append(q)
+    seg, n, pad = (28, 16, 9)[lod], (9, 5, 3)[lod], g["pad"]
+    low, visor = g["low"], g.get("visor")
+    ears = 0.40 if visor else 0.665
+    at = [((2 * math.pi * i / seg + math.pi) % (2 * math.pi)) - math.pi for i in range(seg)]
+
+    def shell(grow, t, f):
+        cx, rx, w = skull(f, pad + grow)
+        c, q = math.cos(t), math.sin(t)
+        return cx + rx * math.copysign(abs(c) ** 0.95, c), w * math.copysign(abs(q) ** 0.95, q), (f - 0.5) * HEAD + (pad + grow) * max(0, (f - 0.72) / 0.28)
+
+    edge = [_brim(t, low, ears) for t in at]
+    rows = [[shell(g0, t, e + d) for t, e in zip(at, edge)] for g0, d in ((-0.012, 0.012), (0.0, 0.0))]
+    for k in range(1, n + 1):
+        u = 1 - (1 - k / n) ** 1.55
+        rows.append([shell(0.0, t, e + (1.0 - e) * u) for t, e in zip(at, edge)])
     m.loft(rows, "shell")
-    cx, rx, w = skull(brow, pad + 0.004)
-    m.loft([ring(cx, 0, (brow - 0.5) * HEAD + z, rx + q, w + q, seg, 0.95) for z, q in ((-0.004, 0.002), (0.012, 0.005), (0.018, 0.0))], "trim", smooth=False)
+    if lod < 2:  # edge trim
+        m.loft([[shell(g0, t, e + d) for t, e in zip(at, edge)] for g0, d in ((-0.006, -0.012), (0.0035, -0.008), (0.0035, 0.024), (-0.002, 0.030))], "trim")
     if g.get("ridge"):
-        m.loft([[(x, y, (0.5 + 0.002) * HEAD + pad + h) for x, y in ((0.07, 0.012), (-0.10, 0.016), (-0.10, -0.016), (0.07, -0.012))] for h in (-0.030, 0.001)], "accent", smooth=False)
-    if g.get("visor"):
-        t = [math.radians(v) for v in ((-72, -45, -15, 15, 45, 72) if lod < 2 else (-65, 0, 65))]
+        m.loft([[(x, y, (0.5 + 0.002) * HEAD + pad + h) for x, y in ((0.05, 0.010), (-0.09, 0.014), (-0.09, -0.014), (0.05, -0.010))] for h in (-0.030, 0.0005)], "accent", smooth=False)
+    if visor:
+        t = [math.radians(v) for v in ((-76, -57, -38, -19, 0, 19, 38, 57, 76) if lod == 0 else (-72, -36, 0, 36, 72) if lod < 2 else (-65, 0, 65))]
         cx, rx, w = skull(0.55, pad + 0.022)
         rows = []
-        for z, q in ((-0.075, 0.012), (0.000, 0.010), (0.044, 0.0)):
+        for z, q in ((-0.090, 0.006), (-0.040, 0.013), (0.010, 0.012), (0.044, 0.002)):
             rows.append([(cx + (rx + q) * math.cos(v), (w + q) * math.sin(v), z) for v in t] + [(cx + (rx + q - 0.004) * math.cos(v), (w + q - 0.004) * math.sin(v), z) for v in t[::-1]])
-        m.loft(rows, "visor")
+        m.loft(rows if lod < 2 else rows[::3], "visor")
+        if lod < 2:
+            for v0, v1 in zip(t, t[1:]):  # frame along the upper edge
+                m.beam((cx + (rx + 0.002) * math.cos(v0), (w + 0.002) * math.sin(v0), 0.046), (cx + (rx + 0.002) * math.cos(v1), (w + 0.002) * math.sin(v1), 0.046), 0.008, "trim", 0.012)
+            for s in (1, -1):
+                m.cylinder((0.004, s * (0.345 * HEAD + pad), 0.040), (0.004, s * (0.345 * HEAD + pad + 0.026), 0.040), 0.019, "trim", 12 if lod == 0 else 8)
     elif lod < 2:
-        for s in (1, -1):  # ear guards with a rail
-            m.box((-0.004, s * (0.350 * HEAD + pad + 0.006), -0.018), (0.060, 0.018, 0.062), "trim", 0.006 if lod == 0 else 0)
-            m.box((0.006, s * (0.350 * HEAD + pad + 0.012), 0.022), (0.090, 0.010, 0.014), "accent")
-        m.box((cx + rx + 0.010, 0, 0.066), (0.014, 0.036, 0.026), "accent", 0.004 if lod == 0 else 0)
+        side = 0.350 * HEAD + pad
+        for s in (1, -1):  # rail along the side with its rounded ends, and a hearing guard under it
+            pts = [shell(0.004, s * v, f) for v, f in ((0.86, 0.80), (1.20, 0.775), (1.57, 0.765), (2.00, 0.745), (2.36, 0.70))]
+            for p, q in zip(pts, pts[1:]):
+                m.beam(p, q, 0.009, "accent", 0.018)
+            y = 0.350 * HEAD + 0.012
+            m.cylinder((-0.010, s * (y - 0.010), -0.012), (-0.010, s * (y + 0.016), -0.012), 0.034, "trim", 14 if lod == 0 else 8, radius_b=0.029)
+            m.beam((-0.010, s * (y + 0.010), 0.018), shell(0.002, s * 1.62, 0.745), 0.010, "trim", 0.006)
+            if lod == 0:
+                m.cylinder((-0.010, s * (y + 0.014), -0.012), (-0.010, s * (y + 0.020), -0.012), 0.018, "accent", 10)
+        p, q = shell(0.004, 0.0, 0.83), shell(0.004, 0.0, 0.92)
+        m.beam(p, q, 0.040, "accent", 0.008)  # mounting plate
+        m.beam((p[0] + 0.004, 0, p[2] + 0.004), (q[0] + 0.006, 0, q[2] - 0.004), 0.018, "trim", 0.010)
+        if lod == 0:
+            p = shell(0.006, math.pi, 0.80)
+            m.box((p[0], 0, p[2]), (0.022, 0.070, 0.034), "trim", 0.005)
+            for s in (1, -1):
+                p, q = shell(0.001, s * 0.62, 0.93), shell(0.001, s * 2.30, 0.93)
+                m.beam(p, q, 0.022, "webbing", 0.004)
     if lod < 2:
-        for s in (1, -1):
-            m.beam((0.014, s * 0.352 * HEAD, -0.030), (0.034, s * 0.012, -0.122), 0.014, "trim", 0.004)
+        y = 0.352 * HEAD
+        for s in (1, -1):  # four-point strap meeting below the ear, then a cup at the chin
+            joint = (0.012, s * (y - 0.004), -0.062)
+            m.beam((0.034, s * (y + 0.004), 0.030), joint, 0.004, "strap", 0.014)
+            m.beam((-0.050, s * (y - 0.006), 0.020), joint, 0.004, "strap", 0.014)
+            m.beam(joint, (0.052, s * 0.030, -0.112), 0.004, "strap", 0.014)
+        m.beam((0.052, -0.032, -0.112), (0.052, 0.032, -0.112), 0.022, "strap", 0.008)
     return a
 
 
@@ -273,15 +369,15 @@ def shield(spec, lod):
         w = W / 3
         leaf = lambda y0, x0, y1, x1, za, zb, role, thick=0.010: m.loft([[(x0, y0, z), (x1, y1, z), (x1 - thick, y1, z), (x0 - thick, y0, z)] for z in (za, zb)], role, smooth=False)
         for k in range(n):
-            za, zb = z0 + H * k / n, z0 + H * (k + 1) / n - 0.008
+            za, zb = z0 + H * k / n, z0 + H * (k + 1) / n - 0.001
             leaf(-w / 2, x + 0.05, w / 2, x + 0.05, za, zb, "plate")
             for s in (1, -1):
-                y0, y1 = sorted((s * (w / 2 + 0.004), s * W / 2))
+                y0, y1 = sorted((s * (w / 2 + 0.0008), s * W / 2))
                 e = lambda y: x + 0.05 - (abs(y) - w / 2) * 0.32
                 leaf(y0, e(y0), y1, e(y1), za, zb, "plate")
         if lod < 2:
             for k in range(1, n):
-                m.box((x + 0.054, 0, z0 + H * k / n - 0.004), (0.012, w * 0.96, 0.022), "frame")
+                m.box((x + 0.054, 0, z0 + H * k / n - 0.004), (0.012, w * 0.96, 0.022), "handle")
             m.box((x + 0.056, 0, z0 + H * 0.80), (0.006, w * 0.62, H * 0.10), "lens")
             m.box((x + 0.056, 0, z0 + H * 0.52), (0.005, w * 0.70, 0.050), "accent")
     else:
@@ -325,22 +421,43 @@ def eyewear(spec, lod):
 
 
 def respirator(spec, lod):
+    """Full-face mask: a soft face piece with one wide window (or two), a cup over the mouth and filters at the side or in front."""
     a, m, g, seg = start(spec, lod, "respirator")
     s = max(8, seg)
-    x = 0.34 * HEAD
-    m.loft([[(x + d, q * 0.050 * math.cos(t), -0.050 + q * 0.050 * math.sin(t)) for t in (2 * math.pi * i / s for i in range(s))] for d, q in ((-0.022, 1.12), (0.012, 1.0), (0.034, 0.62), (0.038, 0.30))], "body")
-    if g.get("twin"):
+    twin = g.get("twin")
+    t = [math.radians(v) for v in ((-78, -60, -40, -20, 0, 20, 40, 60, 78) if lod == 0 else (-74, -37, 0, 37, 74) if lod == 1 else (-65, 0, 65))]
+
+    def at(v, f, q):
+        cx, rx, w = skull(f, 0.011 + q)
+        nose = 0.012 * math.exp(-(((f - 0.40) / 0.16) ** 2) - (v / 0.42) ** 2)
+        return cx + (rx + nose) * math.cos(v), w * math.sin(v), (f - 0.5) * HEAD
+
+    def shell(rows, role, thick, narrow=1.0):
+        m.loft([[at(v * narrow * k, f, q) for v in t] + [at(v * narrow * k, f, q - thick) for v in t[::-1]] for f, q, k in rows], role)
+
+    rows = [(0.085, 0.002, 0.42), (0.13, 0.006, 0.66), (0.26, 0.007, 0.86), (0.44, 0.007, 1.0), (0.60, 0.007, 1.0), (0.735, 0.005, 0.88), (0.755, 0.000, 0.82)]
+    shell(rows if lod == 0 else rows[::2] if lod == 1 else rows[::3], "body", 0.012)
+    shell([(0.455, 0.008, 0.90), (0.475, 0.012, 1.0), (0.665, 0.012, 1.0), (0.690, 0.008, 0.90)][:: 1 if lod < 2 else 3], "lens", 0.006, 0.74)
+    x, z = at(0, 0.27, 0.004)[0], (0.27 - 0.5) * HEAD
+    m.loft([[(x + d, q * 0.040 * math.cos(v), z + q * 0.034 * math.sin(v)) for v in (2 * math.pi * i / s for i in range(s))] for d, q in ((-0.020, 1.10), (0.006, 1.0), (0.024, 0.74), (0.028, 0.40))], "trim" if "trim" in a.livery else "strap")
+    if twin:
         for y in (1, -1):
-            m.cylinder((x + 0.012, y * 0.034, -0.060), (x + 0.032, y * 0.082, -0.072), 0.031, "filter", s)
+            m.cylinder((x + 0.000, y * 0.034, z - 0.008), (x + 0.020, y * 0.072, z - 0.018), 0.030, "filter", s)
             if lod < 2:
-                m.cylinder((x + 0.030, y * 0.077, -0.0705), (x + 0.035, y * 0.090, -0.0740), 0.025, "accent", s)
+                m.cylinder((x + 0.0195, y * 0.071, z - 0.0178), (x + 0.0215, y * 0.075, z - 0.0188), 0.024, "accent", s)
     else:
-        m.cylinder((x + 0.030, 0, -0.056), (x + 0.074, 0, -0.068), 0.034, "filter", s)
+        m.cylinder((x + 0.004, 0.030, z - 0.006), (x + 0.036, 0.074, z - 0.018), 0.034, "filter", s)
         if lod < 2:
-            m.cylinder((x + 0.072, 0, -0.067), (x + 0.078, 0, -0.069), 0.026, "accent", s)
+            m.cylinder((x + 0.0355, 0.0733, z - 0.0178), (x + 0.0375, 0.076, z - 0.0186), 0.027, "accent", s)
     if lod < 2:
         for y in (1, -1):
-            m.beam((x - 0.012, y * 0.048, -0.040), (-0.02, y * 0.090, -0.012), 0.004, "strap", 0.014)
+            for f0, f1 in ((0.66, 0.72), (0.36, 0.40)):
+                p = at(y * 1.30, f0, 0.004)
+                cx, rx, w = skull(f1, 0.014)
+                q = (cx - 0.02, y * w, (f1 - 0.5) * HEAD)
+                e = (cx - rx * 0.86, y * w * 0.50, (f1 - 0.5) * HEAD)
+                m.beam(p, q, 0.0035, "strap", 0.014)
+                m.beam(q, e, 0.0035, "strap", 0.014)
     return a
 
 

@@ -83,9 +83,11 @@ const HEADS = [
   ['suspect', 'technical_officer', 'canine_officer', 'marine_officer', 'marine_patrol', 'coast_guard_patrol', 'transit_patrol'], ['metropolitan_response', 'guard_response'],
   ['tactical_medic', 'provincial_response', 'marine_response', 'coast_guard_response', 'transit_response', 'protective_response'], ['construction_worker', 'rescue_officer'],
 ];
+/** Faces that fit under the knitted face covering of the response teams. */
+const COVERED = { response_officer: ['response_officer', 'civilian_a', 'government_official', 'metropolitan_administrative'] };
 const mixed = n => { n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); n = Math.imul(n ^ (n >>> 12), 0x297a2d39); return (n ^ (n >>> 15)) >>> 0; };
 /** The model whose head this person has. It depends on who they are alone, so it is the same at every meeting. */
-export function headOf(id, person, known = () => true) { const list = HEADS.find(l => l.includes(id))?.filter(known); return list?.length > 1 ? list[mixed((person | 0) + 77) % list.length] : id; }
+export function headOf(id, person, known = () => true) { const list = (COVERED[id] || HEADS.find(l => l.includes(id)))?.filter(known); return list?.length > 1 ? list[mixed((person | 0) + 77) % list.length] : id; }
 const HEAD = /^(head|hair|hair_strands|lashes)(_\d+)?$/;
 const partOf = o => { while (o && !HEAD.test(o.name) && !/^arms/.test(o.name)) { if (o.isBone || !o.parent) return null; o = o.parent; } return o?.name.replace(/_\d+$/, '') || null; };
 /** Mean colour of a face, in linear light. All faces share one layout, so the ratio of two of them is the ratio of the skins. */
@@ -127,7 +129,7 @@ export const stature = person => 0.965 + 0.07 * (mixed((person | 0) + 401) % 100
 // --- expression ------------------------------------------------------------------------------------------------------------------------
 export function express(a, p, t) {
   if (!a.faces) { a.faces = []; for (const o of a.near?.parts || []) o.traverse(m => { if (m.isMesh && m.morphTargetDictionary && 'eyeBlinkLeft' in m.morphTargetDictionary) a.faces.push(m); }); if (!a.faces.length) { a.faces = null; return; } }
-  const s = (t + (p.id % 97) * 0.41) % 4.3, blink = s < 0.09 ? s / 0.09 : s < 0.22 ? 1 - (s - 0.09) / 0.13 : 0, talks = p.doing === 'talk' || p.doing === 'argue' || p.doing === 'radio' || p.doing === 'square';
+  const s = (t + (p.id % 97) * 0.41) % 4.3, blink = s < 0.09 ? s / 0.09 : s < 0.22 ? 1 - (s - 0.09) / 0.13 : 0, talks = !COVERED[a.id] && (p.doing === 'talk' || p.doing === 'argue' || p.doing === 'radio' || p.doing === 'square');
   const jaw = talks ? Math.max(0, 0.16 + 0.18 * Math.sin(t * 11 + p.id) * Math.sin(t * 3.7 + p.id * 2) + 0.10 * Math.sin(t * 17)) * (Math.sin(t * 0.9 + p.id) > -0.5 ? 1 : 0) : 0, brow = p.doing === 'argue' ? 0.5 : 0;
   for (const m of a.faces) { const d = m.morphTargetDictionary, w = m.morphTargetInfluences, set = (n, v) => { if (n in d) w[d[n]] = v; }; set('eyeBlinkLeft', blink); set('eyeBlinkRight', blink); set('jawOpen', jaw); set('browDownLeft', brow); set('browDownRight', brow); }
 }

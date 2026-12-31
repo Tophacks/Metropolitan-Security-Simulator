@@ -75,6 +75,8 @@ def character(spec, lod):
         fit.bands()
     if "pads" in fit.gear:
         fit.pads()
+    if "gaiter" in fit.gear:
+        fit.gaiter()
     a.parts += [m for m in fit.parts.values() if m.faces]
 
     eyes = f.get("eyes", "brown")

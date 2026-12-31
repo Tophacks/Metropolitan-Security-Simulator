@@ -130,7 +130,7 @@ export class Town {
           diffuseColor.rgb *= (0.82 + 0.36 * worn) * (1.0 - 0.20 * stain) * (0.94 + 0.12 * fine);
           pool = smoothstep(0.50, 0.66, fbm2(vPlace.xz * 0.23 + 31.0)) * smoothstep(0.90, 0.985, normalize(cross(dFdx(vPlace), dFdy(vPlace))).y * (gl_FrontFacing ? 1.0 : 1.0) * sign(normalize(cross(dFdx(vPlace), dFdy(vPlace))).y)) * ${m.world && /Grass|Landscape/.test(m.name) ? '0.0' : '1.0'};
           diffuseColor.rgb *= mix(1.0, mix(0.58, 0.40, pool), wet);`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.90 + 0.12 * worn), mix(0.42, 0.045, pool), wet);')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.90 + 0.12 * worn), mix(0.42, 0.13, pool), wet);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, wet * mix(0.35, 0.985, pool)));');
       // Walls: splashed and dusty at the foot, streaked by rain below every ledge, and no two parts of quite the same tone.
       if (wall) s.fragmentShader = s.fragmentShader.replace('uniform float night;', `uniform float night, wet; ${NOISE} float worn;`)
