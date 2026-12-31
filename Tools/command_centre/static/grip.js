@@ -25,6 +25,7 @@ export const HOLDS = {
 
 /** The way of holding that fits what somebody does, or null when the arms do something else. `clip` is a movement that answers a moment. */
 export function wayOf(p, a, clip, ducking = false) {
+  if (a.inHand === 'long' && !p.officer) return BUSY.has(clip) && clip !== 'aim' ? a.once?.why === 'reload' ? 'reload' : null : clip === 'aim' || (p.doing === 'threaten' && !(a.v > 0.25)) ? 'aim' : a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : 'low'; // of a group that fights
   if (p.doing === 'threaten' && p.holds === 'sidearm') return clip === 'aim' ? 'aim' : BUSY.has(clip) ? null : 'one';
   if (p.doing === 'hold' && p.holds === 'sidearm') return BUSY.has(clip) ? null : 'side';
   if (!a.inHand || DOWN.has(p.doing)) return null;
@@ -46,7 +47,7 @@ export const CRADLE = { y: 0.006, z: 0, roll: 220 };
 const BLADED = 28;
 /** Which of the issued weapons is in the hand; the others hang at the belt or on the back. One hand never holds two. */
 export function armed(p, a, clip) {
-  if (!p.officer) return p.holds === 'sidearm' ? 'pistol' : null;
+  if (!p.officer) return p.holds !== 'sidearm' ? null : [...a.worn?.values() || []].some(o => LONG.has(o.userData.category)) ? 'long' : 'pistol';
   if (clip === 'present') return 'device';
   const free = !BUSY_WITH.has(p.doing) && (!BUSY.has(clip) || a.once?.why === 'reload'), items = [...a.worn?.values() || []].map(o => o.userData);
   if (p.drawn) return LONG.has(p.weapon) && items.some(i => i.category === p.weapon) ? 'long' : items.some(i => i.category === 'service_pistol') ? 'pistol' : null;

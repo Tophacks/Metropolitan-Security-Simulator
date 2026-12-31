@@ -14,6 +14,8 @@ namespace metro {
 /// Numbers of the standoffs and of the meetings between groups that go on now, as the observer knows them.
 inline std::vector<Id> dangers(const World& w) {
     std::vector<Id> now;
+    if (!w.campaign.engagements.empty() && w.campaign.engagements.back().fighting)
+        now.push_back(battleKey(w.campaign.engagements.back().id));
     for (const auto& k : w.society.contacts)
         if (k.stage == ContactStage::Standoff) now.push_back(k.id);
     for (const auto& c : w.society.clashes)
@@ -30,6 +32,12 @@ inline int campaignPace(const World& w) {
     if (m.stage == MissionStage::Danger) return 1;
     if (m.stage == MissionStage::Aftermath) return w.now - m.since < 20 ? 1 : 10;
     if (m.operation != kNone && at(w.society.operations, m.operation).inside) return 4; // they look through the house
+    if (m.engagement != kNone) {
+        const Engagement& e = at(k.engagements, m.engagement);
+        if (e.stage == EngagementStage::Planning && k.setting(CampaignSetting::Control) > 0 && !e.delegated)
+            return 2; // to decide in peace
+        return e.stage == EngagementStage::Secured ? 2 : e.arrived ? 4 : 15;
+    }
     if (!m.crews) return 20;
     const auto& all = w.society.contacts;
     const bool met = m.incident != kNone && std::any_of(all.begin(), all.end(), [&](const PoliceContact& q) {

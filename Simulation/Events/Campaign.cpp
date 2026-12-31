@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <set>
+#include <vector>
 
 namespace metro {
 
@@ -60,18 +61,23 @@ std::string Simulation::beginCampaign() {
 }
 
 /// Of a few streets the one that crews reach soonest: long enough, open, and in another district than the last operation.
-Id Simulation::missionStreet(double room) {
+Id Simulation::missionStreet(double room, bool country) {
     Rng& r = w.campaign.rng;
     const auto& past = w.campaign.missions;
     std::vector<Id> streets;
     for (const bool anywhere : {false, true}) {
         for (Id e = 0; e < sizeOf(w.edges); ++e) {
             const Edge& x = at(w.edges, e);
-            if (x.kind != RoadKind::Street || x.closures > 0 || x.length < room + 30) continue;
-            if (!anywhere && !past.empty() && past.back().district == x.district) continue;
+            if ((x.kind != RoadKind::Street && !(country && x.kind == RoadKind::Arterial)) || x.closures > 0 ||
+                x.length < room + 30)
+                continue;
+            if (!country && !anywhere && !past.empty() && past.back().district == x.district) continue;
             const RoadSpot a = streetSpot(e, x.length / 2 - room / 2, 1.2, true),
                            b = streetSpot(e, x.length / 2 + room / 2, 1.2, true);
-            if (inSight(a.x, a.y, b.x, b.y)) streets.push_back(e);
+            if (!inSight(a.x, a.y, b.x, b.y)) continue;
+            std::set<Id> houses;
+            if (country) buildingsAround((a.x + b.x) / 2, (a.y + b.y) / 2, 80, houses);
+            if (houses.size() < 2) streets.push_back(e);
         }
         if (!streets.empty()) break;
     }
@@ -279,19 +285,40 @@ void Simulation::missionFound() {
     Rng& r = k.rng;
     std::array<MissionKind, 3> order{MissionKind::ArmedPerson, MissionKind::Groups, MissionKind::Arrest};
     for (int i = 2; i > 0; --i) std::swap(at(order, i), at(order, r.index(i + 1)));
+    if (const double hour = k.setting(CampaignSetting::Hour); hour >= 0 && w.now % kDay / kHour != static_cast<SimTime>(hour)) {
+        const SimTime wanted = w.now - w.now % kDay + static_cast<SimTime>(hour) * kHour; // always at the same time of the day
+        k.next = wanted > w.now ? wanted : wanted + kDay;
+        return schedule(k.next, EventType::MissionStep, kNone);
+    }
+    // Most of them are fights; how many depends on the profile. The player may ask for one kind.
+    const double share = w.scenario.tuning.profile == Profile::Realism  ? 0.55
+                         : w.scenario.tuning.profile == Profile::Action ? 0.8
+                                                                        : 0.9;
+    std::vector<MissionKind> kinds;
+    if (r.chance(share)) {
+        kinds = {MissionKind::Stronghold, MissionKind::Raid, MissionKind::ThreeSided};
+        for (int i = 2; i > 0; --i) std::swap(at(kinds, i), at(kinds, r.index(i + 1)));
+        std::stable_partition(kinds.begin(), kinds.end(),
+                              [&](MissionKind x) { return k.missions.empty() || x != k.missions.back().kind; });
+    }
+    if (const int one = static_cast<int>(k.setting(CampaignSetting::Kind)); one >= 0) kinds = {static_cast<MissionKind>(one)};
     const auto last = [&](size_t back) {
         return k.missions.size() > back ? k.missions[k.missions.size() - 1 - back].kind : MissionKind::Count;
     };
     std::stable_partition(order.begin(), order.end(), [&](MissionKind x) { return x != last(0) && x != last(1); });
-    for (const MissionKind kind : order) {
+    kinds.insert(kinds.end(), order.begin(), order.end());
+    const double hard = k.setting(CampaignSetting::Difficulty);
+    for (const MissionKind kind : kinds) {
         Mission m;
         m.id = sizeOf(k.missions), m.kind = kind;
         m.level = clamp01(m.id / kMissionGrowth + r.range(-0.15, 0.15));
+        if (hard >= 0) m.level = clamp01(hard + r.range(-0.05, 0.05));
         m.began = m.since = w.now;
         m.seen = w.society.stats.discharges;
-        const bool found = kind == MissionKind::ArmedPerson ? missionArmed(m)
-                           : kind == MissionKind::Groups    ? missionGroups(m)
-                                                            : missionArrest(m);
+        const bool found = kind == MissionKind::ArmedPerson  ? missionArmed(m)
+                           : kind == MissionKind::Groups     ? missionGroups(m)
+                           : kind >= MissionKind::Stronghold ? missionBattle(m)
+                                                             : missionArrest(m);
         if (!found) {
             if (m.operation != kNone)
                 operationEnds(at(w.society.operations, m.operation), OpResult::Cancelled, "no crews are free");
@@ -333,7 +360,8 @@ void Simulation::missionStep(Id id) {
     }
     m.detained = detained, m.surrendered = surrendered;
     const auto here = [&](Id contact, Id incident) {
-        return (m.incident != kNone && incident == m.incident) || (c && contact == clashKey(m.clash));
+        return (m.incident != kNone && incident == m.incident) || (c && contact == clashKey(m.clash)) ||
+               (m.engagement != kNone && contact == battleKey(m.engagement));
     };
     for (const auto& d : s.discharges)
         if (d.id >= m.seen && here(d.contact, d.incident)) ++m.shots, m.hits += d.hit;
@@ -365,6 +393,19 @@ void Simulation::missionStep(Id id) {
         m.crews = std::max(m.crews, crews), m.specialists = std::max(m.specialists, special);
         m.services = std::max(m.services, sizeOf(services));
     }
+    const Engagement* e = m.engagement == kNone ? nullptr : &at(k.engagements, m.engagement);
+    if (e) {
+        danger = e->fighting && (e->battle.first > 0 || e->stage == EngagementStage::Fight),
+        going = e->stage != EngagementStage::Over;
+        m.cost = e->cost;
+        std::set<Id> teams;
+        int gaveUp = 0;
+        for (const auto& f : e->battle.fighters) gaveUp += f.activity == combat::Activity::Surrendered;
+        for (const auto& q : e->battle.squads)
+            if (q.host != kNone && q.kind != kTeamKindNames[idx(TeamKind::Patrol)]) teams.insert(q.host);
+        m.specialists = std::max(m.specialists, sizeOf(teams));
+        m.surrendered = gaveUp, m.detained = std::max(m.detained, e->taken);
+    }
     if (danger) m.danger += kMissionLook;
 
     const bool busy = op && op->stage != OpStage::Over && op->stage != OpStage::Searching && op->stage != OpStage::Preparing;
@@ -372,16 +413,18 @@ void Simulation::missionStep(Id id) {
     if (danger && m.stage != MissionStage::Danger) turn(MissionStage::Danger);
     if (!danger && m.stage == MissionStage::Danger && !going) turn(MissionStage::Aftermath);
     if (m.stage == MissionStage::Approach) {
-        const bool settled = c     ? c->stage == ClashStage::Over
+        const bool settled = e     ? !going
+                             : c   ? c->stage == ClashStage::Over
                              : op  ? !busy
                              : met ? !going
                                    : m.incident != kNone && at(w.incidents, m.incident).closed > 0;
-        if (settled || w.now - m.began > kMissionLapses + (busy ? kHour : 0)) turn(MissionStage::Aftermath);
+        if (settled || (!e && w.now - m.began > kMissionLapses + (busy ? kHour : 0))) turn(MissionStage::Aftermath);
     }
     if ((m.stage == MissionStage::Aftermath && w.now - m.since >= kMissionAftermath) || w.now - m.began > kLongestMission) {
         turn(MissionStage::Over);
         m.ended = w.now;
-        m.outcome = c && !c->outcome.empty()                                      ? c->outcome
+        m.outcome = e && !e->battle.outcome.empty()                               ? e->battle.outcome
+                    : c && !c->outcome.empty()                                    ? c->outcome
                     : c                                                           ? "they lose sight of each other"
                     : op && op->stage != OpStage::Preparing && !op->notes.empty() ? op->notes.back().text
                     : op                                                          ? "postponed"
@@ -394,6 +437,8 @@ void Simulation::missionStep(Id id) {
         log(LogCategory::Incident, 1, "Operation " + m.name + " is over: " + m.outcome + ".", m.agency);
         // Crews write, wash and rest; meanwhile the city goes on. After a hard one the services get longer.
         k.next = w.now + k.rng.between(8, 20) * kMinute + (m.officersHurt ? 20 * kMinute : 0);
+        if (e && k.engagements.size() > 1) // the record stays, the places of everybody are not needed any more
+            for (size_t i = 0; i + 1 < k.engagements.size(); ++i) k.engagements[i].battle.fighters.clear();
         return schedule(k.next, EventType::MissionStep, kNone);
     }
     schedule(w.now + kMissionLook, EventType::MissionStep, id);

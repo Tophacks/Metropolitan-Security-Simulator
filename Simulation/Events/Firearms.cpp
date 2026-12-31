@@ -139,9 +139,10 @@ void Simulation::goesWide(Discharge& d) {
     double way = aim + side * off;
     // Whoever shoots past the corner they stand at misses on the open side of it.
     const auto open = [&](double to) { return inSight(d.x, d.y, d.x + 1.5 * std::cos(to), d.y + 1.5 * std::sin(to)); };
-    const PoliceContact* indoors = d.contact >= 0 ? &at(w.society.contacts, d.contact) : nullptr;
-    if (indoors && indoors->building == kNone) indoors = nullptr;
-    if (!indoors && !open(way)) way = open(aim - side * off) ? aim - side * off : aim;
+    Id indoors = d.contact >= 0 ? at(w.society.contacts, d.contact).building : kNone;
+    int level = d.contact >= 0 ? at(w.society.contacts, d.contact).floor : 0;
+    if (const auto* f = combatant(d.who)) indoors = f->at.building, level = f->at.floor;
+    if (indoors == kNone && !open(way)) way = open(aim - side * off) ? aim - side * off : aim;
     const double c = std::cos(way), s = std::sin(way);
     const double away = std::hypot(d.tx - d.x, d.ty - d.y);
     double end = kReach;
@@ -171,9 +172,9 @@ void Simulation::goesWide(Discharge& d) {
         if (x.inside == kNone && atLarge(x)) stands(4 * int64_t{x.id} + 1, x.body);
     for (const auto& x : w.people)
         if (x.status == PersonStatus::Active) stands(4 * int64_t{x.id} + 2, x.body);
-    if (indoors) { // the rooms are what is around them there, and nobody in the street is
-        end = wallBehind(indoors->building, indoors->floor, d.x, d.y, way, away), car = person = kNone;
-        d.building = indoors->building;
+    if (indoors != kNone) { // the rooms are what is around them there, and nobody in the street is
+        end = wallBehind(indoors, level, d.x, d.y, way, away), car = person = kNone;
+        d.building = indoors;
         if (low < 0.5) addDamage(TargetKind::Building, d.building, kHole, d.incident);
     } else if (!inSight(d.x, d.y, d.x + end * c, d.y + end * s)) { // a wall comes first
         car = person = kNone;

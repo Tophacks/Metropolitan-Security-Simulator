@@ -28,7 +28,10 @@ bool Simulation::atDoor(Id unit) const {
     return false;
 }
 
-bool Simulation::engaged(Id unit) const {
+bool Simulation::engaged(Id unit, bool battles) const {
+    if (const Engagement* e = battles ? engagementNow() : nullptr; e && e->fighting)
+        for (const auto& q : e->battle.squads)
+            if (q.host == unit) return true;
     for (const auto& c : w.society.contacts)
         if (c.stage != ContactStage::Over && (c.unit == unit || std::count(c.helpers.begin(), c.helpers.end(), unit)))
             return true;
@@ -530,7 +533,8 @@ void Simulation::crewLooks(Id unit) {
     Society& s = w.society;
     const Unit& u = at(w.units, unit);
     if (u.incident == kNone || u.crew.empty()) return;
-    if (standsBack(u)) return; // see Specialists.cpp
+    if (standsBack(u)) return;            // see Specialists.cpp
+    if (engagementAt(u.incident)) return; // see Engagements.cpp
     const Id incident = u.incident;
     if (Operation* op = operationAt(incident); op && !provides(at(w.vehicles, u.vehicle).kind, Capability::Medical)) {
         if (op->stage == OpStage::Travel) schedule(w.now + 1, EventType::OperationStep, op->id);

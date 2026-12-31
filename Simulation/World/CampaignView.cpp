@@ -6,8 +6,40 @@
 #include "World/View.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace metro {
+
+namespace {
+void writeEngagement(const Simulation& sim, const Engagement& e, std::string& out) {
+    const World& w = sim.w;
+    Obj j(out);
+    j.integer("id", e.id), j.integer("mission", e.mission), j.str("stage", kEngagementStageNames[idx(e.stage)]);
+    j.flag("fighting", e.fighting), j.flag("delegated", e.delegated), j.num("cost", e.cost, 0);
+    j.str("will", combat::kWillNames[idx(e.battle.sides[0].will)]);
+    j.integer("since", e.since), j.integer("first_shot", e.battle.first), j.integer("last_shot", e.battle.last);
+    j.flag("reported", w.now > at(w.incidents, e.incident).reported && at(w.incidents, e.incident).lead != kNone);
+    struct Sum {
+        std::string name;
+        int able = 0, down = 0, gaveUp = 0, away = 0, shots = 0;
+    };
+    std::vector<Sum> sides;
+    for (const auto& s : e.battle.sides) sides.push_back({s.name});
+    for (const auto& f : e.battle.fighters) {
+        Sum& s = at(sides, f.side);
+        ++(f.able()                                      ? s.able
+           : f.activity == combat::Activity::Down        ? s.down
+           : f.activity == combat::Activity::Surrendered ? s.gaveUp
+                                                         : s.away);
+        s.shots += f.shots;
+    }
+    list(j.key("sides"), sides, [&](const Sum& s) {
+        Obj o(out);
+        o.str("name", s.name), o.integer("able", s.able), o.integer("down", s.down), o.integer("gave_up", s.gaveUp);
+        o.integer("away", s.away), o.integer("shots", s.shots);
+    });
+}
+} // namespace
 
 std::string campaignJson(const Simulation& sim) {
     constexpr size_t kShown = 40;
@@ -50,7 +82,40 @@ std::string campaignJson(const Simulation& sim) {
             o.integer("district", m->district), o.integer("building", m->building), o.integer("incident", m->incident);
             o.integer("since", m->since), o.integer("began", m->began), o.integer("ended", m->ended);
             o.integer("crews", m->crews), o.integer("specialists", m->specialists), o.integer("services", m->services);
+            o.num("cost", m->cost, 0);
             counts(o, *m);
+        });
+        j.num("funds", k.funds, 0), j.num("spent", k.spent, 0);
+        {
+            Obj o(j.key("settings"));
+            for (int i = 0; i < static_cast<int>(CampaignSetting::Count); ++i)
+                o.num(kSettingNames[i], k.setting(static_cast<CampaignSetting>(i)), 2);
+        }
+        if (const Engagement* e = sim.engagementNow()) writeEngagement(sim, *e, j.key("engagement"));
+        // Every team that could be sent, for whoever commands.
+        std::vector<const Unit*> ready;
+        for (const auto& u : w.units)
+            if (sim.teamKind(u) != TeamKind::Count &&
+                (sim.teamFree(u) || (sim.engagementNow() && u.incident != kNone && u.incident == sim.engagementNow()->incident)))
+                ready.push_back(&u);
+        list(j.key("ready"), ready, [&](const Unit* u) {
+            const TeamKind kind = sim.teamKind(*u);
+            double fatigue = 0, x, y, h;
+            for (Id p : u->crew) fatigue += at(w.people, p).fatigue / static_cast<double>(u->crew.size());
+            sim.vehiclePosition(at(w.vehicles, u->vehicle), x, y, h);
+            Obj o(out);
+            o.integer("unit", u->id), o.str("kind", kTeamKindNames[idx(kind)]), o.integer("agency", u->agency);
+            o.str("service", at(w.agencies, u->agency).shortName), o.str("callsign", at(w.vehicles, u->vehicle).callsign);
+            o.str("vehicle", nameOf(kVehicleKindNames, at(w.vehicles, u->vehicle).kind));
+            o.integer("people", sizeOf(u->crew)), o.num("cost", kTeamCost[idx(kind)], 0);
+            o.num("condition", at(w.vehicles, u->vehicle).condition, 2), o.num("kit", u->kit, 2), o.num("fatigue", fatigue, 2);
+            o.str("status", nameOf(kUnitStatusNames, u->status));
+            o.flag("sent", u->incident != kNone);
+            if (const Engagement* e = sim.engagementNow()) {
+                o.num("away", std::hypot(x - e->sx, y - e->sy), 0);
+                o.flag("reserve", std::count(e->spared.begin(), e->spared.end(), u->id) > 0);
+                o.flag("pulled", std::count(e->pulled.begin(), e->pulled.end(), u->id) > 0);
+            }
         });
         std::vector<const Agency*> services;
         for (const auto& a : w.agencies)
@@ -81,6 +146,9 @@ std::string campaignJson(const Simulation& sim) {
                 free += s != CivilianState::Custody && s != CivilianState::Hospital && s != CivilianState::Deceased;
             }
             Obj o(out);
+            std::string name = factionName(static_cast<Id>(&g - w.regional.networks.data()));
+            if (name.rfind("the ", 0) == 0) name.erase(0, 4);
+            o.str("name", name);
             o.integer("members", sizeOf(g.members)), o.integer("at_large", free), o.integer("arms", g.arms);
             o.num("morale", g.morale), o.integer("clashes", g.clashes), o.integer("hurt", g.hurt), o.integer("dead", g.dead);
         });

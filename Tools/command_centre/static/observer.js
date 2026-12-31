@@ -15,6 +15,9 @@ import { Devices } from './devices.js';
 import { Angles } from './tactical.js';
 import { ActionWatch, forceLines, headline } from './action.js';
 import { KIND, Operations, condition, results } from './operations.js';
+import { Command, money } from './command.js';
+import { Terrain } from './terrain.js';
+import { fights as takesPart, focusOf, glide, kitOf, lowness } from './battle.js';
 import { Town } from './town.js';
 import { configureAvatar } from './physical/character-selection.js';
 
@@ -333,6 +336,7 @@ function limbs(a, p) {
     point(a, 'upperarm_l', 'lowerarm_l', 0.65, -0.75, -0.1); point(a, 'lowerarm_l', 'hand_l', 0.85, 0.2, 0.4);
   }
   if (p.doing === 'carry') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, 0.25, -1, side * 0.15); point(a, 'lowerarm_' + s, 'hand_' + s, 0.75, -0.55, side * 0.05); }
+  if (a.inHand === 'long') return; // both hands are on it
   if (p.doing === 'threaten') { point(a, 'upperarm_r', 'lowerarm_r', 0.95, 0.1, 0.3); point(a, 'lowerarm_r', 'hand_r', 1, 0.15, -0.1); }
   if (p.doing === 'hold') { point(a, 'upperarm_r', 'lowerarm_r', 0.2, -1, 0.25); point(a, 'lowerarm_r', 'hand_r', 0.9, -0.3, -0.1); }
   if (p.doing === 'direct' && !(a.v > 0.25)) { // one arm holds the traffic, the other waves it on
@@ -365,7 +369,7 @@ const LEG = 0.43, bent = { q: new T.Quaternion(), w: new T.Quaternion(), side: n
 /** Out from behind the cover for some seconds, then down again; not all at the same moment. */
 const ducks = p => p.doing === 'cover' && (viewTime + p.id * 2.7) % 9 > 6.2;
 function crouch(a, p, dt) {
-  const still = p.doing === 'cover' || p.doing === 'overwatch', goal = p.doing === 'kneel' && !(a.v > 0.25) ? KNEEL : wounded(p) ? limp(a, viewTime + p.id) : p.drawn && a.v > 0.25 && a.v < 3.6 ? LOW.prowl : !still || a.v > 0.25 ? LOW.none : ducks(p) ? LOW.duck : LOW.kneel;
+  const still = p.doing === 'cover' || p.doing === 'overwatch', goal = p.doing === 'kneel' && !(a.v > 0.25) ? KNEEL : wounded(p) ? limp(a, viewTime + p.id) : takesPart(p) ? LOW[lowness(p, a.v)] : p.drawn && a.v > 0.25 && a.v < 3.6 ? LOW.prowl : !still || a.v > 0.25 ? LOW.none : ducks(p) ? LOW.duck : LOW.kneel;
   a.sunk = 0; a.low5 ||= [0, 0, 0, 0, 0]; a.low5 = a.low5.map((v, i) => v + (goal[i] - v) * Math.min(1, dt * 7));
   const [tl, cl, tr, cr, lean] = a.low5;
   if (tl + cl + tr + cr + lean < 0.02) return;
@@ -402,12 +406,14 @@ function contact(all) {
   patches.count = n; patches.instanceMatrix.needsUpdate = true;
 }
 const pace = new Pace();
+let terrain = null; // what an engagement adds to the ground
 /** Shadows of people are drawn where they can be told apart. */
 function shade(a, away) { const on = away < (a.shades === false ? 60 : 70); if (a.shades === on || (a.shades === undefined && on)) return; a.shades = on; a.object.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
 /** One step of a person's movement: what they do, what they hold, and how the one passes into the other. */
 function move(a, p, dt, away) {
   const officers = p.unit !== undefined && !p.moving ? gear.crew(p.unit) : [], me = officers.findIndex(o => o.id === p.id);
   if (me >= 0) { a.officer = officers[me]; gear.dress(a, a.officer, a.id); }
+  const kit = kitOf(p); if (kit) gear.dress(a, kit, a.id);
   let act = DOING[p.doing] && DOING[p.doing][p.id % DOING[p.doing].length];
   if (act === 'aim' && !p.drawn) act = 'ready';
   if (p.drawn && (act === 'aim' ? ducks(p) : ['guard', 'idle', 'talk', 'radio', undefined].includes(act))) act = 'ready';
@@ -442,9 +448,14 @@ function motion(dt) {
   while (i > 0 && snaps[i].now > viewTime) i--;
   const A = snaps[i], B = snaps[Math.min(i + 1, snaps.length - 1)], t = B.now > A.now ? Math.max(0, Math.min(1, (viewTime - A.now) / (B.now - A.now))) : 1;
   devices.show(A.d, B.d, t, camera, viewTime);
+  if (town) (terrain ||= new Terrain(scene, (x, z) => ground(x, z))).update(viewTime);
   const wanted = [];
   for (const [k, b] of B.m) {
-    const a = A.m.get(k) || b, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+    const a = A.m.get(k) || b; let x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+    if (takesPart(b) && A !== B && Math.hypot(b.x - a.x, b.z - a.z) < 14) {
+      const P = snaps[Math.max(0, i - 1)], N = snaps[Math.min(i + 2, snaps.length - 1)], p = P.m.get(k) || a, n = N.m.get(k) || b;
+      x = glide([P.now, p.x], [A.now, a.x], [B.now, b.x], [N.now, n.x], viewTime); z = glide([P.now, p.z], [A.now, a.z], [B.now, b.z], [N.now, n.z], viewTime);
+    }
     const turn = ((b.h - a.h + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
     const first = b.drawn || b.holds ? 0.1 : 1; // in a crowd those are drawn before the bystanders
     wanted.push([Math.hypot(x - camera.position.x, z - camera.position.z) * first, k, b, x, z, a.h + turn * t, town ? a.up + (b.up - a.up) * t : 0]);
@@ -588,6 +599,7 @@ function chooseFight() {
 }
 let awaited = 0; // until then the followed vehicle may still be loading
 let scenic = null; // where the camera stands at a scene
+const BATTLE = -10000000; // the encounters of whole engagements have numbers from here downwards
 let mode = 'aerial', followed = null, following = null, pick = 0, yaw = 0.6, pitch = -0.5, spin = 0;
 const keys = new Set(), aerialDistrict = () => map.districts[pick % map.districts.length];
 for (const [k, name] of Object.entries(MODES)) $('cameras').append(Object.assign(document.createElement('button'), { textContent: name, hidden: k === 'operation', onclick: () => { own = k === 'operation'; if (!own && action.on && ops) action.current = null; setMode(k); } }));
@@ -785,6 +797,18 @@ function steer(dt) {
   } else if (mode === 'encounter' || burning()) {
     if (home !== null && indoor.data?.building === home) { indoor.frameAll(camera, [fight.officer, fight.person], yaw, pitch, dt, false); return; }
     if (!fight || !(E.encounters || []).some(e => e.id === fight.id)) return; // the place stays in view when it is over
+    if (fight.id <= BATTLE) { // many against many: beside those who move or shoot, looking to where the others are
+      const f = fight.focus = focusOf([...actors.values()].filter(a => takesPart(a.p) && Math.hypot(a.x - fight.x, a.z - fight.y) < 130).map(a => ({ id: a.p.id * 4 + (a.p.officer ? 2 : 1), x: a.x, z: a.z, side: a.p.side, act: a.p.act })), fight.focus, performance.now());
+      if (!f) return;
+      const away = f.foe ? Math.hypot(f.foe.x - f.who.x, f.foe.z - f.who.z) : 0, back = f.foe ? Math.atan2(f.who.z - f.foe.z, f.who.x - f.foe.x) : fight.back || 0; fight.back = back;
+      const r = Math.min(13, 6.5 + away * 0.12) * (fight.near || 1), up = underfoot(f.who.x, f.who.z), s = openAngle(f.who.x, f.who.z, back + 0.55 + (yaw - 0.6), r);
+      const want = new T.Vector3(f.who.x + Math.cos(s ?? back) * r * (s === null ? 0.5 : 1), up + (s === null ? 9 : 2.9) - pitch * 2 - 1, f.who.z + Math.sin(s ?? back) * r * (s === null ? 0.5 : 1)), ahead = Math.min(0.4, 9 / Math.max(9, away));
+      const aimAt = new T.Vector3(f.who.x + ((f.foe?.x ?? f.who.x) - f.who.x) * ahead, up + 1.1, f.who.z + ((f.foe?.z ?? f.who.z) - f.who.z) * ahead);
+      fight.at ||= aimAt.clone();
+      if (camera.position.distanceTo(want) > 45) { camera.position.copy(want); fight.at.copy(aimAt); } else { camera.position.lerp(want, Math.min(1, dt * 1.7)); fight.at.lerp(aimAt, Math.min(1, dt * 2.2)); }
+      const floor = underfoot(camera.position.x, camera.position.z) + 1.2; if (camera.position.y < floor) camera.position.y = floor;
+      look(fight.at.x, fight.at.y, fight.at.z); return;
+    }
     const groups = fight.fighters !== undefined, place = new T.Vector3(fight.x, underfoot(fight.x, fight.y), fight.y), who = actors.get('p:' + fight.person)?.object.position;
     const one = groups ? place : who || place; // two groups: the place where they met, and one of them who is still near
     const o = groups ? (who && who.distanceTo(place) < 30 ? who : place) : actors.get('p:' + fight.officer)?.object.position || one, apart = Math.min(40, Math.hypot(one.x - o.x, one.z - o.z));
@@ -909,7 +933,7 @@ async function poll() {
   try {
     if (!replay && ((mode === 'inside' && house >= 0) || home !== null)) await visit(home ?? house);
     if (replay) return await replayPoll();
-    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); crews.receive(E.scenes, E.children); fights.receive(E.moments, E.now); if (S.campaign) missionPoll(r); lookForAction(); if (watching()) chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
+    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); crews.receive(E.scenes, E.children); terrain?.receive(E); fights.receive(E.moments, E.now); if (S.campaign) missionPoll(r); lookForAction(); if (watching()) chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
     [...$('speeds').children].forEach(b => b.setAttribute('aria-pressed', String(b.value === 'auto' ? !!r.pace : !r.pace && +b.value === speed)));
     await damage();
   } catch { /* the next poll tries again */ } finally { polling = false; }
@@ -935,7 +959,7 @@ async function replayPoll(moved) {
   E = R.frames.findLast(f => f.now <= R.at) || R.frames[0]; S = { ...S, now: E.now };
   if (moved) { snaps.length = 0; viewTime = null; indoor.data = null; }
   if (!snaps.length || E.now !== snaps.at(-1).now) snapshot();
-  crews.receive(E.scenes, E.children); fights.receive(E.moments, E.now); chooseFight(); $('scrub').value = String(R.at - first); mark();
+  crews.receive(E.scenes, E.children); terrain?.receive(E); fights.receive(E.moments, E.now); chooseFight(); $('scrub').value = String(R.at - first); mark();
   $('clock').textContent = `Replay, day ${Math.floor(E.now / 86400) + 1}, ${clock(E.now)}`; $('play').textContent = R.rate ? 'Pause' : 'Play';
 }
 // --- the combat observer ------------------------------------------------------------------------------------------------------------------
@@ -964,7 +988,7 @@ $('action').onclick = async () => {
   $('action').setAttribute('aria-pressed', String(on)); document.body.classList.toggle('action', on); poll();
 };
 // --- Operations Mode ----------------------------------------------------------------------------------------------------------------------
-let ops = null, own = true; // `own`: the pictures follow the operations until the player takes a camera
+let order = null, ops = null, own = true; // `own`: the pictures follow the operations until the player takes a camera
 const element = (tag, text, more = {}) => Object.assign(document.createElement(tag), { textContent: text }, more);
 const listOf = lines => { const ul = document.createElement('ul'); ul.append(...lines.map(l => typeof l === 'string' ? element('li', l) : l)); return ul; };
 /** Goes to the place of the operation. The picture there changes to the encounter as soon as there is one. */
@@ -974,12 +998,19 @@ async function replayOf(o) {
   const all = (await get('/api/replays')).filter(r => r.from >= o.began - 60 && r.from <= (o.ended || Infinity) && r.district === o.district), r = all.at(-1);
   if (r) chooseReplay(r.id); else $('target').textContent = 'Nothing of this operation was recorded: there was no dangerous encounter, or it is too long ago.';
 }
+/** Every operation of the campaign, the last one first. */
+function history_(c) {
+  const d = document.createElement('details');
+  d.append(element('summary', 'All operations'), listOf(c.operations.filter(o => o.stage === 'over').reverse().map(o => `${o.name}, day ${Math.floor(o.began / 86400) + 1}: ${KIND[o.kind].toLowerCase()}; ${o.outcome}${o.cost ? `; cost ${money(o.cost)}` : ''}`)));
+  return d;
+}
 function missionPoll(r) {
   if (!ops) { ops = new Operations(); document.body.classList.add('operations'); $('more').hidden = false; [...$('cameras').children].forEach(b => { b.hidden = false; }); }
   const { began, ended } = ops.receive(S.campaign), box = $('mission'), o = ops.now;
   if (began && own) { action.current = null; action.over = 0; operationView(); }
   if (began || ended) box.dataset.for = '';
   const c = S.campaign, last = c.operations.at(-1), key = JSON.stringify(o ? [o.id, o.stage, o.crews, o.specialists, o.shots, o.detained, o.officers_hurt, o.others_hurt] : [last?.id, 'over', S.now >= c.next]);
+  order ||= new Command($('command'), post); order.after = poll; order.receive(S.campaign); document.body.classList.toggle('commands', !$('command').hidden);
   if (box.dataset.for === key) return;
   box.dataset.for = key; box.hidden = false; box.classList.toggle('danger', o?.stage === 'danger');
   const does = document.createElement('div'); does.className = 'does';
@@ -994,7 +1025,7 @@ function missionPoll(r) {
   details.append(element('summary', 'State of the services and groups'), element('h3', 'Services'), listOf(state.services.map(line)), element('h3', 'Groups'), listOf(state.groups.map(line)));
   const t = c.total, worn = state.services.filter(s => s.worn);
   box.replaceChildren(element('h2', `Operation ${last.name} is over`), element('p', `${KIND[last.kind]}: ${last.outcome}`, { className: 'soft' }), listOf(results(last)), element('h3', 'Carried into the next one'), listOf(worn.length ? worn.map(line) : ['Everybody is fit and every vehicle is ready.']),
-    details, element('p', `Campaign so far: ${t.operations} ${t.operations === 1 ? 'operation' : 'operations'}, ${t.detained} detained, ${t.officers_hurt} ${t.officers_hurt === 1 ? 'officer' : 'officers'} hurt, ${t.deaths} ${t.deaths === 1 ? 'death' : 'deaths'}.`, { className: 'soft' }), does);
+    details, history_(c), element('p', `Funds ${money(c.funds)}, spent ${money(c.spent)} on ${t.operations} ${t.operations === 1 ? 'operation' : 'operations'}.`, { className: 'soft' }), element('p', `Campaign so far: ${t.operations} ${t.operations === 1 ? 'operation' : 'operations'}, ${t.detained} detained, ${t.officers_hurt} ${t.officers_hurt === 1 ? 'officer' : 'officers'} hurt, ${t.deaths} ${t.deaths === 1 ? 'death' : 'deaths'}.`, { className: 'soft' }), does);
   does.append(element('button', 'Next operation now', { onclick: async e => { e.target.disabled = true; own = true; if (!(await post('/api/next', {})).error) await post('/api/pace', { on: true }); poll(); } }), element('button', 'Replay', { onclick: () => replayOf(last) }), element('button', 'Hold here', { onclick: () => post('/api/speed', { speed: 0 }) }));
 }
 $('more').onclick = () => { const all = $('bottom').classList.toggle('all'); $('more').setAttribute('aria-pressed', String(all)); };

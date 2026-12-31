@@ -21,6 +21,7 @@
 #include <mutex>
 #include <set>
 #include <thread>
+#include <utility>
 
 using namespace metro;
 
@@ -1423,6 +1424,13 @@ void operations() {
         CHECK(s.save().find("\"campaign\"") == std::string::npos); // the living city knows nothing of it
         CHECK(campaignJson(s) == "null");
         CHECK(s.apply(begin).empty() && !s.apply(begin).empty());
+        // The encounters of the living city, one kind after the other; `engagements` is about the fights between sides.
+        const auto next = [&](Id kind) {
+            Command c;
+            c.type = CommandType::OperationsSetting, c.a = static_cast<Id>(CampaignSetting::Kind), c.x = kind;
+            CHECK(s.apply(c).empty());
+        };
+        next(static_cast<Id>(seed % 3));
         Id before = kNone;
         std::set<Id> wounded;
         SimTime loaded = 0;
@@ -1434,6 +1442,7 @@ void operations() {
             const Mission& m = all.back();
             if (m.id != before) {
                 before = m.id;
+                next(static_cast<Id>((seed + static_cast<uint64_t>(m.id) + 1) % 3));
                 for (Id p : wounded) stillHurt += at(w.people, p).status == PersonStatus::Injured;
                 CHECK(m.stage == MissionStage::Approach && !m.name.empty() && !m.task.empty() && m.began <= w.now);
                 CHECK(m.district != kNone && m.level >= 0 && m.level <= 1);
@@ -1477,7 +1486,10 @@ void operations() {
         if (seed == 1) { // the number and the commands are enough to see it all again
             Simulation again = city(seed, Profile::Action);
             again.advance((9 + static_cast<SimTime>(seed)) * kHour);
-            CHECK(again.apply(begin).empty());
+            for (const Command& c : w.commands) {
+                again.advanceTo(c.t);
+                CHECK(again.apply(c).empty());
+            }
             again.advanceTo(w.now);
             CHECK(again.stateHash() == s.stateHash());
         }
@@ -1494,6 +1506,133 @@ void operations() {
     CHECK(2 * dangerous[0] > kinds[0] && 2 * dangerous[1] > kinds[1]); // that can be watched
     CHECK(dangerous[2] > 0 && indoors > 0 && led > 1 && teams > 0);
     CHECK(held > 0 && calm > 0 && hurt > 0); // and every kind of end
+}
+
+/// Fights of Operations Mode, second by second: crews and teams of the city on one side, groups on the others.
+void engagements() {
+    std::array<std::atomic<int>, idx(MissionKind::Count)> kinds{};
+    std::array<std::atomic<int>, 4> winners{};
+    std::atomic<int> fights = 0, shots = 0, moved = 0, still = 0, teams = 0, hurt = 0, gaveUp = 0, away = 0, floors = 0,
+                     close = 0;
+    std::atomic<long> seconds = 0;
+    std::array<std::array<std::atomic<int>, 2>, 2> steps{}, gone{}; // outdoors and inside; the services and the others
+    const auto town = [&](uint64_t seed) {
+        Simulation s = city(seed, seed % 2 ? Profile::Action : Profile::HighIntensity);
+        World& w = s.w;
+        s.advance(10 * kHour);
+        const auto say = [&](CommandType type, Id a, Id b = kNone, double x = 0) {
+            Command c;
+            c.type = type, c.a = a, c.b = b, c.x = x;
+            return s.apply(c);
+        };
+        CHECK(!say(CommandType::OperationsOrder, 1).empty()); // the living city has no such commander
+        CHECK(say(CommandType::BeginCampaign, kNone).empty());
+        CHECK(!say(CommandType::OperationsSetting, 99).empty() && !say(CommandType::OperationsSetting, 1, kNone, 7).empty());
+        const bool commands = seed == 4;
+        if (commands) CHECK(say(CommandType::OperationsSetting, static_cast<Id>(CampaignSetting::Control), kNone, 1).empty());
+        CHECK(say(CommandType::OperationsSetting, static_cast<Id>(CampaignSetting::Kind), kNone,
+                  static_cast<double>(3 + static_cast<int>(seed % 3)))
+                  .empty());
+        std::map<int64_t, combat::Spot> before;
+        std::set<Id> ordered, pulled;
+        SimTime loaded = 0;
+        while (w.campaign.missions.size() < 5 && w.now < 3 * kDay) {
+            const Engagement* e = std::as_const(s).engagementNow();
+            if (!e || !e->fighting) {
+                before.clear();
+                s.advance(1);
+                if (e = std::as_const(s).engagementNow(); commands && e && e->stage == EngagementStage::Planning &&
+                                                          !ordered.count(e->id) &&
+                                                          w.now > at(w.incidents, e->incident).reported + 5) {
+                    ordered.insert(e->id);
+                    CHECK(say(CommandType::OperationsRequest, static_cast<Id>(TeamKind::Response)).empty());
+                    CHECK(e->stage == EngagementStage::Staging && e->units.size() == 1);
+                    CHECK(!say(CommandType::OperationsDeploy, e->units[0], 0).empty()); // not twice
+                    for (const TeamKind k : {TeamKind::Response, TeamKind::Medical, TeamKind::Patrol, TeamKind::Patrol})
+                        say(CommandType::OperationsRequest, static_cast<Id>(k), k == TeamKind::Response);
+                    CHECK(e->units.size() >= 3 && e->cost > 3000);
+                    CHECK(!say(CommandType::OperationsDeploy, -5, 0).empty() && !say(CommandType::OperationsOrder, 9).empty());
+                }
+                continue;
+            }
+            ++seconds;
+            const Id id = e->id;
+            for (const auto& f : e->battle.fighters) before[f.key] = f.at;
+            if (e->battle.first && !loaded && w.now - e->battle.first > 10) { // goes on alike from a save
+                loaded = w.now;
+                Simulation t, u;
+                const std::string half = s.save();
+                CHECK(t.load(half).empty() && u.load(half).empty());
+                for (int n = 0; n < 40; ++n) t.advance(15);
+                u.advance(600);
+                CHECK(t.stateHash() == u.stateHash());
+                const auto forces = forcesIn(s, battleKey(id));
+                CHECK(forces.size() >= 2);
+                Json page;
+                std::string error;
+                const std::string seen = entitiesJson(s, e->x, e->y, {});
+                CHECK(parseJson(seen, page, error) && seen.find("\"posture\"") != std::string::npos);
+                CHECK(parseJson(campaignJson(s), page, error) && page.find("engagement"));
+            }
+            if (commands && e->stage == EngagementStage::Fight && !pulled.count(id) && e->battle.first &&
+                w.now - e->battle.first > 40) { // called back: they leave, and nobody shoots for them any more
+                pulled.insert(id);
+                CHECK(say(CommandType::OperationsOrder, static_cast<Id>(combat::Will::Withdraw)).empty());
+            }
+            s.advance(1);
+            e = &at(w.campaign.engagements, id);
+            for (const auto& f : e->battle.fighters) {
+                const Id who = static_cast<Id>(f.key / 4);
+                const Place& p = f.key % 4 == 2 ? at(w.people, who).body.at : at(w.civilians, who).body.at;
+                if (e->fighting && f.able() && p.kind == PlaceKind::Point)
+                    CHECK(std::hypot(p.x - f.at.x, p.y - f.at.y) < 0.01); // the fight and the city agree
+                const auto was = before.find(f.key);
+                if (was == before.end() || !f.able()) continue;
+                const double went = std::hypot(f.at.x - was->second.x, f.at.y - was->second.y);
+                if (was->second.building == f.at.building) CHECK(went < 6); // nobody jumps
+                if (e->battle.last && w.now - e->battle.last < 15) // while they shoot; before and after that people may wait
+                    ++(went > 0.3 ? moved : still), ++at(steps[f.at.building != kNone], f.side == 0 ? 0 : 1),
+                        at(gone[f.at.building != kNone], f.side == 0 ? 0 : 1) += went > 0.3;
+                floors += f.at.floor != was->second.floor;
+                if (f.at.building == kNone) CHECK(s.houseAt(f.at.x, f.at.y) == kNone || went < 6);
+                for (const auto& g : e->battle.fighters)
+                    close += &g > &f && g.able() && g.at.building == f.at.building && g.at.floor == f.at.floor &&
+                             std::hypot(g.at.x - f.at.x, g.at.y - f.at.y) < 0.4;
+            }
+            if (e->fighting) continue;
+            ++fights, shots += [&] {
+                int n = 0;
+                for (const auto& f : e->battle.fighters) n += f.shots;
+                return n;
+            }();
+            ++at(kinds, idx(w.campaign.missions.back().kind)), ++at(winners, e->battle.winner + 1);
+            CHECK(!e->battle.outcome.empty());
+            for (const auto& q : e->battle.squads) teams += q.side == 0 && q.kind != "patrol";
+            for (const auto& f : e->battle.fighters) {
+                hurt += f.activity == combat::Activity::Down, gaveUp += f.activity == combat::Activity::Surrendered;
+                away += f.activity == combat::Activity::Gone;
+                if (f.activity == combat::Activity::Down && f.key % 4 == 2) // it lasts
+                    CHECK(at(w.people, static_cast<Id>(f.key / 4)).status != PersonStatus::Active);
+            }
+        }
+        CHECK(w.campaign.missions.size() == 5 && w.campaign.spent > 0);
+    };
+    std::vector<std::thread> all;
+    for (uint64_t seed = 1; seed <= 6; ++seed) all.emplace_back(town, seed);
+    for (auto& t : all) t.join();
+    std::printf("engagements: %d fights (%d %d %d) in %ld seconds, %d shots, %d hurt, %d gave up, %d got away, %d teams; won by "
+                "nobody %d, services %d, groups %d %d; %d steps, %d still, %d floors, %d too close\n",
+                fights.load(), kinds[3].load(), kinds[4].load(), kinds[5].load(), seconds.load(), shots.load(), hurt.load(),
+                gaveUp.load(), away.load(), teams.load(), winners[0].load(), winners[1].load(), winners[2].load(),
+                winners[3].load(), moved.load(), still.load(), floors.load(), close.load());
+    for (size_t i = 0; i < 2; ++i)
+        std::printf("  %s: services take a step in %d of %d seconds, groups in %d of %d\n", i ? "inside" : "outdoors",
+                    gone[i][0].load(), steps[i][0].load(), gone[i][1].load(), steps[i][1].load());
+    CHECK(fights >= 18 && kinds[3] > 3 && kinds[4] > 3 && kinds[5] > 3);
+    CHECK(shots > 30 * fights && teams >= 2 * fights && hurt > fights && gaveUp > 0 && away > 0);
+    CHECK(winners[1] > 0 && winners[2] + winners[3] > 0);
+    CHECK(4 * moved > still); // they do not stand and shoot
+    CHECK(close * 200 < moved + still);
 }
 
 /// Cities that are left alone: nobody is armed, angered or sent by the test. Teams are there at every hour, some of them before
@@ -2638,6 +2777,7 @@ int main(int argc, char** argv) {
                                                    {"specialists", specialists},
                                                    {"natural", natural},
                                                    {"operations", operations},
+                                                   {"engagements", engagements},
                                                    {"replay", replay},
                                                    {"law", law},
                                                    {"emergency", emergency},

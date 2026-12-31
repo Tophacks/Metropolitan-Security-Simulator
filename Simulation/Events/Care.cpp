@@ -31,7 +31,8 @@ Id Simulation::newPatient(Id civilian, double harm, Id incident) {
     const bool found = std::any_of(s.contacts.begin(), s.contacts.end(), [&](const PoliceContact& k) {
         return k.civilian == civilian && k.stage != ContactStage::Over && k.building != kNone;
     });
-    if (!found) { // hurt in the street: not within a wall
+    const combat::Combatant* fights_ = combatant(4 * int64_t{civilian} + 1);
+    if (!found && !(fights_ && fights_->at.building != kNone)) { // hurt in the street: not within a wall
         const Point2 p = freeGround(here.x, here.y);
         here.x = p.x, here.y = p.y;
     }
@@ -51,6 +52,8 @@ Id Simulation::newPatient(Id civilian, double harm, Id incident) {
     for (const auto& k : s.contacts)
         if (k.civilian == civilian && k.stage != ContactStage::Over && k.building != kNone)
             p.in.building = k.building, p.in.floor = p.in.from = k.floor;
+    if (fights_ && fights_->at.building != kNone)
+        p.in.building = fights_->at.building, p.in.floor = p.in.from = fights_->at.floor;
     s.patients.push_back(p);
     // Where no ambulance is on its way anyway, somebody calls one.
     bool medical = false;
@@ -94,6 +97,8 @@ void Simulation::officerDown(Id officer, double harm, Id incident) {
         if (k.building != kNone && k.stage != ContactStage::Over && houseAt(here.x, here.y) == k.building &&
             std::any_of(k.views.begin(), k.views.end(), [&](const Impression& v) { return v.officer == officer; }))
             p.in.building = k.building, p.in.floor = p.in.from = k.floor;
+    if (const auto* f = combatant(4 * int64_t{officer} + 2); f && f->at.building != kNone)
+        p.in.building = f->at.building, p.in.floor = p.in.from = f->at.floor;
     s.patients.push_back(p);
     const Call before = call_;
     call_ = {};

@@ -32,6 +32,8 @@ AFTERMATH = 20
 #: the save that the game writes itself: a campaign after each operation, either kind of city when the other one is opened
 AUTOSAVE = "Autosave"
 PROFILES = ("realism", "action", "high_intensity")
+#: what can be chosen for a campaign, in the order of the simulation (CampaignSetting in Simulation/World/Campaign.h)
+SETTINGS = ("control", "intensity", "size", "difficulty", "arms", "kind", "ground", "hour", "sky", "faction")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml", ".json": "application/json", ".webp": "image/webp",
          ".gz": "application/octet-stream"}
 
@@ -310,6 +312,11 @@ class Handler(BaseHTTPRequestHandler):
             operations = q.get("operations", False)
             if not isinstance(operations, bool):
                 return {"error": "operations must be true or false"}
+            wanted = q.get("settings", {})
+            if not isinstance(wanted, dict) or any(k not in SETTINGS or type(v) not in (int, float) or v != v for k, v in wanted.items()):
+                return {"error": f"settings must be numbers for some of {', '.join(SETTINGS)}"}
+            if wanted and not operations:
+                return {"error": "only a campaign has these settings"}
             if operations and json.loads(city.map).get("map") != "town12":
                 return {"error": "Operations Mode needs the streets of Town12: start the server with --town12"}
             left = self.leave(operations)
@@ -317,6 +324,10 @@ class Handler(BaseHTTPRequestHandler):
                 return left
             city.set_speed(0)
             reply = city.ask({"op": "new", "seed": seed, "tension": tension, "profile": PROFILES.index(profile), "operations": int(operations)})
+            for name, value in wanted.items() if "error" not in reply else ():
+                refused = city.ask({"op": "minister_command", "type": "operations_setting", "a": SETTINGS.index(name), "x": value})
+                if "error" in refused:
+                    return refused
             city.opened(operations and "error" not in reply)
             city.lived = False
             return reply

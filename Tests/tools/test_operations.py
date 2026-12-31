@@ -94,6 +94,35 @@ def test_a_campaign_runs_by_itself_and_saves_apart(game):
     assert game.campaign()["total"]["operations"] >= before["total"]["operations"]
 
 
+def test_a_player_commands_a_sandbox(game):
+    new = lambda **settings: game.post("/api/new", seed=4, tension=0.5, profile="action", operations=True, settings=settings)
+    assert "error" in new(nonsense=1) and "error" in new(kind="3") and "error" in new(hour=99)
+    assert "error" in game.post("/api/new", seed=4, tension=0.5, settings={"control": 1})  # not for a living city
+    assert new(control=1, kind=3, ground=4, hour=13, sky=0) == {"ok": True}
+    order = lambda type, **more: game.post("/api/command", type=type, **more)
+    assert "error" in order("operations_request", a=1)  # nothing has happened yet
+    while game.campaign()["next"]:
+        assert game.post("/api/next") == {"ok": True}
+
+    def ready():
+        game.post("/api/skip", hours=0.005)
+        e = game.campaign().get("engagement")
+        return e if e and e["reported"] else None
+    e = until(ready)
+    c = game.campaign()
+    assert c["operations"][-1]["kind"] == "stronghold" and c["settings"]["ground"] == 4 and e["stage"] == "planning" and not e["delegated"]
+    assert int(game.get("/api/state")["state"]["now"] % 86400 // 3600) == 13
+    team = min((t for t in c["ready"] if t["kind"] == "response"), key=lambda t: t["away"])
+    assert order("operations_deploy", a=team["unit"], b=1) == {"ok": True} and "error" in order("operations_deploy", a=team["unit"], b=0)
+    assert order("operations_request", a=2) == {"ok": True}
+    now = game.campaign()
+    assert now["funds"] < c["funds"] and now["engagement"]["cost"] > 0 and sum(t["sent"] for t in now["ready"]) == 2
+    assert next(t for t in now["ready"] if t["unit"] == team["unit"])["reserve"]
+    assert order("operations_deploy", a=team["unit"], b=3) == {"ok": True} and order("operations_order", a=2) == {"ok": True}
+    assert game.campaign()["engagement"]["will"] == "hold"
+    assert order("operations_order", a=4) == {"ok": True} and game.campaign()["engagement"]["delegated"]
+
+
 def test_only_the_town_has_operations(tmp_path):
     g = Game(tmp_path)
     try:
