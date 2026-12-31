@@ -299,6 +299,78 @@ def gait(t, stride, knee_swing, knee_stance, elbow, lean, twist, arm, limp=0.0):
     return p
 
 
+def flow(u, *keys):
+    """Smooth curve through (place, value) keys that keeps its speed at each of them, unlike `curve`, which rests there."""
+    for i in range(len(keys) - 1):
+        (a, va), (b, vb) = keys[i], keys[i + 1]
+        if u <= b or i == len(keys) - 2:
+            before, after = keys[i - 1] if i else None, keys[i + 2] if i + 2 < len(keys) else None
+            m0 = (vb - before[1]) / (b - before[0]) if before else (vb - va) / (b - a)
+            m1 = (after[1] - va) / (after[0] - a) if after else (vb - va) / (b - a)
+            h, w = b - a, (u - a) / (b - a)
+            return (2 * w ** 3 - 3 * w ** 2 + 1) * va + (w ** 3 - 2 * w ** 2 + w) * h * m0 + (3 * w ** 2 - 2 * w ** 3) * vb + (w ** 3 - w ** 2) * h * m1
+
+
+#: Sagittal measures of the 1.75 m rig in metres: thigh, shin, height of the hip, ankle above the sole, ball ahead of and below the ankle, heel behind it.
+THIGH, SHIN, HIP, ANKLE, BALL, DROP, HEEL = 0.4113, 0.4169, 0.910, 0.0823, 0.117, 0.0578, 0.050
+
+
+def tread(t, length, duty, ahead, strike, rise, push, swing, height, tilt=0.0, shift=0.0):
+    """Joint angles (thigh, knee, ankle, toes) of one leg at phase t, from where its foot has to be. While it carries the body the foot stands
+    still on the ground and the hip passes over it: down on the heel at `strike` degrees, flat, then up over the ball from phase `rise` to `push`
+    degrees. `length` is the way in one cycle, `ahead` the ball in front of the hip at contact, `swing` the (height, pitch) keys of the free foot."""
+    t %= 1.0
+
+    def planted(t):
+        ball, pitch = ahead - length * t, 0.0
+        if t < 0.09 and strike < 0:  # rolls down over the heel
+            pitch = strike * (1 - t / 0.09) ** 1.5
+            a = math.radians(pitch)
+            return ball - BALL - HEEL + HEEL * math.cos(a) + ANKLE * math.sin(a), ANKLE * math.cos(a) - HEEL * math.sin(a), pitch
+        if t > rise:
+            pitch = push * ((t - rise) / (duty - rise)) ** 1.7
+        a = math.radians(pitch)
+        return ball - BALL * math.cos(a) + DROP * math.sin(a), ANKLE - DROP + DROP * math.cos(a) + BALL * math.sin(a), pitch
+
+    if t <= duty:
+        x, z, pitch = planted(t)
+    else:
+        u, (x0, z0, p0), (x1, z1, p1) = (t - duty) / (1 - duty), planted(duty), planted(0.0)
+        v0, v1 = (x0 - planted(duty - 0.01)[0]) / 0.01 * (1 - duty), -0.45 * length * (1 - duty)
+        x = (2 * u ** 3 - 3 * u ** 2 + 1) * x0 + (u ** 3 - 2 * u ** 2 + u) * v0 * 0.6 + (3 * u ** 2 - 2 * u ** 3) * x1 + (u ** 3 - u ** 2) * v1
+        z, pitch = flow(u, (0.0, z0), *((k, h) for k, h, _ in swing), (1.0, z1)), flow(u, (0.0, p0), *((k, a) for k, _, a in swing), (1.0, p1))
+    x, down = x - shift, height - z
+    far = min(math.hypot(x, down), (THIGH + SHIN) * 0.9985)
+    knee = math.pi - math.acos(max(-1.0, min(1.0, (THIGH ** 2 + SHIN ** 2 - far ** 2) / (2 * THIGH * SHIN))))
+    thigh = -math.atan2(x, down) - math.asin(SHIN * math.sin(knee) / far)
+    thigh, knee = math.degrees(thigh) + 0.84, math.degrees(knee) - 3.31  # the bones do not hang quite straight at rest
+    return thigh - tilt, knee, pitch - thigh - knee, -max(0.0, pitch) * 0.9 if t <= duty else -max(0.0, pitch) * 0.9 * (1 - (t - duty) / (1 - duty)) ** 3
+
+
+def stride(t, step, height, bob, low, elbow, lean, twist, arm, sway=0.0, inward=0.0):
+    """Walking and running with feet that stay on the ground: `step` holds the measures of `tread`; `bob` is how far the hip rises above its
+    lowest point, reached at phase `low`; `sway` how far the weight goes over to the leg that carries it."""
+    p, w = {}, math.cos(2 * math.pi * t)
+    side_way, roll, tilt = math.sin(2 * math.pi * t), 2.0, lean * 0.25
+    h = height + bob * 0.5 * (1 - math.cos(4 * math.pi * (t - low)))
+    for side, ph, y in (("l", t, 1), ("r", t + 0.5, -1)):
+        thigh, knee, ankle, toes = tread(ph, height=h, tilt=tilt, shift=0.09 * y * math.sin(math.radians(twist * w)), **step)
+        out = -roll * side_way - math.degrees(sway * side_way / (THIGH + SHIN)) - y * inward
+        p[f"thigh_{side}"], p[f"calf_{side}"], p[f"foot_{side}"], p[f"ball_{side}"] = (out, thigh, twist * w), (0, knee, 0), (-out - roll * side_way, ankle, 0), (0, toes, 0)
+    arms(p, arm * w, -arm * w, elbow - 0.4 * arm * w, elbow + 0.4 * arm * w)
+    p["pelvis"], p["offset"] = (roll * side_way, tilt, -twist * w), (0, sway * side_way, h - HIP)
+    p["spine_01"], p["spine_02"], p["spine_03"] = (-0.6 * roll * side_way, lean * 0.4, twist * 0.5 * w), (-0.6 * roll * side_way, lean * 0.35, twist * 0.7 * w), (0, 0, twist * 0.8 * w)
+    p["head"] = (0.2 * roll * side_way, -lean * 0.7, -twist * w)
+    for side, sign in (("l", 1), ("r", -1)):
+        hand_pose("loose_fist" if elbow > 45 else "relaxed", side, p, 1.0 if elbow > 45 else 1.0 - 0.18 * sign * w)
+    return p
+
+
+WALK = dict(length=1.42, duty=0.61, ahead=0.445, strike=-19, rise=0.33, push=60, swing=((0.18, 0.195, 48), (0.5, 0.135, 8), (0.8, 0.118, -16)))
+RUN = dict(length=2.40, duty=0.33, ahead=0.36, strike=-5, rise=0.13, push=60, swing=((0.28, 0.42, 72), (0.52, 0.44, 42), (0.78, 0.23, 6)))
+SPRINT = dict(length=3.10, duty=0.25, ahead=0.33, strike=0, rise=0.06, push=62, swing=((0.28, 0.55, 82), (0.52, 0.58, 46), (0.78, 0.30, 6)))
+
+
 def idle(t):
     b = math.sin(2 * math.pi * t)
     p = {"spine_02": (0, -0.8 * b, 0), "spine_03": (0, -1.0 * b, 0), "head": (0, 1.2 * b, 6 * math.sin(2 * math.pi * t + 1.0)), "thigh_l": (2, -2, 0), "calf_l": (0, 4, 0), "foot_l": (-2, -2, 0), "thigh_r": (-2, -2, 0), "calf_r": (0, 4, 0), "foot_r": (2, -2, 0)}
@@ -588,9 +660,9 @@ def talk(t):
 #: name -> (seconds, pose function)
 ANIMATIONS = {
     "idle": (4.0, idle),
-    "walk": (1.10, lambda t: gait(t, 25, 58, 13, 16, 3, 5, 20)),
-    "run": (0.80, lambda t: gait(t, 35, 80, 28, 82, 11, 9, 36)),
-    "sprint": (0.62, lambda t: gait(t, 46, 106, 30, 92, 17, 11, 50)),
+    "walk": (1.10, lambda t: stride(t, WALK, 0.872, 0.028, 0.02, 14, 3, 5, 19, sway=0.018, inward=1.2)),
+    "run": (0.80, lambda t: stride(t, RUN, 0.808, 0.052, 0.15, 82, 11, 9, 36, inward=1.6)),
+    "sprint": (0.62, lambda t: stride(t, SPRINT, 0.806, 0.052, 0.115, 92, 17, 11, 50, inward=1.8)),
     "limp": (1.45, lambda t: gait(t, 19, 44, 16, 22, 8, 3, 11, limp=1.0)),
     "crouch": (4.0, crouch),
     "crouch_walk": (1.30, crouch_walk),
@@ -744,12 +816,16 @@ def grounded(sk, name, t, flight=True):
         reach(sk, pose)
     if name in HOLDS:
         HOLDS[name](sk, pose, t % 1.0)
+    aside = pose.pop("offset", (0, 0, 0))
     low = min(supports(sk, sk.matrices(pose), name in FLOOR))
-    hop = 0.0
-    if flight and name in ("run", "sprint"):  # short airborne phase after each push-off
-        hop = (0.045 if name == "run" else 0.06) * max(0.0, math.sin(4 * math.pi * (t - 0.42))) * sk.head["head"][2] / (0.872 * 1.75)
-    pose["offset"] = (0, 0, -low + hop)
+    size = sk.head["head"][2] / (0.872 * 1.75)
+    rise = -low + 0.07 * math.tanh(max(0.0, aside[2] * size + low) / 0.07) if flight and name in ("run", "sprint") else -low  # both feet leave the ground between two steps
+    pose["offset"] = (aside[0] * size, aside[1] * size, rise)
     return pose
+
+
+#: Metres that one cycle covers at a height of 1.75 m, for the clips whose feet stand still on the ground
+STRIDES = {"walk": WALK["length"], "run": RUN["length"], "sprint": SPRINT["length"]}
 
 
 def quaternion(r):
@@ -768,7 +844,7 @@ def clip_library(height=1.75, rate=15):
     turn = lambda v: [round(float(v[0]), 4) + 0.0, round(float(v[2]), 4) + 0.0, round(float(-v[1]), 4) + 0.0]
     clips = {}
     for name, (seconds, _) in ANIMATIONS.items():
-        n = max(8, round(seconds * rate)) if seconds < 2 else 16
+        n = round(seconds * 30) if name in STRIDES else max(8, round(seconds * rate)) if seconds < 2 else 16
         rot, move = [], []
         for k in range(n + 1):
             pose = grounded(sk, name, k / n)
@@ -776,5 +852,5 @@ def clip_library(height=1.75, rate=15):
             for bone in moved:
                 x, y, z, w = quaternion(turned(bone, pose.get(bone, (0, 0, 0))))
                 rot += [*turn((x, y, z)), round(w, 4)]
-        clips[name] = {"seconds": seconds, "loop": name not in ONCE, "frames": n + 1, "offset": [c for m in move for c in m], "rotation": rot}
+        clips[name] = {"seconds": seconds, "loop": name not in ONCE, "frames": n + 1, "offset": [c for m in move for c in m], "rotation": rot, **({"stride": STRIDES[name]} if name in STRIDES else {})}
     return {"height": height, "bones": [{"name": n, "parent": p, "head": turn(sk.head[n]), "tail": turn(ends[n])} for n, p in sk.parent.items() if n in moved], "clips": clips}

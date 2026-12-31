@@ -24,6 +24,7 @@ FINISHES = {
     "lime": dict(color=(0.48, 0.72, 0.03), rough=0.45),
     "sky": dict(color=(0.22, 0.46, 0.66), rough=0.35, coat=0.4),
     "glass": dict(color=(0.018, 0.026, 0.032), metal=0.0, rough=0.06, spec=0.9),
+    "car_glass": dict(color=(0.012, 0.018, 0.020), rough=0.05, spec=0.9, alpha=0.55),
     "glass_facade": dict(color=(0.05, 0.085, 0.11), metal=0.35, rough=0.10),
     "glass_lit": dict(color=(0.9, 0.62, 0.32), rough=0.3, emit=(1.0, 0.72, 0.40), power=0.9),
     "rubber": dict(color=(0.014, 0.014, 0.015), rough=0.85),

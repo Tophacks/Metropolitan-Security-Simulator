@@ -95,7 +95,7 @@ try {
   const after = await state();
   assert.equal(after.now, 3600);
   // An actual skinned original response officer, not a fallback mannequin.
-  assert.equal(await page.locator('#avatar option').count(), 52);
+  assert.equal(await page.locator('#avatar option').count(), 56);
   await page.selectOption('#avatar', 'response_officer');
   await page.getByRole('button', { name: 'On foot', exact: true }).click();
   await page.waitForFunction(() => {

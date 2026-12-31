@@ -11,7 +11,7 @@ import mathutils
 import numpy as np
 
 from .core.materials import FINISHES, finish_for
-from .core.skeleton import ANIMATIONS, HOLDS, grounded, turned
+from .core.skeleton import ANIMATIONS, HOLDS, STRIDES, grounded, turned
 from .core.texture import TILES, strands, tile
 
 FPS = 30
@@ -237,7 +237,7 @@ def add_actions(ob, sk):
         act = bpy.data.actions.new(name)
         ob.animation_data.action = act
         frames = round(seconds * FPS)
-        step = 4 if frames > 60 else 1 if name in HOLDS else 2  # a fast swing needs every frame, or a hand drifts off the handle
+        step = 4 if frames > 60 else 1 if name in HOLDS or name in STRIDES else 2  # a fast swing needs every frame, or a hand drifts off the handle
         marks = sorted(set(range(0, frames, step)) | {frames})
         for fr in marks:
             set_pose(ob, grounded(sk, name, fr / frames))
