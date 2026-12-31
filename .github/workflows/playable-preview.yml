@@ -13,7 +13,7 @@ concurrency:
   group: playable-preview-${{ github.sha }}
   cancel-in-progress: true
 env:
-  ref: 7ad81ce842e2a81aa25e0cda9462249caaa3a9a8
+  ref: 726a73d419a65f5797edcd3894075f3e62f3d256
   models_run: "53020708529"
   PYTHON_VERSION: 3.13.9
 jobs:
@@ -74,6 +74,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:METRO_INSTALLED_HOME = $home_
           node Tests/command_centre/observer.mjs
+          if ($LASTEXITCODE) { throw 'The observer test failed' }
+          node Tests/command_centre/operations.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Start-Process "$home_\uninstall.exe" "/S _?=$home_" -Wait
           foreach ($folder in 'saves','town12-saves','region-saves') {
