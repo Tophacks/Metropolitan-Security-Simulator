@@ -3,7 +3,7 @@
  "operations_each": 12,
  "profiles": {
   "realism": {
-   "seconds_per_campaign": 1.37,
+   "seconds_per_campaign": 1.51,
    "armed_person": {
     "operations": 64,
     "with_danger": 0.83,
@@ -79,23 +79,23 @@
    }
   },
   "action": {
-   "seconds_per_campaign": 1.47,
+   "seconds_per_campaign": 1.55,
    "armed_person": {
     "operations": 59,
     "with_danger": 0.83,
     "median_danger_seconds": 180,
     "median_minutes": 12.2,
     "with_shots": 0.36,
-    "crews": 5.98,
+    "crews": 6.0,
     "specialists": 0.73,
-    "services": 3.41,
+    "services": 3.37,
     "shots": 51,
     "hits": 16,
     "detained": 47,
     "surrendered": 22,
-    "officers_hurt": 5,
+    "officers_hurt": 6,
     "others_hurt": 11,
-    "treated": 7,
+    "treated": 10,
     "deaths": 0,
     "outcomes": {
      "taken to a station": 47,
@@ -116,7 +116,7 @@
     "hits": 19,
     "detained": 4,
     "surrendered": 0,
-    "officers_hurt": 0,
+    "officers_hurt": 1,
     "others_hurt": 35,
     "treated": 2,
     "deaths": 0,
@@ -133,7 +133,7 @@
     "operations": 40,
     "with_danger": 0.68,
     "median_danger_seconds": 95,
-    "median_minutes": 18.2,
+    "median_minutes": 18.0,
     "with_shots": 0.2,
     "crews": 4.4,
     "specialists": 1.32,
@@ -143,7 +143,7 @@
     "detained": 30,
     "surrendered": 17,
     "officers_hurt": 0,
-    "others_hurt": 0,
+    "others_hurt": 6,
     "treated": 0,
     "deaths": 0,
     "outcomes": {
@@ -158,7 +158,7 @@
    }
   },
   "high_intensity": {
-   "seconds_per_campaign": 1.88,
+   "seconds_per_campaign": 1.44,
    "armed_person": {
     "operations": 56,
     "with_danger": 0.86,
@@ -174,7 +174,7 @@
     "surrendered": 17,
     "officers_hurt": 5,
     "others_hurt": 11,
-    "treated": 5,
+    "treated": 7,
     "deaths": 0,
     "outcomes": {
      "taken to a station": 44,
@@ -195,9 +195,9 @@
     "hits": 33,
     "detained": 16,
     "surrendered": 4,
-    "officers_hurt": 0,
+    "officers_hurt": 2,
     "others_hurt": 63,
-    "treated": 16,
+    "treated": 17,
     "deaths": 0,
     "outcomes": {
      "one side withdraws": 38,
@@ -210,18 +210,18 @@
    "planned_arrest": {
     "operations": 38,
     "with_danger": 0.5,
-    "median_danger_seconds": 140,
+    "median_danger_seconds": 80,
     "median_minutes": 18.6,
-    "with_shots": 0.29,
-    "crews": 4.39,
-    "specialists": 1.24,
+    "with_shots": 0.26,
+    "crews": 4.37,
+    "specialists": 1.26,
     "services": 2.13,
-    "shots": 31,
+    "shots": 30,
     "hits": 5,
     "detained": 31,
     "surrendered": 11,
     "officers_hurt": 1,
-    "others_hurt": 0,
+    "others_hurt": 3,
     "treated": 0,
     "deaths": 0,
     "outcomes": {

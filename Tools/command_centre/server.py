@@ -26,7 +26,7 @@ STATIC, EXPORTS, SAVES = HERE / "static", ROOT / "CityAssets" / "Exports", ROOT 
 #: Asset packs of imported cities, by the name that the map gives.
 PACKS = {"town12": ROOT / "CityAssets" / "Town12"}
 #: simulated seconds per real second. The dashboard calls 60 "1x": one simulated hour per real minute.
-SPEEDS = (0, 1, 4, 10, 20, 60, 300, 1200, 6000)
+SPEEDS = (0, 1, 4, 10, 20, 30, 60, 300, 1200, 6000)
 #: seconds for which the observer still looks at the place where an encounter has ended
 AFTERMATH = 20
 #: the save that the game writes itself: a campaign after each operation, either kind of city when the other one is opened

@@ -49,12 +49,12 @@ Twelve campaigns of twelve operations in each profile (`Benchmarks/results/opera
 | Realism | Armed person | 64 | 83% | 40 s | 0% | 63 (49) | 0 / 0 | 3.06 |
 | Realism | Two groups | 42 | 100% | 115 s | 19% | 22 (10) | 0 / 5 | 1.64 |
 | Realism | Planned arrest | 38 | 55% | 25 s | 0% | 34 (21) | 0 / 0 | 2.08 |
-| Action | Armed person | 59 | 83% | 180 s | 36% | 47 (22) | 5 / 11 | 3.41 |
-| Action | Two groups | 45 | 100% | 50 s | 31% | 4 (0) | 0 / 35 | 1.38 |
-| Action | Planned arrest | 40 | 68% | 95 s | 20% | 30 (17) | 0 / 0 | 2.58 |
+| Action | Armed person | 59 | 83% | 180 s | 36% | 47 (22) | 6 / 11 | 3.37 |
+| Action | Two groups | 45 | 100% | 50 s | 31% | 4 (0) | 1 / 35 | 1.38 |
+| Action | Planned arrest | 40 | 68% | 95 s | 20% | 30 (17) | 0 / 6 | 2.58 |
 | High intensity | Armed person | 56 | 86% | 148 s | 39% | 44 (17) | 5 / 11 | 3.04 |
-| High intensity | Two groups | 50 | 100% | 80 s | 54% | 16 (4) | 0 / 63 | 1.7 |
-| High intensity | Planned arrest | 38 | 50% | 140 s | 29% | 31 (11) | 1 / 0 | 2.13 |
+| High intensity | Two groups | 50 | 100% | 80 s | 54% | 16 (4) | 2 / 63 | 1.7 |
+| High intensity | Planned arrest | 38 | 50% | 80 s | 26% | 31 (11) | 1 / 3 | 2.13 |
 
 Nobody died in these 432 operations. A campaign of twelve took 1.4 to 1.9 seconds to compute without a view, with four running at once.
 

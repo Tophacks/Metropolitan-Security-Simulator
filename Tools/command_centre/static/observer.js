@@ -993,7 +993,7 @@ function missionPoll(r) {
   details.append(element('summary', 'State of the services and groups'), element('h3', 'Services'), listOf(state.services.map(line)), element('h3', 'Groups'), listOf(state.groups.map(line)));
   const t = c.total, worn = state.services.filter(s => s.worn);
   box.replaceChildren(element('h2', `Operation ${last.name} is over`), element('p', `${KIND[last.kind]}: ${last.outcome}`, { className: 'soft' }), listOf(results(last)), element('h3', 'Carried into the next one'), listOf(worn.length ? worn.map(line) : ['Everybody is fit and every vehicle is ready.']),
-    details, element('p', `Campaign so far: ${t.operations} operations, ${t.detained} detained, ${t.officers_hurt} officers hurt, ${t.deaths} deaths.`, { className: 'soft' }), does);
+    details, element('p', `Campaign so far: ${t.operations} ${t.operations === 1 ? 'operation' : 'operations'}, ${t.detained} detained, ${t.officers_hurt} ${t.officers_hurt === 1 ? 'officer' : 'officers'} hurt, ${t.deaths} ${t.deaths === 1 ? 'death' : 'deaths'}.`, { className: 'soft' }), does);
   does.append(element('button', 'Next operation now', { onclick: async e => { e.target.disabled = true; own = true; if (!(await post('/api/next', {})).error) await post('/api/pace', { on: true }); poll(); } }), element('button', 'Replay', { onclick: () => replayOf(last) }), element('button', 'Hold here', { onclick: () => post('/api/speed', { speed: 0 }) }));
 }
 $('more').onclick = () => { const all = $('bottom').classList.toggle('all'); $('more').setAttribute('aria-pressed', String(all)); };

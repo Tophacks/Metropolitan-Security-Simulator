@@ -1466,6 +1466,7 @@ void operations() {
         for (const Mission& m : w.campaign.missions) {
             if (m.stage != MissionStage::Over) continue;
             ++at(kinds, idx(m.kind)), at(dangerous, idx(m.kind)) += m.danger > 0;
+            if (m.outcome == "the person is hurt" || m.outcome == "handed to the ambulance crew") CHECK(m.othersHurt > 0);
             held += m.detained, calm += m.surrendered, hurt += m.officersHurt + m.othersHurt, teams += m.specialists;
             indoors += m.building != kNone;
             if (m.agency != kNone) {

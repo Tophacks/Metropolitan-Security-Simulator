@@ -334,7 +334,10 @@ void Simulation::missionStep(Id id) {
         const bool fell =
             c && p.civilian != kNone && p.t >= m.began &&
             std::any_of(c->fighters.begin(), c->fighters.end(), [&](const Fighter& f) { return f.civilian == p.civilian; });
-        if (!fell && (m.incident == kNone || p.incident != m.incident)) continue;
+        // An ambulance that is called to somebody has an incident of its own, which names the one it came from.
+        const bool there = m.incident != kNone && p.incident != kNone && p.t >= m.began &&
+                           (p.incident == m.incident || at(w.incidents, p.incident).parent == m.incident);
+        if (!fell && !there) continue;
         ++(p.officer != kNone ? m.officersHurt : m.othersHurt);
         m.treated += p.reached > 0;
         m.deaths += p.officer != kNone ? at(w.people, p.officer).status == PersonStatus::Deceased

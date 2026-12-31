@@ -25,7 +25,7 @@ inline std::vector<Id> dangers(const World& w) {
 inline int campaignPace(const World& w) {
     const Campaign& k = w.campaign;
     if (!k.on) return 0;
-    if (k.missions.empty() || k.missions.back().stage == MissionStage::Over) return 60;
+    if (k.missions.empty() || k.missions.back().stage == MissionStage::Over) return 30; // time to read the report
     const Mission& m = k.missions.back();
     if (m.stage == MissionStage::Danger) return 1;
     if (m.stage == MissionStage::Aftermath) return w.now - m.since < 20 ? 1 : 10;
