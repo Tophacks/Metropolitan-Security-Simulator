@@ -20,7 +20,7 @@ button:hover { background: #2e473c; } button[aria-pressed=true] { background: #8
 #notices li { display: flex; gap: 12px; align-items: center; justify-content: space-between; background: #13211cdd; border-left: 3px solid #e0443f; border-radius: 8px; padding: 6px 8px 6px 12px; }
 #forces { position: fixed; right: 14px; bottom: 14px; margin: 0; padding: 10px 14px; list-style: none; background: #13211cdd; border-radius: 8px; max-width: 420px; font-variant-numeric: tabular-nums; }
 #forces:empty, #forces[hidden], body:not(.action) #forces { display: none; } #forces li { padding-left: 10px; border-left: 3px solid #6fb7ff; margin: 3px 0; } #forces .side1 { border-color: #ffa25e; } #forces .side2 { border-color: #e6d36a; }
-body.action #bottom > :not(#next, #action, #target, #player, #sound) { display: none; }
+body.action #bottom > :not(#views, #return, #lensing, #hud, #more, #next, #action, #target, #player, #sound) { display: none; }
 #caption { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); background: #13211cdd; padding: 8px 14px; border-radius: 8px; max-width: 560px; opacity: 0; transition: opacity 0.4s; }
 #caption.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #caption { transition: none; } }
@@ -29,7 +29,7 @@ body.action #bottom > :not(#next, #action, #target, #player, #sound) { display: 
 #mission[hidden] { display: none; } #mission h2 { font-size: 19px; margin: 0; } #mission h3 { font-size: 14px; margin: 12px 0 4px; } #mission p { margin: 2px 0 6px; } #mission .soft { color: #b9cac1; }
 #mission ul { margin: 0; padding: 0; list-style: none; } #mission li { margin: 3px 0; } #mission li strong { font-weight: 600; } #mission .does { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 #mission.danger { box-shadow: inset 4px 0 #e0443f; } #mission summary { cursor: pointer; margin-top: 10px; }
-body.operations #notices, body.operations #bottom > :not(#next, #target, #player, #sound, #cameras, #menu), body.operations #cameras { display: none; }
+body.operations #notices, body.operations #bottom > :not(#views, #return, #lensing, #hud, #more, #next, #target, #player, #sound, #cameras, #menu) { display: none; }
 body.operations #bottom.all > * { display: revert; } body.operations #bottom.all > #cameras { display: flex; } body.operations #bottom.all > [hidden] { display: none; }
 /* While something dangerous goes on the picture comes first: the card shrinks to a strip, and the course shows only its end. */
 #mission.danger { padding: 8px 14px; max-width: 300px; } #mission.danger p, #mission.danger h3 { display: none; } #mission.danger h2 { font-size: 15px; } #mission.danger li { display: inline; } #mission.danger li + li::before { content: ', '; }
@@ -42,3 +42,19 @@ body.operations #history { max-width: 300px; background: #13211cb0; } body.opera
 body.again #mission, body.again #command { display: none; }
 body.commands #history, body.commands #forces { display: none; }
 @media (max-width: 760px) { #command { top: auto; bottom: 70px; max-height: 46vh; } }
+/* What a spectator adds: markers over the picture, what is chosen, the settings of the camera, and how much of the page is shown */
+#marks { position: fixed; inset: 0; pointer-events: none; } #marks[hidden] { display: none; }
+#picked, #lens { position: fixed; right: 14px; background: #13211cf2; border-radius: 8px; padding: 12px 16px 14px; width: min(320px, calc(100vw - 28px)); overflow: auto; }
+#picked { bottom: 14px; max-height: 44vh; z-index: 2; } #lens { top: 14px; max-height: calc(100vh - 28px); z-index: 3; } #picked[hidden], #lens[hidden] { display: none; }
+#picked h2, #lens h2 { font-size: 19px; margin: 0 0 6px; } #picked h3, #lens h3 { font-size: 14px; margin: 14px 0 4px; }
+#picked dl, #lens dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; } #picked dt, #lens dt { color: #b9cac1; } #picked dd, #lens dd { margin: 0; } #picked ul { margin: 0; padding: 0; list-style: none; }
+#picked .does { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+#lens label { display: flex; align-items: center; gap: 8px; margin: 5px 0; } #lens input[type=range] { flex: 1; min-width: 80px; accent-color: #8fd3bb; } #lens input[type=checkbox] { accent-color: #8fd3bb; } #lens output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+#lens .views { margin: 0 0 8px; padding: 0 0 0 20px; } #lens .views:empty { display: none; } #lens .views button { margin: 2px 6px 2px 0; } #lens summary { cursor: pointer; margin-top: 12px; }
+#tip { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); margin: 0; padding: 6px 14px; background: #13211cdd; border-radius: 8px; opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 4; } #tip.on { opacity: 1; }
+body.hud-minimal #bottom > :not(#views, #hud), body.hud-minimal #notices, body.hud-minimal #mission, body.hud-minimal #command, body.hud-minimal #history, body.hud-minimal #forces { display: none; }
+body.hud-minimal #bottom, body.hud-minimal #top { padding: 4px 6px; background: #13211c90; }
+body.hud-hidden > :not(#view, #tip, script) { display: none; } body.hud-hidden.still #view { cursor: none; }
+@media (prefers-reduced-motion: reduce) { #tip { transition: none; } }
+#bottom:has(#more):not(.all) > :is(#cameras, label:has(#avatar), label:has(#blood), a:not(#menu)) { display: none; } #cameras { flex-wrap: wrap; }
+body:has(#more) #picked { bottom: calc(var(--bar, 60px) + 24px); max-height: calc(100vh - var(--bar, 60px) - 110px); }

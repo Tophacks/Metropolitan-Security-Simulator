@@ -11,6 +11,11 @@
 <canvas id="view"></canvas>
 <div id="top"><strong id="city">Loading</strong> <span id="clock"></span><div role="group" aria-label="Simulation speed" id="speeds"></div></div>
 <div id="bottom">
+  <div role="group" aria-label="View" id="views"></div>
+  <button id="return" title="Key G">Return</button>
+  <button id="lensing" aria-expanded="false" title="Key C">Camera settings</button>
+  <button id="hud" title="Key H">Display: full</button>
+  <button id="more" aria-pressed="false" title="More cameras and settings">More</button>
   <div role="group" aria-label="Camera" id="cameras"></div>
   <button id="next" title="Key N">Next</button>
   <button id="action" aria-pressed="false" title="Slows the clock and shows dangerous encounters wherever they begin">Combat observer</button>
@@ -21,7 +26,6 @@
   <label>Replays <select id="replays"><option value="">Live</option></select></label>
   <span id="player" hidden><button id="play">Pause</button> <input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Position in the replay"> <button id="live">Back to live</button></span>
   <label>Blood <select id="blood"><option value="on">On</option><option value="off">Off</option></select></label>
-  <button id="more" hidden aria-pressed="false">All cameras</button>
   <a id="menu" href="menu.html">Main menu</a>
   <button id="sound" aria-pressed="false">Sound off</button>
   <span id="nearby"></span>

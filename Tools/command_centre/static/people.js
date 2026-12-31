@@ -74,6 +74,14 @@ export function compact(scene) {
   return scene;
 }
 
+/** The parts of a figure hang on the same bones, but copying gives every part a skeleton of its own, and each of them is worked out and sent to the
+ *  graphics card in every picture. Parts whose bones and rest poses are equal share one. */
+export function share(root, known = []) {
+  const same = (a, b) => a.bones.length === b.bones.length && a.bones.every((x, i) => x === b.bones[i]) && a.boneInverses.every((m, i) => m.equals(b.boneInverses[i]));
+  root.traverse(o => { if (!o.isSkinnedMesh) return; const s = known.find(s => s === o.skeleton || same(s, o.skeleton)); if (s) { if (s !== o.skeleton) { o.skeleton.dispose(); o.skeleton = s; } } else known.push(o.skeleton); });
+  return known;
+}
+
 // --- who it is -------------------------------------------------------------------------------------------------------------------------
 /** Heads that fit under the same hat, by build. Under a helmet or cap the hair is cut to the hat, so these are not mixed. */
 const HEADS = [
@@ -119,8 +127,9 @@ export function giveHead(root, donor, bones) {
 const TOPS = [0x39414f, 0x6b4a3a, 0x7d8791, 0x2f4d3f, 0x7a2f35, 0xb39b77, 0x2b3a5e, 0x8c8f86, 0x4d3b57, 0x9c5a34, 0x23272c, 0x5b7588], LEGS = [0x23262d, 0x2b3346, 0x3d4a5e, 0x54504a, 0x1b1c20, 0x6a6457, 0x35302c, 0x444a4f];
 const surfaces = new Map();
 /** The clothes of somebody in private, shared by all who wear the same two colours. */
+export const outfit = p => ({ top: TOPS[p.clothes % TOPS.length], legs: LEGS[mixed(p.id + 5) % LEGS.length] });
 export function dressed(p) {
-  const top = TOPS[p.clothes % TOPS.length], legs = LEGS[mixed(p.id + 5) % LEGS.length], key = top * 16777216 + legs;
+  const { top, legs } = outfit(p), key = top * 16777216 + legs;
   if (!surfaces.has(key)) surfaces.set(key, cloth({ top, legs })); return surfaces.get(key);
 }
 /** People are not all one height. The step and the reach follow, because the whole figure is scaled. */

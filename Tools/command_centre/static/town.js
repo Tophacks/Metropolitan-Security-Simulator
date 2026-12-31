@@ -366,8 +366,8 @@ export class Town {
   update(camera) {
     const p = camera.position, d = camera.getWorldDirection(new T.Vector3()), l = this.last;
     if (!this.streamed || performance.now() - this.streamed > 250) { this.streamed = performance.now(); const low = Math.max(0, p.y - this.height(p.x, p.z)), t = d.y < -0.1 ? Math.min(400, low / -d.y) : 0; this.stream(p.x + d.x * t, p.z + d.z * t); }
-    if (l && l.p.distanceTo(p) < 6 && l.d.dot(d) > 0.985 && l.aspect === camera.aspect && l.hidden === this.hidden) return;
-    this.last = { p: p.clone(), d, aspect: camera.aspect, hidden: this.hidden };
+    if (l && l.p.distanceTo(p) < 6 && l.d.dot(d) > 0.985 && l.aspect === camera.aspect && Math.abs(l.fov - camera.fov) < 2 && l.hidden === this.hidden) return;
+    this.last = { p: p.clone(), d, aspect: camera.aspect, fov: camera.fov, hidden: this.hidden };
     this.eye.value.copy(p);
     const wide = camera.clone(false); wide.fov = Math.min(120, camera.fov + 24); wide.far = 5000; wide.updateProjectionMatrix(); wide.updateMatrixWorld();
     const view = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse)), ball = new T.Sphere(), s = this.pack.cell, k = DETAIL[this.o.quality], models = this.pack.models;

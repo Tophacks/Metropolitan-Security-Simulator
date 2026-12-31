@@ -161,21 +161,21 @@ export class Finish {
     this.targets = [main, ao, a, b]; this.w = w; this.h = h;
     const raw = (fragmentShader, uniforms, more = {}) => new T.ShaderMaterial({ vertexShader: QUAD, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...more });
     // How open every point is to the sky around it, from the depth alone. Far surfaces are left out: there it would only be noise.
-    this.occlusion = raw(`varying vec2 vUv; uniform sampler2D depth; uniform mat4 back; uniform vec2 texel; uniform float reach, scale;
+    this.occlusion = raw(`varying vec2 vUv; uniform sampler2D depth; uniform mat4 back; uniform vec2 texel; uniform float reach, scale, flat_;
       vec3 at(vec2 u) { vec4 p = back * vec4(vec3(u, texture2D(depth, u).r) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
       void main() { vec3 p = at(vUv); if (-p.z > 160.0) { gl_FragColor = vec4(1.0); return; }
         vec3 l = p - at(vUv - vec2(texel.x, 0)), r = at(vUv + vec2(texel.x, 0)) - p, d = p - at(vUv - vec2(0, texel.y)), u = at(vUv + vec2(0, texel.y)) - p;
         vec3 n = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(u.z) ? d : u));
-        float turn = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), size = clamp(reach * scale / -p.z, 3.0 * texel.x, 0.12), s = 0.0; float limit = max(reach, 0.02 * -p.z);
+        float turn = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), size = clamp(reach * scale / mix(-p.z, 1.0, flat_), 3.0 * texel.x, 0.12), s = 0.0; float limit = max(reach, 0.02 * -p.z);
         for (int i = 0; i < SAMPLES; i++) { float k = (float(i) + 0.6) / float(SAMPLES), a = turn + float(i) * 2.39996; vec3 v = at(vUv + vec2(cos(a), sin(a) * texel.y / texel.x) * size * sqrt(k)) - p; float len = length(v); s += max(0.0, dot(n, v) / max(len, 1e-4) - 0.10 - 0.0009 * -p.z) * smoothstep(limit * 1.6, limit * 0.3, len); }
-        gl_FragColor = vec4(vec3(clamp(1.0 - 1.9 * s / float(SAMPLES), 0.0, 1.0)), 1.0); }`, { depth: { value: main.depthTexture }, back: { value: new T.Matrix4() }, texel: { value: new T.Vector2(1 / half[0], 1 / half[1]) }, reach: { value: 0.75 }, scale: { value: 1 } }, { defines: { SAMPLES: this.q.ao } });
+        gl_FragColor = vec4(vec3(clamp(1.0 - 1.9 * s / float(SAMPLES), 0.0, 1.0)), 1.0); }`, { depth: { value: main.depthTexture }, back: { value: new T.Matrix4() }, texel: { value: new T.Vector2(1 / half[0], 1 / half[1]) }, reach: { value: 0.75 }, scale: { value: 1 }, flat_: { value: 0 } }, { defines: { SAMPLES: this.q.ao } });
     // What outshines white, averaged over whole blocks first: single bright pixels would otherwise leave a grid behind and flicker.
     this.bright = raw(`varying vec2 vUv; uniform sampler2D map; uniform vec2 texel; uniform float least;
       void main() { vec3 s = vec3(0.0); float w = 0.0; for (int x = 0; x < 4; x++) for (int y = 0; y < 4; y++) { vec3 c = min(texture2D(map, vUv + (vec2(x, y) - 1.5) * texel).rgb, vec3(24.0)); float m = max(c.r, max(c.g, c.b)), k = 1.0 / (1.0 + m); s += c * max(0.0, m - least) / max(m, 1e-4) * k; w += k; } gl_FragColor = vec4(s / w, 1.0); }`, { map: { value: main.texture }, texel: { value: new T.Vector2(1 / w, 1 / h) }, least: { value: 1 } });
     this.blur = raw(`varying vec2 vUv; uniform sampler2D map; uniform vec2 way;
       void main() { vec3 c = texture2D(map, vUv).rgb; float sum = 1.0; for (int i = 1; i < 7; i++) { float f = float(i), w = exp(-0.085 * f * f); c += (texture2D(map, vUv + way * f).rgb + texture2D(map, vUv - way * f).rgb) * w; sum += 2.0 * w; } gl_FragColor = vec4(c / sum, 1.0); }`, { map: { value: null }, way: { value: new T.Vector2() } });
-    this.end = raw(`varying vec2 vUv; uniform sampler2D map, open, glow, depth; uniform vec2 texel; uniform float bloom, near, far;
-      float eye(vec2 u) { float z = texture2D(depth, u).r * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
+    this.end = raw(`varying vec2 vUv; uniform sampler2D map, open, glow, depth; uniform vec2 texel; uniform float bloom, near, far, flat_;
+      float eye(vec2 u) { float z = texture2D(depth, u).r * 2.0 - 1.0; if (flat_ > 0.5) return near + (z * 0.5 + 0.5) * (far - near); return 2.0 * near * far / (far + near - z * (far - near)); }
       void main() { vec3 c = texture2D(map, vUv).rgb; float z = eye(vUv), s = 0.0, w = 0.0;
         for (int x = -1; x <= 2; x++) for (int y = -1; y <= 2; y++) { vec2 u = vUv + (vec2(x, y) - 0.5) * texel; float k = exp(-abs(eye(u) - z) * 9.0 / max(1.0, z * 0.35)) + 1e-4; s += texture2D(open, u).r * k; w += k; }
         float o = s / w, light = dot(c, vec3(0.2126, 0.7152, 0.0722)); c *= mix(o, 1.0, smoothstep(0.5, 2.5, light) * 0.75);
@@ -186,7 +186,7 @@ export class Finish {
         gl_FragColor.rgb = mix(vec3(dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722))), gl_FragColor.rgb, 1.06);
         #include <colorspace_fragment>
         gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`,
-      { map: { value: main.texture }, open: { value: ao.texture }, glow: { value: a.texture }, depth: { value: main.depthTexture }, texel: { value: new T.Vector2(1 / half[0], 1 / half[1]) }, bloom: { value: 0.35 }, near: { value: 0.3 }, far: { value: 6000 } }, { toneMapped: true });
+      { map: { value: main.texture }, open: { value: ao.texture }, glow: { value: a.texture }, depth: { value: main.depthTexture }, texel: { value: new T.Vector2(1 / half[0], 1 / half[1]) }, bloom: { value: 0.35 }, near: { value: 0.3 }, far: { value: 6000 }, flat_: { value: 0 } }, { toneMapped: true });
   }
   pass(material, target) { this.quad.material = material; this.renderer.setRenderTarget(target); this.renderer.render(this.scene, this.camera); }
   render(scene, camera, dark = 0) {
@@ -195,10 +195,10 @@ export class Finish {
     r.getDrawingBufferSize(this.size); if (!this.targets || this.size.x !== this.w || this.size.y !== this.h) this.make(this.size.x, this.size.y);
     const [main, ao, a, b] = this.targets, tone = r.toneMapping, shade = r.shadowMap.needsUpdate;
     r.setRenderTarget(main); r.render(scene, camera); this.info = { ...r.info.render }; r.shadowMap.needsUpdate = false;
-    const o = this.occlusion.uniforms; o.back.value.copy(camera.projectionMatrixInverse); o.scale.value = 0.5 * camera.projectionMatrix.elements[0]; this.pass(this.occlusion, ao);
+    const o = this.occlusion.uniforms, flat = camera.isOrthographicCamera ? 1 : 0; o.flat_.value = flat; o.back.value.copy(camera.projectionMatrixInverse); o.scale.value = 0.5 * camera.projectionMatrix.elements[0]; this.pass(this.occlusion, ao);
     this.bright.uniforms.least.value = mix(1.6, 0.9, dark); this.pass(this.bright, a);
     const g = this.blur.uniforms; for (const k of [1, 2.2]) { g.map.value = a.texture; g.way.value.set(k / a.width, 0); this.pass(this.blur, b); g.map.value = b.texture; g.way.value.set(0, k / a.height); this.pass(this.blur, a); }
-    const e = this.end.uniforms; e.near.value = camera.near; e.far.value = camera.far; e.bloom.value = mix(0.25, 0.75, dark); r.toneMapping = tone; this.pass(this.end, null);
+    const e = this.end.uniforms; e.flat_.value = flat; e.near.value = camera.near; e.far.value = camera.far; e.bloom.value = mix(0.25, 0.75, dark); r.toneMapping = tone; this.pass(this.end, null);
     if (shade) r.shadowMap.needsUpdate = false;
   }
 }
