@@ -31,7 +31,7 @@ class SaveSafety(unittest.TestCase):
 
     def save_via_handler(self, raw, name="checkpoint"):
         handler = object.__new__(centre.Handler)
-        handler.city = type("FakeCity", (), {"ask": lambda *args, **kwargs: raw})()
+        handler.city = type("FakeCity", (), {"operations": False, "ask": lambda *args, **kwargs: raw})()
         with patch.object(centre.Handler, "saves", self.folder):
             return handler.act("/api/save", {"name": name})
 
