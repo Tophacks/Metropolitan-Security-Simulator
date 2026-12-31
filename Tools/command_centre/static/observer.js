@@ -824,7 +824,11 @@ function steer(dt) {
     if (!fight || !(E.encounters || []).some(e => e.id === fight.id)) return; // the place stays in view when it is over
     if (fight.id <= BATTLE) { // many against many: beside those who move or shoot, looking to where the others are
       const f = fight.focus = focusOf([...actors.values()].filter(a => takesPart(a.p) && Math.hypot(a.x - fight.x, a.z - fight.y) < 130).map(a => ({ id: a.p.id * 4 + (a.p.officer ? 2 : 1), x: a.x, z: a.z, side: a.p.side, act: a.p.act })), fight.focus, performance.now());
-      if (!f) return;
+      if (!f) { // the people of a fight elsewhere are only fetched once the camera is there
+        const there = ground(fight.x, fight.y);
+        if (Math.hypot(camera.position.x - fight.x, camera.position.z - fight.y) > 60) { camera.position.copy(lookout(fight.x, there, fight.y, yaw - 0.05, 13, 5)); look(fight.x, there + 1.1, fight.y); }
+        return;
+      }
       const away = f.foe ? Math.hypot(f.foe.x - f.who.x, f.foe.z - f.who.z) : 0, back = f.foe ? Math.atan2(f.who.z - f.foe.z, f.who.x - f.foe.x) : fight.back || 0; fight.back = back;
       const r = Math.min(13, 6.5 + away * 0.12) * (fight.near || 1), up = underfoot(f.who.x, f.who.z), ahead = Math.min(0.4, 3.5 / Math.max(3.5, away));
       const want = lookout(f.who.x, up, f.who.z, back + 0.55 + (yaw - 0.6), r, 2 - pitch * 2);

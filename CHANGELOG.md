@@ -17,7 +17,7 @@ What a player notices, the newest first. Details and evidence are in [the ledger
 **Changed**
 
 - When the next operation is far away, for example at a chosen hour, the city passes within seconds.
-- The automatic camera keeps clear of houses and trees and stays beside the people in large fights.
+- The automatic camera keeps clear of houses and trees and stays beside the people in large fights. It also goes to a fight that begins far from the last one.
 - No operation begins just before or after a change of shift, when few teams are there.
 - Within a campaign, response teams keep themselves free for operations.
 - Campaigns that were saved before go on with the new operations. The Living City stays as it was.

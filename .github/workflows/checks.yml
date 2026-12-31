@@ -175,6 +175,8 @@ jobs:
           $env:METRO_INSTALLED_HOME = $home_
           node Tests/command_centre/observer.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node Tests/command_centre/operations.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Start-Process "$home_\uninstall.exe" "/S _?=$home_" -Wait
           if (Test-Path "$home_\build") { throw 'the uninstaller left files behind' }
           foreach ($folder in 'saves','town12-saves','region-saves') {
