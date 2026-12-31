@@ -71,6 +71,7 @@ Id Simulation::newPatient(Id civilian, double harm, Id incident) {
         at(s.patients, p.id).incident = called;
         ++at(w.incidents, called).casualties;
     }
+    callRescuers(at(s.patients, p.id));
     return p.id;
 }
 
@@ -100,6 +101,7 @@ void Simulation::officerDown(Id officer, double harm, Id incident) {
     const Id called = createIncident(typeIndex("medical_emergency"), at(w.nodes, here.id).district, harm, incident);
     call_ = before;
     at(s.patients, p.id).incident = called;
+    callRescuers(at(s.patients, p.id));
 }
 
 /// Lying in the street, on the way to hospital, or a patient there.
@@ -131,21 +133,21 @@ void Simulation::careFor(Id unit) {
     const Unit& u = at(w.units, unit);
     if (u.incident == kNone || u.crew.empty() || engaged(unit)) return;
     Patient* next = nullptr;
-    const auto dangerous = [&](const Patient& p) { // they wait at a distance until somebody has ended it
-        const Place& there = p.officer != kNone ? at(w.people, p.officer).body.at : at(w.civilians, p.civilian).body.at;
-        for (const auto& c : s.clashes)
-            if (c.stage == ClashStage::Open && std::hypot(c.x - there.x, c.y - there.y) < 80) return true;
-        return std::any_of(s.contacts.rbegin(), s.contacts.rend(), [&](const PoliceContact& k) {
-            const Place& risk = at(w.civilians, k.civilian).body.at;
-            return k.stage == ContactStage::Standoff && k.stance != Stance::Yielding && risk.kind == PlaceKind::Point &&
-                   std::hypot(risk.x - there.x, risk.y - there.y) < 60;
-        });
-    };
     for (auto& p : s.patients)
-        if (p.stage == CareStage::Waiting && p.incident == u.incident && (!next || p.harm > next->harm) && !dangerous(p) &&
-            !held(p.id))
+        if (p.stage == CareStage::Waiting && (p.incident == u.incident || supportNear(u, p)) && (!next || p.harm > next->harm) &&
+            !held(p.id)) {
+            if (underThreat(whereLies(p)) && !mayGoIn(u, p)) { // they wait at a distance until somebody has ended it
+                callRescuers(p);
+                continue;
+            }
             next = &p;
+        }
     if (!next) return;
+    if (underThreat(whereLies(*next))) {
+        ++s.stats.tended;
+        for (auto& x : s.supports)
+            if (x.unit == unit && x.stage == SupportStage::Working) ++x.helped;
+    }
     next->unit = unit;
     next->medic = u.crew[0];
     next->stage = CareStage::Reaching;

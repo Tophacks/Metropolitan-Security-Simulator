@@ -153,6 +153,11 @@ threat::Observer Simulation::observerOf(Id person) const {
         o.duty = m.trait(Trait::Conscientiousness);
         o.kindness = m.trait(Trait::Agreeableness);
     }
+    if (w.law.enabled && person < sizeOf(w.establishment.members)) { // the trade of a negotiator
+        const est::Member& m = at(w.establishment.members, person);
+        if (m.division != kNone && at(w.establishment.divisions, m.division).kind == est::DivisionKind::Negotiation)
+            o.tact = clamp01(o.tact + 0.4 * m.qualification);
+    }
     return o;
 }
 
@@ -223,7 +228,8 @@ void Simulation::gather(PoliceContact& k) {
             const Unit& other = at(w.units, u);
             if (u == k.unit || !there(u) || other.crew.empty() || engaged(u) ||
                 !at(w.agencies, other.agency).can[idx(Capability::Patrol)] ||
-                provides(at(w.vehicles, other.vehicle).kind, Capability::Medical))
+                provides(at(w.vehicles, other.vehicle).kind, Capability::Medical) ||
+                (standsBack(other) && specialistOf(other) != static_cast<int>(Specialism::Negotiation)))
                 continue;
             k.helpers.push_back(u);
             ++w.society.stats.joined;
@@ -269,6 +275,7 @@ bool Simulation::perceive(PoliceContact& k) {
         s.distance = std::hypot(a - x, c - y);
         s.clear = s.distance < 80 && seesPerson(k, a, c);
         s.light = daylight(w.now);
+        if (!s.clear && seesThroughDevice(k, v.officer)) s.clear = true, s.distance = std::min(s.distance, 14.0);
         s.object = k.carries, s.shown = k.shown, s.stance = k.stance;
         threat::look(v, observerOf(v.officer), s, w.society.rng);
         if (v.sees && s.distance < 40) alarm |= (v.armed > 0.5 && (v.seen || k.purpose == Purpose::Arrest)) || v.danger > 0.35;
@@ -288,16 +295,20 @@ void Simulation::subjectMoves(PoliceContact& k) {
     Character& p = soul(k.civilian);
     double calm = 0;
     int fit = 0;
-    bool contained = false;
+    bool contained = false, trained = false;
     for (const auto& v : k.views) {
         if (v.hurt) continue;
         ++fit;
         contained |= v.response == Response::Contain;
-        if (v.response == Response::Talk && v.sees) calm = std::max(calm, observerOf(v.officer).tact);
+        if (v.response != Response::Talk || !v.sees) continue;
+        calm = std::max(calm, observerOf(v.officer).tact);
+        trained |= specialistOf(at(w.units, v.unit)) == static_cast<int>(Specialism::Negotiation);
     }
     const double mood = r.normal(0, 0.015), u = r.uniform();
-    k.nerve = clamp01(k.nerve - 0.004 - 0.03 * calm - 0.004 * std::min(fit, 5) + 0.009 * p.impulse + 0.007 * p.anger + mood -
-                      (w.now - k.since > 30 * kMinute ? 0.02 : 0) +
+    // In a livelier city people hold out for longer, except against the words of somebody whose trade it is.
+    const double holdout = k.carries == Carries::Weapon ? w.scenario.tuning.frequency().holdout : 1;
+    const double worn = (0.004 + 0.004 * std::min(fit, 5)) / holdout + 0.03 * calm / (trained ? 1 : holdout);
+    k.nerve = clamp01(k.nerve - worn + 0.009 * p.impulse + 0.007 * p.anger + mood - (w.now - k.since > 30 * kMinute ? 0.02 : 0) +
                       (k.teamStage == TeamStage::Moving ? 0.03 * p.impulse - 0.02 : 0)); // cornered: some give up, some do not
     p.fear = clamp01(p.fear + 0.002 * fit);
     if (k.stance == Stance::Yielding) return;
@@ -487,6 +498,14 @@ void Simulation::standoffStep(PoliceContact& k) {
         if (k.shown && !held) moment(k, MomentKind::Show, k.officer, true);
         if (k.stance == Stance::Yielding && was != Stance::Yielding)
             moment(k, k.carries == Carries::Weapon ? MomentKind::PutDown : MomentKind::GiveUp, k.officer, true);
+        if (w.law.enabled)
+            for (auto& s : w.society.supports) {
+                if (s.contact != k.id || s.kind != Specialism::Negotiation || s.stage != SupportStage::Working) continue;
+                for (const auto& v : k.views)
+                    if (v.unit == s.unit && v.response == Response::Talk && v.sees && !v.hurt) s.spoken += 2;
+                if (k.stance == Stance::Yielding && was != Stance::Yielding && s.spoken >= 10)
+                    ++s.helped, ++w.society.stats.negotiated;
+            }
         if (k.hiding && !hid) moment(k, MomentKind::Cover, k.officer, true);
         if (k.stance == Stance::Leaving && was != Stance::Leaving) moment(k, MomentKind::Flee, k.officer, true);
     }
@@ -607,6 +626,7 @@ void Simulation::standoffStep(PoliceContact& k) {
     }
     leadStep(k, fit, sizeOf(k.views) - sizeOf(fit));
     if (k.building == kNone) teamStep(k, fit, speaker, hurt != kNone);
+    if (k.stage == ContactStage::Standoff) wantSpecialists(k, fit, speaker);
     if (k.stage != ContactStage::Standoff) return schedule(w.now + 1, EventType::ContactStep, k.id);
     size_t defender = k.views.size();
     for (size_t n = 0; n < fit.size(); ++n) {
@@ -913,7 +933,7 @@ void Simulation::defend(PoliceContact& k, size_t view) {
     }
     est::Establishment e(*this);
     const bool firm = distance > 9 || v.danger > 0.85;
-    const Id item = e.meansOf(person, firm);
+    const Id item = e.meansOf(person, firm, v.danger > 0.85 || distance > 25);
     if (item == kNone) {
         v.response = Response::Shelter;
         return;
@@ -940,7 +960,7 @@ void Simulation::defend(PoliceContact& k, size_t view) {
                                  at(w.people, person).name + " uses force against a perceived danger in " + d.name + ".");
     const std::string tool = e.toolOf(item);
     moment(k, MomentKind::Force, person, false, false, tool);
-    const bool mild = tool == "conducted_energy_device";
+    const bool mild = tool == "conducted_energy_device" || tool == "less_lethal_launcher";
     ++w.society.stats.forceUsed, ++w.society.stats.defended;
     k.force = 2;
     const bool danger = k.carries == Carries::Weapon && (k.stance == Stance::Menacing || k.stance == Stance::Attacking);
@@ -1034,6 +1054,7 @@ void Simulation::teamStep(PoliceContact& k, const std::vector<size_t>& fit, size
             return;
         }
         dispatch(inc);
+        for (Specialism with : {Specialism::Medical, Specialism::Rescue}) askSupport(with, k.incident, k.id, kNone);
         return;
     }
     if (k.teamStage < TeamStage::Sent) return;

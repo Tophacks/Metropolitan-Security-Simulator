@@ -150,20 +150,26 @@ bool Establishment::recorded(Id person) {
     return false;
 }
 
-Id Establishment::meansOf(Id person, bool firm) {
-    Id found = kNo;
+/// `firm`: against a grave danger, or one that is too far away for anything else than a firearm or a launcher.
+Id Establishment::meansOf(Id person, bool firm, bool grave) {
+    Id found = kNo, launcher = kNo;
+    int best = 99;
     for (Id k : member(person).items) {
         if (at(e.items, k).status != ItemStatus::InService) continue;
         const Category c = at(e.models, at(e.items, k).model).category;
         if (c == Category::ConductedDevice && !firm) return k;
-        if (c == Category::Sidearm || c == Category::Carbine) found = k;
+        if (c == Category::LessLethalLauncher) launcher = k;
+        // The long one that the work was trained with, and otherwise the sidearm.
+        static constexpr int first[] = {3, 1, 0, 9, 2};
+        if (isFirearm(c) && c != Category::PrecisionRifle && first[static_cast<int>(c)] < best)
+            best = first[static_cast<int>(c)], found = k;
     }
-    return found;
+    return launcher != kNo && !(firm && grave) ? launcher : found;
 }
 
 bool Establishment::firearm(Id item) const {
     const Category c = at(e.models, at(e.items, item).model).category;
-    return c == Category::Sidearm || c == Category::Carbine;
+    return isFirearm(c);
 }
 
 std::string Establishment::toolOf(Id item) const {

@@ -80,8 +80,10 @@ std::map<int64_t, const char*> doings(const World& w) {
                                    : v.danger > 0.3           ? "ready"
                                                               : "guard");
             }
-            resident(k.civilian, k.hurt                                                          ? "lie"
-                                 : k.stance == Stance::Yielding                                  ? "surrender"
+            resident(k.civilian, k.hurt ? "lie"
+                                 // Those who have just put a weapon down mostly go to their knees; the others raise their hands.
+                                 : k.stance == Stance::Yielding
+                                     ? (k.carries == Carries::Weapon && k.civilian % 4 ? "kneel" : "surrender")
                                  : k.stance == Stance::Menacing || k.stance == Stance::Attacking ? "threaten"
                                  : k.shown                                                       ? "hold"
                                                                                                  : "stand");
@@ -97,11 +99,13 @@ std::map<int64_t, const char*> doings(const World& w) {
             officer(k.officer, talk ? (turn ? "listen" : "talk") : fight ? "shove" : restrain ? "work" : "escort");
     }
     for (const auto& b : s.beats) {
-        static constexpr const char* names[] = {"survey", "examine", "record", "radio", "direct", "survey", nullptr,
-                                                "talk",   "place",   "guard",  "hose",  "work",   nullptr,  nullptr};
+        static constexpr const char* names[] = {"survey", "examine", "record", "radio", "direct", "survey", nullptr,  "talk",
+                                                "place",  "guard",   "hose",   "work",  nullptr,  nullptr,  "operate"};
+        static_assert(sizeof names / sizeof *names == idx(Chore::Count));
         if (b.there && b.chore == Chore::Radio && drawn(b.person))
             officer(b.person, "cover"); // behind the vehicle, waiting for others
         const char* what = b.chore == Chore::Chat && w.now / 7 % 3 == 0 ? "listen" : names[idx(b.chore)];
+        if (!b.there && b.chore == Chore::Carry) officer(b.person, "carry");
         if (b.there && what) out.try_emplace(4 * int64_t{b.person} + 2, what);
     }
     for (const auto& c : s.clashes) {
@@ -344,6 +348,20 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
                     appendNumber(out, std::round(v * 100) / 100), out += ',';
                 out += std::to_string(used) + "]";
             });
+        });
+        std::vector<const Support*> devices; // that technicians have sent ahead
+        for (const auto& q : w.society.supports)
+            if (q.up && std::hypot(q.x - x, q.y - y) < budget.radius) devices.push_back(&q);
+        list(j.key("devices"), devices, [&](const Support* q) {
+            const est::State& e = w.establishment;
+            const est::ItemModel& m = at(e.models, at(e.items, q->item).model);
+            Obj o(out);
+            o.integer("id", q->id);
+            o.str("kind", est::kCategoryNames[idx(m.category)]);
+            o.str("asset", m.asset);
+            o.num("x", q->x, 2), o.num("y", q->y, 2), o.num("z", q->z, 2), o.num("h", q->h, 3);
+            if (q->building != kNone) o.integer("building", q->building);
+            o.integer("operator", 4 * int64_t{q->carrier} + 2);
         });
         std::vector<const SearchEffort*> children; // small, and not among the residents
         for (const auto& q : w.emergency.searches)

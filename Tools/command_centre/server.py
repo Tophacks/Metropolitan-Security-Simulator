@@ -27,6 +27,7 @@ STATIC, EXPORTS, SAVES = HERE / "static", ROOT / "CityAssets" / "Exports", ROOT 
 PACKS = {"town12": ROOT / "CityAssets" / "Town12"}
 #: simulated seconds per real second. The dashboard calls 60 "1x": one simulated hour per real minute.
 SPEEDS = (0, 1, 60, 300, 1200, 6000)
+PROFILES = ("realism", "action", "high_intensity")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml", ".json": "application/json", ".webp": "image/webp",
          ".gz": "application/octet-stream"}
 
@@ -197,14 +198,20 @@ class Handler(BaseHTTPRequestHandler):
                 return {"error": "can skip between 0 and 744 hours"}
             return city.ask({"op": "advance", "seconds": int(hours * 3600)})
         if path == "/api/new":
-            seed, tension = q.get("seed"), q.get("tension")
+            seed, tension, profile = q.get("seed"), q.get("tension"), q.get("profile", "realism")
+            if profile not in PROFILES:
+                return {"error": f"profile must be one of {PROFILES}"}
             if type(seed) is not int or not 0 < seed < 10**9 or not isinstance(tension, (int, float)) or not 0 <= tension <= 1:
                 return {"error": "a new city needs a number from 1 and a tension from 0 to 1"}
             city.set_speed(0)
-            reply = city.ask({"op": "new", "seed": seed, "tension": tension})
+            reply = city.ask({"op": "new", "seed": seed, "tension": tension, "profile": PROFILES.index(profile)})
             city.map = city.ask({"op": "map"}, raw=True)
             city.clock_generation += 1
             return reply
+        if path == "/api/profile":  # a setting of the game, not an order of the minister
+            if q.get("profile") not in PROFILES:
+                return {"error": f"profile must be one of {PROFILES}"}
+            return city.ask({"op": "command", "type": "set_profile", "a": PROFILES.index(q["profile"])})
         if path == "/api/command":
             return city.ask({"op": "minister_command", **{k: q[k] for k in ("type", "a", "b", "c", "x") if k in q}})
         if path == "/api/adviser":
@@ -285,6 +292,7 @@ def main():
     ap.add_argument("--seed", default="7")
     ap.add_argument("--civilians")
     ap.add_argument("--tension", help="0 calm to 1 troubled: temper of the residents of a new city")
+    ap.add_argument("--profile", choices=PROFILES, help="how often things come to a fight in a new city")
     ap.add_argument("--demo", help="begin with an emergency demonstration on the Town12 streets; `metrosim demo` lists them")
     ap.add_argument("--yard", action="store_true", help="serve only the training yard, which needs no simulation core")
     ap.add_argument("--saves", type=Path, default=SAVES, help="folder for saved cities")
@@ -295,7 +303,7 @@ def main():
     if not a.binary and not a.yard:
         sys.exit("metrosim is not built yet: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build")
     scenario_file = a.scenario or str(ROOT / "Simulation/Data" / ("town12.json" if a.town12 or a.demo else "metropolitan_region.json" if a.region else "prototype_district.json"))
-    arguments = ["--scenario", scenario_file, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else []) + (["--tension", a.tension] if a.tension else []) + (["--demo", a.demo] if a.demo else [])
+    arguments = ["--scenario", scenario_file, "--seed", a.seed] + (["--civilians", a.civilians] if a.civilians else []) + (["--tension", a.tension] if a.tension else []) + (["--profile", a.profile] if a.profile else []) + (["--demo", a.demo] if a.demo else [])
     if not a.yard:
         Handler.city = City(a.binary, arguments)
     Handler.saves = a.saves

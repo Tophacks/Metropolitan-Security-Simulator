@@ -53,9 +53,10 @@ enum class EventType : int {
     CrashSettled,  ///< everything stands after a collision: incident
     ClashPlanned,  ///< two groups call their people: feud
     ClashStep,
-    SceneStep,  ///< the state of a scene: incident
-    SearchStep, ///< of a search for somebody: incident
-    Breakdown,  ///< a vehicle gives up on the road: mover, generation
+    SceneStep,   ///< the state of a scene: incident
+    SearchStep,  ///< of a search for somebody: incident
+    Breakdown,   ///< a vehicle gives up on the road: mover, generation
+    SupportStep, ///< of a specialist team that was asked for
     Count
 };
 struct Event {
@@ -1037,6 +1038,7 @@ enum class CommandType : int {
     SetOversightFunding,
     AnswerRecommendation,
     SetProtocol,
+    SetProfile, ///< a = Profile: how often things come to a fight; a setting of the game, not an order of the minister
     Count
 };
 constexpr const char* kCommandNames[] = {
@@ -1044,7 +1046,7 @@ constexpr const char* kCommandNames[] = {
     "authorise_reform",      "set_cooperation",        "decide_request",  "review_investigation", "set_recovery_budget",
     "prioritise_damage",     "report_physical_damage", "advise_official", "trigger_incident",     "report_impact",
     "enable_officers",       "focus_officer",          "advise_officer",  "set_staffing",         "set_strength",
-    "set_oversight_funding", "answer_recommendation",  "set_protocol"};
+    "set_oversight_funding", "answer_recommendation",  "set_protocol",    "set_profile"};
 
 /// Every outside influence on the simulation is a command. Scenario + seed + command list reproduces a run exactly.
 struct Command {

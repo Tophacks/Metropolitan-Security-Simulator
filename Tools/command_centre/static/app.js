@@ -72,7 +72,12 @@ document.querySelectorAll('[data-skip]').forEach(b => b.onclick = async () => {
   b.disabled = false; poll(true);
 });
 
+const PROFILES = [['realism', 'Realism', 'Armed encounters are rare, as in a real city'], ['action', 'Action', 'Several times as many armed encounters, and people hold out for longer'], ['high_intensity', 'High intensity', 'Conflicts most days, with groups that regroup and answer each other']];
+const profile = h('select', { title: 'How often things come to a fight. Peaceful endings, arrests, care and inquiries stay the same.', 'aria-label': 'Encounter frequency', hidden: true, onchange: e => post('/api/profile', { profile: e.target.value }).then(() => poll(true)) }, PROFILES.map(([v, n, t]) => h('option', { value: v, title: t }, n)));
+$('speeds').append(profile);
+
 function header(speed) {
+  profile.hidden = !S.profile; if (S.profile && document.activeElement !== profile) profile.value = S.profile;
   $('city').textContent = map.name;
   $('clock').textContent = `${S.clock}, ${S.weather}`;
   document.querySelectorAll('[data-speed]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.speed === speed)));
@@ -89,10 +94,11 @@ async function files(saving) {
   const act = async name => { if (!(await post(saving ? '/api/save' : '/api/load', { name })).error) { $('dialog').close(); say(saving ? `Saved “${name}”.` : `Loaded “${name}”. The city is paused.`); if (!saving) await start(); } };
   const number = h('input', { id: 'newSeed', type: 'number', min: 1, max: 999999, value: 1 + Math.floor(Math.random() * 9999) });
   const mood = h('select', { id: 'newMood' }, [['0', 'Calm'], ['0.5', 'Tense'], ['1', 'Troubled']].map(([v, n]) => h('option', { value: v }, n)));
-  const begin = async () => { if (!(await post('/api/new', { seed: Math.round(+number.value), tension: +mood.value })).error) { $('dialog').close(); say('A new city. It is paused.'); await start(); } };
+  const often = h('select', { id: 'newProfile' }, PROFILES.map(([v, n, t]) => h('option', { value: v, title: t }, n)));
+  const begin = async () => { if (!(await post('/api/new', { seed: Math.round(+number.value), tension: +mood.value, profile: often.value })).error) { $('dialog').close(); say('A new city. It is paused.'); await start(); } };
   open(saving ? 'Save the city' : 'Load a city',
     saving && h('p', {}, h('label', { for: 'saveName' }, 'Name '), box, ' ', h('button', { class: 'main', onclick: () => act(box.value.trim()) }, 'Save')),
-    !saving && h('p', {}, h('label', { for: 'newSeed' }, 'New city number '), number, ' ', h('label', { for: 'newMood' }, 'Mood '), mood, ' ', h('button', { class: 'main', onclick: begin }, 'Begin')),
+    !saving && h('p', {}, h('label', { for: 'newSeed' }, 'New city number '), number, ' ', h('label', { for: 'newMood' }, 'Mood '), mood, ' ', h('label', { for: 'newProfile' }, 'Encounters '), often, ' ', h('button', { class: 'main', onclick: begin }, 'Begin')),
     names.length ? h('ul', { class: 'list' }, names.map(n => h('li', { class: 'line' }, h('span', {}, n), h('button', { onclick: () => act(n) }, saving ? 'Replace' : 'Load')))) : h('p', { class: 'muted' }, 'No saved cities yet.'));
 }
 function open(title, ...content) {
@@ -195,6 +201,9 @@ function safety(p) {
       h('div', { class: 'muted' }, `Day ${Math.floor(e.at / 86400) + 1}, ${hms(e.at)}. ${{ none: 'No response team asked for.', refused: 'The duty officer refused a response team.', on_the_way: 'Response team sent.', arrived: 'A response team was there.', went_forward: 'A response team went forward.' }[e.team]} ${after(e)}`),
       h('a', { href: `observer.html?follow=${e.outcome ? 'replay' : 'encounter'}:${e.id}`, target: '_blank' }, e.outcome ? 'See it again' : 'Watch'),
       h('details', { 'data-key': 'encounter:' + e.id }, h('summary', {}, 'Course of events'), h('ul', {}, e.moments.map(m => h('li', {}, `${hms(m.t)}  ${told(m)}`)))))))] : []),
+    ...(p.specialists?.length ? [h('h3', {}, 'Specialist teams'), h('ul', { class: 'list' }, p.specialists.map(c => h('li', {},
+      h('div', { class: 'line' }, h('b', {}, words(c.kind)), h('span', {}, c.unit || '')),
+      h('div', { class: 'muted' }, `Asked for ${at(c.asked)}${c.agency >= 0 ? `, ${S.agencies[c.agency].short}` : ''}${c.minutes >= 0 ? `, there after ${c.minutes} min` : ''}. ${words(c.outcome || c.stage)}.`))))] : []),
     ...(p.clashes.length ? [h('h3', {}, 'Fights between groups'), h('ul', { class: 'list' }, p.clashes.map(c => h('li', {},
       h('div', { class: 'line' }, h('span', {}, map.districts[c.district].name), h('b', {}, c.outcome ? words(c.outcome) : 'Going on now')),
       h('div', { class: 'muted' }, `Day ${Math.floor(c.at / 86400) + 1}, ${hms(c.at)}. ${c.people} people, ${c.hurt} hurt${c.shots ? ', shots were fired' : ''}.`),

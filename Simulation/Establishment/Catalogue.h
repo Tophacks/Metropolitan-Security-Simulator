@@ -14,7 +14,9 @@ struct Carry {
     int priority;       ///< procurement order when money is short, lower first
 };
 Carry carry(Category c);
-constexpr bool isWeapon(Category c) { return c <= Category::IrritantSpray; }
+constexpr bool isWeapon(Category c) { return c <= Category::IrritantSpray || c == Category::LessLethalLauncher; }
+/// Long ones fire as well as a sidearm; what sets them apart is how they are carried and who may have them.
+constexpr bool isFirearm(Category c) { return c <= Category::Shotgun; }
 constexpr bool isProtective(Category c) { return c >= Category::BodyArmour && c <= Category::Respirator; }
 
 struct Need {
@@ -33,7 +35,10 @@ struct DivisionFacts {
     bool selective;    ///< members carry specialist equipment
 };
 const DivisionFacts& facts(DivisionKind k);
-std::vector<Need> loadout(DivisionKind k, bool armed);
+/// `modern`: with the equipment that came with the specialist divisions, see Establishment::modern.
+std::vector<Need> loadout(DivisionKind k, bool armed, bool modern = false);
+/// The class of vehicle a division prefers, or -1.
+int vehicleFor(DivisionKind k, bool modern);
 
 /// How much a specialism helps with an incident type, 0..1. An abstract capability requirement, not a procedure.
 double relevance(DivisionKind k, const std::string& incidentType);
@@ -48,6 +53,7 @@ struct PhilosophyFacts {
 const PhilosophyFacts& facts(Philosophy p);
 
 std::vector<ItemModel> defaultModels();
+std::vector<ItemModel> specialistModels(); ///< in addition, in cities with written law
 std::vector<Supplier> defaultSuppliers();
 
 } // namespace metro::est

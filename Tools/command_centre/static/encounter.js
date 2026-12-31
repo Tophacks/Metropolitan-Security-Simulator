@@ -44,12 +44,13 @@ function soft() {
   round = new T.DataTexture(d, n, n); round.needsUpdate = true;
   return round;
 }
+const CHIP = new T.BoxGeometry(0.03, 0.03, 0.03);
 const idOf = m => [m.t, m.contact, m.kind, m.who, m.target].join(':');
 
 export class Encounters {
   /** `sound(tool, at)` makes a noise, `ground(x, z)` gives the height, `actors` holds the figures by "p:" + key. */
-  constructor({ scene, actors, ground, sound = () => {}, onWords = () => {} }) {
-    Object.assign(this, { scene, actors, ground, sound, onWords, waiting: [], done: new Set(), played: [], effects: [], now: null, scale: 1 /* effects are drawn larger for a camera far above */ });
+  constructor({ scene, actors, ground, sound = () => {}, onWords = () => {}, surface = () => 'ground' }) {
+    Object.assign(this, { scene, actors, ground, sound, onWords, surface, waiting: [], done: new Set(), played: [], effects: [], now: null, scale: 1 /* effects are drawn larger for a camera far above */ });
     this.flashLight = new T.PointLight(0xffd9a0, 0, 14); scene.add(this.flashLight);
   }
   /** Moments of a new reading. Each is played once, when the picture reaches its second. */
@@ -81,7 +82,7 @@ export class Encounters {
       this.puff(from, colour, 0.12 * this.scale, device ? 2 : 6, 0.18);
       if (!device) this.puff(from, 0xb9b6ae, 0.09 * this.scale, 5, 0.9, 0.4); // what hangs in the air afterwards
       if (!device) { this.flashLight.position.copy(from); this.flashLight.intensity = 60 * this.scale; }
-      this.puff(to, m.effect ? 0xe8e4da : 0xb8a98c, 0.12, 5, 0.6, 0.5);
+      if (m.effect || device) this.puff(to, 0xe8e4da, 0.12, 5, 0.6, 0.5); else this.strike(to, way);
       this.sound(device ? 'conducted_energy_device' : 'service_pistol', from);
     } else if (act?.hit && kind !== 'grapple') { this.puff(to, 0xe8e4da, 0.1, 3, 0.35); this.sound('baton', to); }
     if (kind === 'reload') this.sound('reload', from); else if (kind === 'draw' || kind === 'holster') this.sound('holster', from);
@@ -93,6 +94,17 @@ export class Encounters {
   puff(at, colour, size, grow, life, rise = 0) {
     const o = new T.Sprite(new T.SpriteMaterial({ map: soft(), color: colour, transparent: true, opacity: 0.8, depthWrite: false }));
     o.position.copy(at); this.scene.add(o); this.effects.push({ o, t: 0, life, grow, rise, size: size * 3 });
+  }
+  /** What a miss does to what stands there: sparks from metal, dust and chips from a wall, soil or a grey puff from the ground. */
+  strike(at, way) {
+    const what = this.surface(at.x, at.z), metal = what === 'metal', wall = what === 'wall', n = metal ? 7 : wall ? 6 : 4;
+    this.puff(at, metal ? 0xffd9a0 : wall ? 0xc9bfae : 0x8f8674, metal ? 0.07 : 0.13, metal ? 3 : 6, metal ? 0.18 : 1.1, metal ? 0 : 0.45);
+    for (let i = 0; i < n; i++) { // thrown back toward where it came from, and down
+      const o = this.mesh(CHIP, metal ? 0xffc46a : wall ? 0xa99c88 : 0x6f6656, 0.95), turn = i * 2.4;
+      o.position.copy(at); o.scale.setScalar((metal ? 0.6 : 1) * this.scale);
+      const v = way.clone().multiplyScalar(-1.2).add(new T.Vector3(Math.cos(turn) * 1.3, 1.4 + 0.5 * (i % 3), Math.sin(turn) * 1.3));
+      this.effects.push({ o, t: 0, life: metal ? 0.35 : 0.8, grow: 0, rise: 0, v, shared: true });
+    }
   }
   streak(from, to, colour, life, crooked) {
     const n = crooked ? 9 : 1;
@@ -113,8 +125,9 @@ export class Encounters {
     this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 600);
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const f = this.effects[i]; f.t += dt; const u = f.t / f.life;
-      if (u >= 1) { this.scene.remove(f.o); if (!f.size) f.o.geometry.dispose(); f.o.material.dispose(); this.effects.splice(i, 1); continue; }
+      if (u >= 1) { this.scene.remove(f.o); if (!f.size && !f.shared) f.o.geometry.dispose(); f.o.material.dispose(); this.effects.splice(i, 1); continue; }
       if (f.size) f.o.scale.setScalar(f.size * (1 + f.grow * u));
+      if (f.v) { f.v.y -= 9.8 * dt; f.o.position.addScaledVector(f.v, dt); }
       f.o.material.opacity = (f.size ? 0.6 : 0.9) * (1 - u); f.o.position.y += f.rise * dt;
     }
   }

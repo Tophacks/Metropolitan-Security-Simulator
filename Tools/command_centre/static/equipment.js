@@ -5,10 +5,10 @@ import * as T from './vendor/three.min.js';
 import { LONG, measure } from './grip.js';
 
 /** Uniforms by the name the core uses. "patrol" is left to the vehicle, so that every service keeps its own dress. */
-export const UNIFORM = { plain: 'investigative_agent', traffic: 'traffic_officer', response: 'response_officer', public_order: 'public_order_officer', canine: 'canine_officer', flight: 'flight_officer', marine: 'marine_officer', hazard: 'hazard_officer', rescue: 'rescue_officer', forensic: 'forensic_officer' };
+export const UNIFORM = { plain: 'investigative_agent', traffic: 'traffic_officer', response: 'response_officer', public_order: 'public_order_officer', canine: 'canine_officer', flight: 'flight_officer', marine: 'marine_officer', hazard: 'hazard_officer', rescue: 'rescue_officer', forensic: 'forensic_officer', medic: 'tactical_medic', technical: 'technical_officer' };
 const HIDES = { body_armour: 'vest', specialist_armour: 'vest', protective_helmet: 'headwear' };
 /** Too small to be made out from further away than a few car lengths. */
-const SMALL = new Set(['radio', 'body_camera', 'restraints', 'flashlight', 'eye_protection', 'binoculars', 'irritant_spray', 'conducted_energy_device', 'baton', 'communication_set', 'headset', 'trauma_kit', 'optic']), CLOSE = 24;
+const SMALL = new Set(['radio', 'body_camera', 'restraints', 'flashlight', 'eye_protection', 'binoculars', 'irritant_spray', 'conducted_energy_device', 'baton', 'communication_headset', 'trauma_kit', 'helmet_optic']), CLOSE = 24;
 const SHOWN = 45; // real seconds a contact stays visible on the people involved
 
 export function equipment({ scene, camera, model, get, figure, state, detail, speed, ground = () => 0.1 }) {

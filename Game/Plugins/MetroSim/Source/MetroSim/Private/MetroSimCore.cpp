@@ -45,6 +45,7 @@
 #include "Simulation/Events/PlannedArrest.cpp"
 #include "Simulation/Events/Scene.cpp"
 #include "Simulation/Events/Society.cpp"
+#include "Simulation/Events/Specialists.cpp"
 #include "Simulation/Events/Standoff.cpp"
 #include "Simulation/Events/Threats.cpp"
 #include "Simulation/Institutions/Agencies.cpp"

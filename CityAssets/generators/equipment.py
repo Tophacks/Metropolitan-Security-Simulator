@@ -43,7 +43,15 @@ def sidearm(spec, lod):
     slab(m, [(-0.030 - rake, -0.095), (0.012 - rake, -0.095), (0.026, 0.004), (-0.026, 0.004)], W * 0.92, "handle", bevel=b)
     x0, x1 = -0.040, L - 0.040
     top = 0.006 + H
-    if g.get("nose"):
+    if g.get("drum"):  # a round drum instead of a slide, under a solid bridge
+        slab(m, [(x0 + 0.012, 0.0), (x1 - 0.085, -0.004), (x1 - 0.070, H * 0.55), (x0 + 0.006, top - 0.010)], W * 0.62, "receiver", bevel=b)
+        m.cylinder((x0 + 0.040, 0, H * 0.42), (x0 + 0.088, 0, H * 0.42), g["drum"], "upper", max(7, seg))
+        slab(m, [(x0 + 0.006, top - 0.014), (x1, top - 0.014), (x1, top), (x0 + 0.016, top)], W * 0.50, "receiver", bevel=b)
+        m.cylinder((x0 + 0.086, 0, H * 0.70), (x1 + 0.004, 0, H * 0.70), 0.0085, "muzzle", seg)
+        if lod < 2:
+            m.box((x1 - 0.010, 0, top + 0.003), (0.008, 0.004, 0.008), "accent")
+            m.beam((x0 + 0.006, 0, top - 0.012), (x0 - 0.010, 0, top + 0.004), 0.007, "muzzle", 0.006)
+    elif g.get("nose"):
         slab(m, [(x0, 0.0), (x1 - 0.045, -0.006), (x1, 0.0), (x1, top), (x1 - 0.05, top + 0.004), (x0 + 0.02, top - 0.004), (x0, top - 0.02)], W, "receiver", bevel=b)
         slab(m, rect(x1 - 0.034, x1 + 0.004, 0.006, top - 0.004), W * 1.12, "accent", bevel=b)
         if lod < 2:
@@ -84,6 +92,15 @@ def long_arm(spec, lod):
     if g.get("tube"):  # second tube under the barrel, with a sliding fore-end
         m.cylinder((body, 0, z - 0.028), (front - 0.10, 0, z - 0.028), 0.0105, "muzzle", seg)
         slab(m, rect(body + 0.05, body + 0.20, z - 0.048, z - 0.010), W * 1.08, "furniture", bevel=b)
+    if g.get("magazine"):  # the wide drum of a launcher that throws soft rounds or light
+        m.cylinder((body * 0.42, 0, z - 0.030), (body * 0.98, 0, z - 0.030), g["magazine"], "accent", (16, 9, 6)[lod])
+        if lod < 2:
+            m.cylinder((body * 0.40, 0, z - 0.030), (body * 0.43, 0, z - 0.030), g["magazine"] * 0.5, "muzzle", seg)
+    if g.get("lamp") and lod < 2:
+        m.cylinder((guard - 0.07, -0.026, z - 0.010), (guard + 0.02, -0.026, z - 0.010), 0.011, "receiver", seg)
+        m.cylinder((guard + 0.019, -0.026, z - 0.010), (guard + 0.023, -0.026, z - 0.010), 0.009, "lens", seg)
+    if g.get("grip"):
+        m.beam((guard - 0.09, 0, z - 0.020), (guard - 0.095, 0, z - 0.095), 0.024, "handle", 0.026)
     # Shoulder stock: a skeleton frame or a solid wedge
     if g.get("open_stock"):
         m.beam((-0.055, 0, z + 0.012), (-stock + 0.02, 0, z + 0.008), 0.018, "furniture", 0.020)
@@ -184,6 +201,13 @@ def armour(spec, lod):
         for i in range(n):
             y = (i - (n - 1) / 2) * 0.078
             m.box((front + (0.018 if g.get("plates") else 0.004) - abs(y) * 0.18, y, (0.645 - 0.72) * 1.75), (0.036, 0.066, 0.095), "pouch", 0.008 if lod == 0 else 0, rot_z=y * 2.4)
+        for i in range(g.get("upper", 0)):  # a second row on the chest, for small things
+            y = (i - (g["upper"] - 1) / 2) * 0.092
+            m.box((front + (0.024 if g.get("plates") else 0.006) - abs(y) * 0.16, y, 0.012), (0.024, 0.078, 0.060), "pouch", 0.006 if lod == 0 else 0, rot_z=y * 2.0)
+        if g.get("strap"):  # a loop at the back by which others can pull the wearer away
+            m.beam((back - 0.030, -0.055, 0.128), (back - 0.030, 0.055, 0.128), 0.018, "accent", 0.012)
+            for y in (-0.055, 0.055):
+                m.beam((back - 0.030, y, 0.132), (back + 0.010, y, 0.110), 0.016, "accent", 0.010)
         m.box((back - (0.022 if g.get("plates") else -0.004), 0, 0.075), (0.012, 0.21, 0.050), "band")
         m.box((front + (0.020 if g.get("plates") else 0.002), 0.055, 0.075), (0.012, 0.080, 0.030), "band")
     return a
@@ -244,6 +268,22 @@ def shield(spec, lod):
         rows = [(0.0, 1.0), (0.010, 1.0), (0.030, 0.72), (0.042, 0.38), (0.046, 0.04)]
         m.loft([[(x + d, r * q * math.cos(t), r * q * math.sin(t)) for t in (2 * math.pi * i / seg for i in range(seg))] for d, q in rows], lambda k, i: "frame" if k in (-1, 0) else "plate", smooth=True)
         m.cylinder((x + 0.03, 0, 0), (x + 0.060, 0, 0), r * 0.20, "accent", seg // 2 + 2, radius_b=r * 0.12)
+    elif g.get("folds"):  # flat leaves that fold on top of each other
+        W, H, z0, n = g["width"], g["height"], g.get("drop", -0.62), g["folds"]
+        w = W / 3
+        leaf = lambda y0, x0, y1, x1, za, zb, role, thick=0.010: m.loft([[(x0, y0, z), (x1, y1, z), (x1 - thick, y1, z), (x0 - thick, y0, z)] for z in (za, zb)], role, smooth=False)
+        for k in range(n):
+            za, zb = z0 + H * k / n, z0 + H * (k + 1) / n - 0.008
+            leaf(-w / 2, x + 0.05, w / 2, x + 0.05, za, zb, "plate")
+            for s in (1, -1):
+                y0, y1 = sorted((s * (w / 2 + 0.004), s * W / 2))
+                e = lambda y: x + 0.05 - (abs(y) - w / 2) * 0.32
+                leaf(y0, e(y0), y1, e(y1), za, zb, "plate")
+        if lod < 2:
+            for k in range(1, n):
+                m.box((x + 0.054, 0, z0 + H * k / n - 0.004), (0.012, w * 0.96, 0.022), "frame")
+            m.box((x + 0.056, 0, z0 + H * 0.80), (0.006, w * 0.62, H * 0.10), "lens")
+            m.box((x + 0.056, 0, z0 + H * 0.52), (0.005, w * 0.70, 0.050), "accent")
     else:
         W, H, bow, z0 = g["width"], g["height"], g.get("bow", 0.09), g.get("drop", -0.62)
         ys = [W * (i / n - 0.5) for i in range(n + 1)]
@@ -437,4 +477,90 @@ def robot(spec, lod):
     return a
 
 
-GENERATORS = {f"equipment_{f.__name__}": f for f in (sidearm, long_arm, baton, canister, armour, helmet, shield, eyewear, respirator, handset, body_camera, restraints, flashlight, bag, binoculars, robot)}
+def headset(spec, lod):
+    """Ear cups under a helmet, with a short boom in front of the mouth. The origin is the centre of the head."""
+    a, m, g, seg = start(spec, lod, "headset")
+    s = max(6, seg)
+    w = 0.350 * HEAD
+    for y in (1, -1):
+        m.cylinder((-0.006, y * (w - 0.004), -0.016), (-0.006, y * (w + 0.026), -0.016), 0.036, "body", s, radius_b=0.029)
+        if lod < 2:
+            m.cylinder((-0.006, y * (w + 0.025), -0.016), (-0.006, y * (w + 0.030), -0.016), 0.016, "accent", s)
+    n = (12, 7, 4)[lod]
+    t = [math.pi * i / n for i in range(n + 1)]
+    rows = [[(x, (w + 0.018) * math.cos(v), 0.004 + (0.56 * HEAD) * math.sin(v)) for x in (-0.034, -0.050)] + [(x, (w + 0.012) * math.cos(v), 0.004 + (0.56 * HEAD - 0.006) * math.sin(v)) for x in (-0.050, -0.034)] for v in t]
+    m.loft(rows, "handle", smooth=False)
+    if lod < 2:
+        m.beam((0.012, w + 0.014, -0.030), (0.092, w - 0.030, -0.066), 0.006, "handle", 0.006)
+        m.cylinder((0.086, w - 0.024, -0.064), (0.104, w - 0.046, -0.068), 0.009, "body", max(6, seg // 2))
+    return a
+
+
+def optic(spec, lod):
+    """Two short tubes on a hinge above the eyes, worn on the front of a helmet and turned up when nobody needs them."""
+    a, m, g, seg = start(spec, lod, "optic")
+    s = max(6, seg)
+    x = 0.385 * HEAD + 0.030
+    m.box((x + 0.004, 0, 0.078), (0.026, 0.046, 0.034), "body", 0.004 if lod == 0 else 0)
+    m.beam((x + 0.012, 0, 0.086), (x + 0.050, 0, 0.106), 0.022, "handle", 0.014)
+    for y in (0.031, -0.031):
+        a0, a1 = (x + 0.034, y, 0.104), (x + 0.070, y, 0.158)
+        m.cylinder(a0, a1, 0.0185, "body", s, radius_b=0.0215)
+        if lod < 2:
+            m.cylinder(a1, tuple(q + d for q, d in zip(a1, (0.0022, 0, 0.0033))), 0.0165, "lens", s)
+    m.box((x + 0.052, 0, 0.128), (0.022, 0.050, 0.020), "handle", 0.003 if lod == 0 else 0)
+    return a
+
+
+def drone(spec, lod):
+    """Small aircraft with four rotors and a camera underneath. It looks; it carries nothing else."""
+    a, m, g, seg = start(spec, lod)
+    R, r = g["span"], g["rotor"]
+    b = 0.012 if lod == 0 else 0
+    m.box((0, 0, 0.05), (R * 0.62, R * 0.40, 0.055), "body", b, taper=(0.86, 0.80))
+    m.box((-R * 0.03, 0, 0.088), (R * 0.36, R * 0.24, 0.026), "accent", b * 0.5)
+    for x in (1, -1):
+        for y in (1, -1):
+            hub = (x * R * 0.5, y * R * 0.5, 0.075)
+            m.beam((x * R * 0.20, y * R * 0.14, 0.055), hub, 0.022, "handle", 0.016)
+            m.cylinder((hub[0], hub[1], 0.055), (hub[0], hub[1], 0.098), 0.018, "body", max(6, seg // 2))
+            m.cylinder((hub[0], hub[1], 0.099), (hub[0], hub[1], 0.101), r, "disc", (18, 12, 7)[lod])
+            if lod < 2:
+                m.beam((hub[0], hub[1], 0.055), (hub[0] * 1.04, hub[1] * 1.04, 0.0), 0.010, "handle", 0.010)
+            m.box((hub[0] * 1.02, hub[1] * 1.02, 0.050), (0.018, 0.018, 0.010), "port" if y > 0 else "starboard")
+    m.cylinder((R * 0.20, 0, 0.004), (R * 0.31, 0, 0.004), 0.028, "handle", max(6, seg))
+    if lod < 2:
+        m.cylinder((R * 0.309, 0, 0.004), (R * 0.318, 0, 0.004), 0.020, "lens", max(6, seg))
+        m.box((R * 0.22, 0, 0.032), (0.026, 0.060, 0.022), "handle")
+    return a
+
+
+def scout(spec, lod):
+    """Low robot on four wheels, light enough to be carried. A lens and a lamp at both ends; no arm and no weapon."""
+    a, m, g, seg = start(spec, lod)
+    L, W, r = g["length"], g["width"], g["wheel"]
+    b = 0.012 if lod == 0 else 0
+    s = (18, 11, 7)[lod]
+    m.box((0, 0, r * 1.05), (L * 0.78, W * 0.56, r * 0.80), "body", b, taper=(0.86, 0.86))
+    for x in (1, -1):
+        for y in (1, -1):
+            c = (x * (L / 2 - r), y * W * 0.29)
+            m.cylinder((c[0], c[1], r), (c[0], y * W * 0.50, r), r, "tyre", s)
+            if lod < 2:
+                m.cylinder((c[0], y * W * 0.495, r), (c[0], y * W * 0.508, r), r * 0.52, "wheel", s)
+            if lod == 0:
+                for k in range(8):
+                    t = math.pi * k / 4
+                    m.box((c[0] + r * math.cos(t), y * W * 0.395, r + r * math.sin(t)), (0.012, W * 0.19, 0.012), "tyre")
+        if lod < 2:
+            m.box((x * L * 0.375, 0, r * 1.10), (0.012, W * 0.30, r * 0.36), "lens")
+            m.box((x * L * 0.372, 0, r * 0.78), (0.012, W * 0.24, r * 0.14), "glow")
+    m.beam((-L * 0.18, 0, r * 1.80), (L * 0.18, 0, r * 1.80), 0.020, "accent", 0.014)
+    for x in (1, -1):
+        m.beam((x * L * 0.18, 0, r * 1.82), (x * L * 0.24, 0, r * 1.36), 0.018, "accent", 0.012)
+    if lod < 2:
+        m.cylinder((-L * 0.28, W * 0.17, r * 1.4), (-L * 0.28, W * 0.17, r * 3.2), 0.004, "handle", 5)
+    return a
+
+
+GENERATORS = {f"equipment_{f.__name__}": f for f in (sidearm, long_arm, baton, canister, armour, helmet, shield, eyewear, respirator, handset, body_camera, restraints, flashlight, bag, binoculars, robot, headset, optic, drone, scout)}

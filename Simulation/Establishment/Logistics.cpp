@@ -64,7 +64,7 @@ double Establishment::kitOf(Id person) {
     const Member& m = member(person);
     if (m.division == kNo) return 0;
     const Division& d = at(e.divisions, m.division);
-    const auto needs = loadout(d.kind, at(e.agencies, d.agency).armed);
+    const auto needs = loadout(d.kind, at(e.agencies, d.agency).armed, modern());
     double sum = 0, total = 0;
     for (const auto& n : needs) {
         const double weight = n.perMember >= 1 ? 1 : 0.6;
@@ -101,7 +101,7 @@ void Establishment::distribute(Agency& ag) {
     const bool armed = institution(ag).armed;
     for (Id id : divisionsOf(ag.id)) {
         Division& d = at(e.divisions, id);
-        const auto needs = loadout(d.kind, armed);
+        const auto needs = loadout(d.kind, armed, modern());
         for (Id p : d.members) { // equipment of an earlier trade goes back to the store
             const auto held = member(p).items;
             for (Id i : held) {
@@ -308,7 +308,7 @@ void Establishment::procure(Agency& ag) {
     std::array<bool, kCategories> special{};
     for (Id id : divisionsOf(ag.id)) {
         const Division& d = at(e.divisions, id);
-        for (const auto& n : loadout(d.kind, i.armed)) {
+        for (const auto& n : loadout(d.kind, i.armed, modern())) {
             const Id c = static_cast<Id>(n.category);
             const int need = required(n.perMember, static_cast<size_t>(std::max(sizeOf(d.members), facts(d.kind).minimum)));
             at(wanted, c) += need;

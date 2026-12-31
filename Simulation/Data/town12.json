@@ -153,7 +153,9 @@
                 "unmarked_car": 6,
                 "armoured_response": 1,
                 "forensic_van": 2,
-                "command_vehicle": 1
+                "command_vehicle": 1,
+                "support_van": 2,
+                "armoured_rescue": 1
             },
             "policies": {
                 "visible_patrol": 0.6,
@@ -315,7 +317,9 @@
                 "suv": 11,
                 "unmarked_car": 4,
                 "armoured_response": 1,
-                "forensic_van": 1
+                "forensic_van": 1,
+                "support_van": 1,
+                "armoured_rescue": 1
             },
             "policies": {
                 "investigation_focus": 0.6,
@@ -584,7 +588,8 @@
             "fleet": {
                 "suv": 7,
                 "unmarked_car": 4,
-                "armoured_response": 2
+                "armoured_response": 2,
+                "support_van": 2
             },
             "policies": {
                 "investigation_focus": 0.65
@@ -705,7 +710,9 @@
             "patrol_share": 0.1,
             "fleet": {
                 "suv": 6,
-                "armoured_response": 3
+                "armoured_response": 3,
+                "support_van": 1,
+                "armoured_rescue": 1
             },
             "policies": {
                 "preparedness": 0.75,

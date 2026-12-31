@@ -285,6 +285,19 @@ export class Town {
     }
   }
 
+  /** The high garden and road walls around a place, as [inverse of its place, lower corner, upper corner]: nor does a camera see through them. */
+  wallsNear(x, z, r) {
+    const out = [], visit = rows => {
+      for (let i = 0; i < rows.n; i++) {
+        const m = this.pack.models[rows.model[i]], o = i * 16;
+        if (!/ParkWall|CityWall|Highway_Wall/.test(m.name) || Math.hypot(rows.place[o + 12] - x, rows.place[o + 14] - z) > r + 12 || this.absent(rows, i)) continue;
+        out.push([new T.Matrix4().fromArray(rows.place, o).invert(), ...this.box(rows.model[i])]);
+      }
+    };
+    for (const c of this.always) visit(c.rows);
+    for (const c of this.cells.values()) if (c.rows) visit(c.rows);
+    return out;
+  }
   /** The trees around a place, as [x, foot, z, radius of the crown, height]: what a camera has to look past. */
   treesNear(x, z, r) {
     const out = [], visit = rows => {

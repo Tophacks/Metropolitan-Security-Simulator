@@ -109,12 +109,14 @@ Id Simulation::startContact(Id unit, Id civilian, Purpose purpose, Id incident, 
     if (purpose != Purpose::Interview) {
         const Character& p = soul(civilian);
         const double chance = s.rng.uniform(), temper = s.rng.normal(0, 0.1);
-        const bool planned =
-            offence != kNone && at(s.offences, offence).kind == OffenceKind::Robbery && at(s.offences, offence).severity > 0.6;
+        const bool planned = offence != kNone && at(s.offences, offence).severity > 0.6 &&
+                             (at(s.offences, offence).kind == OffenceKind::Robbery || at(s.offences, offence).reprisal);
         const int arms = p.network == kNone ? 0 : at(w.regional.networks, p.network).arms; // what the group has got hold of
-        k.carries = planned || chance < 0.12 * p.impulse * (1.2 - p.conscience) + 0.03 * std::min(5, arms) ? Carries::Weapon
-                    : chance > 0.55                                                                        ? Carries::Harmless
-                                                                                                           : Carries::Nothing;
+        const double more = w.scenario.tuning.frequency().weapons * (0.4 + p.impulse) * (1.2 - p.conscience);
+        k.carries = planned || chance < 0.12 * p.impulse * (1.2 - p.conscience) + 0.03 * std::min(5, arms) + more
+                        ? Carries::Weapon
+                    : chance > 0.55 ? Carries::Harmless
+                                    : Carries::Nothing;
         k.nerve = clamp01(0.3 + 0.35 * p.impulse + 0.3 * p.anger + 0.15 * (1 - c.trust) - 0.2 * p.conscience + temper);
         if (k.carries == Carries::Weapon) {
             const double kind = s.rng.uniform();
@@ -524,6 +526,7 @@ void Simulation::crewLooks(Id unit) {
     Society& s = w.society;
     const Unit& u = at(w.units, unit);
     if (u.incident == kNone || u.crew.empty()) return;
+    if (standsBack(u)) return; // see Specialists.cpp
     const Id incident = u.incident;
     if (Operation* op = operationAt(incident); op && !provides(at(w.vehicles, u.vehicle).kind, Capability::Medical)) {
         if (op->stage == OpStage::Travel) schedule(w.now + 1, EventType::OperationStep, op->id);

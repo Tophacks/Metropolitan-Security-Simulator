@@ -17,7 +17,7 @@ function skeleton(name) {
   const mixer = new T.AnimationMixer(object);
   return { object, mixer, act: Object.fromEntries(clips.map(c => [c.name, mixer.clipAction(c)])), worn: new Map(), v: 0 };
 }
-const LENGTH = { service_pistol: [-0.044, 0.148], tactical_carbine: [-0.24, 0.334], patrol_rifle: [-0.29, 0.564], shotgun: [-0.342, 0.644] };
+const LENGTH = { service_pistol: [-0.044, 0.148], tactical_carbine: [-0.24, 0.334], patrol_rifle: [-0.29, 0.564], shotgun: [-0.342, 0.644], less_lethal_launcher: [-0.30, 0.404] };
 function carry(a, category) {
   const [back, front] = LENGTH[category], holder = new T.Group(), shape = new T.Mesh(new T.BoxGeometry(front - back, 0.05, 0.04)); shape.position.x = (front + back) / 2; shape.updateMatrixWorld();
   holder.userData = { category, socket: category === 'service_pistol' ? 'hip_r' : 'hand_r' }; if (category !== 'service_pistol') measure(holder, shape);
@@ -36,8 +36,8 @@ const onto = (a, name) => a.weapon.worldToLocal(where(a, name));
 const barrel = a => new T.Vector3(1, 0, 0).transformDirection(a.weapon.matrixWorld);
 const facing = a => new T.Vector3(1, 0, 0).applyQuaternion(a.object.quaternion);
 
-for (const who of ['municipal_officer', 'response_officer']) test(`${who}: both hands lie on the weapon in every way of holding it`, () => {
-  for (const [category, clip, speed] of ['service_pistol', 'tactical_carbine', 'patrol_rifle', 'shotgun'].flatMap(c => [[c, 'aim', 0], [c, 'ready', 0], [c, 'walk', 1.4], [c, 'run', 3.6]])) {
+for (const who of ['municipal_officer', 'response_officer', 'tactical_medic']) test(`${who}: both hands lie on the weapon in every way of holding it`, () => {
+  for (const [category, clip, speed] of ['service_pistol', 'tactical_carbine', 'patrol_rifle', 'shotgun', 'less_lethal_launcher'].flatMap(c => [[c, 'aim', 0], [c, 'ready', 0], [c, 'walk', 1.4], [c, 'run', 3.6]])) {
     const a = skeleton(who), says = `${category}, ${clip}`; carry(a, category); a.v = speed; a.object.position.set(40, 3, -7); a.object.rotation.y = 1.1;
     show(a, { officer: true, drawn: 1, weapon: category }, clip);
     const r = onto(a, 'SOCKET_hand_r'), l = onto(a, 'SOCKET_hand_l'), pistol = category === 'service_pistol';

@@ -1,0 +1,34 @@
+# Changelog
+
+What a player notices, the newest first. Details and evidence are in [the ledger](Documentation/LEDGER.md).
+
+## Combat and tactical operations
+
+**Added**
+
+- Three profiles for how often things come to a fight: Realism (as before), Action and High intensity. Choose one for a new city or change it while the city runs. An assembly does not become violent because of the profile.
+- Specialist teams that officers ask for and the services send or refuse: crisis negotiators, tactical medics, armoured rescue, and technical support with an observation drone or an inspection robot. Municipal, provincial and federal services can found them if they have the people, the money and the equipment. The dashboard lists every request and how it ended.
+- 17 fictional pieces of equipment: sidearms, rifles, a carbine, a shotgun, less-lethal launchers, a folding shield, a helmet with an optic, a plate carrier, a headset, a trauma kit, two drones and a robot. They are bought, issued, worn out and repaired like everything else.
+- Two vehicles, the support van and the armoured rescue vehicle, and two uniforms, for tactical medics and technical officers.
+- Poses for operating a drone, giving up on one's knees and walking hurt. A miss leaves sparks on metal, dust on walls and soil on the ground.
+
+**Changed**
+
+- Poses pass into each other instead of jumping, and a weapon travels between holster and hand.
+- The encounter and incident cameras look for a free side past walls, trees and vehicles. When officers keep their distance, the picture is taken from beside them.
+- Ambulance crews wait beside their vehicle while somebody armed is close by. Tactical medics go in while others keep watch.
+- The observer draws less: see [Benchmarks](Benchmarks/README.md).
+
+**Fixed**
+
+- "New city" failed in Town12 with "the map of this city is not loaded" and stopped the running city.
+- A drawn weapon hung in the holster of an officer who came into view while time stood still.
+
+**Known limits**
+
+- Officers take cover behind vehicles only, not behind walls or furniture.
+- The inspection robot works inside buildings but is not drawn there.
+- Specialist teams are rare with the Realism profile, and a service without the people, money or vehicles for one refuses the request.
+- The frame rate on a real graphics card has not been measured, and the Unreal project has not been run with these models.
+
+**Saves** made before this load as before, with the Realism profile. New saves need this version.

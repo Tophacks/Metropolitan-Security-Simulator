@@ -43,7 +43,7 @@ export class InteriorView {
     Object.assign(this.sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 90 });
     this.scene.add(this.sky, this.sun, this.sun.target);
     this.people = new Map(); this.pending = new Set(); this.doors = []; this.floor = 0; this.view = 'overview'; this.data = null; this.key = ''; this.pick = 0;
-    this.fights = new Encounters({ scene: this.scene, actors: { get: k => this.people.get(+k.slice(2)) }, ground: () => 0, sound: tools.sound, onWords: tools.onWords });
+    this.fights = new Encounters({ scene: this.scene, actors: { get: k => this.people.get(+k.slice(2)) }, ground: () => 0, surface: () => 'wall', sound: tools.sound, onWords: tools.onWords });
   }
   /** A new reading of the simulation. */
   receive(d, span = 420) {

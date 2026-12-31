@@ -95,6 +95,8 @@ enum class VehicleKind : int {
     CommandVehicle, ///< agency vehicles again, for work at scenes
     ForensicVan,
     RescueTruck,
+    SupportVan,     ///< of negotiators and of technical support
+    ArmouredRescue, ///< brings people out of danger
     Count
 };
 constexpr const char* kVehicleKindNames[] = {"patrol_car",   "suv",
@@ -105,7 +107,8 @@ constexpr const char* kVehicleKindNames[] = {"patrol_car",   "suv",
                                              "private_suv",  "delivery_van",
                                              "city_bus",     "recovery_truck",
                                              "cargo_vessel", "command_vehicle",
-                                             "forensic_van", "rescue_truck"};
+                                             "forensic_van", "rescue_truck",
+                                             "support_van",  "armoured_rescue"};
 
 enum class VehicleStatus : int { Available, InUse, AwaitingRepair, InRepair, WrittenOff, Servicing, Count };
 constexpr const char* kVehicleStatusNames[] = {"available", "in_use", "awaiting_repair", "in_repair", "written_off", "servicing"};

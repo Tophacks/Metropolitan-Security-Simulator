@@ -1624,6 +1624,146 @@
   "bones": 55
  },
  {
+  "id": "tactical_medic",
+  "name": "Tactical medic",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.53,
+   1.23,
+   1.77
+  ],
+  "lods": [
+   {
+    "triangles": 88686,
+    "digest": "f876a830dd047fde"
+   },
+   {
+    "triangles": 32426,
+    "digest": "f52678badff71b12"
+   },
+   {
+    "triangles": 6670,
+    "digest": "abc691cfef82b1e4"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
+   "hand_l",
+   "hand_l",
+   "hand_r",
+   "hand_r",
+   "head",
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
+  ],
+  "bones": 55
+ },
+ {
+  "id": "technical_officer",
+  "name": "Technical support officer",
+  "category": "character",
+  "agency": "metropolitan_police",
+  "source": "characters.json",
+  "generator": "character",
+  "size_m": [
+   0.37,
+   1.27,
+   1.79
+  ],
+  "lods": [
+   {
+    "triangles": 85122,
+    "digest": "c8161e48e9169d6a"
+   },
+   {
+    "triangles": 29614,
+    "digest": "90fde07279f48b68"
+   },
+   {
+    "triangles": 6436,
+    "digest": "d22377419970e285"
+   }
+  ],
+  "parts": [
+   "top",
+   "arms",
+   "bottom",
+   "shoes",
+   "head",
+   "lashes",
+   "hair",
+   "hair_strands",
+   "headwear",
+   "vest",
+   "gear"
+  ],
+  "sockets": [
+   "back",
+   "back",
+   "back_flat",
+   "back_low",
+   "belt_back",
+   "belt_l",
+   "belt_l2",
+   "belt_r",
+   "chest",
+   "chest_front",
+   "chest_r",
+   "forearm_l",
+   "forearm_r",
+   "grip_l",
+   "grip_r",
+   "ground",
+   "hand_l",
+   "hand_l",
+   "hand_r",
+   "hand_r",
+   "head",
+   "head",
+   "hip_l",
+   "hip_r",
+   "pack",
+   "shoulder_l",
+   "sternum"
+  ],
+  "bones": 55
+ },
+ {
   "id": "response_officer",
   "name": "Emergency response officer",
   "category": "character",
@@ -3855,6 +3995,550 @@
   ],
   "parts": [
    "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "sidearm_tarnfield_marshal",
+  "name": "Tarnfield Marshal",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_sidearm",
+  "size_m": [
+   0.25,
+   0.04,
+   0.15
+  ],
+  "lods": [
+   {
+    "triangles": 248,
+    "digest": "d21c89a77f73334b"
+   },
+   {
+    "triangles": 152,
+    "digest": "a89f215ab9ba64e7"
+   },
+   {
+    "triangles": 76,
+    "digest": "faaaf37102e8e947"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "sidearm_hexley_vesper",
+  "name": "Hexley Vesper",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_sidearm",
+  "size_m": [
+   0.22,
+   0.03,
+   0.14
+  ],
+  "lods": [
+   {
+    "triangles": 260,
+    "digest": "8052d106fb4f7237"
+   },
+   {
+    "triangles": 132,
+    "digest": "11f9f34b499b4010"
+   },
+   {
+    "triangles": 44,
+    "digest": "cfa345b353ec953a"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "rifle_aldane_ranger",
+  "name": "Aldane Ranger",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   0.99,
+   0.04,
+   0.19
+  ],
+  "lods": [
+   {
+    "triangles": 364,
+    "digest": "41723b2c5e6286bf"
+   },
+   {
+    "triangles": 236,
+    "digest": "e255049f7460bbd3"
+   },
+   {
+    "triangles": 100,
+    "digest": "8c520a6e9739fed1"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "carbine_corvane_c3",
+  "name": "Corvane C3",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   0.54,
+   0.06,
+   0.29
+  ],
+  "lods": [
+   {
+    "triangles": 560,
+    "digest": "ec6c0bdd87ea3bb5"
+   },
+   {
+    "triangles": 344,
+    "digest": "b0fa0da69295a80a"
+   },
+   {
+    "triangles": 116,
+    "digest": "d042ba49b4944b5b"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "precision_hexley_meridian",
+  "name": "Hexley Meridian",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   1.14,
+   0.07,
+   0.24
+  ],
+  "lods": [
+   {
+    "triangles": 664,
+    "digest": "840d7806eb4c6771"
+   },
+   {
+    "triangles": 376,
+    "digest": "e0bcfce2f1806406"
+   },
+   {
+    "triangles": 136,
+    "digest": "b1f3d451d584401f"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "shotgun_corvane_gate",
+  "name": "Corvane Gate",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   0.86,
+   0.06,
+   0.23
+  ],
+  "lods": [
+   {
+    "triangles": 552,
+    "digest": "1739a699767332c1"
+   },
+   {
+    "triangles": 360,
+    "digest": "6a327bf29ced07bb"
+   },
+   {
+    "triangles": 120,
+    "digest": "55cf3c936b065696"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "launcher_fenwick_lob",
+  "name": "Fenwick Lob",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   0.72,
+   0.1,
+   0.19
+  ],
+  "lods": [
+   {
+    "triangles": 460,
+    "digest": "68f3a05ba8ef3965"
+   },
+   {
+    "triangles": 296,
+    "digest": "d6172692f0b1e13c"
+   },
+   {
+    "triangles": 120,
+    "digest": "09295d71c2fc375d"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "launcher_lumenar_hush",
+  "name": "Lumenar Hush",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_long_arm",
+  "size_m": [
+   0.63,
+   0.07,
+   0.23
+  ],
+  "lods": [
+   {
+    "triangles": 520,
+    "digest": "9df01e65ce8244f8"
+   },
+   {
+    "triangles": 332,
+    "digest": "24f1ffc243af53ae"
+   },
+   {
+    "triangles": 104,
+    "digest": "1afa76f54d092e57"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "shield_hexley_screen",
+  "name": "Hexley Folding Screen",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_shield",
+  "size_m": [
+   0.1,
+   0.66,
+   1.15
+  ],
+  "lods": [
+   {
+    "triangles": 292,
+    "digest": "53b33ba39db46565"
+   },
+   {
+    "triangles": 228,
+    "digest": "b6751a4de4d70448"
+   },
+   {
+    "triangles": 144,
+    "digest": "eec99658e7b3e76e"
+   }
+  ],
+  "parts": [
+   "shield"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "helmet_hexley_sable",
+  "name": "Hexley Sable",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_helmet",
+  "size_m": [
+   0.27,
+   0.24,
+   0.26
+  ],
+  "lods": [
+   {
+    "triangles": 796,
+    "digest": "9f678d4eb5595190"
+   },
+   {
+    "triangles": 328,
+    "digest": "53160028ecaad259"
+   },
+   {
+    "triangles": 104,
+    "digest": "25054cbaf4f423b6"
+   }
+  ],
+  "parts": [
+   "helmet"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "armour_greywell_carrier",
+  "name": "Greywell Pocket Carrier",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_armour",
+  "size_m": [
+   0.37,
+   0.44,
+   0.37
+  ],
+  "lods": [
+   {
+    "triangles": 980,
+    "digest": "d37dd02953f8b912"
+   },
+   {
+    "triangles": 376,
+    "digest": "f2df98cdcca8fc30"
+   },
+   {
+    "triangles": 76,
+    "digest": "6aa645bd687c7171"
+   }
+  ],
+  "parts": [
+   "vest"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "drone_brightmoor_kestrel",
+  "name": "Brightmoor Kestrel",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_drone",
+  "size_m": [
+   0.71,
+   0.71,
+   0.12
+  ],
+  "lods": [
+   {
+    "triangles": 716,
+    "digest": "07860be8e4a135c2"
+   },
+   {
+    "triangles": 492,
+    "digest": "3aa4fbb90838a5cd"
+   },
+   {
+    "triangles": 316,
+    "digest": "a915552d3ffbe232"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "drone_hexley_lark",
+  "name": "Hexley Lark",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_drone",
+  "size_m": [
+   0.56,
+   0.56,
+   0.12
+  ],
+  "lods": [
+   {
+    "triangles": 716,
+    "digest": "38022124d2caceff"
+   },
+   {
+    "triangles": 492,
+    "digest": "f5ba14a4b1d208a7"
+   },
+   {
+    "triangles": 316,
+    "digest": "291e65c0a1ce7e9d"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "robot_hexley_marten",
+  "name": "Hexley Marten",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_scout",
+  "size_m": [
+   0.41,
+   0.39,
+   0.25
+  ],
+  "lods": [
+   {
+    "triangles": 1072,
+    "digest": "18e1eedc662d95a6"
+   },
+   {
+    "triangles": 432,
+    "digest": "064fbbd18903ab58"
+   },
+   {
+    "triangles": 144,
+    "digest": "87b296fd96dfb5c4"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "headset_lumenar_quill",
+  "name": "Lumenar Quill",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_headset",
+  "size_m": [
+   0.16,
+   0.22,
+   0.21
+  ],
+  "lods": [
+   {
+    "triangles": 344,
+    "digest": "2f52b5ba0c616188"
+   },
+   {
+    "triangles": 204,
+    "digest": "bd2907482106a464"
+   },
+   {
+    "triangles": 76,
+    "digest": "d914f82937cb57d9"
+   }
+  ],
+  "parts": [
+   "headset"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "trauma_caldera_surge",
+  "name": "Caldera Surge Pack",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_bag",
+  "size_m": [
+   0.12,
+   0.2,
+   0.2
+  ],
+  "lods": [
+   {
+    "triangles": 160,
+    "digest": "9f05153b0a54be91"
+   },
+   {
+    "triangles": 160,
+    "digest": "886d868c71bd9248"
+   },
+   {
+    "triangles": 36,
+    "digest": "f5779723a9201e2b"
+   }
+  ],
+  "parts": [
+   "body"
+  ],
+  "sockets": [],
+  "bones": 0
+ },
+ {
+  "id": "optic_lumenar_owl",
+  "name": "Lumenar Owl",
+  "category": "equipment",
+  "agency": null,
+  "source": "equipment.json",
+  "generator": "equipment_optic",
+  "size_m": [
+   0.1,
+   0.1,
+   0.11
+  ],
+  "lods": [
+   {
+    "triangles": 308,
+    "digest": "8259e6713ca2ddf1"
+   },
+   {
+    "triangles": 148,
+    "digest": "751a5efd1d57fc5e"
+   },
+   {
+    "triangles": 76,
+    "digest": "6f6591e40ba1b8a0"
+   }
+  ],
+  "parts": [
+   "optic"
   ],
   "sockets": [],
   "bones": 0
@@ -6733,6 +7417,88 @@
    {
     "triangles": 812,
     "digest": "aeaead3af7f0f899"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "support_van",
+  "name": "Specialist support van",
+  "category": "vehicle",
+  "agency": "metropolitan_police",
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   7.49,
+   2.74,
+   3.63
+  ],
+  "lods": [
+   {
+    "triangles": 5168,
+    "digest": "ecb7eddf9c862a4a"
+   },
+   {
+    "triangles": 2256,
+    "digest": "f8a1438b70adbe38"
+   },
+   {
+    "triangles": 780,
+    "digest": "8f4b3112a8d89406"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "armoured_rescue",
+  "name": "Armoured rescue vehicle",
+  "category": "vehicle",
+  "agency": "metropolitan_police",
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   7.26,
+   2.94,
+   3.23
+  ],
+  "lods": [
+   {
+    "triangles": 5140,
+    "digest": "62406542477fd315"
+   },
+   {
+    "triangles": 2324,
+    "digest": "d78bff493db52397"
+   },
+   {
+    "triangles": 908,
+    "digest": "b07c282d80bb3983"
    }
   ],
   "parts": [

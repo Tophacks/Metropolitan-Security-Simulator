@@ -106,6 +106,7 @@ Done in the order that was asked for. A step that is not in this table has not b
 | `society.tactics` | Kinds of ending are counted over all encounters instead of those of the first day; three kinds as before | Ten encounters were too few to say anything about variety |
 | `society.encounter` | Whoever is handed to an ambulance crew was wounded or fell, instead of only fell | A wounded person can give up while standing |
 | `society.plots` | One victim in every town is beyond help from the start | Without that a homicide is a matter of luck: none in ten towns, before and after this change |
+| `society.plots` | Twelve towns instead of nine; all conditions as before | More than five calls had to come in while a control room was out. Nine towns had 11 such failures and five calls, which is chance |
 | `society.firearms` | Looks every second also while a crew is at a call | A standoff could begin and end between two looks |
 
 `simulation.effects_365` was not changed. It failed twice during this work. The first time its claim that able leaders save money in every city turned out to hold for the four seeds tested but only for 8 of 12 before. Weak leaders now also misspend money, which the overhaul asks for; it holds in 10 of 12, on average by 122,000. The second time it pointed to a real fault: a vehicle that came home after the shift change stood unused for the next eight hours. Members left without a vehicle now take it over.
@@ -127,8 +128,12 @@ Done in the order that was asked for. A step that is not in this table has not b
 | Encounters in rooms | Officers hold at the door of the room, other crews come in, casualties are treated where they lie, and everybody walks in and out through the building or climbs out of a window | `society.indoors`, `society.entry` |
 | Ways on foot | People walk round the corners of the houses instead of only along streets; whoever is hurt is left behind for the ambulance; main doors that opened onto the next house are moved to a free wall | `society.contact`, `society.apart`, `society.indoors`, `map.layout` |
 | Mood of a new city | `--tension 0..1`, or Load, New city in the dashboard | `test_command_centre` |
+| How often | Three profiles; none of them makes a lawful assembly violent | `society.profiles` |
+| Specialist teams | Negotiators, tactical medics, armoured rescue, and technical support with drones and robots; asked for by officers, granted or refused by the services | `society.specialists`, `Events/Specialists.cpp` |
+| Poses pass into each other | Aiming, kneeling, being hurt, giving up; figures far away or out of view move less often | `Tests/physical/encounter.test.mjs`; seen in the observer |
+| The incident camera | Looks for a free side past walls, trees and vehicles from which most of those who take part can be seen | Seen in the observer |
 
-Not there: armed encounters inside buildings, and officers who use anything but vehicles as cover.
+Not there: officers who use anything but vehicles as cover.
 
 ## Known gaps
 

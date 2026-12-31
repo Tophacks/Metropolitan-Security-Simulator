@@ -466,7 +466,7 @@ void Simulation::temptationHour(const IncidentTypeDef& t, Id district, double se
     offend(k, district, severity, k == OffenceKind::Surveillance ? w.society.external : kNone);
 }
 
-Id Simulation::offend(OffenceKind kind, Id district, double severity, Id network) {
+Id Simulation::offend(OffenceKind kind, Id district, double severity, Id network, Id victim) {
     Society& s = w.society;
     Rng& r = s.rng;
     const int hour = static_cast<int>(w.now % kDay / kHour);
@@ -559,9 +559,10 @@ Id Simulation::offend(OffenceKind kind, Id district, double severity, Id network
     }
     case OffenceKind::Assault:
     case OffenceKind::Robbery: {
+        if (victim != kNone && victim != offender && atLarge(at(w.civilians, victim))) o.victim = victim, o.reprisal = true;
         for (const auto& t : at(s.people, offender).ties)
             if (t.close < -0.3 && atLarge(at(w.civilians, t.other)) && at(w.civilians, t.other).inside != kNone &&
-                kind == OffenceKind::Assault && r.chance(0.5))
+                kind == OffenceKind::Assault && !o.reprisal && r.chance(0.5))
                 o.victim = t.other;
         if (o.victim == kNone) { // somebody out in the neighbourhood
             double nearest = 1e18;

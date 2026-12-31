@@ -6,7 +6,7 @@ Every asset in this registry is original work made by this repository's generato
 
 Licence: generator code is Apache-2.0; original generated models and renders are CC BY 4.0 (see `Licenses/ASSETS.md`).
 
-151 assets, 3 levels of detail each.
+172 assets, 3 levels of detail each.
 
 ## Vehicle
 
@@ -25,6 +25,8 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 | `fire_engine` | Fire engine | fire_ems | 9.07 × 3.06 × 3.3 | 5952 / 2356 / 824 | vehicle:fire_engine | `6e5ece59ea2e67e3` |
 | `rescue_truck` | Rescue truck | fire_ems | 8.27 × 3.06 × 3.41 | 5912 / 2368 / 892 | vehicle:rescue_truck | `91ccfd73b05b851f` |
 | `command_vehicle` | Incident command vehicle | metropolitan_police | 6.71 × 2.47 × 3.2 | 5256 / 2240 / 812 | vehicle:command_vehicle | `b352dec05a587a7e` |
+| `support_van` | Specialist support van | metropolitan_police | 7.49 × 2.74 × 3.63 | 5168 / 2256 / 780 | vehicle:support_van | `ecb7eddf9c862a4a` |
+| `armoured_rescue` | Armoured rescue vehicle | metropolitan_police | 7.26 × 2.94 × 3.23 | 5140 / 2324 / 908 | vehicle:armoured_rescue | `62406542477fd315` |
 | `forensic_van` | Forensic investigation van | metropolitan_police | 5.91 × 2.38 × 3.07 | 9032 / 4252 / 1836 | vehicle:forensic_van | `b49fec42e985faa4` |
 | `city_bus` | City bus |  | 12.57 × 2.85 × 3.3 | 4640 / 2112 / 688 | vehicle:city_bus, mover:bus | `cee6fa5ddfc0bf9b` |
 | `dump_truck` | Dump truck | public_works | 8.34 × 2.96 × 3.1 | 7136 / 3232 / 964 | prop:dump_truck | `82eb0d918e9beac9` |
@@ -64,6 +66,8 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 | `construction_worker` | Construction worker | public_works | 0.41 × 1.28 × 1.81 | 86416 / 25762 / 6364 | prop:construction_worker | `d3b70464925c8375` |
 | `government_official` | Government official |  | 0.38 × 1.28 × 1.78 | 69986 / 20704 / 4892 |  | `e944eaa655c68ab8` |
 | `traffic_officer` | Traffic officer | metropolitan_police | 0.36 × 1.23 × 1.77 | 84602 / 27722 / 6538 | uniform:traffic | `1386dc3dcfd486a1` |
+| `tactical_medic` | Tactical medic | metropolitan_police | 0.53 × 1.23 × 1.77 | 88686 / 32426 / 6670 | uniform:medic | `f876a830dd047fde` |
+| `technical_officer` | Technical support officer | metropolitan_police | 0.37 × 1.27 × 1.79 | 85122 / 29614 / 6436 | uniform:technical | `c8161e48e9169d6a` |
 | `response_officer` | Emergency response officer | metropolitan_police | 0.38 × 1.33 × 1.84 | 70866 / 23684 / 4984 | uniform:response | `94efd52431e5f0dd` |
 | `public_order_officer` | Public order officer | metropolitan_police | 0.41 × 1.3 × 1.8 | 71910 / 23788 / 5656 | uniform:public_order | `ba892ec805bf3085` |
 | `canine_officer` | Canine handler | metropolitan_police | 0.36 × 1.27 × 1.78 | 72858 / 23846 / 5208 | uniform:canine | `a7a7f36792a46d4a` |
@@ -141,6 +145,23 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 | `robot_hexley_burrow` | Hexley Burrow |  | 0.98 × 0.61 × 0.78 | 912 / 576 / 152 |  | `1e0f5e3bcc2cbbbb` |
 | `comms_brightmoor_relay` | Brightmoor Relay |  | 0.16 × 0.32 × 0.79 | 252 / 252 / 32 |  | `d1e0e4309f0b8e5f` |
 | `comms_lumenar_mast` | Lumenar Mast |  | 0.14 × 0.3 × 0.97 | 280 / 280 / 32 |  | `949bd43d538f85a0` |
+| `sidearm_tarnfield_marshal` | Tarnfield Marshal |  | 0.25 × 0.04 × 0.15 | 248 / 152 / 76 |  | `d21c89a77f73334b` |
+| `sidearm_hexley_vesper` | Hexley Vesper |  | 0.22 × 0.03 × 0.14 | 260 / 132 / 44 |  | `8052d106fb4f7237` |
+| `rifle_aldane_ranger` | Aldane Ranger |  | 0.99 × 0.04 × 0.19 | 364 / 236 / 100 |  | `41723b2c5e6286bf` |
+| `carbine_corvane_c3` | Corvane C3 |  | 0.54 × 0.06 × 0.29 | 560 / 344 / 116 |  | `ec6c0bdd87ea3bb5` |
+| `precision_hexley_meridian` | Hexley Meridian |  | 1.14 × 0.07 × 0.24 | 664 / 376 / 136 |  | `840d7806eb4c6771` |
+| `shotgun_corvane_gate` | Corvane Gate |  | 0.86 × 0.06 × 0.23 | 552 / 360 / 120 |  | `1739a699767332c1` |
+| `launcher_fenwick_lob` | Fenwick Lob |  | 0.72 × 0.1 × 0.19 | 460 / 296 / 120 |  | `68f3a05ba8ef3965` |
+| `launcher_lumenar_hush` | Lumenar Hush |  | 0.63 × 0.07 × 0.23 | 520 / 332 / 104 |  | `9df01e65ce8244f8` |
+| `shield_hexley_screen` | Hexley Folding Screen |  | 0.1 × 0.66 × 1.15 | 292 / 228 / 144 |  | `53b33ba39db46565` |
+| `helmet_hexley_sable` | Hexley Sable |  | 0.27 × 0.24 × 0.26 | 796 / 328 / 104 |  | `9f678d4eb5595190` |
+| `armour_greywell_carrier` | Greywell Pocket Carrier |  | 0.37 × 0.44 × 0.37 | 980 / 376 / 76 |  | `d37dd02953f8b912` |
+| `drone_brightmoor_kestrel` | Brightmoor Kestrel |  | 0.71 × 0.71 × 0.12 | 716 / 492 / 316 |  | `07860be8e4a135c2` |
+| `drone_hexley_lark` | Hexley Lark |  | 0.56 × 0.56 × 0.12 | 716 / 492 / 316 |  | `38022124d2caceff` |
+| `robot_hexley_marten` | Hexley Marten |  | 0.41 × 0.39 × 0.25 | 1072 / 432 / 144 |  | `18e1eedc662d95a6` |
+| `headset_lumenar_quill` | Lumenar Quill |  | 0.16 × 0.22 × 0.21 | 344 / 204 / 76 |  | `2f52b5ba0c616188` |
+| `trauma_caldera_surge` | Caldera Surge Pack |  | 0.12 × 0.2 × 0.2 | 160 / 160 / 36 |  | `9f05153b0a54be91` |
+| `optic_lumenar_owl` | Lumenar Owl |  | 0.1 × 0.1 × 0.11 | 308 / 148 / 76 |  | `8259e6713ca2ddf1` |
 
 ## Tool
 

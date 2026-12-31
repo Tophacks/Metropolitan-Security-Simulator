@@ -136,9 +136,10 @@ struct Offence {
     std::vector<Sighting> witnesses;
     Id incident = kNone; ///< set when the police learn of it
     bool solved = false;
-    Id assembly = kNone; ///< committed by one person in a crowd; it says nothing about the others
-    Id contact = kNone;  ///< committed in front of officers, during this contact
-    bool fatal = false;  ///< the victim died of it
+    Id assembly = kNone;   ///< committed by one person in a crowd; it says nothing about the others
+    Id contact = kNone;    ///< committed in front of officers, during this contact
+    bool fatal = false;    ///< the victim died of it
+    bool reprisal = false; ///< one group goes for a member of another
 };
 inline void io(auto& a, Offence& v) {
     a("id", v.id);
@@ -160,6 +161,7 @@ inline void io(auto& a, Offence& v) {
     a("asm", v.assembly);
     a("con", v.contact);
     a("dead", v.fatal);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.reprisal) a("rep", v.reprisal);
 }
 
 struct Meeting {
@@ -703,6 +705,34 @@ inline void io(auto& a, Evacuation& v) {
 }
 
 /// What the members of a crew do on foot when they are not with somebody: at a scene, on foot patrol, or on the way back.
+/// A specialist team that somebody at a dangerous incident has asked for, and what came of it. All of them stay on record.
+enum class Specialism : int { Negotiation, Medical, Rescue, Technical, Count };
+constexpr const char* kSpecialismNames[] = {"crisis_negotiation", "tactical_medical", "armoured_rescue", "technical_support"};
+constexpr const char* kSpecialismLabels[] = {"crisis negotiation", "tactical medical", "armoured rescue", "technical support"};
+enum class SupportStage : int { Asked, Refused, Waiting, Coming, Working, Over, Count };
+constexpr const char* kSupportStageNames[] = {"asked", "refused", "no_team_free", "on_the_way", "at_work", "over"};
+struct Support {
+    Id id = kNone, incident = kNone, contact = kNone, by = kNone, unit = kNone, agency = kNone;
+    Specialism kind = Specialism::Negotiation;
+    SupportStage stage = SupportStage::Asked;
+    SimTime asked = 0, sent = 0, arrived = 0, closed = 0;
+    Id patient = kNone, carrier = kNone; ///< whom they bring out, and who carries or operates
+    Id item = kNone, building = kNone;   ///< the device, and the house it has gone into
+    bool up = false;                     ///< the device is in use, at this place
+    double x = 0, y = 0, z = 0, h = 0;
+    int helped = 0;
+    int spoken = 0; ///< seconds for which a negotiator has talked with the person
+    std::string outcome;
+};
+inline void io(auto& a, Support& v) {
+    a("id", v.id), a("inc", v.incident), a("k", v.contact), a("by", v.by), a("u", v.unit), a("ag", v.agency);
+    a("kind", v.kind), a("st", v.stage);
+    a("t", v.asked), a("ts", v.sent), a("ta", v.arrived), a("te", v.closed);
+    a("p", v.patient), a("c", v.carrier), a("i", v.item), a("b", v.building);
+    a("up", v.up), a("x", v.x), a("y", v.y), a("z", v.z), a("h", v.h);
+    a("n", v.helped), a("sp", v.spoken), a("out", v.outcome);
+}
+
 enum class Chore : int {
     Look,
     Examine,
@@ -718,6 +748,7 @@ enum class Chore : int {
     Free,
     Inside,
     Carry,
+    Operate, ///< a drone or a robot, from behind the vehicle
     Count
 };
 struct Beat {
@@ -976,6 +1007,8 @@ struct Clash {
     bool loud = false;
     std::vector<Fighter> fighters;
     std::string outcome;
+    std::array<int, 2> rallies{};     ///< how often each side has fallen back to gather again
+    std::array<SimTime, 2> regroup{}; ///< until when it does so at present
 };
 inline void io(auto& a, Clash& v) {
     a("id", v.id);
@@ -996,6 +1029,7 @@ inline void io(auto& a, Clash& v) {
     a("ld", v.loud);
     a("who", v.fighters);
     a("out", v.outcome);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.rallies[0] || v.rallies[1]) a("ral", v.rallies), a("reg", v.regroup);
 }
 /// Moments and discharges of a clash carry this instead of the number of a police contact.
 constexpr Id clashKey(Id clash) { return -100000 - clash; }
@@ -1017,6 +1051,8 @@ struct SocietyStats {
     int committed = 0, abandoned = 0, meetings = 0, witnessed = 0, unnoticed = 0;
     int discharges = 0, strays = 0, vehiclesStruck = 0, seized = 0, officersLost = 0, held = 0; ///< `held`: decided not to fire
     int feuds = 0, truces = 0, clashes = 0, clashesOpen = 0, clashesTalked = 0, clashFled = 0, clashContacts = 0, movedAway = 0;
+    int rallies = 0, reprisals = 0; ///< a side that fell back and came again; members of a group attacked by another
+    int negotiated = 0, tended = 0, observed = 0, rescued = 0; ///< what specialists did, see Specialists.cpp
     int takenForFailure = 0, joinedGroups = 0, leftGroups = 0;
 };
 inline void io(auto& a, SocietyStats& v) {
@@ -1028,6 +1064,13 @@ inline void io(auto& a, SocietyStats& v) {
     a("cl_fled", v.clashFled);
     a("cl_met", v.clashContacts);
     a("moved", v.movedAway);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.rallies || v.reprisals) a("cl_ral", v.rallies), a("cl_rep", v.reprisals);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.negotiated || v.tended || v.observed || v.rescued) {
+        a("sp_talk", v.negotiated);
+        a("sp_care", v.tended);
+        a("sp_look", v.observed);
+        a("sp_save", v.rescued);
+    }
     a("shots", v.discharges);
     a("strays", v.strays);
     a("cars_hit", v.vehiclesStruck);
@@ -1135,6 +1178,7 @@ struct Society {
     std::vector<Feud> feuds;
     std::vector<Clash> clashes;
     double cabinet = 0.6; ///< confidence of the government in the ministry
+    std::vector<Support> supports;
 };
 inline void io(auto& a, Society& v) {
     a("on", v.enabled);
@@ -1169,6 +1213,7 @@ inline void io(auto& a, Society& v) {
     a("operations", v.operations);
     a("stays", v.stays);
     a("indoors", v.indoors);
+    if (std::remove_cvref_t<decltype(a)>::kReading || !v.supports.empty()) a("supports", v.supports);
 }
 
 } // namespace metro

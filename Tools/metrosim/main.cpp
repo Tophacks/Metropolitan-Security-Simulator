@@ -134,6 +134,11 @@ std::string open(const Options& o, Simulation& sim) {
     }
     scenario.civilians = std::atoi(o.get("civilians", std::to_string(scenario.civilians)).c_str());
     scenario.tuning.tension = std::atof(o.get("tension", std::to_string(scenario.tuning.tension)).c_str());
+    if (const std::string name = o.get("profile", ""); !name.empty()) {
+        const auto i = std::find(std::begin(kProfileNames), std::end(kProfileNames), name);
+        if (i == std::end(kProfileNames)) return "unknown profile '" + name + "'; there are realism, action and high_intensity";
+        scenario.tuning.profile = static_cast<Profile>(i - std::begin(kProfileNames));
+    }
     const std::string demo = o.get("demo", "");
     const Demonstration* d = demonstration(demo);
     if (!demo.empty() && !d) return "unknown demonstration '" + demo + "'; `metrosim demo` lists them";
@@ -418,9 +423,10 @@ std::string ministerAuthority(const World& w, const Command& c) {
     return "outside the security minister's authority";
 }
 
-int serve(Simulation& sim, const std::string& demo) {
+int serve(Simulation& sim, const std::string& demo, const std::string& scenarioPath) {
     std::string line, error;
     const Scenario beginning = sim.w.scenario; // for a new game
+    const std::string folder = scenarioPath.substr(0, scenarioPath.find_last_of("/\\") + 1);
     Recorder recorder;
     Staged staged;
     if (const Demonstration* d = demonstration(demo)) staged = stageDemonstration(sim, *d);
@@ -482,7 +488,12 @@ int serve(Simulation& sim, const std::string& demo) {
         } else if (op == "new") {
             Scenario s = beginning;
             s.tuning.tension = std::clamp(number("tension", s.tuning.tension), 0.0, 1.0);
-            const std::string bad = sim.create(s, static_cast<uint64_t>(std::max(1.0, number("seed", 1))));
+            s.tuning.profile =
+                static_cast<Profile>(std::clamp(static_cast<int>(number("profile", static_cast<int>(s.tuning.profile))), 0, 2));
+            // The running city holds its map no longer in the form in which it was read, so a new one reads it again. Only
+            // then does the old city go.
+            std::string bad = findMap(folder, s);
+            if (bad.empty()) bad = sim.create(s, static_cast<uint64_t>(std::max(1.0, number("seed", 1))));
             recorder.clear();
             if (bad.empty())
                 reply = "{\"ok\":true}";
@@ -795,6 +806,7 @@ constexpr const char* kHelp = R"(metrosim <command> [--option value]...
   serve   [--demo key]                                    JSON line protocol on stdin/stdout
 
 Common options: --scenario file.json  --seed N  --civilians N  --tension 0..1  --load save.json
+                --profile realism|action|high_intensity   how often things come to a fight
                 --officers off   a city without individual officers, as in version 1 saves
 )";
 
@@ -823,7 +835,7 @@ int main(int argc, char** argv) {
     if (!(days >= 0 && days <= 36500)) return fail("--days must be between 0 and 36500");
     const SimTime end = sim.w.now + static_cast<SimTime>(days * kDay);
 
-    if (command == "serve") return serve(sim, o.get("demo", ""));
+    if (command == "serve") return serve(sim, o.get("demo", ""), o.get("scenario", "Simulation/Data/prototype_district.json"));
     if (command == "leadership") return leadership(o, sim);
     if (command == "catalogue") {
         std::cout << est::catalogueJson(sim.w.establishment.models) << "\n";
