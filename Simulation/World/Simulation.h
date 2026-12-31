@@ -46,6 +46,8 @@ class Simulation {
     std::string save() const;
     std::string load(const std::string& text);
     /// Hash of the complete state. Two runs are identical exactly when their hashes are.
+    int specialistOf(const Unit& u) const; ///< the Specialism of a crew on duty in its own vehicle, or -1
+    bool standsBack(const Unit& u) const;
     uint64_t stateHash() const { return fnv1a(save()); }
     /// Processes every event up to and including `t`. Splitting a span into smaller calls never changes the result.
     void advanceTo(SimTime t);
@@ -368,6 +370,7 @@ class Simulation {
     void leaveCrew(Id person);
     Id createPerson(Agency& ag, double age, double experience, int rank);
     Id createVehicle(Agency& ag, VehicleKind kind);
+    Id reservedFor(const Vehicle& v) const;
     void shiftChange();
     void standDown(Id unit); ///< at once when the vehicle is at its station, otherwise as soon as it is back
     void disband(Unit& u);
@@ -508,8 +511,10 @@ class Simulation {
     void meetingArrived(Id meeting);
     void meetingEnd(Id meeting);
     bool personal(const IncidentTypeDef& t) const;
+    bool confrontation(const IncidentTypeDef& t) const;
     void temptationHour(const IncidentTypeDef& t, Id district, double severity);
-    Id offend(OffenceKind kind, Id district, double severity, Id network);
+    Id offend(OffenceKind kind, Id district, double severity, Id network,
+              Id victim = kNone); ///< a `victim` is somebody whom a group goes for
     void offenceAct(Id offence);
     void sightings(Offence& o);
     void offenceStep(Id offence);
@@ -568,6 +573,8 @@ class Simulation {
     void clashMoment(const Clash& c, MomentKind kind, Id who, Id target, bool effect, const std::string& tool = {});
     void clashHeard(Clash& c, bool loud);
     void clashHurts(Id clash, int victim, Id by, double harm);
+    bool fallsBack(Clash& c, int side, SimTime endurance); ///< whether this side has pulled back to gather again
+    Point2 rallyPoint(const Clash& c, const Fighter& f) const;
     int opponent(const Clash& c, const Fighter& me, double& away) const;
     void clashPoliced(Id clash);
     bool coverNear(const PoliceContact& k, const Impression& v, Point2& spot) const;
@@ -616,6 +623,15 @@ class Simulation {
     /// Like stepToward, but around people and cars that are in the way. Returns the distance that is left.
     double stride(Place& me, double x, double y, double metres) const;
     bool roomAt(double x, double y, const Place& me, double nearest = 0.6) const; ///< no car there and nobody else
+    struct StandingCar {                                                          ///< with the direction it points in
+        Id vehicle;
+        double x, y, c, s, half;
+        bool covers(double px, double py) const {
+            const double dx = px - x, dy = py - y;
+            return std::abs(dx * c + dy * s) < half && std::abs(dy * c - dx * s) < 1.05;
+        }
+    };
+    void carsAround(double x, double y, double reach, std::vector<StandingCar>& out) const;
     Id carAt(double x, double y) const;
     bool clearOfCars(double x, double y) const { return carAt(x, y) == kNone; } ///< nobody can stand where a car is parked
     // Fires in buildings (Events/Evacuation.cpp)
@@ -705,6 +721,28 @@ class Simulation {
     Id betterFounded(const Incident& inc, Id guess);
     void clashSettled(const Incident& inc, Id right);
     void careFor(Id unit);
+    // Specialists.cpp
+    bool underThreat(const Place& there) const;
+    const Place& whereLies(const Patient& p) const;
+    bool supportNear(const Unit& medics, const Patient& p) const;
+    bool mayGoIn(const Unit& medics, const Patient& p) const;
+    bool supportAsked(Specialism kind, Id incident) const;
+    void askSupport(Specialism kind, Id incident, Id contact, Id by);
+    void wantSpecialists(PoliceContact& k, const std::vector<size_t>& fit, size_t speaker);
+    void callRescuers(const Patient& p);
+    Id freeTeam(const Incident& inc, Specialism kind);
+    bool supportWanted(const Support& s) const;
+    bool supportNeeds(Id incident, Id unit) const;
+    void supportEnds(Support& s, const std::string& outcome);
+    void supportStep(Id id);
+    void flyOrRoll(Support& s);
+    bool watches(const Support& s, const PoliceContact& k) const;
+    bool seesThroughDevice(const PoliceContact& k, Id officer) const;
+    void pickCasualty(Support& s);
+    Point2 outOfDanger(const Place& from) const;
+    bool supportChore(Beat& b);
+    void supportsOver(Id incident);
+    void commit(Incident& inc, Id unit); ///< sends a crew to an incident
     int waitingPatients(Id incident) const;
     void patientsWait(Id incident);
     void careStep(Id patient);

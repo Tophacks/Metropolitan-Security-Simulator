@@ -5,8 +5,10 @@ import * as T from './vendor/three.min.js';
 import { LONG, measure } from './grip.js';
 
 /** Uniforms by the name the core uses. "patrol" is left to the vehicle, so that every service keeps its own dress. */
-export const UNIFORM = { plain: 'investigative_agent', traffic: 'traffic_officer', response: 'response_officer', public_order: 'public_order_officer', canine: 'canine_officer', flight: 'flight_officer', marine: 'marine_officer', hazard: 'hazard_officer', rescue: 'rescue_officer', forensic: 'forensic_officer' };
+export const UNIFORM = { plain: 'investigative_agent', traffic: 'traffic_officer', response: 'response_officer', public_order: 'public_order_officer', canine: 'canine_officer', flight: 'flight_officer', marine: 'marine_officer', hazard: 'hazard_officer', rescue: 'rescue_officer', forensic: 'forensic_officer', medic: 'tactical_medic', technical: 'technical_officer' };
 const HIDES = { body_armour: 'vest', specialist_armour: 'vest', protective_helmet: 'headwear' };
+/** Too small to be made out from further away than a few car lengths. */
+const SMALL = new Set(['radio', 'body_camera', 'restraints', 'flashlight', 'eye_protection', 'binoculars', 'irritant_spray', 'conducted_energy_device', 'baton', 'communication_headset', 'trauma_kit', 'helmet_optic']), CLOSE = 24;
 const SHOWN = 45; // real seconds a contact stays visible on the people involved
 
 export function equipment({ scene, camera, model, get, figure, state, detail, speed, ground = () => 0.1 }) {
@@ -56,8 +58,18 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
       if (worn.has(k)) continue;
       const holder = new T.Group(); holder.userData = { category: e.category, socket: e.socket }; worn.set(k, holder);
       figure.object.getObjectByName('SOCKET_' + e.socket)?.add(holder);
-      model(e.asset, detail()).then(g => { const m = g.scene.clone(); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); if (LONG.has(e.category)) measure(holder, m); holder.add(m); }).catch(() => worn.delete(k));
+      const small = SMALL.has(e.category), put = (m, far) => { m.traverse(o => { if (o.isMesh) o.castShadow = !small; }); m.visible = far === !!figure.far; m.userData.far = far; holder.add(m); };
+      model(e.asset, detail()).then(g => { const m = g.scene.clone(); if (LONG.has(e.category)) measure(holder, m); put(m, false); }).catch(() => worn.delete(k));
+      if (!small) model(e.asset, 2).then(g => put(g.scene.clone(), true)).catch(() => {});
     }
+  }
+
+  /** The coarse shape of what somebody carries from further away, and nothing of the small things. */
+  function fit(figure, distance) {
+    const far = distance > CLOSE * (figure.far ? 0.9 : 1.1);
+    if (far === !!figure.far) return;
+    figure.far = far;
+    for (const h of figure.worn?.values() || []) for (const m of h.children) m.visible = m.userData.far === far;
   }
 
   // --- contacts ---------------------------------------------------------------------------------------------------------------------------
@@ -116,5 +128,5 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
     if (protectedHit) tone(0.03, 0.16, 240, 0.4);
     if (treated) { tone(0.9, 0.12, 880, 0.12); tone(1.1, 0.12, 1175, 0.12); } // radio chirp: help is on the way
   }
-  return { sound: (tool, at) => sound(tool, at, false, false), crew, stance, dress, watch, frame, toggleSound, audio: () => audio, show, known: id => { for (const c of crews.values()) for (const o of c.officers) if (o.id === id) return o; return null; } };
+  return { sound: (tool, at) => sound(tool, at, false, false), crew, stance, dress, fit, watch, frame, toggleSound, audio: () => audio, show, known: id => { for (const c of crews.values()) for (const o of c.officers) if (o.id === id) return o; return null; } };
 }

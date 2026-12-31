@@ -128,7 +128,7 @@ def test_a_new_city_and_its_recordings():
     p = subprocess.Popen([sys.executable, ROOT / "Tools/command_centre/server.py", "--port", "0", "--seed", "5"], stdout=subprocess.PIPE, text=True)
     try:
         url = p.stdout.readline().split()[2].rstrip("/")
-        for wrong in ({}, {"seed": 0, "tension": 0}, {"seed": 3, "tension": 2}, {"seed": "3", "tension": 0}, {"seed": True, "tension": 0}):
+        for wrong in ({}, {"seed": 0, "tension": 0}, {"seed": 3, "tension": 2}, {"seed": "3", "tension": 0}, {"seed": True, "tension": 0}, {"seed": 3, "tension": 0, "profile": "chaos"}):
             assert call(url + "/api/new", wrong)[0] == 400
         seen = []
         for seed in (8, 9, 8):
@@ -140,6 +140,24 @@ def test_a_new_city_and_its_recordings():
         assert seen[0] == seen[2] != seen[1]
         assert json.loads(call(url + "/api/replay?id=0&from=0")[1])["frames"] == []
         assert call(url + "/api/replay?id=x")[0] == 400
+    finally:
+        p.terminate()
+
+
+def test_how_often_things_come_to_a_fight_is_a_setting():
+    """The profile belongs to the city: it can be chosen at the start, changed later, and is no order that the minister gives."""
+    p = subprocess.Popen([sys.executable, ROOT / "Tools/command_centre/server.py", "--town12", "--binary", BINARY, "--port", "0", "--seed", "5", "--profile", "action"], stdout=subprocess.PIPE, text=True)
+    try:
+        url = p.stdout.readline().split()[2].rstrip("/")
+        assert state(url)["state"]["profile"] == "action"
+        for wrong in ({}, {"profile": "chaos"}, {"profile": 1}):
+            assert call(url + "/api/profile", wrong)[0] == 400
+        assert call(url + "/api/profile", {"profile": "high_intensity"})[0] == 200
+        assert state(url)["state"]["profile"] == "high_intensity"
+        assert call(url + "/api/command", {"type": "set_profile", "a": 0})[0] == 400
+        for profile in ("high_intensity", "realism"):  # a new city in the town that is on a map of its own, too
+            assert call(url + "/api/new", {"seed": 6, "tension": 0, "profile": profile})[0] == 200
+            assert state(url)["state"]["profile"] == profile and state(url)["state"]["now"] == 0
     finally:
         p.terminate()
 

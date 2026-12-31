@@ -101,7 +101,44 @@ of them, usually the better founded one, and is sometimes wrong.
 If somebody dies of an assault or a robbery, the case becomes a homicide: it has more people, is not closed as early, and is opened again if it
 had been given up.
 
-`society.plots` makes the groups as active as possible in six towns for thirty days. In ordinary play these things are rare: about one a month for
+`society.plots` makes the groups as active as possible in twelve towns for thirty days. In ordinary play these things are rare: about one a month for
 each kind of threat, and in some months none.
 
 Limits: Town12 has no coast, so there are no incidents at sea there. The older regional scenario has a harbour and marine crews, but not these groups.
+
+## How often things come to a fight
+
+A city has one of three profiles: Realism (the default), Action and High intensity. The profile is chosen for a new city or changed at any time in
+the dashboard, with `--profile` or with `tuning.profile` in a scenario; `tuning.profiles` replaces the numbers. It is a setting of the game and not an order of the minister, so
+`/api/command` refuses it.
+
+| Raises | Leaves alone |
+|---|---|
+| How often violent crimes, armed incidents and threats to security happen | What an assembly is and what the law says about it. People may still protest more often, because more happens that they protest against |
+| How likely somebody whom the police stop has a weapon | What a weapon leads to: officers judge the person, and most encounters still end without a shot |
+| Quarrels between groups: sooner, with reprisals, more people and a second wind | Surrender, arrest, treatment, investigation and complaints |
+| How long somebody armed holds out against words, which is the time in which specialists can arrive | Who decides: the services themselves |
+
+`society.profiles` compares the three over the same cities, `ProfileDef` in `World/Scenario.h` has the numbers. A save keeps its profile; a save from before has Realism.
+
+## Specialist teams
+
+`Events/Specialists.cpp`. Officers at an encounter, or the control room, can ask for one of four kinds of team. The request travels by radio, the duty officer
+decides, and often sees no need. A team exists only if a chief has founded that division, its people are on shift, and its vehicle and equipment are
+there. A service without one asks another service whose law allows it. The minister pays for all this through the budget and gives no orders.
+
+| Team | What it changes |
+|---|---|
+| Crisis negotiation | Its words count for more with somebody who holds out, by the training of who speaks |
+| Tactical medical | Goes to a wounded person while others keep watch. Ordinary ambulance crews wait beside their vehicle until it is over |
+| Armoured rescue | Fetches somebody who lies in danger and hands them to the medics |
+| Technical support | A drone above the street or a small robot in a house. What it sees, the officers know, with the delay of the radio |
+
+Every request is kept with its time, who came, how long it took and how it ended, and is shown in the dashboard. A drone or robot is an item of the
+service's stock with an owner, a condition and a price.
+
+Abstract on purpose: there is no tactic in it, only who is there, what they can see and how well they are trained.
+
+Limits: a team that is not founded or not on shift cannot come, so in Realism most cities go days without one. The robot is not drawn inside houses.
+Negotiators and technical support are asked for at encounters with the police,
+not at fights between groups; medics and armoured rescue come to both.

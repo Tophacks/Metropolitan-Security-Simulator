@@ -7,8 +7,8 @@ import { world, run } from './common.mjs';
 const registry = JSON.parse(readFileSync(new URL('../../CityAssets/registry.json', import.meta.url)));
 const chars = characterOptions(registry);
 
-test('all 50 registered character types, not vehicle/building IDs, may be selected', () => {
-    assert.equal(chars.length, 50);
+test('all 52 registered character types, not vehicle/building IDs, may be selected', () => {
+    assert.equal(chars.length, 52);
     for (const c of chars) assert.equal(selectAvatar(registry, c.id), c.id);
     assert.equal(selectAvatar(registry, 'police_headquarters'), DEFAULT_AVATAR);
     assert.equal(selectAvatar(registry, '../malicious'), DEFAULT_AVATAR);

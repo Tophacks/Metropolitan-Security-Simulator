@@ -54,12 +54,19 @@ double Simulation::hazard(const IncidentTypeDef& t, const District& d) const {
     return std::max(0.0, t.ratePerDay * w.scenario.tuning.incidentRate * d.representedResidents / 100000.0 * f);
 }
 
+/// What the profile of the game makes more frequent. Assemblies, disorder that grows from them and everything else stay as they
+/// are.
+bool Simulation::confrontation(const IncidentTypeDef& t) const {
+    return w.society.enabled && (t.key == "violent_crime" || t.key == "armed_incident" || t.key == "security_threat");
+}
+
 void Simulation::incidentsHour() {
     Rng& r = rng(Stream::Events);
     for (Id d = 0; d < sizeOf(w.districts); ++d)
         for (Id t = 0; t < sizeOf(w.scenario.incidentTypes); ++t) {
             const IncidentTypeDef& k = at(w.scenario.incidentTypes, t);
-            const double rate = hazard(k, at(w.districts, d)) / 24;
+            const double rate =
+                hazard(k, at(w.districts, d)) / 24 * (confrontation(k) ? w.scenario.tuning.frequency().encounters : 1);
             const double u = r.uniform(), v = r.uniform(); // drawn even when the rate is zero, so streams stay aligned
             if (rate <= 0 || u >= 1 - std::exp(-rate)) continue;
             const double severity = lerp(k.severityMin, k.severityMax, v * v); // small incidents are more common than large ones
@@ -359,6 +366,19 @@ void Simulation::incidentReport(Id id) {
     schedule(w.now + kUpdate, EventType::IncidentUpdate, id);
 }
 
+void Simulation::commit(Incident& inc, Id unit) {
+    Unit& u = at(w.units, unit);
+    u.incident = inc.id;
+    if (u.duty == Duty::Briefing) u.briefing *= 0.6; // they leave before the end of it
+    setDuty(u, Duty::Response);
+    inc.units.push_back(unit);
+    if (u.agency != inc.lead && !std::count(inc.assisting.begin(), inc.assisting.end(), u.agency)) {
+        inc.assisting.push_back(u.agency);
+        ++at(w.agencies, u.agency).stats.mutualAid;
+    }
+    sendUnit(unit, inc.node, UnitStatus::Responding);
+}
+
 void Simulation::dispatch(Incident& inc) {
     const IncidentTypeDef& t = def(inc);
     const IncidentTypeDef& believed = at(w.scenario.incidentTypes, inc.certainty > 0.8 ? inc.type : inc.reportedType);
@@ -368,6 +388,8 @@ void Simulation::dispatch(Incident& inc) {
     // Dispatchers act on what they believe. The true needs only show once a crew is on scene.
     auto needs = inc.arrived ? t.needs : believed.needs;
     const bool team = w.law.enabled && teamWanted(inc.id); // a crew has asked for specialists
+    if (!inc.arrived && believed.key == "armed_incident" && inc.reportedSeverity > 0.45)
+        askSupport(Specialism::Negotiation, inc.id, kNone, kNone);
     const size_t usual = needs.size();
     if (team) needs.push_back({kCapabilityNames[idx(Capability::Tactical)], 1, 0});
     for (Capability c : sceneWants(inc.id)) {
@@ -430,6 +452,7 @@ void Simulation::dispatch(Incident& inc) {
                                                                        : 0.4;
                 double score =
                     -metres / 1000 - penalty - interruption + 2 * skill / crew - 1.5 * fatigue / crew; // roughly minutes
+                if (specialistOf(u) >= 0) score -= 4; // kept back for the work that only they can do
                 if (op && std::count(op->units.begin(), op->units.end(), u.id)) score += 1000;
                 if (score > bestScore) bestScore = score, best = u.id;
             }
@@ -444,15 +467,7 @@ void Simulation::dispatch(Incident& inc) {
                 if (Plea* p = agreementFor(inc, u.agency)) ++p->crews;
                 if (emergency()) ++w.law.emergencies.back().crews;
             }
-            u.incident = inc.id;
-            if (u.duty == Duty::Briefing) u.briefing *= 0.6; // they leave before the end of it
-            setDuty(u, Duty::Response);
-            inc.units.push_back(best);
-            if (u.agency != lead.id && !std::count(inc.assisting.begin(), inc.assisting.end(), u.agency)) {
-                inc.assisting.push_back(u.agency);
-                ++at(w.agencies, u.agency).stats.mutualAid;
-            }
-            sendUnit(best, inc.node, UnitStatus::Responding);
+            commit(inc, best);
         }
     }
 }
@@ -531,7 +546,7 @@ void Simulation::incidentUpdate(Id id) {
             const Id uid = inc.units[k];
             const Unit& u = at(w.units, uid);
             if (u.status != UnitStatus::OnScene) continue;
-            bool needed = sceneNeeds(id, u);
+            bool needed = sceneNeeds(id, u) || supportNeeds(id, uid);
             for (size_t i = 0; i < t.needs.size(); ++i)
                 needed |= inc.work[i] > 0 && provides(at(w.vehicles, u.vehicle).kind, capabilityOf(t.needs[i])) &&
                           at(w.agencies, u.agency).can[idx(capabilityOf(t.needs[i]))];
@@ -608,6 +623,7 @@ void Simulation::closeIncident(Incident& inc, IncidentStatus status, const std::
     if (w.society.enabled) {
         patientsLeft(inc.id);
         operationOver(inc.id);
+        supportsOver(inc.id);
         auto& spots = w.society.spots;
         if (!controlled(inc.id)) { // otherwise the place still matters
             spots.erase(std::remove_if(spots.begin(), spots.end(), [&](const Spot& s) { return s.incident == inc.id; }),

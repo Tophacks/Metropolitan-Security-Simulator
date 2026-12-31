@@ -65,7 +65,7 @@ class Pool {
   }
   done() { if (!this.mesh) return; this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = true; if (this.coloured) this.mesh.instanceColor.needsUpdate = true; }
 }
-const WHITE = new T.Color(1, 1, 1);
+const WHITE = new T.Color(1, 1, 1), SHADE = { least: 30, sizes: 25, most: 200 }; // metres; how far off things still have a shadow
 
 export class Town {
   /** @param o {renderer, map, quality: 'low' | 'medium' | 'high', shade(building): Color} */
@@ -176,9 +176,9 @@ export class Town {
   }
 
   // --- what stands on it ------------------------------------------------------------------------------------------------------------------
-  pool(model, level) {
-    const k = model * 5 + level;
-    if (!this.pools.has(k)) { const m = this.pack.models[model], l = m.lods[Math.min(level, m.lods.length - 1)]; this.pools.set(k, new Pool(this.things, level === 4 ? this.block(model) : this.geometry(this.models, l, true), level === 4 ? this.facade() : l.groups.map(([i]) => this.materials[i]), this.building(model), level < 2 || (this.building(model) && level < 4))); }
+  pool(model, level, near = true) {
+    const k = (model * 5 + level) * 2 + (near ? 1 : 0);
+    if (!this.pools.has(k)) { const m = this.pack.models[model], l = m.lods[Math.min(level, m.lods.length - 1)]; this.pools.set(k, new Pool(this.things, level === 4 ? this.block(model) : this.geometry(this.models, l, true), level === 4 ? this.facade() : l.groups.map(([i]) => this.materials[i]), this.building(model), near && (level < 2 || (this.building(model) && level < 4)))); }
     return this.pools.get(k);
   }
   building(model) { return /SM_(Apt|Skysc|House|farm0|Farm0)/.test(this.pack.models[model].name); }
@@ -285,6 +285,19 @@ export class Town {
     }
   }
 
+  /** The high garden and road walls around a place, as [inverse of its place, lower corner, upper corner]: nor does a camera see through them. */
+  wallsNear(x, z, r) {
+    const out = [], visit = rows => {
+      for (let i = 0; i < rows.n; i++) {
+        const m = this.pack.models[rows.model[i]], o = i * 16;
+        if (!/ParkWall|CityWall|Highway_Wall/.test(m.name) || Math.hypot(rows.place[o + 12] - x, rows.place[o + 14] - z) > r + 12 || this.absent(rows, i)) continue;
+        out.push([new T.Matrix4().fromArray(rows.place, o).invert(), ...this.box(rows.model[i])]);
+      }
+    };
+    for (const c of this.always) visit(c.rows);
+    for (const c of this.cells.values()) if (c.rows) visit(c.rows);
+    return out;
+  }
   /** The trees around a place, as [x, foot, z, radius of the crown, height]: what a camera has to look past. */
   treesNear(x, z, r) {
     const out = [], visit = rows => {
@@ -332,7 +345,7 @@ export class Town {
     if (l && l.p.distanceTo(p) < 6 && l.d.dot(d) > 0.985 && l.aspect === camera.aspect && l.hidden === this.hidden) return;
     this.last = { p: p.clone(), d, aspect: camera.aspect, hidden: this.hidden };
     this.eye.value.copy(p);
-    const wide = camera.clone(); wide.fov = Math.min(120, camera.fov + 24); wide.far = 5000; wide.updateProjectionMatrix(); wide.updateMatrixWorld();
+    const wide = camera.clone(false); wide.fov = Math.min(120, camera.fov + 24); wide.far = 5000; wide.updateProjectionMatrix(); wide.updateMatrixWorld();
     const view = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse)), ball = new T.Sphere(), s = this.pack.cell, k = DETAIL[this.o.quality], models = this.pack.models;
     for (const o of this.pools.values()) o.n = 0;
     const visit = (c, rows) => {
@@ -346,7 +359,7 @@ export class Town {
         else if (this.building(model)) { level = far < Math.max(35, 1.6 * size) * k ? 0 : far < Math.max(90, 5 * size) * k ? 1 : far < Math.max(200, 9 * size) * k ? 2 : far < Math.max(450, 16 * size) * k ? 3 : 4; }
         else { if (far > 150 * size * k) continue; level = far < Math.max(18, 12 * size) * k ? 0 : far < 40 * size * k ? 1 : 2; }
         if (far > size + 40) { ball.center.set(x, y + size * 0.3, z); ball.radius = size * 1.1; if (!view.intersectsSphere(ball)) continue; }
-        this.place(rows, i, model, level);
+        this.place(rows, i, model, level, far < Math.max(SHADE.least, SHADE.sizes * size) && far < SHADE.most + size);
       }
     };
     for (const c of this.always) visit(c, c.rows);
@@ -359,10 +372,11 @@ export class Town {
     if (rows.owner[i] !== null) return this.hidden.has(rows.owner[i]);
     return this.pack.models[rows.model[i]].name.includes('Glass') && this.gone.has(rows.place[i * 16 + 12].toFixed(1) + ',' + rows.place[i * 16 + 14].toFixed(1));
   }
-  place(rows, i, model, level) {
+  /** `near`: whether its shadow is worth drawing; the shadow map does not reach further, and small things lose theirs earlier. */
+  place(rows, i, model, level, near) {
     const m = this.pack.models[model], l = Math.min(level, m.lods.length - 1);
     if (level === 4) M.fromArray(rows.place, i * 16); else M.fromArray(rows.place, i * 16).multiply(this.frames(model, l));
-    this.pool(model, level === 4 ? 4 : l).add(M.elements, 0, rows.owner[i]?.[0] === 'b' ? level === 4 ? TINT.copy(this.colour(+rows.owner[i].slice(1))).multiply(this.average(model)) : this.colour(+rows.owner[i].slice(1)) : null);
+    this.pool(model, level === 4 ? 4 : l, near).add(M.elements, 0, rows.owner[i]?.[0] === 'b' ? level === 4 ? TINT.copy(this.colour(+rows.owner[i].slice(1))).multiply(this.average(model)) : this.colour(+rows.owner[i].slice(1)) : null);
   }
   /** Mean colour of the walls, for the box that stands in for a distant building. */
   average(model) { const m = this.pack.models[model]; return m.average ||= new T.Color(...(m.lods[0].groups.map(([k]) => this.pack.materials[k].mean).find(Boolean) || [0.4, 0.38, 0.35])); }

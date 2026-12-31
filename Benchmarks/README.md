@@ -18,6 +18,21 @@ Only measured results belong here. To add yours, commit the file it writes to `r
 
 This is a headless, single-threaded run: Intel Xeon at 2.1 GHz in a 4-core cloud container, median of 3. The highest game speed, 100×, needs 6,000 times real time.
 
+**Town12**, 3,000 residents and 721 officers, seed 7, five days, median of 5 runs, in the same container. A profile that has more happening costs little more.
+
+| | Seconds | Events | Millionths of a second per event, best run |
+|---|---|---|---|
+| Before the combat update | 6.31 | 2,191,996 | 2.83 |
+| Realism | 7.96 | 2,506,186 | 2.54 |
+| Action | 8.48 | 2,732,375 | 2.46 |
+| High intensity | 7.42 | 2,749,130 | 2.65 |
+
+The runs differed by up to a third (6.4 to 8.6 s for Realism), so the order of the three profiles means nothing. Counted instructions do not vary: the search for the parked vehicle at
+a point was a third of all work in Town12. Gathering the vehicles around somebody once per step takes one simulated day from 12.04 to 9.31 thousand million instructions, with
+the same city to the last byte. A day costs 8% more than before the update, with 15% more events.
+
+`combat-cloud-xeon-4core.json` has these and the older cases with seed 1. The older cases differ from the table above mostly by the machine of that day and by what was added since.
+
 Individual officers cost time and memory. Without them (`--officers off`) the same cases take 11, 22, 76, 137 and 472 ms, with a peak of 15 to 89 MiB. The two are not the same city, because officers change what happens, so part of each difference is not cost; the largest case was even slower without them. Saves grow from 0.6 to 1.0 MiB for the prototype and from 1.6 to 3.2 MiB for the region with 3000 civilians.
 
 ## Officers
@@ -51,6 +66,19 @@ What this does and does not show:
 ## Browser observer
 
 In the same container, which has no GPU, headless Chromium drew the prototype district in software at 960 × 540: 6 to 8 frames per second at low detail (0.3 million triangles) and 2 to 3 at medium (2.2 million). This shows that it works, not how fast it is on a real graphics card. **No GPU measurement exists yet.**
+
+One second of a fight in Town12, the same saved city, 960 × 540 at medium detail (`Benchmarks/observer.mjs`, results in `observer-cloud-xeon-4core.json`):
+
+| | Before the combat update | After |
+|---|---|---|
+| The page's own work per picture, median | 9.7 ms | 7.5 ms |
+| 95% of the pictures within | 14.0 ms | 9.4 ms |
+| Draw calls | 1,156 | 774 |
+| Triangles | 3,404,872 | 2,443,477 |
+| A whole picture, drawn in software | 1,051 ms | 865 ms |
+
+What is out of view or far away is not animated, or less often, and equipment has simpler models at a distance. The last line is a processor imitating a graphics card. It says nothing about the
+frame rate on a real one, which nobody has measured; `--gpu` does so on a machine that has one.
 
 ## Physical layer
 

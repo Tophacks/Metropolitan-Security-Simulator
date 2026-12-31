@@ -174,6 +174,7 @@ void Simulation::migrate(const Json& root) {
         w.log = entries;
         w.logSeq = seq;
     }
+    est::Establishment(*this).extendCatalogue();
     if (from < 4) settle();
     if (from < 5)
         for (const auto& m : w.movers) {
@@ -337,6 +338,9 @@ void Simulation::process(const Event& e) {
         break;
     case EventType::CustodyStep:
         custodyStep(e.a);
+        break;
+    case EventType::SupportStep:
+        supportStep(e.a);
         break;
     case EventType::CareStep:
         careStep(e.a);
@@ -689,6 +693,11 @@ std::string Simulation::apply(Command c) {
             o->directorTrust = clamp01(o->directorTrust - 0.03);
             remember(*o, "mandate_lost", -0.3, 0.5);
         }
+        break;
+    case CommandType::SetProfile:
+        if (c.a < 0 || c.a >= static_cast<Id>(Profile::Count)) return "unknown profile";
+        if (!w.society.enabled) return "this city has no characters whose encounters could become more frequent";
+        w.scenario.tuning.profile = static_cast<Profile>(c.a);
         break;
     case CommandType::Count:
         return "unknown command";

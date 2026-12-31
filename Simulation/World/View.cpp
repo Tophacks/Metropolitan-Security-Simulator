@@ -682,6 +682,7 @@ std::string stateJson(const Simulation& sim) {
         j.integer("now", w.now);
         j.str("clock", clockText(w.now));
         j.str("weather", nameOf(kWeatherNames, w.weather));
+        if (w.society.enabled) j.str("profile", nameOf(kProfileNames, w.scenario.tuning.profile));
         double confidence = 0, residents = 0;
         for (const auto& d : w.districts)
             confidence += d.confidence * d.representedResidents, residents += d.representedResidents;
@@ -931,6 +932,24 @@ std::string stateJson(const Simulation& sim) {
                                             [&](const Discharge& d) { return d.contact == clashKey(k->id); }));
                 o.str("outcome", k->stage == ClashStage::Over ? k->outcome : "");
             });
+            if (!y.supports.empty()) { // specialists who were asked for, the newest first
+                std::vector<const Support*> asked;
+                for (auto k = y.supports.rbegin(); k != y.supports.rend() && asked.size() < 10; ++k) asked.push_back(&*k);
+                list(s.key("specialists"), asked, [&](const Support* k) {
+                    Obj o(out);
+                    o.integer("id", k->id);
+                    o.str("kind", kSpecialismNames[static_cast<size_t>(k->kind)]);
+                    o.str("stage", kSupportStageNames[static_cast<size_t>(k->stage)]);
+                    o.integer("incident", k->incident);
+                    o.integer("asked", k->asked);
+                    o.integer("agency", k->agency);
+                    o.integer("minutes", k->arrived ? (k->arrived - k->asked + 30) / kMinute : -1);
+                    if (const Id v = k->unit == kNone ? kNone : at(w.units, k->unit).vehicle;
+                        v != kNone) // back at the station it has none
+                        o.str("unit", at(w.vehicles, v).callsign);
+                    o.str("outcome", k->outcome);
+                });
+            }
             // Every use of a firearm by the police, and what was found about it.
             std::vector<const Discharge*> shots;
             for (auto k = y.discharges.rbegin(); k != y.discharges.rend() && shots.size() < 12; ++k)

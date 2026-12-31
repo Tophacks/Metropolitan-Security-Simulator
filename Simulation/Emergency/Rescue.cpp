@@ -36,6 +36,8 @@ void Simulation::trap(Id patient, Id incident, TrapKind kind, Id vehicle, Id bui
 
 /// Nobody can treat this person yet.
 bool Simulation::held(Id patient) const {
+    for (const auto& s : w.society.supports)
+        if (s.patient == patient) return true; // they are being brought out
     for (auto k = w.emergency.trapped.rbegin(); k != w.emergency.trapped.rend(); ++k)
         if (k->patient == patient) {
             if (!k->freed) return true;
@@ -269,6 +271,15 @@ void Simulation::rescueDone(Beat& b, size_t task) {
 /// Whoever is carried stays with the one who carries.
 void Simulation::carried(const Beat& b) {
     const Place& me = at(w.people, b.person).body.at;
+    for (const auto& s : w.society.supports) {
+        if (s.patient == kNone || s.carrier != b.person) continue;
+        const Patient& p = at(w.society.patients, s.patient);
+        if (p.stage != CareStage::Waiting) return;
+        Place& them = p.officer != kNone ? at(w.people, p.officer).body.at : at(w.civilians, p.civilian).body.at;
+        them.x = me.x + 0.7 * std::cos(me.heading), them.y = me.y + 0.7 * std::sin(me.heading), them.heading = me.heading;
+        them.id = me.id;
+        return;
+    }
     for (auto k = w.emergency.trapped.rbegin(); k != w.emergency.trapped.rend(); ++k) {
         if (k->by != b.person || !k->freed) continue;
         const Patient& p = at(w.society.patients, k->patient);

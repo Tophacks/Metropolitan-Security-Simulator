@@ -365,6 +365,32 @@ def heavy(spec, lod):
         rear_lamps(m, x0 - 0.01, W, base + 0.35)
         fenders(m, axles, r, W, r * 2.12)
         a.sockets["hose"] = (x0 - 0.2, 0, base + 0.75)
+    elif kind == "support":  # a tall box that people can stand and work in, with a flat front and steps at the door
+        z, nose = base - 0.02, 1.35
+        chassis(m, x0 + 0.1, x1 - 0.3, base - 0.10, W)
+        m.box((x0 + (L - nose) / 2, 0, (z + H) / 2), (L - nose, W, H - z), "paint", bev)
+        m.box((x1 - nose / 2 - 0.06, 0, z + 0.52), (nose + 0.10, W * 0.94, 1.04), "paint", bev, taper=(0.94, 0.96), shift=-0.03)
+        m.box((x1 - nose / 2 - 0.28, 0, z + 1.04 + (H - z - 1.22) / 2), (nose - 0.30, W * 0.92, H - z - 1.22), "roof_paint", bev, taper=(0.62, 0.94), shift=-0.20)
+        windscreen(m, x1 - nose - 0.22, x1 - 0.20, z + 1.05, H - 0.24, 0.62, -0.20, W * 0.80, 0.07, 0.90)
+        m.box((x0 + (L - nose) / 2, 0, z + 0.62), (L - nose + 0.012, W + 0.012, 0.16), "stripe")
+        for s in (1, -1):
+            m.box((x1 - 0.03, s * W * 0.34, z + 0.46), (0.06, 0.26, 0.18), "head")
+            for i in range(2):
+                m.box((x0 + (L - nose) * (0.34 + 0.34 * i), s * (W / 2 - 0.018), z + (H - z) * 0.66), (0.62, 0.05, 0.36), "glass")
+            for i in range(3 if lod == 0 else 1):
+                m.box((x0 + 0.35 + i * (L - nose - 0.7) / 2, s * W / 2, H - 0.16), (0.24, 0.05, 0.10), "beacon_a" if i % 2 else "beacon_b")
+            if lod < 2:
+                m.box((x1 - nose - 0.02, s * (W / 2 + 0.12), z + 1.35), (0.08, 0.20, 0.34), "trim", 0.02)
+                badge(m, x0 + (L - nose) * 0.12, s * (W / 2 + 0.002), z + (H - z) * 0.60, 0.36, s)
+        m.box((x0 - 0.10, 0, base - 0.22), (0.24, W * 0.70, 0.06), "metal")
+        m.box((x0 + 0.002, 0, z + (H - z) * 0.44), (0.03, W * 0.42, (H - z) * 0.78), "roof_paint")
+        m.box((x1 - 0.02, 0, base - 0.06), (0.18, W * 0.94, 0.20), "metal_dark", bev)
+        m.box((x1 - 0.02, 0, z + 0.44), (0.05, W * 0.40, 0.30), "trim")
+        m.box((x0 + 1.6, 0.35, H + 0.06), (0.9, 0.7, 0.12), "metal")
+        m.cylinder((x0 + 0.5, -0.6, H), (x0 + 0.5, -0.6, H + 0.55), 0.03, "metal_dark", (10, 7, 5)[lod])
+        m.cylinder((x0 + 0.5, -0.6, H + 0.55), (x0 + 0.5, -0.6, H + 0.68), 0.09, "white", (14, 9, 6)[lod])
+        light_bar(m, x1 - nose - 0.35, W * 0.33, H, lod)
+        rear_lamps(m, x0 - 0.01, W, z + 0.36)
     elif kind == "armoured":
         def ring(x, hw, zlo, zmid, zhi, top):
             pts = [(hw * 0.62, zlo), (hw, zmid), (hw * 0.97, zmid + 0.35), (hw * top, zhi)]
@@ -386,6 +412,17 @@ def heavy(spec, lod):
         if lod < 2:
             for s in (1, -1):
                 badge(m, x0 + L * 0.28, s * (W / 2 - 0.005), base + 0.45, 0.34, s)
+        if g.get("ladder"):  # a raised ladder over the roof and running boards along both sides
+            for y in (0.34, -0.34):
+                m.beam((x0 + 0.5, y, H + 0.14), (x1 - 1.9, y, H + 0.34), 0.06, "metal")
+            for i in range((9, 5, 3)[lod]):
+                f = (i + 0.5) / (9, 5, 3)[lod]
+                m.beam((x0 + 0.5 + f * (L - 2.4), -0.34, H + 0.14 + 0.20 * f), (x0 + 0.5 + f * (L - 2.4), 0.34, H + 0.14 + 0.20 * f), 0.035, "metal")
+            for s in (1, -1):
+                m.box((x0 + L * 0.50, s * (W / 2 + 0.10), base - 0.10), (L * 0.36, 0.22, 0.05), "metal_dark")
+                m.box((x0 + L * 0.44, s * (W / 2 + 0.004), mid + 0.18), (L * 0.52, 0.012, 0.09), "stripe")
+                if lod < 2:
+                    m.beam((x0 + 0.5, s * W * 0.40, H - 0.10), (x1 - 2.6, s * W * 0.40, H - 0.10), 0.035, "metal_dark")
         rear_lamps(m, x0 - 0.01, W * 0.86, mid + 0.25)
         fenders(m, axles, r, W + 0.06, r * 2.10)
     elif kind == "bus":

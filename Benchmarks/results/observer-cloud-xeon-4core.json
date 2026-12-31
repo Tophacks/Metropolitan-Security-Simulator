@@ -1,0 +1,63 @@
+{
+ "scene": "a fight between two groups in Town12, the same saved city before and after",
+ "before": {
+  "name": "before",
+  "detail": "medium",
+  "load": "clash",
+  "at": [
+   3577,
+   3939,
+   11
+  ],
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "hardware_gpu": false,
+  "script": {
+   "script_median_ms": 9.70000000006985,
+   "script_p95_ms": 14,
+   "frame_median_ms": 16.5,
+   "calls": 1156,
+   "triangles": 3404872,
+   "figures": 12,
+   "vehicles": 4
+  },
+  "drawn": {
+   "script_median_ms": 11.300000000046566,
+   "script_p95_ms": 11.600000000093132,
+   "frame_median_ms": 1051.2999999999302,
+   "calls": 1156,
+   "triangles": 3404872,
+   "figures": 12,
+   "vehicles": 4
+  }
+ },
+ "after": {
+  "name": "after",
+  "detail": "medium",
+  "load": "clash",
+  "at": [
+   3577,
+   3939,
+   11
+  ],
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "hardware_gpu": false,
+  "script": {
+   "script_median_ms": 7.5,
+   "script_p95_ms": 9.400000000372529,
+   "frame_median_ms": 16.59999999962747,
+   "calls": 774,
+   "triangles": 2443477,
+   "figures": 12,
+   "vehicles": 4
+  },
+  "drawn": {
+   "script_median_ms": 11.900000000372529,
+   "script_p95_ms": 15.800000000745058,
+   "frame_median_ms": 865.2000000011176,
+   "calls": 759,
+   "triangles": 2415284,
+   "figures": 12,
+   "vehicles": 4
+  }
+ }
+}

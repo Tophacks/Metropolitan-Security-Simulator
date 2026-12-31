@@ -37,10 +37,11 @@ std::string slurp(const std::string& name) {
     std::ifstream f(dataFolder + "/" + name, std::ios::binary);
     return {std::istreambuf_iterator<char>(f), {}};
 }
-Simulation city(uint64_t seed) {
+Simulation city(uint64_t seed, Profile profile = Profile::Realism) {
     Scenario s;
     CHECK(loadScenario(slurp("town12.json"), slurp("incident_types.json"), s).empty());
     CHECK(attachMap(slurp("maps/town12.json"), s).empty());
+    s.tuning.profile = profile;
     Simulation sim;
     CHECK(sim.create(s, seed).empty());
     CHECK(sim.w.society.enabled && sim.w.society.people.size() == sim.w.civilians.size());
@@ -1218,7 +1219,7 @@ void plots() {
     std::vector<std::thread> all;
     for (int part = 0; part < 3; ++part)
         all.emplace_back([&, part] {
-            for (int seed = 1 + part; seed <= 9; seed += 3) town(static_cast<uint64_t>(seed));
+            for (int seed = 1 + part; seed <= 12; seed += 3) town(static_cast<uint64_t>(seed));
         });
     for (auto& t : all) t.join();
     for (const auto& [kind, n] : kinds) std::printf("  %s %d,", kind.c_str(), n);
@@ -1647,7 +1648,7 @@ void firearms() {
     std::vector<std::thread> all;
     for (int n = 0; n < 3; ++n)
         all.emplace_back([&] {
-            for (uint64_t seed; (seed = next++) <= 6;) town(seed);
+            for (uint64_t seed; (seed = next++) <= 14;) town(seed);
         });
     for (auto& a : all) a.join();
     std::printf("  %d rounds, %d by residents, %d went wide, %d reloads, %d s with an empty weapon, %d put away, %d reviewed\n",
@@ -2290,6 +2291,151 @@ void entry() {
     for (const auto& [what, n] : ends) CHECK(n < entries);
 }
 
+/// How often something happens is a setting. What people may do, and how it can end, is the same in all three.
+void profiles() {
+    struct Sum {
+        std::atomic<int> grave = 0, lawful = 0, standoffs = 0, yielded = 0, arrests = 0, treated = 0, meetings = 0, cases = 0,
+                         armed = 0;
+    };
+    std::array<Sum, 3> sum;
+    const auto town = [&](size_t profile, uint64_t seed) {
+        Simulation s = city(seed, static_cast<Profile>(profile));
+        s.advance(6 * kDay);
+        const World& w = s.w;
+        Sum& n = sum[profile];
+        for (const auto& i : w.incidents) {
+            const IncidentTypeDef& t = at(w.scenario.incidentTypes, i.type);
+            n.grave += t.key == "violent_crime" || t.key == "armed_incident";
+            n.lawful += t.lawful;
+            // A lawful assembly keeps its name. Disorder that grows from it is an incident of its own.
+            if (t.lawful) CHECK(i.reportedType == i.type || i.certainty < 1);
+        }
+        n.standoffs += w.society.stats.standoffs, n.yielded += w.society.stats.yielded, n.arrests += w.society.stats.arrests;
+        n.treated += w.society.stats.treated, n.meetings += w.society.stats.clashes;
+        n.cases += static_cast<int>(w.society.cases.size());
+        for (const auto& k : w.society.contacts) n.armed += k.carries == Carries::Weapon;
+        // The setting is part of the city, and the city goes on from a saved game as if nothing had happened.
+        const std::string half = s.save();
+        CHECK((half.find("\"profile\":") != std::string::npos) == (profile > 0));
+        Simulation t;
+        CHECK(t.load(half).empty() && t.w.scenario.tuning.profile == w.scenario.tuning.profile && t.stateHash() == s.stateHash());
+        if (seed == 1) {
+            s.advance(12 * kHour), t.advance(12 * kHour);
+            CHECK(t.stateHash() == s.stateHash());
+        }
+    };
+    std::atomic<int> next = 0;
+    std::vector<std::thread> all;
+    for (int n = 0; n < 3; ++n)
+        all.emplace_back([&] {
+            for (int job; (job = next++) < 18;) town(static_cast<size_t>(job % 3), static_cast<uint64_t>(job / 3 + 1));
+        });
+    for (auto& a : all) a.join();
+    for (size_t p = 0; p < 3; ++p) {
+        const Sum& n = sum[p];
+        std::printf(
+            "  %s: %d violent, %d lawful assemblies, %d armed, %d standoffs, %d gave up, %d arrests, %d treated, %d meetings, "
+            "%d cases\n",
+            kProfileNames[p], n.grave.load(), n.lawful.load(), n.armed.load(), n.standoffs.load(), n.yielded.load(),
+            n.arrests.load(), n.treated.load(), n.meetings.load(), n.cases.load());
+        CHECK(n.arrests > 0 && n.treated > 0 && n.cases > 0);
+    }
+    CHECK(sum[0].grave < sum[1].grave && sum[1].grave < sum[2].grave);
+    CHECK(sum[0].standoffs < sum[1].standoffs && sum[1].standoffs < sum[2].standoffs);
+    CHECK(sum[1].yielded > 0 && sum[2].yielded > 0 && sum[1].yielded * 3 > sum[1].standoffs); // words still count
+    CHECK(sum[2].meetings > sum[0].meetings);
+    CHECK(sum[2].lawful < 2 * sum[0].lawful + 6); // nobody assembles because the city is more violent
+
+    // It can be changed while the city lives, as a command on record like every other.
+    Simulation s = city(4);
+    s.advance(kHour);
+    Command c;
+    c.type = CommandType::SetProfile, c.a = 2;
+    CHECK(s.apply(c).empty() && s.w.scenario.tuning.profile == Profile::HighIntensity);
+    CHECK(s.w.commands.back().type == CommandType::SetProfile);
+    c.a = 3;
+    CHECK(!s.apply(c).empty() && s.w.scenario.tuning.profile == Profile::HighIntensity);
+}
+
+/// Negotiators, medics, rescue crews and technicians: people of real divisions in their own vehicles, asked for by those at the
+/// scene, and with a part in how it ends.
+void specialists() {
+    std::array<std::atomic<int>, 4> fielded{}, asked{}, came{}, helped{};
+    std::atomic<int> devices = 0, tended = 0, rescued = 0, observed = 0, talked = 0;
+    std::atomic<bool> saved = false;
+    const auto town = [&](uint64_t seed) {
+        Simulation s = city(seed, Profile::HighIntensity);
+        World& w = s.w;
+        std::set<Id> set, seen;
+        SimTime looked = 0;
+        while (w.now < 4 * kDay) {
+            if (w.now - looked > 40 * kMinute) { // the minister can look at any time, also after a team has gone home
+                looked = w.now;
+                CHECK(w.society.supports.empty() == (stateJson(s).find("\"specialists\":[") == std::string::npos));
+            }
+            bool busy = false;
+            for (auto& k : w.society.contacts) {
+                if (k.stage == ContactStage::Standoff && k.building == kNone && set.insert(k.id).second) { // somebody who stays
+                    k.carries = Carries::Weapon, k.shown = true, k.nerve = 0.8, k.stance = Stance::Holding;
+                    if (k.id % 3 == 0) k.distant = true, k.tries = 4;
+                }
+                busy |= k.stage == ContactStage::Standoff;
+            }
+            s.advance(busy ? 4 : 60);
+            for (const auto& u : w.units) {
+                const int kind = u.status == UnitStatus::OffDuty ? -1 : s.specialistOf(u);
+                if (kind < 0) continue;
+                const Id d = at(w.establishment.vehicleDivision, u.vehicle);
+                CHECK(at(w.establishment.divisions, d).agency == u.agency);
+                if (s.standsBack(u)) // nobody else drives it
+                    for (Id p : u.crew) CHECK(at(w.establishment.members, p).division == d);
+                if (seen.insert(u.id * 4 + kind).second) ++fielded[static_cast<size_t>(kind)];
+            }
+            for (const auto& x : w.society.supports) {
+                if (!x.up) continue;
+                const est::Item& i = at(w.establishment.items, x.item);
+                CHECK(i.person == x.carrier && at(w.people, x.carrier).unit == x.unit && i.agency == x.agency);
+                ++devices;
+                const std::string view = entitiesJson(s, x.x, x.y, {});
+                CHECK(view.find("\"devices\":[{") != std::string::npos);
+                if (!saved.exchange(true)) { // in the middle of it
+                    Simulation t, u;
+                    const std::string half = s.save();
+                    CHECK(t.load(half).empty() && u.load(half).empty() &&
+                          t.w.society.supports.size() == w.society.supports.size());
+                    for (int n = 0; n < 60; ++n) t.advance(10);
+                    u.advance(600);
+                    CHECK(t.stateHash() == u.stateHash());
+                }
+            }
+        }
+        for (const auto& x : w.society.supports) {
+            const auto k = static_cast<size_t>(x.kind);
+            ++asked[k], came[k] += x.arrived > 0, helped[k] += x.helped > 0;
+            CHECK(x.arrived == 0 || (x.sent >= x.asked && x.arrived > x.sent && x.unit != kNone && x.agency != kNone));
+            CHECK((x.stage != SupportStage::Over && x.stage != SupportStage::Refused) || (!x.outcome.empty() && !x.up));
+            if (x.stage == SupportStage::Over) CHECK(x.patient == kNone); // nobody is left in somebody's arms
+        }
+        const SocietyStats& q = w.society.stats;
+        tended += q.tended, rescued += q.rescued, observed += q.observed, talked += q.negotiated;
+    };
+    std::atomic<uint64_t> next = 1;
+    std::vector<std::thread> all;
+    for (int n = 0; n < 3; ++n)
+        all.emplace_back([&] {
+            for (uint64_t seed; (seed = next++) <= 14;) town(seed);
+        });
+    for (auto& a : all) a.join();
+    for (size_t k = 0; k < 4; ++k) {
+        std::printf("  %s: %d crews fielded, %d times asked for, %d came, %d made a difference\n", kSpecialismNames[k],
+                    fielded[k].load(), asked[k].load(), came[k].load(), helped[k].load());
+        CHECK(fielded[k] > 3 && asked[k] > 3 && came[k] > 1);
+    }
+    std::printf("  %d gave up to a negotiator, %d treated under protection, %d brought out, %d kept in view\n", talked.load(),
+                tended.load(), rescued.load(), observed.load());
+    CHECK(talked > 0 && tended + rescued > 0 && observed > 0 && devices > 0 && saved);
+}
+
 int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
@@ -2311,6 +2457,8 @@ int main(int argc, char** argv) {
                                                    {"scene", scene},
                                                    {"firearms", firearms},
                                                    {"factions", factions},
+                                                   {"profiles", profiles},
+                                                   {"specialists", specialists},
                                                    {"replay", replay},
                                                    {"law", law},
                                                    {"emergency", emergency},

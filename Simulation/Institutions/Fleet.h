@@ -47,6 +47,10 @@ constexpr physics::VehicleSpec vehicleSpec(VehicleKind k) {
         return {11500, 8.2, 2.6, 4.6, 1.35, 1.4, 2.0, 5.4, 4.4, 7.6, 32, 1.0};
     case VehicleKind::CommandVehicle:
         return {5200, 6.5, 2.2, 3.9, 1.0, 1.9, 2.3, 6.6, 5.4, 6.4, 38, 1.2};
+    case VehicleKind::ArmouredRescue:
+        return {9400, 6.5, 2.6, 3.9, 1.3, 1.6, 2.2, 5.6, 4.7, 7.0, 32, 1.1};
+    case VehicleKind::SupportVan:
+        return {3700, 6.5, 2.2, 3.8, 0.95, 2.0, 2.4, 6.8, 5.6, 6.2, 40, 1.3};
     case VehicleKind::ForensicVan:
         return {3400, 6.5, 2.2, 3.8, 0.9, 2.0, 2.4, 6.9, 5.7, 6.2, 40, 1.3};
     case VehicleKind::DeliveryVan:
@@ -70,6 +74,7 @@ constexpr double vehicleWidth(VehicleKind k) { return vehicleSpec(k).width; }
 constexpr int passengerSeats(VehicleKind k) {
     switch (k) {
     case VehicleKind::ArmouredResponse:
+    case VehicleKind::ArmouredRescue:
         return 4;
     case VehicleKind::CityBus:
         return 40;
@@ -87,8 +92,8 @@ constexpr bool patrols(VehicleKind k) {
            k == VehicleKind::PatrolBoat || k == VehicleKind::CutterVessel;
 }
 constexpr double vehiclePrice(VehicleKind k) {
-    constexpr double price[] = {68000, 82000, 52000, 420000, 240000, 780000,  310000, 2600000, 26000,
-                                21000, 38000, 45000, 390000, 160000, 9000000, 190000, 115000,  460000};
+    constexpr double price[] = {68000, 82000, 52000,  420000, 240000,  780000, 310000, 2600000, 26000,  21000,
+                                38000, 45000, 390000, 160000, 9000000, 190000, 115000, 460000,  138000, 380000};
     return price[static_cast<int>(k)];
 }
 /// Where somebody stands who has just got out of a seat: metres ahead of the middle and to the right of it. The driver sits on

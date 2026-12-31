@@ -5,6 +5,7 @@
 // Nothing is a flat bonus. An official's qualities decide what the official sees (strategy), values (philosophy), dares (risk),
 // learns (adaptability) and can carry through (leadership); outcomes follow from the people, equipment and money that move.
 #include "Establishment/Establishment.h"
+#include "Institutions/Fleet.h"
 
 #include <algorithm>
 #include <cmath>
@@ -526,6 +527,13 @@ void Establishment::carryOut(Agency& ag, Plan plan, int detail, const std::strin
         if (const Id c = commanderFor(ag, at(e.divisions, d)); c != kNo) appointCommander(at(e.divisions, d), c);
         draft(at(e.divisions, d), at(e.divisions, d).establishment - sizeOf(at(e.divisions, d).members));
         shareVehicles(ag);
+        if (const int kind = vehicleFor(static_cast<DivisionKind>(detail), modern());
+            modern() && kind >= static_cast<int>(VehicleKind::SupportVan) &&
+            !owns(ag, kind)) { // the work needs a vehicle of its own
+            const double price = vehiclePrice(static_cast<VehicleKind>(kind));
+            ag.balance -= price, ag.spentFleet += price;
+            s.schedule(w.now + 60 * kDay, EventType::VehicleDelivery, ag.id, kind);
+        }
         break;
     }
     case Plan::DissolveDivision:
@@ -669,7 +677,7 @@ void Establishment::carryOut(Agency& ag, Plan plan, int detail, const std::strin
         const Id buyer = post >= 0 && at(ag.positions, post).holder != kNo ? at(ag.positions, post).holder : chief;
         double lowest = 2;
         Category pick = Category::SpecialistArmour;
-        for (const auto& n : loadout(d.kind, i.armed)) {
+        for (const auto& n : loadout(d.kind, i.armed, modern())) {
             double have = 0;
             int count = 0;
             for (Id p : d.members)

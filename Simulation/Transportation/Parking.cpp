@@ -31,7 +31,8 @@ SpaceKind kindFor(const Building& b, bool first) {
     }
 }
 bool heavy(VehicleKind k) {
-    return k == VehicleKind::FireEngine || k == VehicleKind::ArmouredResponse || k == VehicleKind::RescueTruck;
+    return k == VehicleKind::FireEngine || k == VehicleKind::ArmouredResponse || k == VehicleKind::RescueTruck ||
+           k == VehicleKind::ArmouredRescue;
 }
 } // namespace
 

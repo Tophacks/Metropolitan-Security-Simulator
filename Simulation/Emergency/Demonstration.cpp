@@ -142,6 +142,11 @@ Staged stageDemonstration(Simulation& sim, const Demonstration& d, const std::fu
     for (const SimTime end = w.now + 4 * kHour; w.now < end && !out.reached;) {
         sim.advance(5);
         if (each) each();
+        // Everybody was round the corner: another call, for which somebody may have to come from further away.
+        if (std::string(d.key) == "response" && w.now - at(w.incidents, out.incident).created > 25 * kMinute) {
+            const Id another = sizeOf(w.incidents);
+            if (sim.apply(c).empty()) out.incident = another;
+        }
         out.follow = worthWatching(sim, d.key, out.incident);
         out.reached = !out.follow.empty();
     }

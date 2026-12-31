@@ -286,7 +286,9 @@ void divisions() {
 void equipment() {
     std::set<Category> kinds;
     std::set<std::string> keys, assets;
-    for (const auto& m : defaultModels()) {
+    std::vector<ItemModel> catalogue = defaultModels();
+    for (const auto& m : specialistModels()) catalogue.push_back(m);
+    for (const auto& m : catalogue) {
         kinds.insert(m.category);
         CHECK(keys.insert(m.key).second && assets.insert(m.asset).second && !m.maker.empty());
         CHECK(m.cost > 0 && m.upkeep > 0 && m.weight > 0 && m.durability > 0 && m.quality > 0 && m.quality <= 1);

@@ -73,24 +73,38 @@ Point2 Simulation::aroundCars(const Place& from, const Place& to) const {
     return {p.x, p.y, p.z};
 }
 
-Id Simulation::carAt(double x, double y) const {
-    const auto hits = [&](Id vehicle) {
+/// The vehicles that stand within `reach` metres of a place in either direction, give or take their own length.
+void Simulation::carsAround(double x, double y, double reach, std::vector<StandingCar>& out) const {
+    constexpr double kLongest = 8; // no vehicle reaches further from its middle
+    const double far = reach + kLongest;
+    const auto take = [&](Id vehicle) {
         const Vehicle& v = at(w.vehicles, vehicle);
+        if (v.mover != kNone) return;
         double a, b, h;
         vehiclePosition(v, a, b, h);
-        const double dx = x - a, dy = y - b;
-        return v.mover == kNone && std::abs(dx * std::cos(h) + dy * std::sin(h)) < vehicleLength(v.kind) / 2 + 0.1 &&
-               std::abs(dy * std::cos(h) - dx * std::sin(h)) < 1.05;
+        const double half = vehicleLength(v.kind) / 2 + 0.1;
+        if (std::abs(a - x) < reach + half + 1.05 && std::abs(b - y) < reach + half + 1.05)
+            out.push_back({vehicle, a, b, std::cos(h), std::sin(h), half});
     };
     for (Id v : standing_)
-        if (const Place& p = at(w.vehicles, v).place; std::abs(p.x - x) < 8 && std::abs(p.y - y) < 8 && hits(v)) return v;
-    for (const double dx : {-Parking::kSquare, 0.0, Parking::kSquare})
-        for (const double dy : {-Parking::kSquare, 0.0, Parking::kSquare})
-            if (const auto near = parking_->by.find(Parking::square(x + dx, y + dy)); near != parking_->by.end())
-                for (Id s : near->second)
-                    if (const Space& k = at(parking_->spaces, s);
-                        at(taken_, s) != kNone && std::abs(k.x - x) < 8 && std::abs(k.y - y) < 8 && hits(at(taken_, s)))
-                        return at(taken_, s);
+        if (const Place& p = at(w.vehicles, v).place; std::abs(p.x - x) < far && std::abs(p.y - y) < far) take(v);
+    const auto line = [](double v) { return static_cast<int>(std::floor(v / Parking::kSquare)); };
+    for (int a = line(x - far); a <= line(x + far); ++a)
+        for (int b = line(y - far); b <= line(y + far); ++b)
+            if (const auto near = parking_->by.find(Parking::square((a + 0.5) * Parking::kSquare, (b + 0.5) * Parking::kSquare));
+                near != parking_->by.end())
+                for (Id k : near->second)
+                    if (const Space& q = at(parking_->spaces, k);
+                        at(taken_, k) != kNone && std::abs(q.x - x) < far && std::abs(q.y - y) < far)
+                        take(at(taken_, k));
+}
+
+Id Simulation::carAt(double x, double y) const {
+    static thread_local std::vector<StandingCar> cars;
+    cars.clear();
+    carsAround(x, y, 0, cars);
+    for (const auto& c : cars)
+        if (c.covers(x, y)) return c.vehicle;
     return kNone;
 }
 
@@ -129,12 +143,24 @@ bool Simulation::roomAt(double x, double y, const Place& me, double nearest) con
 double Simulation::stride(Place& me, double x, double y, double metres) const {
     const double left = std::hypot(x - me.x, y - me.y);
     if (left < 1e-6) return 0;
-    const bool wedged = !clearOfCars(me.x, me.y); // out of there first
+    // Whatever stands as far as somebody looks ahead is gathered once; dozens of points are then tried against it.
+    constexpr double kAhead = 8;
+    static thread_local std::vector<StandingCar> cars;
+    cars.clear();
+    carsAround(me.x, me.y, kAhead, cars);
+    const auto carOn = [&](double a, double b) {
+        for (const auto& c : cars)
+            if (c.covers(a, b)) return c.vehicle;
+        return kNone;
+    };
+    const bool wedged = carOn(me.x, me.y) != kNone; // out of there first
     Point2 aim{x, y};
     const auto blocks = [&](double a, double b) { // the first car on the straight way there
-        const double far = std::min(8.0, std::hypot(a - me.x, b - me.y)), way = std::atan2(b - me.y, a - me.x);
+        const double far = std::min(kAhead, std::hypot(a - me.x, b - me.y)), way = std::atan2(b - me.y, a - me.x);
+        if (cars.empty()) return kNone;
+        const double ux = std::cos(way), uy = std::sin(way);
         for (double d = 0.3; d < far; d += 0.4)
-            if (const Id v = carAt(me.x + d * std::cos(way), me.y + d * std::sin(way)); v != kNone) return v;
+            if (const Id v = carOn(me.x + d * ux, me.y + d * uy); v != kNone) return v;
         return kNone;
     };
     if (const Id car = wedged ? kNone : blocks(x, y); car != kNone) { // by way of one of its corners
@@ -160,7 +186,7 @@ double Simulation::stride(Place& me, double x, double y, double metres) const {
     const auto open = [&](double a, double b) {
         for (const double part : {0.5, 1.0}) {
             const double px = lerp(me.x, a, part), py = lerp(me.y, b, part);
-            if ((!wedged && !clearOfCars(px, py)) || (!within && !outside(px, py))) return false;
+            if ((!wedged && carOn(px, py) != kNone) || (!within && !outside(px, py))) return false;
             for (const auto& o : others)
                 if (const double gap = std::hypot(o.x - px, o.y - py); gap < kBody && gap < std::hypot(o.x - me.x, o.y - me.y))
                     return false;
@@ -286,7 +312,7 @@ void Simulation::takeUpWork(Id unit) {
 
 /// The next thing to do, and where. It follows from the kind of incident and from who does what in the crew.
 void Simulation::nextChore(Beat& b) {
-    if (sceneChore(b)) return;
+    if (supportChore(b) || sceneChore(b)) return;
     Rng& r = w.society.rng;
     const Unit& u = at(w.units, b.unit);
     const Vehicle& v = at(w.vehicles, u.vehicle);

@@ -242,6 +242,33 @@ template <class A> void io(A& a, ContractorDef& v) {
     a("vehicles", v.vehicles);
 }
 
+/// How often things come to a fight. Realism is the city as its people make it. The other two are for players who want to see
+/// more of that side: more people are tempted, groups quarrel more, and what begins lasts longer. How each encounter ends stays
+/// open in all three, and none of them touches lawful assemblies.
+enum class Profile : int { Realism, Action, HighIntensity, Count };
+constexpr const char* kProfileNames[] = {"realism", "action", "high_intensity"};
+struct ProfileDef {
+    double encounters = 1; ///< multiplies violent crime, armed incidents and threats to security
+    double weapons = 0;    ///< added to the chance that somebody whom the police stop has a weapon
+    double feuds = 0;      ///< 0..1: how much sooner groups quarrel, meet and find new members and weapons
+    double reprisals = 0;  ///< chance per day of an open conflict that one side goes for a member of the other
+    double endurance = 1;  ///< multiplies how long two groups can keep at it
+    int rallies = 0;       ///< how often a side falls back and gathers again before it gives up
+    int most = 5;          ///< members of a group who come to a meeting
+    double holdout = 1;    ///< multiplies how long somebody with a weapon holds out against words
+};
+template <class A> void io(A& a, ProfileDef& v) {
+    a("encounters", v.encounters);
+    a("weapons", v.weapons);
+    a("feuds", v.feuds);
+    a("reprisals", v.reprisals);
+    a("endurance", v.endurance);
+    a("rallies", v.rallies);
+    a("most", v.most);
+    a("holdout", v.holdout);
+}
+inline const ProfileDef kProfiles[] = {{}, {4, 0.2, 0.5, 0.3, 1.6, 1, 6, 7}, {8, 0.45, 1, 0.6, 2.4, 2, 7, 10}};
+
 struct Tuning {
     double incidentRate = 1;   ///< multiplies every incident rate
     double repairDuration = 1; ///< multiplies labour, so 10 turns weeks into months
@@ -253,10 +280,18 @@ struct Tuning {
     double blockMetres = 120;
     int busesPerDistrict = 3, deliveryVans = 6;
     double tension = 0; ///< 0..1: how quick to anger the residents of a new city are, and how well armed its groups
+    Profile profile = Profile::Realism;
+    std::vector<ProfileDef> profiles; ///< in the order of the names, instead of kProfiles
+    const ProfileDef& frequency() const {
+        const auto i = static_cast<size_t>(profile);
+        return i < profiles.size() ? profiles[i] : kProfiles[i];
+    }
 };
 template <class A> void io(A& a, Tuning& v) {
     a("incident_rate", v.incidentRate);
     if (std::remove_cvref_t<A>::kReading || v.tension > 0) a("tension", v.tension);
+    if (std::remove_cvref_t<A>::kReading || v.profile != Profile::Realism) a("profile", v.profile);
+    if (std::remove_cvref_t<A>::kReading || !v.profiles.empty()) a("profiles", v.profiles);
     a("repair_duration", v.repairDuration);
     a("repair_cost", v.repairCost);
     a("annual_recovery_budget", v.annualRecoveryBudget);

@@ -89,7 +89,7 @@ class Establishment {
     double protectionOf(Id person);
     bool recorded(Id person); ///< a working body camera
     /// Equipment that this member could defend somebody with; the mildest that fits.
-    Id meansOf(Id person, bool firm);
+    Id meansOf(Id person, bool firm, bool grave = true);
     std::string toolOf(Id item) const;
     bool firearm(Id item) const; ///< name of the category
     /// Enters the use of it, with wear. Returns its effect, 0..1.
@@ -108,6 +108,11 @@ class Establishment {
     Member& member(Id person);
     Institution& institution(const Agency& ag) { return at(e.agencies, ag.id); }
     static Branch branchOf(DivisionKind k);
+    /// Cities whose services act under written law have the specialist divisions and the equipment that goes with them. Older
+    /// cities keep the catalogue they were founded with.
+    bool modern() const { return w.scenario.society && !w.scenario.legislation.empty(); }
+    int kinds() const { return modern() ? kDivisionKinds : kFirstDivisionKinds; }
+    void extendCatalogue(); ///< adds the models that a city of an earlier version does not know yet
     const DivisionFacts& factsOf(const Division& d) const { return facts(d.kind); }
     double trust(Id a, Id b) const;
     void shiftTrust(Id a, Id b, double change);
@@ -119,6 +124,7 @@ class Establishment {
     World& w;
     State& e;
 
+    bool owns(const Agency& ag, int vehicle) const;
     int today() const { return static_cast<int>(w.now / kDay); }
     double income(const Agency& ag) const { return w.securityEnvelope * ag.budgetShare / 12 * w.economyIndex; }
     std::string stamp() const { return "Day " + std::to_string(today()) + ": "; }

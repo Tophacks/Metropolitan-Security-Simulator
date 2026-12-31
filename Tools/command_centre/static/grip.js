@@ -3,15 +3,16 @@
 // bent so that the hands close exactly on it. The recorded clips give the shape of the fingers and how the second hand lies on the first.
 // Which weapon it is, and whether it is drawn, comes from the core.
 import * as T from './vendor/three.min.js';
+import { carryOver } from './pose.js';
 
-export const LONG = new Set(['patrol_rifle', 'tactical_carbine', 'precision_rifle', 'shotgun']);
+export const LONG = new Set(['patrol_rifle', 'tactical_carbine', 'precision_rifle', 'shotgun', 'less_lethal_launcher']);
 const FINGER = /^(index|middle|ring|pinky|thumb)_/, UP = new T.Vector3(0, 1, 0), RAD = Math.PI / 180;
 /** What keeps the right hand busy, so that a long weapon hangs on the back and a pistol stays in the holster. */
 const BUSY = new Set(['strike', 'shove', 'work', 'treat', 'radio', 'fall', 'lie', 'hurt', 'sit', 'dodge', 'stagger', 'rise_front', 'rise_back', 'talk', 'shield']);
-const BUSY_WITH = new Set(['escort', 'treat', 'carry', 'handcuff', 'struggle', 'work', 'examine', 'record', 'direct', 'radio', 'talk', 'held', 'surrender', 'lie', 'sit', 'hurt', 'strike', 'shove', 'stagger']);
+const BUSY_WITH = new Set(['escort', 'treat', 'carry', 'operate', 'handcuff', 'struggle', 'work', 'examine', 'record', 'direct', 'radio', 'talk', 'held', 'surrender', 'lie', 'sit', 'hurt', 'strike', 'shove', 'stagger']);
 
 /** Hands that hold a wound, a patient or somebody else do not hold a weapon ready. */
-const DOWN = new Set(['lie', 'sit', 'hurt', 'held', 'surrender', 'treat', 'carry', 'handcuff', 'struggle']);
+const DOWN = new Set(['lie', 'sit', 'hurt', 'held', 'surrender', 'treat', 'carry', 'operate', 'handcuff', 'struggle']);
 
 /**
  * Where the grip is, from the middle of the shoulders (long weapons, whose stock lies at the shoulder, from the right one): forward, up and
@@ -61,7 +62,7 @@ export function stow(a, p, clip) {
     const held = !used && kind === a.inHand && (!long || !p.drawn || category === p.weapon);
     if (held) { used = true; a.weapon = o; }
     const place = a.object.getObjectByName('SOCKET_' + (held ? 'hand_r' : socket !== 'hand_r' ? socket : long ? 'back' : kind === 'device' ? 'hip_l' : 'hip_r'));
-    if (place && o.parent !== place) place.add(o);
+    if (place && o.parent !== place) if (a.shown) carryOver(o, place); else place.add(o); // whoever comes into view holds it already
   }
 }
 /** The movement of the whole body on which the grip is laid. The clip for long weapons has the second hand far ahead of a pistol. */
