@@ -8,6 +8,7 @@ import { equipment, UNIFORM } from './equipment.js';
 import { SignalView, points } from './signals.js';
 import { Encounters, hold, once, words as told, modelsFrom } from './encounter.js';
 import { basis, grip, release, astride, stepAside } from './grip.js';
+import { blood, clutching, recoil, recover, setBlood } from './wounds.js';
 import { settle as into, arrive, Pace, KNEEL, wounded, limp } from './pose.js';
 import { EmergencyView, lean } from './emergency.js';
 import { InteriorView } from './interior.js';
@@ -388,6 +389,11 @@ function limbs(a, p) {
   a.bones.hand_r.updateWorldMatrix(true, false);
   a.board.position.copy(a.object.worldToLocal(aim.p.setFromMatrixPosition(a.bones.hand_r.matrixWorld)));
 }
+/** Whoever is wounded and has a hand free holds the place. */
+function hurting(a, p) {
+  if (!a.hurtAt || !wounded(p) || p.drawn || p.holds || p.doing === 'held' || p.doing === 'surrender' || p.doing === 'carry') return;
+  const [s, high, low] = clutching(a.hurtAt); point(a, 'upperarm_' + s, 'lowerarm_' + s, ...high); point(a, 'lowerarm_' + s, 'hand_' + s, ...low);
+}
 /** How low somebody goes with a weapon in the hand: thighs forward, shins back (left, then right), the body forward, in radians. */
 const LOW = { prowl: [0.4, 0.42, 0.4, 0.42, 0.24], kneel: [1.3, 0.25, 0.3, 1.36, 0.12], duck: [1.45, 0.45, 0.45, 1.5, 0.62], none: [0, 0, 0, 0, 0] };
 const LEG = 0.43, bent = { q: new T.Quaternion(), w: new T.Quaternion(), side: new T.Vector3() };
@@ -448,23 +454,28 @@ function move(a, p, dt, away) {
   let act = DOING[p.doing] && DOING[p.doing][p.id % DOING[p.doing].length];
   if (act === 'aim' && !p.drawn) act = 'ready';
   if (p.drawn && (act === 'aim' ? ducks(p) : ['guard', 'idle', 'talk', 'radio', undefined].includes(act))) act = 'ready';
-  const now = once(a, dt * (speed ? 1 : 0)), low = act === 'lie' || act === 'hurt';
-  if (a.low && !low && a.act.rise_front && !now) a.once = { clip: 'rise_front', left: 1.5, fresh: true };
+  if (fights.lying(p.key, a, act === 'lie')) act = 'lie'; else if (act === 'lie') act = 'idle';
+  if (act === 'lie' && a.lies && a.act[a.lies]) act = a.lies; else if (act === 'hurt' && a.lies && p.health < 0.4 && a.act[a.lies]) act = a.lies;
+  const now = once(a, dt * (speed ? 1 : 0)), low = act === 'lie' || act === 'lie_hurt' || act === 'hurt';
+  if ((a.low || a.toppled) && !low && !now) { a.toppled = false; const up = a.lies === 'lie' ? 'rise_back' : 'rise_front'; if (a.act[up]) a.once = { clip: up, left: 1.5, fresh: true }; }
+  if (!low && !now) a.lies = null;
   a.low = low;
   const reload = a.once?.why === 'reload'; // the hands do that, the body keeps its stance
   hold(a, p, now);
   play(a, now && !reload ? basis(a, now) : low ? act : a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : basis(a, reload ? 'ready' : act || (me >= 0 ? gear.stance(officers[me], officers, me) : 'idle')));
-  back(a.planted); release(a); back(a.carried); a.planted = a.carried = null; // what the last frame laid on top comes off in the reverse order
+  back(a.planted); release(a); recover(a); back(a.carried); a.planted = a.carried = null; // what the last frame laid on top comes off in the reverse order
   a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null; // the clips do not write bones that do not move in them
   const heldTool = a.playing === "radio" && p.doing === "radio" && !p.holds ? "tool_radio" :
     a.playing === "work" && a.id === "construction_worker" ? (p.id % 2 ? "tool_pickaxe" : "tool_sledgehammer") : null;
   equip(a, heldTool).catch(() => {});
   a.mixer.update(Math.min(dt, 0.3) * (a.playing === 'walk' ? (a.back ? -1 : 1) * (wounded(p) ? 0.8 : 1) * Math.min(2.2, Math.max(0.5, a.v / SPEED.walk / a.object.scale.x)) : a.playing === 'run' ? Math.min(1.6, Math.max(0.75, a.v / SPEED.run)) : speed ? 1 : 0));
-  if (!now) limbs(a, p);
+  if (!now) { limbs(a, p); if (!low) hurting(a, p); }
   if (!low && !(now && now !== 'aim')) crouch(a, p, dt); else a.low5 = null, a.sunk = 0;
   if (!low && !now) stepAside(a, a.aside);
   const upright = !low && !now && away < 60 && Q.close; if (upright) { a.carried = keep(a, TRUNK); carry(a, dt * (speed ? 1 : 0)); }
+  if (!low) recoil(a, dt * (speed ? 1 : 0));
   const way = low ? null : grip(a, p, dt * (speed ? 1 : 0), now, ducks(p));
+  fights.marks.bleed(p.key, a, p, speed ? dt : 0);
   into(a, [a.playing, p.doing, a.inHand, way, a.v > 0.25].join(), dt, p.doing); arrive(a, dt);
   if (upright && away < 35 && speed <= 60) { a.planted = keep(a, LEGS); plant(a, dt * (speed ? 1 : 0), (x, z) => town ? ground(x, z, a.floor) : 0.1); } else a.feet = null;
   detail(a, away); gear.fit(a, away); if (a.near?.shown) express(a, p, viewTime);
@@ -579,7 +590,7 @@ function surface(x, z) {
   for (const a of actors.values()) if (!a.person && a.x !== undefined && Math.hypot(a.x - x, a.z - z) < 3) return 'metal';
   return map.buildings.some(b => { const c = Math.cos(b.h || 0), s = Math.sin(b.h || 0), dx = x - b.x, dz = z - b.y; return Math.abs(dx * c + dz * s) < b.w / 2 + 1 && Math.abs(dz * c - dx * s) < b.d / 2 + 1; }) ? 'wall' : 'ground';
 }
-const fights = new Encounters({ surface, scene, actors, ground: (x, z) => town ? ground(x, z) : 0.1, sound: (tool, at) => gear.sound(tool, at), onWords: history });
+const fights = new Encounters({ surface, scene, actors, ground: (x, z) => town ? ground(x, z) : 0.1, sound: (...v) => gear.sound(...v), solids: () => [town ? town.root : city], onWords: history });
 /** The course of the encounter in words, newest last. */
 function history() {
   const list = $('history'), own = [...fights.played, ...(indoor.data?.building === fight?.building ? indoor.fights.played : [])].filter(m => m.contact === fight?.id).filter((m, i, l) => l.findIndex(o => o.t === m.t && o.kind === m.kind && o.who === m.who) === i).sort((a, b) => a.t - b.t).slice(-9);
@@ -703,7 +714,7 @@ function nearby() {
   return [...count].sort(([a], [b]) => (b in MEETS) - (a in MEETS)).map(([k, n]) => `${n} on duty ${TASKS[k]}`).join(', ');
 }
 // --- inside ---------------------------------------------------------------------------------------------------------------------------
-const indoor = new InteriorView({ figure, detail: (a, away) => { detail(a, away); if (a.near?.shown) express(a, a.p, performance.now() / 1000); }, modelOf, play: (a, name) => play(a, basis(a, a.once?.why === 'reload' ? 'ready' : name)), pose: (a, p, dt) => { hold(a, p); limbs(a, p); if (p.officer && !(a.once && a.once.clip !== 'aim')) crouch(a, p, dt); else a.low5 = null, a.sunk = 0; const way = grip(a, p, dt * (speed ? 1 : 0), a.once?.clip, ducks(p)); into(a, [a.playing, p.doing, a.inHand, way].join(), dt, p.doing); arrive(a, dt); }, dress: (a, p) => { const o = p.unit !== undefined && gear.crew(p.unit).find(o => o.id === p.id); if (o) gear.dress(a, o, a.id); }, onWords: () => history(), sound: (tool, at) => gear.sound(tool, at) });
+const indoor = new InteriorView({ figure, detail: (a, away) => { detail(a, away); if (a.near?.shown) express(a, a.p, performance.now() / 1000); }, modelOf, play: (a, name) => play(a, basis(a, a.once?.why === 'reload' ? 'ready' : name)), pose: (a, p, dt) => { hold(a, p); limbs(a, p); hurting(a, p); if (p.officer && !(a.once && a.once.clip !== 'aim')) crouch(a, p, dt); else a.low5 = null, a.sunk = 0; recoil(a, dt * (speed ? 1 : 0)); const way = grip(a, p, dt * (speed ? 1 : 0), a.once?.clip, ducks(p)); into(a, [a.playing, p.doing, a.inHand, way].join(), dt, p.doing); arrive(a, dt); }, dress: (a, p) => { const o = p.unit !== undefined && gear.crew(p.unit).find(o => o.id === p.id); if (o) gear.dress(a, o, a.id); }, onWords: () => history(), sound: (...v) => gear.sound(...v) });
 let home = null; // the building in which the encounter goes on that the camera follows
 let nearest = null, house = -1;
 /** Stations and other public buildings come first, the nearest of them at the top. Homes can be asked for by number only. */
@@ -989,6 +1000,7 @@ async function start() {
   if (!r.assets) { $('message').textContent = 'The 3D models have not been built yet. Run: python -m CityAssets build'; return; }
   settle(); await construct(); await poll();
   $('message').textContent = ''; setMode('aerial');
+  $('blood').value = blood() ? 'on' : 'off'; $('blood').onchange = e => { setBlood(e.target.value === 'on'); fights.marks.show(); indoor.fights.marks.show(); };
   $('sound').onclick = () => { const on = gear.toggleSound(); $('sound').textContent = on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(on)); };
   const [kind, id] = (new URLSearchParams(location.search).get('follow') || '').split(':');
   if (kind === 'officer') { mode = 'officer'; track(+id); }

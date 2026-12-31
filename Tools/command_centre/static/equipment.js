@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Shows what the simulation has issued to each officer, and what happens to them. This module decides nothing: health, equipment, contacts
 // and outcomes arrive from the core, and only their picture and sound are made here.
+import { Sounds } from './sounds.js';
 import * as T from './vendor/three.min.js';
 import { LONG, measure } from './grip.js';
 
@@ -96,7 +97,7 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
     if (e.absorbed > 0.02) add(new T.RingGeometry(0.28, 0.34, 28), 0.8, 2.6, 0.5); // protection took part of it
     caption.textContent = e.text; caption.className = 'on';
     clearTimeout(caption.timer); caption.timer = setTimeout(() => { caption.className = ''; }, 7000);
-    sound(e.tool, at, e.absorbed > 0.02, e.treated);
+    sound(e.tool, at);
   }
   function frame(dt) {
     for (let i = effects.length - 1; i >= 0; i--) {
@@ -106,27 +107,12 @@ export function equipment({ scene, camera, model, get, figure, state, detail, sp
     }
   }
 
-  // --- sound: made from noise and tones here, no recordings ---------------------------------------------------------------------------------
-  let audio = null;
-  function toggleSound() { if (audio) { audio.close(); audio = null; } else audio = new AudioContext(); return !!audio; }
-  function sound(tool, at, protectedHit, treated) {
-    if (!audio) return;
-    const d = camera.position.distanceTo(at), side = new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).dot(at.clone().sub(camera.position).normalize());
-    const out = audio.createGain(), pan = audio.createStereoPanner(); out.gain.value = Math.min(0.5, 6 / (6 + d)); pan.pan.value = side * 0.8; out.connect(pan).connect(audio.destination);
-    const noise = (start, length, frequency, q, level) => {
-      const b = audio.createBuffer(1, Math.ceil(audio.sampleRate * length), audio.sampleRate), x = b.getChannelData(0);
-      for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / x.length) ** 2;
-      const n = audio.createBufferSource(), f = audio.createBiquadFilter(), v = audio.createGain(); n.buffer = b; f.type = 'bandpass'; f.frequency.value = frequency; f.Q.value = q; v.gain.value = level; n.connect(f).connect(v).connect(out); n.start(audio.currentTime + start);
-    };
-    const tone = (start, length, frequency, level) => { const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + start; o.frequency.value = frequency; v.gain.setValueAtTime(level, t); v.gain.exponentialRampToValueAtTime(0.001, t + length); o.connect(v).connect(out); o.start(t); o.stop(t + length); };
-    if (tool === 'holster') return noise(0, 0.07, 1500, 1.2, 0.25);
-    if (tool === 'reload') { noise(0, 0.05, 2300, 3, 0.35); noise(0.9, 0.05, 1900, 3, 0.35); noise(1.4, 0.06, 2700, 4, 0.4); return; }
-    if (tool === 'conducted_energy_device') for (let i = 0; i < 12; i++) noise(i * 0.05, 0.03, 2600, 3, 0.7);
-    else if (tool === 'irritant_spray') noise(0, 0.9, 5200, 0.8, 0.5);
-    else if (/(pistol|rifle|carbine|shotgun)/.test(tool)) { noise(0, 0.28, 420, 0.5, 1.6); noise(0, 0.05, 1800, 0.7, 1.0); }
-    else { noise(0, 0.12, 180, 1, 1.4); tone(0, 0.12, 90, 0.7); }
-    if (protectedHit) tone(0.03, 0.16, 240, 0.4);
-    if (treated) { tone(0.9, 0.12, 880, 0.12); tone(1.1, 0.12, 1175, 0.12); } // radio chirp: help is on the way
+  // --- sound --------------------------------------------------------------------------------------------------------------------------------
+  let audio = null, voices = null;
+  function toggleSound() { if (audio) { audio.close(); audio = voices = null; } else { audio = new AudioContext(); voices = new Sounds(audio); } return !!audio; }
+  function sound(tool, at, inside = false) {
+    if (!voices) return;
+    voices.play(tool, camera.position.distanceTo(at), new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).dot(at.clone().sub(camera.position).normalize()), inside);
   }
-  return { sound: (tool, at) => sound(tool, at, false, false), crew, stance, dress, fit, watch, frame, toggleSound, audio: () => audio, show, known: id => { for (const c of crews.values()) for (const o of c.officers) if (o.id === id) return o; return null; } };
+  return { sound, crew, stance, dress, fit, watch, frame, toggleSound, audio: () => audio, show, known: id => { for (const c of crews.values()) for (const o of c.officers) if (o.id === id) return o; return null; } };
 }

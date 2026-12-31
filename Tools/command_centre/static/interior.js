@@ -2,6 +2,7 @@
 // Inside a building: rooms, furniture and doors from the plan that the simulation works out, and the people whom it says are there.
 // It has a scene of its own, so that the walls of the city need not be opened. Plan (p, q) maps to scene (x, z), a floor at a time.
 import * as T from './vendor/three.min.js';
+import { recover } from './wounds.js';
 import { Encounters, once } from './encounter.js';
 import { release } from './grip.js';
 import { Ceiling, M, THINGS, floorKind, surface } from './rooms.js';
@@ -25,7 +26,7 @@ export class InteriorView {
     Object.assign(this.sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 90 });
     this.scene.add(this.sky, this.sun, this.sun.target);
     this.lights = new Ceiling(this.scene); this.dark = 0; this.people = new Map(); this.pending = new Set(); this.doors = []; this.floor = 0; this.view = 'overview'; this.data = null; this.key = ''; this.pick = 0;
-    this.fights = new Encounters({ scene: this.scene, actors: { get: k => this.people.get(+k.slice(2)) }, ground: () => 0, surface: () => 'wall', sound: tools.sound, onWords: tools.onWords });
+    this.fights = new Encounters({ scene: this.scene, actors: { get: k => this.people.get(+k.slice(2)) }, ground: () => 0, surface: () => 'wall', inside: true, solids: () => [this.solid], sound: tools.sound, onWords: tools.onWords });
   }
   /** A new reading of the simulation. */
   receive(d, span = 420) {
@@ -37,7 +38,7 @@ export class InteriorView {
     const key = `${d.building}:${this.floor}:${this.view === 'overview'}`;
     if (key !== this.key) { this.key = key; this.build(); }
   }
-  clear() { for (const a of this.people.values()) this.live.remove(a.object); this.people.clear(); }
+  clear() { this.fights.marks.clear(); for (const a of this.people.values()) this.live.remove(a.object); this.people.clear(); }
   set(floor, view) { this.floor = floor; this.view = view; if (this.data) { this.key = ''; this.clear(); this.receive(this.data); } }
   build() {
     const d = this.data, low = this.view === 'overview', high = low ? 1.25 : 2.8, parts = new Map();
@@ -101,12 +102,12 @@ export class InteriorView {
         continue;
       }
       const b = old.get(p.key), same = b && b.floor === p.floor && Math.hypot(b.p - p.p, b.q - p.q) < 6, x = same ? b.p + (p.p - b.p) * t : p.p, z = same ? b.q + (p.q - b.q) * t : p.q;
-      const pace = same && speed > 0 ? Math.hypot(p.p - b.p, p.q - b.q) / 0.42 : 0, walks = p.moving && pace > 0.05, sits = !p.moving && p.pose === 'sit', lies = !p.moving && p.pose === 'lie';
+      const pace = same && speed > 0 ? Math.hypot(p.p - b.p, p.q - b.q) / 0.42 : 0, walks = p.moving && pace > 0.05, sits = !p.moving && p.pose === 'sit', lies = !p.moving && p.pose === 'lie', fallen = this.fights.lying(p.key, a, !lies && p.act === 'lie');
       a.object.position.set(x, lies ? 0.6 : sits ? 0.03 : 0, z); a.object.rotation.y = -p.h; a.x = x; a.z = z; a.p = p;
       this.tools.dress?.(a, q);
-      this.tools.play(a, once(a, dt * (speed ? 1 : 0)) || (lies ? 'lie' : sits ? 'sit' : walks ? 'walk' : CLIP[p.act] === 'walk' ? 'idle' : CLIP[p.act] || 'idle'));
-      a.v = walks ? 1.3 : 0; release(a); a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null;
-      a.mixer.update(Math.min(dt, 0.1) * (speed ? 1 : 0)); this.tools.pose?.(a, { ...q, doing: p.act }, dt); this.tools.detail?.(a, this.eye ? Math.hypot(x - this.eye.x, this.eye.y, z - this.eye.z) : 99);
+      this.tools.play(a, once(a, dt * (speed ? 1 : 0)) || (lies ? 'lie' : fallen && a.act[a.lies] ? a.lies : sits ? 'sit' : walks ? 'walk' : CLIP[p.act] === 'walk' || p.act === 'lie' && !fallen ? 'idle' : CLIP[p.act] || 'idle'));
+      a.v = walks ? 1.3 : 0; release(a); recover(a); a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null;
+      a.mixer.update(Math.min(dt, 0.1) * (speed ? 1 : 0)); this.tools.pose?.(a, { ...q, doing: p.act }, dt); a.low = fallen || p.act === 'hurt'; if (!a.low && !a.once) { a.lies = null; a.toppled = false; } this.fights.marks.bleed(p.key, a, p, speed ? dt : 0); this.tools.detail?.(a, this.eye ? Math.hypot(x - this.eye.x, this.eye.y, z - this.eye.z) : 99);
     }
     this.fights.frame(this.before ? this.before.now + (d.now - this.before.now) * t : d.now, dt);
     for (const [k, a] of this.people) if (!seen.has(k)) { this.live.remove(a.object); this.people.delete(k); }

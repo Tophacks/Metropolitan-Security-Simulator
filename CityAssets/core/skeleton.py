@@ -578,6 +578,43 @@ def lie(t):
     return p
 
 
+def lie_hurt(t):
+    """On the side with the knees drawn up and an arm across the body, breathing hard."""
+    b, slow = math.sin(4 * math.pi * t), math.sin(2 * math.pi * t)
+    p = {"pelvis": (-82, 0, 0), "spine_01": (0, 14 + 1.5 * b, 0), "spine_02": (0, 12 + 2 * b, 0), "spine_03": (0, 8, 0), "head": (6, 12 + 3 * slow, 0),
+         "thigh_l": (0, -58 - 4 * slow, 0), "calf_l": (0, 76 + 5 * slow, 0), "foot_l": (0, 20, 0), "thigh_r": (0, -34 + 5 * slow, 0), "calf_r": (0, 58 - 6 * slow, 0), "foot_r": (0, 24, 0)}
+    arms(p, -34, -30, 92, 80, REST_ARM + 2)
+    hand_pose("relaxed", pose=p)
+    return p
+
+
+def collapse(t):
+    """The knees give way, then the body goes over to the side."""
+    sag = pose_of(spine_01=(0, 16, 4), spine_02=(0, 14, 4), head=(0, 18, 0))
+    legs(sag, -46, 78, 4)
+    arms(sag, -22, -34, 52, 66, REST_ARM - 8)
+    knees = pose_of(pelvis=(-6, 6, 0), spine_01=(0, 24, 4), spine_02=(0, 20, 4), head=(0, 26, 0))
+    legs(knees, -26, 116, 34)
+    arms(knees, -30, -40, 60, 74, REST_ARM - 4)
+    over = pose_of(pelvis=(-56, 2, 0), spine_01=(8, 26, 0), spine_02=(6, 22, 0), head=(8, 20, 0))
+    legs(over, -72, 112, 30, "l")
+    legs(over, -62, 118, 34, "r")
+    arms(over, -44, -30, 84, 30, REST_ARM - 10)
+    return frames(t, (0.0, idle(0.0)), (0.22, sag), (0.44, knees), (0.72, over), (1.0, lie_hurt(0.0)))
+
+
+def drop_back(t):
+    """Thrown back a step, then down on the seat and the back."""
+    reel = pose_of(pelvis=(0, -12, 6), spine_01=(0, -8, 4), spine_02=(0, -10, 6), head=(0, 16, 0))
+    legs(reel, -34, 34, 8, "l")
+    legs(reel, 14, 24, side="r")
+    arms(reel, -48, -26, 36, 28, REST_ARM - 40)
+    seat = pose_of(pelvis=(0, -40, 4), spine_01=(0, 12, 0), spine_02=(0, 14, 0), head=(0, 24, 0))
+    legs(seat, -66, 88, -4)
+    arms(seat, 26, 30, 16, 14, REST_ARM - 22)
+    return frames(t, (0.0, idle(0.0)), (0.26, reel), (0.60, seat), (0.90, blend(seat, lie(0.0), 0.94)), (1.0, lie(0.0)))
+
+
 def prone(t):
     p = {"pelvis": (0, 90, 0), "spine_03": (0, -2, 0), "head": (0, -14, 30), "thigh_l": (6, 0, 0), "calf_l": (0, 6, 0), "thigh_r": (-6, 0, 0), "calf_r": (0, 14, 0), "foot_l": (0, 50, 0), "foot_r": (0, 46, 0)}
     arms(p, -28, -20, 60, 52, REST_ARM - 40)
@@ -673,6 +710,9 @@ ANIMATIONS = {
     "sit": (5.0, sit),
     "drive": (4.0, drive),
     "lie": (4.0, lie),
+    "lie_hurt": (3.6, lie_hurt),
+    "collapse": (1.30, collapse),
+    "drop_back": (1.15, drop_back),
     "guard": (1.6, guard),
     "jump": (0.40, jump),
     "land": (0.36, land),
@@ -691,9 +731,9 @@ ANIMATIONS = {
     "hurt": (3.0, hurt),
 }
 #: Played once from start to end; everything else loops.
-ONCE = {"jump", "land", "dodge", "strike", "shove", "pulse", "stagger", "rise_back", "rise_front"}
+ONCE = {"jump", "land", "dodge", "strike", "shove", "pulse", "stagger", "rise_back", "rise_front", "collapse", "drop_back"}
 #: Poses in which something other than a shoe can carry the body.
-FLOOR = {"lie", "dodge", "rise_back", "rise_front", "treat"}
+FLOOR = {"lie", "lie_hurt", "collapse", "drop_back", "dodge", "rise_back", "rise_front", "treat"}
 
 
 def supports(sk, mats, whole_body):
