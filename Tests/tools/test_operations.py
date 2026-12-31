@@ -123,6 +123,16 @@ def test_a_player_commands_a_sandbox(game):
     assert order("operations_order", a=4) == {"ok": True} and game.campaign()["engagement"]["delegated"]
 
 
+def test_nobody_waits_a_day_for_a_chosen_hour(game):
+    assert game.post("/api/new", seed=21, tension=0.5, profile="action", operations=True, settings={"kind": 3, "hour": 12}) == {"ok": True}
+    began = time.monotonic()
+    assert game.post("/api/pace", on=True) == {"ok": True}
+    until(lambda: game.campaign()["operations"])
+    assert time.monotonic() - began < 45  # most of a day at the ordinary pace takes minutes
+    assert int(game.get("/api/state")["state"]["now"] % 86400 // 3600) == 12
+    assert game.get("/api/state")["speed"] < 100  # and from there on it can be watched
+
+
 def test_only_the_town_has_operations(tmp_path):
     g = Game(tmp_path)
     try:

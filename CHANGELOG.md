@@ -6,7 +6,7 @@ What a player notices, the newest first. Details and evidence are in [the ledger
 
 **Added**
 
-- Three new kinds of operation: a group holds a street or open country, a group has taken a building, and two groups fight while the services come between them. In Action, 81 of 100 operations now have a real firefight; it was 4.
+- Three new kinds of operation: a group holds a street or open country, a group has taken a building, and two groups fight while the services come between them. In Action, 87 of 100 operations now have a real firefight; it was 4.
 - People in a fight run, crouch, kneel, go from shelter to shelter, load, help each other, lose their nerve, retreat or give up. Squads advance, go round, support, gather and hold a reserve.
 - Response, medical, technical, rescue and negotiation teams gather with the crews before it begins.
 - **Command**: choose the teams, pay for them, keep some in reserve, call for more or call them back, and say what they are to achieve. The people in them decide the rest. The commanders take over whenever you like.
@@ -16,6 +16,8 @@ What a player notices, the newest first. Details and evidence are in [the ledger
 
 **Changed**
 
+- When the next operation is far away, for example at a chosen hour, the city passes within seconds.
+- The automatic camera keeps clear of houses and trees and stays beside the people in large fights.
 - No operation begins just before or after a change of shift, when few teams are there.
 - Within a campaign, response teams keep themselves free for operations.
 - Campaigns that were saved before go on with the new operations. The Living City stays as it was.

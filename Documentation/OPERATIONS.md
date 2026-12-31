@@ -59,16 +59,16 @@ Ten campaigns of ten operations for each profile, before and after this overhaul
 
 | | Realism | Action | High intensity |
 |---|---|---|---|
-| Dangerous encounter | 79% → 88% | 79% → 96% | 76% → 90% |
-| **Firefight** | 0% → 51% | 4% → 81% | 3% → 84% |
-| Sustained firefight | 0% → 48% | 2% → 73% | 0% → 74% |
-| Median time until the first shot, simulated | none → 267 s | 208 s → 285 s | 263 s → 288 s |
-| Median length of the fire | none → 129 s | 43 s → 110 s | 10 s → 118 s |
-| Median number of people in it | none → 20 | 4 → 18 | 5 → 17 |
-| Specialist teams there | 32% → 67% | 46% → 90% | 39% → 89% |
-| Ended without a shot | 96% → 47% | 61% → 15% | 56% → 12% |
-| Somebody surrendered | 56% → 48% | 14% → 62% | 17% → 59% |
-| Different outcomes | 12 → 18 | 17 → 13 | 13 → 16 |
+| Dangerous encounter | 79% → 84% | 79% → 93% | 76% → 96% |
+| **Firefight** | 0% → 52% | 4% → 87% | 3% → 87% |
+| Sustained firefight | 0% → 44% | 2% → 78% | 0% → 79% |
+| Median time until the first shot, simulated | none → 276 s | 208 s → 291 s | 263 s → 283 s |
+| Median length of the fire | none → 115 s | 43 s → 127 s | 10 s → 82 s |
+| Median number of people in it | none → 18 | 4 → 17 | 5 → 18 |
+| Specialist teams there | 32% → 70% | 46% → 95% | 39% → 92% |
+| Ended without a shot | 96% → 47% | 61% → 9% | 56% → 8% |
+| Somebody surrendered | 56% → 51% | 14% → 64% | 17% → 68% |
+| Different outcomes | 12 → 19 | 17 → 14 | 13 → 13 |
 
 The time until the first shot is that of the city. With the speed on *Automatic* most of it passes quickly.
 

@@ -27,8 +27,12 @@ inline std::vector<Id> dangers(const World& w) {
 inline int campaignPace(const World& w) {
     const Campaign& k = w.campaign;
     if (!k.on) return 0;
-    if (k.missions.empty() || k.missions.back().stage == MissionStage::Over)
-        return k.next - w.now > 12 * kMinute ? 90 : 30; // time to read the report
+    if (k.missions.empty() || k.missions.back().stage == MissionStage::Over) {
+        // Operations at a chosen hour can be most of a day apart. Nobody waits for that, but there is time to read the report.
+        const SimTime left = k.next - w.now;
+        if (!k.missions.empty() && w.now - k.missions.back().since < 10 * kMinute) return left > 12 * kMinute ? 90 : 30;
+        return left > kHour ? 7200 : left > 12 * kMinute ? 600 : 90;
+    }
     const Mission& m = k.missions.back();
     if (m.stage == MissionStage::Danger) return 1;
     if (m.stage == MissionStage::Aftermath) return w.now - m.since < 20 ? 1 : 10;

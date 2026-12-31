@@ -792,7 +792,7 @@ function steer(dt) {
     if (!dragging) spin += dt * 0.02;
     const d = aerialDistrict(), x = d.x + d.w / 2, z = d.y + d.h / 2, r = Math.min(town ? 700 : 1e9, Math.max(d.w, d.h) * 0.62), up = ground(x, z);
     camera.position.set(x + Math.cos(yaw + spin) * r, up + r * 0.42 * (1 - pitch), z + Math.sin(yaw + spin) * r); look(x, up, z);
-  } else if (mode === 'headquarters') {
+  } else if (mode === 'headquarters' || (mode === 'operation' && !ops?.now && !ops?.campaign?.operations.length)) { // nothing has happened yet
     const id = S.agencies[pick % S.agencies.length].id, b = map.buildings.filter(b => b.agency === id).sort((p, q) => /headquarters/.test(q.kind) - /headquarters/.test(p.kind))[0];
     if (b) { const f = town ? [b.door_x - b.x, b.door_y - b.y] : nearestRoad(b.x, b.y), wish = Math.atan2(f[1], f[0]) + 0.5 + (yaw - 0.6), r = Math.max(b.w, b.d) * 1.55, up = b.z || 0, free = town ? openAngle(b.x, b.y, wish, r, b) : wish, s = free ?? wish; camera.position.set(b.x + Math.cos(s) * r, up + (free === null ? r * 1.6 : 17) - pitch * 12, b.y + Math.sin(s) * r); look(b.x, up + 9, b.y); }
   } else if (mode === 'worksite') {
@@ -1034,7 +1034,7 @@ function missionPoll(r) {
   const { began, ended } = ops.receive(S.campaign), box = $('mission'), o = ops.now;
   if (began && own) { action.current = null; action.over = 0; operationView(); }
   if (began || ended) box.dataset.for = '';
-  const c = S.campaign, last = c.operations.at(-1), key = JSON.stringify(o ? [o.id, o.stage, o.crews, o.specialists, o.shots, o.detained, o.officers_hurt, o.others_hurt] : [last?.id, 'over', S.now >= c.next]);
+  const c = S.campaign, last = c.operations.at(-1), key = JSON.stringify(o ? [o.id, o.stage, o.crews, o.specialists, o.shots, o.detained, o.officers_hurt, o.others_hurt] : [last?.id, 'over', S.now >= c.next, !last && c.next - S.now > 3600]);
   order ||= new Command($('command'), post); order.after = poll; order.receive(S.campaign); document.body.classList.toggle('commands', !$('command').hidden);
   if (box.dataset.for === key) return;
   box.dataset.for = key; box.hidden = false; box.classList.toggle('danger', o?.stage === 'danger');
@@ -1045,7 +1045,7 @@ function missionPoll(r) {
     if (!own) does.append(element('button', 'Back to the operation', { onclick: () => { own = true; operationView(); box.dataset.for = ''; poll(); } }));
     return;
   }
-  if (!last) { box.replaceChildren(element('h2', 'The campaign begins'), element('p', 'The first operation is being prepared.')); return; }
+  if (!last) { box.replaceChildren(element('h2', 'The campaign begins'), element('p', c.next - S.now > 3600 ? `The first operation begins at about ${clock(c.next).slice(0, 5)}. Until then the city passes quickly.` : 'The first operation is being prepared.')); return; }
   const state = condition(c), line = x => { const li = document.createElement('li'); li.append(element('strong', x.name + ': '), x.text); return li; }, details = document.createElement('details');
   details.append(element('summary', 'State of the services and groups'), element('h3', 'Services'), listOf(state.services.map(line)), element('h3', 'Groups'), listOf(state.groups.map(line)));
   const t = c.total, worn = state.services.filter(s => s.worn);
