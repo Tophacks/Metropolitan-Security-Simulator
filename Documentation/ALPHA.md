@@ -15,9 +15,9 @@ CARLA, Docker nor Python. The game opens in your browser and needs no internet c
 python Tools/command_centre/server.py --town12
 ```
 
-The default seed is 7. If you give no order at all, its first week has working days and quiet nights, thefts, assaults, fires, medical
-emergencies and collisions, peaceful assemblies of which at least one turns, arrests, people in custody and in hospital, closed roads, damage and
-repair, and the vice-minister's reports. `Tests/tools/test_alpha_playthrough.py` plays this week. A new version of the game may give another week.
+The default seed is 7. If you give no order at all, the city still has working days and quiet nights, crime, emergencies,
+assemblies, investigations, recovery and the vice-minister's reports. The exact events depend on the seed and the version.
+`Tests/tools/test_alpha_playthrough.py` uses Town12 seed 17 for its tested week, including both peaceful and disorderly assemblies.
 
 The patrol cars are CARLA's police car. Pause, choose a speed or skip a day at the top. Open **3D observer** and choose *Incident* to watch officers and medics at work.
 
@@ -34,8 +34,9 @@ python Tools/command_centre/server.py --region --seed 9
 ```
 
 Open http://127.0.0.1:8710. The original one-district prototype remains
-available without `--region`. The installed Windows preview launches the
-regional city by default. Use the pinned Jolt workflow documented in
+available without `--region`. The installed Windows preview opens Town12 by
+default; choose **Greater Harrowgate (generated city)** in the Start menu for
+the regional scenario. Use the pinned Jolt workflow documented in
 [NATIVE_PHYSICS.md](NATIVE_PHYSICS.md) for the optional native backend.
 
 ## A first week in office
