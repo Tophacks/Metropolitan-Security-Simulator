@@ -265,11 +265,14 @@ async function car(id, p) {
   if (p.dents?.length) dent(object, p.dents);
   return { object, wheels, lights, lit, places, beacons: new Set(lights.map(m => m.name)).size, long: shape.x, wide: Math.min(shape.z, 2.6), lampAt: shape.y > 2.2 ? 0.95 : 0.68, shape, heavy: shape.y > 2.2, dents: p.dents?.length ? JSON.stringify(p.dents) : '' };
 }
+/** Movements that end in another place than they began: they stay in their last pose until the next one takes over. */
+const ENDS = ['collapse', 'drop_back', 'rise_front', 'rise_back'];
 async function figure(id, p) {
   const who = p?.id ?? 0, face = Q.close && p ? headOf(id, who, k => category[k]) : id;
   const g = await model(id, 2), head = face !== id ? await model(face, 2).catch(() => null) : null;
   const object = T.cloneSkinned(g.scene), mixer = new T.AnimationMixer(object), act = {};
   for (const c of g.animations) act[c.name] = mixer.clipAction(c);
+  for (const n of ENDS) if (act[n]) { act[n].setLoop(T.LoopOnce, 1); act[n].clampWhenFinished = true; }
   if (head) giveHead(object, head.scene, bonesIn(object));
   object.traverse(o => { if (o.isMesh) { o.castShadow = casts(o); o.frustumCulled = false; } });
   if (p) object.scale.setScalar(stature(who));

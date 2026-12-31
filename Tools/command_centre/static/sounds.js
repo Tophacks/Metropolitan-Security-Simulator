@@ -12,8 +12,8 @@ export const heard = d => ({ level: Math.min(1, 9 / (9 + d)), top: Math.max(900,
 
 export class Sounds {
   constructor(context) {
-    const a = this.a = context; this.out = a.createDynamicsCompressor(); this.out.threshold.value = -14; this.out.ratio.value = 8; this.out.attack.value = 0.001; this.out.release.value = 0.2;
-    this.out.connect(a.destination); this.noise = this.fill(2, () => 1); this.rooms = {};
+    const a = this.a = context; this.out = a.createDynamicsCompressor(); const gain = a.createGain(); gain.gain.value = 2.2; this.out.threshold.value = -14; this.out.ratio.value = 8; this.out.attack.value = 0.001; this.out.release.value = 0.2;
+    this.out.connect(gain).connect(a.destination); this.noise = this.fill(2, () => 1); this.rooms = {};
     // The answer of a street comes back from the houses after a while; that of a room at once, and it is short.
     for (const [name, long, first, fade] of [['street', 1.7, 0.06, 3.2], ['room', 0.55, 0.004, 8]]) {
       const c = a.createConvolver(); c.buffer = this.fill(long, t => (t < first ? 0 : Math.exp(-(t - first) * fade) * (0.55 + 0.45 * Math.cos(t * (name === 'street' ? 21 : 60)) ** 2)), 2); const g = a.createGain(); g.gain.value = name === 'street' ? 0.5 : 0.9; c.connect(g).connect(this.out); this.rooms[name] = c;
@@ -44,10 +44,10 @@ export class Sounds {
       reload: () => { for (const [t, hz, l] of [[0, 2300, 0.3], [0.9, 1500, 0.35], [1.0, 2900, 0.25], [1.4, 2100, 0.4], [1.47, 3300, 0.3]]) s.noise(t, 0.045, 'bandpass', hz * vary, 4, l); },
       conducted_energy_device: () => { s.noise(0, 0.05, 'highpass', 1800, 0.7, 0.8); for (let i = 0; i < 26; i++) s.noise(0.06 + i * 0.045, 0.014, 'bandpass', 3400, 2, 0.55); },
       irritant_spray: () => s.noise(0, 0.9, 'highpass', 4200, 0.7, 0.35),
-      wall: () => { s.noise(0, 0.05, 'bandpass', 900 * vary, 0.8, 0.8); for (let i = 0; i < 5; i++) s.noise(0.08 + 0.07 * i * vary, 0.03, 'bandpass', 2600 + 400 * i, 2, 0.10); },
+      wall: () => { s.noise(0, 0.07, 'bandpass', 900 * vary, 0.5, 2.6); for (let i = 0; i < 5; i++) s.noise(0.08 + 0.07 * i * vary, 0.03, 'bandpass', 2600 + 400 * i, 2, 0.3); },
       metal: () => { s.noise(0, 0.03, 'highpass', 2500, 0.7, 0.7); for (const [hz, l] of [[620, 0.35], [1480, 0.25], [2730, 0.16]]) s.tone(0, 0.35, hz * vary, hz * 0.97 * vary, l); },
-      ground: () => { s.noise(0, 0.07, 'lowpass', 700 * vary, 0.7, 0.7); s.noise(0.02, 0.12, 'bandpass', 1900, 0.6, 0.15); },
-      flesh: () => { s.noise(0, 0.08, 'lowpass', 420, 0.8, 0.8); s.tone(0, 0.07, 120, 70, 0.6); },
+      ground: () => { s.noise(0, 0.09, 'lowpass', 700 * vary, 0.7, 2.6); s.noise(0.02, 0.14, 'bandpass', 1900, 0.6, 0.6); },
+      flesh: () => { s.noise(0, 0.08, 'lowpass', 420, 0.8, 1.4); s.tone(0, 0.07, 120, 70, 0.6); },
       case: () => { for (const [t, hz] of [[0, 4200], [0.11, 4700], [0.17, 4400]]) { s.tone(t, 0.07, hz * vary, hz * vary, 0.07); } },
       body: () => { s.tone(0, 0.16, 95, 45, 1.0); s.noise(0, 0.14, 'lowpass', 380, 0.7, 0.8); s.noise(0.12, 0.12, 'bandpass', 900, 0.8, 0.12); },
     }[tool];
