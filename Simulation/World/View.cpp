@@ -683,6 +683,7 @@ std::string stateJson(const Simulation& sim) {
         j.str("clock", clockText(w.now));
         j.str("weather", nameOf(kWeatherNames, w.weather));
         if (w.society.enabled) j.str("profile", nameOf(kProfileNames, w.scenario.tuning.profile));
+        if (w.campaign.on) j.key("campaign") += campaignJson(sim);
         double confidence = 0, residents = 0;
         for (const auto& d : w.districts)
             confidence += d.confidence * d.representedResidents, residents += d.representedResidents;

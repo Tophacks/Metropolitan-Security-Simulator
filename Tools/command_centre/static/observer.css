@@ -4,6 +4,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9bccb; fon
 canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 #top, #bottom { position: fixed; left: 14px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: #13211cdd; border-radius: 8px; padding: 8px 12px; max-width: calc(100vw - 28px); }
 #top { top: 14px; } #bottom { bottom: 14px; }
+/* On foot in a small window: the bar ends below the player's panel, and what does not fit is scrolled to. */
+body:has(.hud:not([hidden])) #bottom { max-height: calc(100vh - 200px); overflow-y: auto; }
 #clock, #stats { font-variant-numeric: tabular-nums; color: #b9cac1; }
 [role=group] { display: flex; }
 button, select { font: inherit; color: inherit; background: #22352d; border: 1px solid #3d554a; padding: 4px 10px; border-radius: 5px; cursor: pointer; }
@@ -14,6 +16,29 @@ button:hover { background: #2e473c; } button[aria-pressed=true] { background: #8
 #message:empty { display: none; }
 #history { position: fixed; right: 14px; top: 74px; margin: 0; padding: 10px 14px; list-style: none; background: #13211cdd; border-radius: 8px; max-width: 360px; font-variant-numeric: tabular-nums; }
 #history:empty, #history[hidden] { display: none; } #history li:last-child { color: #8fd3bb; }
+#notices { position: fixed; left: 14px; top: 74px; margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; max-width: 360px; }
+#notices li { display: flex; gap: 12px; align-items: center; justify-content: space-between; background: #13211cdd; border-left: 3px solid #e0443f; border-radius: 8px; padding: 6px 8px 6px 12px; }
+#forces { position: fixed; right: 14px; bottom: 14px; margin: 0; padding: 10px 14px; list-style: none; background: #13211cdd; border-radius: 8px; max-width: 420px; font-variant-numeric: tabular-nums; }
+#forces:empty, #forces[hidden], body:not(.action) #forces { display: none; } #forces li { padding-left: 10px; border-left: 3px solid #6fb7ff; margin: 3px 0; } #forces .side1 { border-color: #ffa25e; } #forces .side2 { border-color: #e6d36a; }
+body.action #bottom > :not(#next, #action, #target, #player, #sound) { display: none; }
 #caption { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); background: #13211cdd; padding: 8px 14px; border-radius: 8px; max-width: 560px; opacity: 0; transition: opacity 0.4s; }
 #caption.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #caption { transition: none; } }
+/* Operations Mode */
+#mission { position: fixed; left: 14px; top: 74px; width: min(360px, calc(100vw - 28px)); max-height: calc(100vh - 170px); overflow: auto; background: #13211cee; border-radius: 8px; padding: 12px 16px 14px; }
+#mission[hidden] { display: none; } #mission h2 { font-size: 19px; margin: 0; } #mission h3 { font-size: 14px; margin: 12px 0 4px; } #mission p { margin: 2px 0 6px; } #mission .soft { color: #b9cac1; }
+#mission ul { margin: 0; padding: 0; list-style: none; } #mission li { margin: 3px 0; } #mission li strong { font-weight: 600; } #mission .does { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#mission.danger { box-shadow: inset 4px 0 #e0443f; } #mission summary { cursor: pointer; margin-top: 10px; }
+body.operations #notices, body.operations #bottom > :not(#next, #target, #player, #sound, #cameras, #menu), body.operations #cameras { display: none; }
+body.operations #bottom.all > * { display: revert; } body.operations #bottom.all > #cameras { display: flex; } body.operations #bottom.all > [hidden] { display: none; }
+/* While something dangerous goes on the picture comes first: the card shrinks to a strip, and the course shows only its end. */
+#mission.danger { padding: 8px 14px; max-width: 300px; } #mission.danger p, #mission.danger h3 { display: none; } #mission.danger h2 { font-size: 15px; } #mission.danger li { display: inline; } #mission.danger li + li::before { content: ', '; }
+body.operations #history { max-width: 300px; background: #13211cb0; } body.operations #history li:nth-last-child(n + 5) { display: none; }
+/* Command Mode: the panel takes the place of the course and the sides, which say the same in more words. */
+#command { position: fixed; right: 14px; top: 74px; width: min(350px, calc(100vw - 28px)); max-height: calc(100vh - 170px); overflow: auto; background: #13211cee; border-radius: 8px; padding: 12px 16px 14px; }
+#command[hidden] { display: none; } #command h2 { font-size: 19px; margin: 0; } #command h3 { font-size: 14px; margin: 14px 0 6px; } #command p { margin: 2px 0 6px; } #command .soft, #command .sums { color: #b9cac1; } #command .bad { color: #ffb4a0; }
+#command .supply, #command .choices { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; } #command .choices button, #command .supply button { margin: 0; border-radius: 5px; text-align: left; line-height: 1.25; } #command .supply small { display: block; font-size: 12px; color: inherit; opacity: 0.85; } #command button:disabled { opacity: 0.5; cursor: default; }
+#command label { display: block; margin-top: 8px; } #command ul { margin: 0 0 10px; padding: 0; list-style: none; } #command li { display: flex; gap: 8px; align-items: center; padding: 3px 0; } #command li span { flex: 1; } #command summary { cursor: pointer; margin: 10px 0 6px; }
+body.again #mission, body.again #command { display: none; }
+body.commands #history, body.commands #forces { display: none; }
+@media (max-width: 760px) { #command { top: auto; bottom: 70px; max-height: 46vh; } }

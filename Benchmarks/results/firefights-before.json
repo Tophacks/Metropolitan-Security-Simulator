@@ -1,0 +1,298 @@
+{
+ "seeds": 10,
+ "operations_each": 10,
+ "profiles": {
+  "realism": {
+   "all": {
+    "operations": 100,
+    "dangerous": 0.79,
+    "firefight": 0.0,
+    "sustained_firefight": 0.0,
+    "seconds_until_first_shot": null,
+    "seconds_of_fire": null,
+    "participants": null,
+    "specialists_present": 0.32,
+    "ended_without_a_shot": 0.96,
+    "somebody_surrendered": 0.56,
+    "surrendered": 58,
+    "hurt_or_detained": 86,
+    "outcomes": {
+     "taken to a station": 49,
+     "one side is gone": 18,
+     "the person comes along without resistance": 10,
+     "ended by the police": 6,
+     "they part after words": 5,
+     "the person is detained after resistance": 4,
+     "the others did not come": 3,
+     "got away": 1,
+     "nobody there can carry it out": 1,
+     "they lose sight of each other": 1,
+     "postponed": 1,
+     "it is the wrong address": 1
+    }
+   },
+   "by_kind": {
+    "armed_person": {
+     "operations": 44,
+     "dangerous": 0.886,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.318,
+     "ended_without_a_shot": 1.0,
+     "somebody_surrendered": 0.864,
+     "surrendered": 38,
+     "hurt_or_detained": 44,
+     "outcomes": {
+      "taken to a station": 44
+     }
+    },
+    "groups": {
+     "operations": 33,
+     "dangerous": 0.97,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.061,
+     "ended_without_a_shot": 0.879,
+     "somebody_surrendered": 0.182,
+     "surrendered": 8,
+     "hurt_or_detained": 23,
+     "outcomes": {
+      "one side is gone": 18,
+      "ended by the police": 6,
+      "they part after words": 5,
+      "the others did not come": 3,
+      "they lose sight of each other": 1
+     }
+    },
+    "planned_arrest": {
+     "operations": 23,
+     "dangerous": 0.348,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.696,
+     "ended_without_a_shot": 1.0,
+     "somebody_surrendered": 0.522,
+     "surrendered": 12,
+     "hurt_or_detained": 19,
+     "outcomes": {
+      "the person comes along without resistance": 10,
+      "taken to a station": 5,
+      "the person is detained after resistance": 4,
+      "got away": 1,
+      "nobody there can carry it out": 1,
+      "postponed": 1,
+      "it is the wrong address": 1
+     }
+    }
+   }
+  },
+  "action": {
+   "all": {
+    "operations": 100,
+    "dangerous": 0.79,
+    "firefight": 0.04,
+    "sustained_firefight": 0.02,
+    "seconds_until_first_shot": 208.0,
+    "seconds_of_fire": 43.0,
+    "participants": 4.5,
+    "specialists_present": 0.46,
+    "ended_without_a_shot": 0.61,
+    "somebody_surrendered": 0.14,
+    "surrendered": 15,
+    "hurt_or_detained": 112,
+    "outcomes": {
+     "taken to a station": 35,
+     "one side withdraws": 23,
+     "handed to the ambulance crew": 9,
+     "the person is detained after resistance": 7,
+     "the person is hurt": 6,
+     "one side is gone": 3,
+     "they part after words": 3,
+     "nobody there can carry it out": 3,
+     "they lose sight of each other": 2,
+     "the others did not come": 2,
+     "got away": 1,
+     "ended by the police": 1,
+     "heard as a witness": 1,
+     "it is the wrong address": 1,
+     "nobody is at home": 1,
+     "the person comes along without resistance": 1,
+     "lost from sight": 1
+    }
+   },
+   "by_kind": {
+    "armed_person": {
+     "operations": 41,
+     "dangerous": 0.756,
+     "firefight": 0.024,
+     "sustained_firefight": 0.024,
+     "seconds_until_first_shot": 224,
+     "seconds_of_fire": 351,
+     "participants": 4,
+     "specialists_present": 0.488,
+     "ended_without_a_shot": 0.659,
+     "somebody_surrendered": 0.268,
+     "surrendered": 11,
+     "hurt_or_detained": 44,
+     "outcomes": {
+      "taken to a station": 30,
+      "handed to the ambulance crew": 8,
+      "got away": 1,
+      "heard as a witness": 1,
+      "lost from sight": 1
+     }
+    },
+    "groups": {
+     "operations": 34,
+     "dangerous": 1.0,
+     "firefight": 0.088,
+     "sustained_firefight": 0.029,
+     "seconds_until_first_shot": 192,
+     "seconds_of_fire": 23,
+     "participants": 5,
+     "specialists_present": 0.118,
+     "ended_without_a_shot": 0.5,
+     "somebody_surrendered": 0.029,
+     "surrendered": 2,
+     "hurt_or_detained": 46,
+     "outcomes": {
+      "one side withdraws": 23,
+      "one side is gone": 3,
+      "they part after words": 3,
+      "they lose sight of each other": 2,
+      "the others did not come": 2,
+      "ended by the police": 1
+     }
+    },
+    "planned_arrest": {
+     "operations": 25,
+     "dangerous": 0.56,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.88,
+     "ended_without_a_shot": 0.68,
+     "somebody_surrendered": 0.08,
+     "surrendered": 2,
+     "hurt_or_detained": 22,
+     "outcomes": {
+      "the person is detained after resistance": 7,
+      "the person is hurt": 6,
+      "taken to a station": 5,
+      "nobody there can carry it out": 3,
+      "it is the wrong address": 1,
+      "nobody is at home": 1,
+      "the person comes along without resistance": 1,
+      "handed to the ambulance crew": 1
+     }
+    }
+   }
+  },
+  "high_intensity": {
+   "all": {
+    "operations": 100,
+    "dangerous": 0.76,
+    "firefight": 0.03,
+    "sustained_firefight": 0.0,
+    "seconds_until_first_shot": 263,
+    "seconds_of_fire": 10,
+    "participants": 5,
+    "specialists_present": 0.39,
+    "ended_without_a_shot": 0.56,
+    "somebody_surrendered": 0.17,
+    "surrendered": 17,
+    "hurt_or_detained": 119,
+    "outcomes": {
+     "taken to a station": 32,
+     "one side withdraws": 26,
+     "handed to the ambulance crew": 12,
+     "the person is detained after resistance": 8,
+     "one side is gone": 5,
+     "it is the wrong address": 4,
+     "the person is hurt": 3,
+     "nobody there can carry it out": 2,
+     "ended by the police": 2,
+     "the others did not come": 2,
+     "they lose sight of each other": 2,
+     "broken off after injuries": 1,
+     "heard as a witness": 1
+    }
+   },
+   "by_kind": {
+    "armed_person": {
+     "operations": 40,
+     "dangerous": 0.775,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.35,
+     "ended_without_a_shot": 0.525,
+     "somebody_surrendered": 0.25,
+     "surrendered": 10,
+     "hurt_or_detained": 42,
+     "outcomes": {
+      "taken to a station": 26,
+      "handed to the ambulance crew": 12,
+      "broken off after injuries": 1,
+      "heard as a witness": 1
+     }
+    },
+    "groups": {
+     "operations": 37,
+     "dangerous": 1.0,
+     "firefight": 0.081,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": 263,
+     "seconds_of_fire": 10,
+     "participants": 5,
+     "specialists_present": 0.162,
+     "ended_without_a_shot": 0.459,
+     "somebody_surrendered": 0.162,
+     "surrendered": 6,
+     "hurt_or_detained": 59,
+     "outcomes": {
+      "one side withdraws": 26,
+      "one side is gone": 5,
+      "ended by the police": 2,
+      "the others did not come": 2,
+      "they lose sight of each other": 2
+     }
+    },
+    "planned_arrest": {
+     "operations": 23,
+     "dangerous": 0.348,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.826,
+     "ended_without_a_shot": 0.783,
+     "somebody_surrendered": 0.043,
+     "surrendered": 1,
+     "hurt_or_detained": 18,
+     "outcomes": {
+      "the person is detained after resistance": 8,
+      "taken to a station": 6,
+      "it is the wrong address": 4,
+      "the person is hurt": 3,
+      "nobody there can carry it out": 2
+     }
+    }
+   }
+  }
+ }
+}

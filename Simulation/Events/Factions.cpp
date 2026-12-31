@@ -378,6 +378,37 @@ bool Simulation::fallsBack(Clash& c, int side, SimTime endurance) {
     return true;
 }
 
+/// What the leader of one side wants now. It follows from who they are, what lies between the groups, how the two sides compare
+/// and what it has cost so far. Without the leader the others are more careful.
+ClashAim Simulation::clashAim(const Clash& c, int side) const {
+    const Feud& feud = at(w.society.feuds, c.feud);
+    const CrimeNetwork& g = at(w.regional.networks, side ? feud.b : feud.a);
+    std::array<double, 2> strength{};
+    int came = 0, left = 0;
+    bool led = false;
+    for (const auto& f : c.fighters) {
+        came += f.side == side;
+        if (!fights(f)) continue;
+        strength[static_cast<size_t>(f.side)] += 0.5 + f.nerve + 0.5 * f.armed + 0.5 * f.distant - 0.5 * f.wound;
+        if (f.side == side) ++left, led |= f.civilian == g.leader;
+    }
+    const auto me = static_cast<size_t>(side);
+    const double balance = (strength[me] - strength[1 - me]) / std::max(0.1, strength[0] + strength[1]);
+    const double loss = came ? 1 - static_cast<double>(left) / came : 1;
+    double drive = 0.25 * (g.morale - 0.5) - 0.5 * feud.relation + 0.9 * balance - 0.7 * loss - 0.35 * (c.police != 0);
+    double calm = 0.4;
+    if (led) {
+        const Character& p = at(w.society.people, g.leader);
+        drive += 0.4 * p.impulse + 0.3 * p.anger - 0.35 * p.conscience;
+        calm = p.conscience;
+    }
+    if (c.stage == ClashStage::Open)
+        return loss >= 0.6 || drive < -0.05 ? ClashAim::Leave : drive > 0.4 ? ClashAim::Press : ClashAim::Hold;
+    if (drive < 0.05) return ClashAim::Leave;
+    if (calm > 0.45 && drive < 0.55) return ClashAim::Talk;
+    return drive > 0.55 ? ClashAim::Press : ClashAim::Hold;
+}
+
 /// Away from the others and, if there is such a place, out of their sight.
 Point2 Simulation::rallyPoint(const Clash& c, const Fighter& f) const {
     double ox = 0, oy = 0, n = 0;
@@ -521,6 +552,7 @@ void Simulation::clashStep(Id id) {
     }
     const auto turn = [&](ClashStage stage) { c->stage = stage, c->since = w.now; };
     if (c->stage == ClashStage::Gathering) {
+        if (w.now < c->called) return schedule(c->called, EventType::ClashStep, id); // only in Operations Mode
         const bool all = !coming[0] && !coming[1];
         if (here[0] >= 1 && here[1] >= 1 && (all || w.now - c->called > 20 * kMinute || here[0] + here[1] >= 6)) {
             turn(ClashStage::Facing);
@@ -535,19 +567,31 @@ void Simulation::clashStep(Id id) {
     }
     if (!here[0] || !here[1]) {
         if (!able[0] || !able[1] || w.now - c->since > 40)
-            return clashOver(id, here[0] == here[1] ? "ended by the police" : "one side is gone");
+            return clashOver(id,
+                             here[0] == here[1] ? "ended by the police"
+                             : c->aim[0] == static_cast<int>(ClashAim::Leave) || c->aim[1] == static_cast<int>(ClashAim::Leave)
+                                 ? "one side withdraws"
+                                 : "one side is gone");
     }
     const ProfileDef& often = w.scenario.tuning.frequency();
     const auto longest = static_cast<SimTime>(static_cast<double>(kLongest) * often.endurance);
     if (w.now - c->since > longest) return clashOver(id, "both sides leave");
     Feud& feud = at(s.feuds, c->feud);
+    if (often.feuds > 0 && here[0] && here[1] && (w.now - c->since) % 6 == 0)
+        for (int side = 0; side < 2; ++side) {
+            const ClashAim now = clashAim(*c, side);
+            if (now != ClashAim::Leave || w.now - c->since >= 18) at(c->aim, side) = static_cast<int>(now); // not at first sight
+        }
+    const auto wants = [&](int side, ClashAim aim) { return at(at(s.clashes, id).aim, side) == static_cast<int>(aim); };
     if (c->stage == ClashStage::Facing) {
         // Words first. Some leaders have come to talk, and some talk others out of it.
         double calm = 0;
         for (const auto& f : c->fighters)
             if (fights(f)) calm += (1 - f.nerve) / (here[0] + here[1]);
         const double words = r.uniform();
-        if (w.now - c->since > 45 && words < 0.012 * calm * (1.2 + feud.relation)) return clashOver(id, "they part after words");
+        if (w.now - c->since > 45 &&
+            words < 0.012 * calm * (1.2 + feud.relation) * (1 + 2 * wants(0, ClashAim::Talk) + 2 * wants(1, ClashAim::Talk)))
+            return clashOver(id, "they part after words");
         if (const SimTime t = w.now - c->since; t == 12 || t == 45 || t == 90) clashHeard(*c, false);
     }
     std::array<bool, 2> back{};
@@ -566,8 +610,9 @@ void Simulation::clashStep(Id id) {
         Place& me = at(w.civilians, f.civilian).body.at;
         const double share = here[side] / std::max(1.0, static_cast<double>(here[0] + here[1])) - 0.5;
         const double drift = r.normal(0, 0.016), u = r.uniform(), luck = r.uniform(), harm = r.uniform();
-        f.nerve = clamp01(f.nerve + 0.02 * share + 0.008 * p.impulse + 0.006 * p.anger - 0.0065 - 0.004 * std::min(officers, 6) +
-                          drift);
+        f.nerve = clamp01(
+            f.nerve + 0.02 * share + 0.008 * p.impulse + 0.006 * p.anger - 0.0065 - 0.004 * std::min(officers, 6) + drift +
+            (often.feuds > 0 && here[0] && here[1] && !wants(f.side, ClashAim::Leave) ? 0.0045 : 0)); // they stand together
         double away;
         const int other = opponent(*c, f, away);
         if (back[side]) { // out of the reach of the others they find their courage again
@@ -581,7 +626,7 @@ void Simulation::clashStep(Id id) {
             if (c->regroup[side] <= w.now + 1) f.x = c->x, f.y = c->y; // and back again
             continue;
         }
-        if (f.nerve < 0.26) { // enough
+        if (f.nerve < 0.26 || (wants(f.side, ClashAim::Leave) && u < 0.2)) { // enough
             f.gone = true;
             ++s.stats.clashFled;
             clashMoment(*c, MomentKind::Flee, f.civilian, kNone, false);
@@ -604,7 +649,8 @@ void Simulation::clashStep(Id id) {
             clashMoment(*c, MomentKind::Show, f.civilian, x.civilian, false);
         }
         if (c->stage == ClashStage::Facing) {
-            if (luck > 0.0005 * (1 + 8 * often.feuds) * std::max(0.0, f.nerve - 0.55) * (0.6 - feud.relation)) continue;
+            const double push = wants(f.side, ClashAim::Press) ? 2 : wants(f.side, ClashAim::Talk) ? 0.2 : 1;
+            if (luck > push * 0.0005 * (1 + 8 * often.feuds) * std::max(0.0, f.nerve - 0.55) * (0.6 - feud.relation)) continue;
             turn(ClashStage::Open);
             ++s.stats.clashesOpen;
             clashHeard(*c, true);
@@ -641,7 +687,8 @@ void Simulation::clashStep(Id id) {
                 stride(me, f.x, f.y, 3.4);
                 continue;
             }
-            if (u < 0.04 * f.nerve) f.cover = f.fired = false; // out again
+            if (u < 0.04 * f.nerve * (wants(f.side, ClashAim::Press) ? 2 : wants(f.side, ClashAim::Hold) ? 0.5 : 1))
+                f.cover = f.fired = false; // out again
         }
         if (w.now < f.next) continue;
         const int64_t mine = 4 * int64_t{f.civilian} + 1, theirs = 4 * int64_t{x.civilian} + 1;

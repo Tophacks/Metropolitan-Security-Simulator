@@ -281,6 +281,16 @@ std::string interiorJson(const Simulation& sim, Id building, bool whole) {
         const auto i = busy.find(who);
         return i == busy.end() ? otherwise : i->second;
     };
+    if (const Engagement* e = sim.engagementNow(); e && e->building == building)
+        for (const auto& f : e->battle.fighters) {
+            if (f.at.building != building || (!f.able() && f.activity != combat::Activity::Surrendered)) continue;
+            if (!e->fighting && f.activity != combat::Activity::Surrendered) continue;
+            const Id id = static_cast<Id>(f.key / 4);
+            show(f.key, f.key % 4 == 2 ? at(w.people, id).body.at : at(w.civilians, id).body.at, f.at.floor, does(f.key, "stand"),
+                 f.activity == combat::Activity::Walking || f.activity == combat::Activity::Running ||
+                     f.activity == combat::Activity::FallingBack);
+            police |= f.key % 4 == 2;
+        }
     for (const auto& p : w.society.patients) {
         if (p.in.building != building || p.stage == CareStage::Over) continue;
         const bool carried = p.stage == CareStage::Loading;

@@ -105,7 +105,7 @@ void Simulation::operationStep(Id id) {
 }
 
 /// Somebody answers for it. They judge the risk from the file, choose the hour and say how many crews it takes.
-void Simulation::operationPlanned(Operation& op) {
+void Simulation::operationPlanned(Operation& op, SimTime leaves, double leastRisk) {
     Rng& r = w.society.rng;
     const Case& f = at(w.society.cases, op.file);
     const Offence* o = nullptr;
@@ -129,7 +129,7 @@ void Simulation::operationPlanned(Operation& op) {
     bool group = false;
     for (const auto& a : w.society.assessments) group |= a.network != kNone && a.network == p.network && sharedWith(a, f);
     risk += 0.18 * group + 0.07 * std::min(3, p.arrests);
-    op.risk = clamp01(risk + r.normal(0, 0.14 * (1.3 - skill)));
+    op.risk = std::max(leastRisk, clamp01(risk + r.normal(0, 0.14 * (1.3 - skill))));
     op.crews = 1 + (op.risk > 0.22) + (op.risk > 0.45) + (op.risk > 0.7);
     op.specialists = op.risk > 0.5;
 
@@ -148,6 +148,10 @@ void Simulation::operationPlanned(Operation& op) {
                     least = d, op.building = c.home, op.wrongAddress = true;
     }
 
+    if (leaves > 0) {
+        op.planned = leaves, op.stage = OpStage::Preparing, op.since = w.now;
+        return operationBriefing(op);
+    }
     // Early, once the new shift is there, or in the evening, when people are at home.
     op.planned = w.now - w.now % kDay + (f.attempts % 2 ? 6 * kHour + 45 * kMinute : 19 * kHour) + r.between(0, 30) * kMinute;
     while (op.planned < w.now + 2 * kHour) op.planned += kDay;
@@ -292,7 +296,7 @@ void Simulation::operationEncounter(Operation& op) {
     std::vector<Id> there, coming;
     for (Id u : inc.units) {
         const Unit& k = at(w.units, u);
-        if (k.crew.empty() || provides(at(w.vehicles, k.vehicle).kind, Capability::Medical)) continue;
+        if (k.crew.empty() || standsBack(k) || provides(at(w.vehicles, k.vehicle).kind, Capability::Medical)) continue;
         (k.status == UnitStatus::OnScene ? there : coming).push_back(u);
     }
     if (op.stage == OpStage::Travel) {
@@ -457,8 +461,9 @@ void Simulation::operationEncounter(Operation& op) {
     // The commander waits, goes in, or leaves it for another day.
     const double calm = op.commander == kNone ? 0.4 : observerOf(op.commander).judgement;
     const double restraint = effectOf(at(w.agencies, op.agency), Policy::ForceRestraint);
-    const auto patience =
-        static_cast<SimTime>(static_cast<double>(kPatience) * (0.15 + 0.5 * calm + 0.35 * restraint) * (op.answered ? 1 : 0.4));
+    // In Operations Mode the player waits as well, so nobody waits longer than this.
+    const double longest = static_cast<double>(w.campaign.on ? 7 * kMinute : kPatience);
+    const auto patience = static_cast<SimTime>(longest * (0.15 + 0.5 * calm + 0.35 * restraint) * (op.answered ? 1 : 0.4));
     if (waited < patience) return again();
     if (there.size() == 1 && op.risk > 0.45) return operationEnds(op, OpResult::BrokenOff, "too dangerous for one crew");
     Id unit = there[0]; // a response team, if there is one

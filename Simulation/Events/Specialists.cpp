@@ -61,6 +61,7 @@ bool Simulation::standsBack(const Unit& u) const {
 /// Near somebody armed who has not given up, or between two groups that fight.
 bool Simulation::underThreat(const Place& there) const {
     const Society& s = w.society;
+    if (const Engagement* e = engagementNow(); e && e->fighting && std::hypot(e->x - there.x, e->y - there.y) < 130) return true;
     for (const auto& c : s.clashes)
         if (c.stage == ClashStage::Open && std::hypot(c.x - there.x, c.y - there.y) < 80) return true;
     return std::any_of(s.contacts.rbegin(), s.contacts.rend(), [&](const PoliceContact& k) {
@@ -134,6 +135,7 @@ void Simulation::wantSpecialists(PoliceContact& k, const std::vector<size_t>& fi
 /// Somebody is hurt where an ordinary crew cannot go yet.
 void Simulation::callRescuers(const Patient& p) {
     if (!w.law.enabled || p.stage != CareStage::Waiting || p.in.building != kNone || !underThreat(whereLies(p))) return;
+    if (const Engagement* e = engagementNow(); e && e->fighting) return; // their commander has thought of it
     const Place there = whereLies(p);
     Id contact = kNone, by = kNone, incident = p.incident;
     for (const auto& k : w.society.contacts)
@@ -181,10 +183,14 @@ bool Simulation::supportWanted(const Support& s) const {
         at(w.incidents, s.incident).status != IncidentStatus::Reported)
         return false;
     const PoliceContact* k = s.contact >= 0 ? &at(w.society.contacts, s.contact) : nullptr;
-    if (s.kind == Specialism::Negotiation && !k) // on the strength of the call alone, until it is clear what there is
-        return w.now - s.asked < kGiveUpAfter &&
-               std::none_of(w.society.contacts.rbegin(), w.society.contacts.rend(),
-                            [&](const PoliceContact& c) { return c.incident == s.incident && c.standoff; });
+    if (!k) // planned with them: they stay until it is over
+        for (const auto& op : w.society.operations)
+            if (op.incident == s.incident) return op.stage == OpStage::Travel || op.stage == OpStage::Encounter;
+    // On the strength of the call alone, until it is clear what there is.
+    const bool unclear = !k && w.now - s.asked < kGiveUpAfter &&
+                         std::none_of(w.society.contacts.rbegin(), w.society.contacts.rend(),
+                                      [&](const PoliceContact& c) { return c.incident == s.incident && c.standoff; });
+    if (!k && (s.kind == Specialism::Negotiation || (s.kind == Specialism::Medical && unclear && s.by == kNone))) return unclear;
     if (s.kind == Specialism::Negotiation || s.kind == Specialism::Technical)
         return k && k->stage == ContactStage::Standoff && k->stance != Stance::Yielding;
     if (s.patient != kNone) return true;
@@ -283,6 +289,7 @@ void Simulation::supportStep(Id id) {
 
 /// A drone hovers near the person; a robot rolls through the door and along the ground floor. Both can be lost.
 void Simulation::flyOrRoll(Support& s) {
+    if (s.contact == kNone) return; // here before there is anybody to look at
     est::State& e = w.establishment;
     const PoliceContact& k = at(w.society.contacts, s.contact);
     const Unit& u = at(w.units, s.unit);

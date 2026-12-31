@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metropolitan Security Simulator</title>
+<link rel="stylesheet" href="menu.css">
+</head>
+<body>
+<main>
+  <h1>Metropolitan Security Simulator</h1>
+  <p id="status" role="status">Asking which city is running</p>
+  <section aria-labelledby="ops">
+    <h2 id="ops">Operations Mode</h2>
+    <p>One operation after the other in a city that remembers them. People, vehicles, stocks and groups go into the next one as the last one left them.</p>
+    <div class="does" id="operations"></div>
+    <form id="campaign" hidden>
+      <fieldset class="styles"><legend>How to play</legend>
+        <label><input type="radio" name="style" value="auto" checked><span><strong>Watch</strong> Commanders choose the teams and decide. You follow the operations.</span></label>
+        <label><input type="radio" name="style" value="command"><span><strong>Command</strong> You choose who goes, what they are to achieve and what stays in reserve, within your funds.</span></label>
+        <label><input type="radio" name="style" value="sandbox"><span><strong>Sandbox</strong> You set the place, the people and the conditions. The same city number and settings give the same operations.</span></label>
+      </fieldset>
+      <fieldset id="sandbox" hidden><legend>Sandbox</legend>
+        <label>Who commands <select name="control"><option value="0">The commanders</option><option value="1">You</option></select></label>
+        <label>Operation <select name="kind"><option value="">Any</option><option value="3">A group holds a street</option><option value="4">A building is taken</option><option value="5">Two groups shoot at each other</option><option value="0">Armed person in the street</option><option value="1">Two groups meet</option><option value="2">Planned arrest</option></select></label>
+        <label>Place <select name="ground"><option value="">Any</option><option value="0">Houses</option><option value="1">Apartments</option><option value="2">Shops and offices</option><option value="3">Factories and warehouses</option><option value="4">Open country</option></select></label>
+        <label>Group <select name="faction"><option value="">Any</option></select></label>
+        <label>People on their side <select name="size"><option value="0.5">Few</option><option value="1" selected>Usual</option><option value="1.8">Many</option><option value="3">Very many</option></select></label>
+        <label>Their weapons <select name="arms"><option value="">As they have them</option><option value="0">Light</option><option value="0.5">Mixed</option><option value="1">Heavy</option></select></label>
+        <label>Difficulty <select name="difficulty"><option value="">Grows with the campaign</option><option value="0.1">Easy</option><option value="0.5">Medium</option><option value="0.9">Hard</option></select></label>
+        <label>Intensity <select name="intensity"><option value="0.2">Low</option><option value="0.5" selected>Medium</option><option value="0.9">High</option></select></label>
+        <label>Time of day <select name="hour"><option value="">Any</option><option value="6">Dawn</option><option value="12">Noon</option><option value="18">Evening</option><option value="23">Night</option></select></label>
+        <label>Weather <select name="sky"><option value="">As it comes</option><option value="0">Clear</option><option value="1">Rain</option><option value="2">Storm</option><option value="3">Snow</option></select></label>
+      </fieldset>
+      <label>Encounters <select name="profile"><option value="action">Action</option><option value="high_intensity">High intensity</option><option value="realism">Realism</option></select></label>
+      <label>City number <input name="seed" type="number" min="1" max="999999" required></label>
+      <button class="main">Begin campaign</button>
+    </form>
+    <ul id="campaigns" hidden></ul>
+  </section>
+  <section aria-labelledby="living">
+    <h2 id="living">Living City</h2>
+    <p>Run the ministry: appoint, fund and answer for the services of a city that goes about its day.</p>
+    <div class="does" id="city"></div>
+    <ul id="cities" hidden></ul>
+  </section>
+  <section aria-labelledby="yard">
+    <h2 id="yard">Training yard</h2>
+    <p>Walk about and try the movement on your own.</p>
+    <div class="does"><a class="button" href="physical.html">Open the yard</a></div>
+  </section>
+</main>
+<script type="module" src="menu.js"></script>
+</body>
+</html>

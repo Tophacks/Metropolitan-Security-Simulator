@@ -33,6 +33,9 @@ constexpr double sway(double opinion, double change) {
 }
 template <class V> Id sizeOf(const V& v) { return static_cast<Id>(v.size()); }
 
+class BattleGround;
+std::string factionName(Id network); ///< the made-up name of a group (Events/Engagements.cpp)
+
 class Simulation {
   public:
     World w;
@@ -160,13 +163,22 @@ class Simulation {
     /// Optional richer model for senior officials and focused officers. Its influence is bounded; see Intelligence/Cognition.h.
     const CognitionProvider* cognition = nullptr;
 
-    bool engaged(Id unit) const; ///< busy with somebody (Events/Justice.cpp)
+    /// Busy with somebody (Events/Justice.cpp); `battles` counts those of Operations Mode as well.
+    bool engaged(Id unit, bool battles = true) const;
+
+    // Operations Mode, Events/Engagements.cpp
+    const Engagement* engagementNow() const; ///< the fight that is planned or goes on, or null
+    const Engagement* engagementAt(Id incident) const;
+    const combat::Combatant* combatant(int64_t who) const; ///< somebody's part in it, or null
+    TeamKind teamKind(const Unit& u) const;                ///< what a crew on duty can be sent for, or Count
+    bool teamFree(const Unit& u) const;
 
     /// Where an officer belongs in the shape in which the group goes to a standoff; false when they go their own way.
     bool formationSpot(const PoliceContact& k, const std::vector<size_t>& fit, Id officer, Point2& spot) const;
 
   private:
     friend class est::Establishment; ///< Establishment/: officials, divisions, equipment and accountability
+    friend class BattleGround;       ///< Events/BattleGround.h: walls, doors and vehicles for the combat core
 
     // World
     Rng& rng(Stream s) { return w.rng[static_cast<size_t>(s)]; }
@@ -574,6 +586,7 @@ class Simulation {
     void clashHeard(Clash& c, bool loud);
     void clashHurts(Id clash, int victim, Id by, double harm);
     bool fallsBack(Clash& c, int side, SimTime endurance); ///< whether this side has pulled back to gather again
+    ClashAim clashAim(const Clash& c, int side) const;
     Point2 rallyPoint(const Clash& c, const Fighter& f) const;
     int opponent(const Clash& c, const Fighter& me, double& away) const;
     void clashPoliced(Id clash);
@@ -664,7 +677,34 @@ class Simulation {
     // Planned arrests (Events/PlannedArrest.cpp)
     void applyForArrest(Case& f);
     void operationStep(Id operation);
-    void operationPlanned(Operation& op);
+    /// With a time, the crews are called together at once to leave then, and the danger is taken for at least `risk`.
+    void operationPlanned(Operation& op, SimTime leaves = 0, double risk = 0);
+    // Operations Mode, see Campaign.cpp
+    double nerveOf(Id civilian) const;
+    std::string beginCampaign();
+    Id missionStreet(double room, bool country = false, int ground = -1);
+    bool lined(double x, double y, int ground) const;
+    bool missionArmed(Mission& m);
+    bool missionGroups(Mission& m);
+    bool missionArrest(Mission& m);
+    void missionFound();
+    void missionStep(Id id);
+    // Engagements.cpp
+    Engagement* engagementNow();
+    bool missionBattle(Mission& m);
+    std::vector<Id> factionPeople(Id network, int count);
+    void factionStands(Engagement& e, int side, const std::vector<Id>& who, Id network, Point2 middle, combat::Spot threat);
+    Id nearestTeam(TeamKind kind, double x, double y) const;
+    bool sendTeam(Engagement& e, Id unit, bool reserve);
+    void engagementPlanned(Engagement& e);
+    void engagementJoined(Engagement& e);
+    void engagementEvents(Engagement& e, const std::vector<combat::Event>& events);
+    void engagementDecided(Engagement& e);
+    void engagementSecured(Engagement& e);
+    void battleStep(Id engagement);
+    void openGround(Engagement& e);
+    void beatsEnd(const Unit& u);
+    std::string campaignCommand(const Command& c);
     void operationBriefing(Operation& op);
     void operationDeparts(Operation& op);
     void operationEncounter(Operation& op);

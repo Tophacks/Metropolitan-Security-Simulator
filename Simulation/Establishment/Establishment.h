@@ -146,6 +146,8 @@ class Establishment {
     void dissolveDivision(Division& d, const std::string& why);
     void join(Id division, Id person);
     void leave(Id person);
+    void spreadShifts(const Division& d, Id person);
+    int roundTheClock(DivisionKind kind) const;
     bool eligible(const Agency& ag, DivisionKind kind) const;
     int generalists(const Agency& ag) const;
     int resourcesPost(const Agency& ag) const; ///< the deputy in charge of administration, or -1

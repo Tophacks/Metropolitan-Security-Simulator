@@ -28,7 +28,10 @@ bool Simulation::atDoor(Id unit) const {
     return false;
 }
 
-bool Simulation::engaged(Id unit) const {
+bool Simulation::engaged(Id unit, bool battles) const {
+    if (const Engagement* e = battles ? engagementNow() : nullptr; e && e->fighting)
+        for (const auto& q : e->battle.squads)
+            if (q.host == unit) return true;
     for (const auto& c : w.society.contacts)
         if (c.stage != ContactStage::Over && (c.unit == unit || std::count(c.helpers.begin(), c.helpers.end(), unit)))
             return true;
@@ -109,8 +112,12 @@ Id Simulation::startContact(Id unit, Id civilian, Purpose purpose, Id incident, 
     if (purpose != Purpose::Interview) {
         const Character& p = soul(civilian);
         const double chance = s.rng.uniform(), temper = s.rng.normal(0, 0.1);
-        const bool planned = offence != kNone && at(s.offences, offence).severity > 0.6 &&
-                             (at(s.offences, offence).kind == OffenceKind::Robbery || at(s.offences, offence).reprisal);
+        const auto& ops = w.campaign.missions; // in Operations Mode the warrant is for somebody who is armed more often than not
+        const bool sought = !ops.empty() && ops.back().stage != MissionStage::Over && ops.back().operation != kNone &&
+                            ops.back().suspect == civilian && s.rng.chance(0.55 + 0.4 * ops.back().level);
+        const bool planned =
+            sought || (offence != kNone && at(s.offences, offence).severity > 0.6 &&
+                       (at(s.offences, offence).kind == OffenceKind::Robbery || at(s.offences, offence).reprisal));
         const int arms = p.network == kNone ? 0 : at(w.regional.networks, p.network).arms; // what the group has got hold of
         const double more = w.scenario.tuning.frequency().weapons * (0.4 + p.impulse) * (1.2 - p.conscience);
         k.carries = planned || chance < 0.12 * p.impulse * (1.2 - p.conscience) + 0.03 * std::min(5, arms) + more
@@ -526,7 +533,8 @@ void Simulation::crewLooks(Id unit) {
     Society& s = w.society;
     const Unit& u = at(w.units, unit);
     if (u.incident == kNone || u.crew.empty()) return;
-    if (standsBack(u)) return; // see Specialists.cpp
+    if (standsBack(u)) return;            // see Specialists.cpp
+    if (engagementAt(u.incident)) return; // see Engagements.cpp
     const Id incident = u.incident;
     if (Operation* op = operationAt(incident); op && !provides(at(w.vehicles, u.vehicle).kind, Capability::Medical)) {
         if (op->stage == OpStage::Travel) schedule(w.now + 1, EventType::OperationStep, op->id);

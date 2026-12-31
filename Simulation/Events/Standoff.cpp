@@ -712,7 +712,9 @@ void Simulation::standoffStep(PoliceContact& k) {
             const double angle = std::atan2(dy, dx) + turn;
             gx = them.x + radius * std::cos(angle), gy = them.y + radius * std::sin(angle);
         };
-        const double near = v.response == Response::Shelter ? kBehindCover : kNear;
+        const double near = v.response == Response::Shelter && v.sees
+                                ? kBehindCover
+                                : kNear; // a corner that hides everything is no place to wait
         if (distance > near && v.response != Response::Withdraw && v.response != Response::Aid) { // still on the way
             v.covers = v.sheltered = v.chosen = false;
             if (Point2 spot; formationSpot(k, fit, v.officer, spot)) { // with the others, whoever falls behind catches up

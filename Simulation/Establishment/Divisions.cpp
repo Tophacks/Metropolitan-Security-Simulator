@@ -147,6 +147,14 @@ void Establishment::found() {
             spare -= posts;
             at(e.divisions, createDivision(ag, kind, true)).establishment = posts;
         }
+        // Every team has its least first. With what is left, those that must be able to come at any hour grow, one post at a
+        // time.
+        for (bool more = modern(); more && spare > 0;) {
+            more = false;
+            for (Id d : divisionsOf(a))
+                if (Division& x = at(e.divisions, d); spare > 0 && x.establishment < roundTheClock(x.kind))
+                    ++x.establishment, --spare, more = true;
+        }
         std::vector<Id> staff;
         for (const auto& p : w.people)
             if (p.agency == a && !s.holdsPost(p)) staff.push_back(p.id);
@@ -266,6 +274,23 @@ void Establishment::join(Id division, Id person) {
     m.qualification =
         clamp01((0.25 + 0.4 * at(w.people, person).skill) * (1 - 0.45 * facts(d.kind).difficulty) + (general(d.kind) ? 0.1 : 0));
     d.members.push_back(person);
+    spreadShifts(d, person);
+}
+
+/// Posts with which a team that is on call can crew its vehicle in every shift, with some of its people off.
+int Establishment::roundTheClock(DivisionKind kind) const {
+    if (!modern() || (!standby(kind) && kind != DivisionKind::EmergencyResponse)) return 0;
+    const int vehicle = vehicleFor(kind, true);
+    return vehicle < 0 ? 0 : 3 * crewSize(static_cast<VehicleKind>(vehicle)) + 3;
+}
+
+/// Whoever joins a team that is on call takes the shift in which it has the fewest people, so that it can come at any hour.
+void Establishment::spreadShifts(const Division& d, Id person) {
+    if (!modern() || (!standby(d.kind) && d.kind != DivisionKind::EmergencyResponse)) return;
+    std::array<int, 3> n{};
+    for (Id p : d.members)
+        if (p != person) ++at(n, at(w.people, p).shift);
+    at(w.people, person).shift = static_cast<int>(std::min_element(n.begin(), n.end()) - n.begin());
 }
 
 void Establishment::leave(Id person) {

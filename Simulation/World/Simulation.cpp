@@ -342,6 +342,12 @@ void Simulation::process(const Event& e) {
     case EventType::SupportStep:
         supportStep(e.a);
         break;
+    case EventType::MissionStep:
+        missionStep(e.a);
+        break;
+    case EventType::BattleStep:
+        battleStep(e.a);
+        break;
     case EventType::CareStep:
         careStep(e.a);
         break;
@@ -698,6 +704,15 @@ std::string Simulation::apply(Command c) {
         if (c.a < 0 || c.a >= static_cast<Id>(Profile::Count)) return "unknown profile";
         if (!w.society.enabled) return "this city has no characters whose encounters could become more frequent";
         w.scenario.tuning.profile = static_cast<Profile>(c.a);
+        break;
+    case CommandType::BeginCampaign:
+        if (std::string problem = beginCampaign(); !problem.empty()) return problem;
+        break;
+    case CommandType::OperationsSetting:
+    case CommandType::OperationsDeploy:
+    case CommandType::OperationsOrder:
+    case CommandType::OperationsRequest:
+        if (std::string problem = campaignCommand(c); !problem.empty()) return problem;
         break;
     case CommandType::Count:
         return "unknown command";

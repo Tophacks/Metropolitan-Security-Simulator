@@ -45,7 +45,9 @@ size_t Recorder::bytes() const {
 void Recorder::close(const Simulation& sim, Replay& r) {
     r.closed = true;
     if (!significant(sim, r.about, r.from - kGlance)) r.frames.clear(); // it may have begun just before the first look
-    if (r.about < 0) {
+    if (r.about <= battleKey(0)) {
+        r.outcome = at(sim.w.campaign.engagements, battleKey(0) - r.about).battle.outcome;
+    } else if (r.about < 0) {
         for (const auto& c : sim.w.society.clashes)
             if (clashKey(c.id) == r.about) r.outcome = c.outcome;
     } else {
@@ -63,6 +65,9 @@ void Recorder::look(const Simulation& sim) {
         Id building = kNone;
     };
     std::vector<Now> on;
+    if (const Engagement* e = sim.engagementNow(); e && e->fighting)
+        on.push_back({battleKey(e->id), e->district, e->x, e->y,
+                      e->building != kNone ? "A fight in a building" : "A fight in the street", e->building});
     for (const auto& c : s.clashes)
         if (c.stage == ClashStage::Facing || c.stage == ClashStage::Open)
             on.push_back({clashKey(c.id), c.district, c.x, c.y, "Two groups in the street"});
