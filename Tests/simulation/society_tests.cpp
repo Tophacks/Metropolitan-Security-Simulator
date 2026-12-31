@@ -568,7 +568,11 @@ void standoff() {
                     if (v.sees) { // only what is in plain view
                         double a, b;
                         s.bodyPosition(at(w.civilians, k.civilian).body, a, b, h);
-                        CHECK(std::hypot(x - a, y - b) < 90);
+                        const bool device =
+                            std::any_of(w.society.supports.begin(), w.society.supports.end(), [&](const Support& q) {
+                                return q.incident == k.incident && q.kind == Specialism::Technical && q.up;
+                            }); // or what a drone shows them
+                        CHECK(device || std::hypot(x - a, y - b) < 90);
                     }
                 }
                 together |= !k.helpers.empty();
@@ -1677,6 +1681,15 @@ void firearms() {
             for (const auto& f : w.society.firearms) before[f.who] = f;
             std::map<Id, ContactStage> stages;
             for (const auto& k : w.society.contacts) stages[k.id] = k.stage;
+            std::map<int64_t, Point2> stood; // shots of a second are fired before anybody takes a step in it
+            for (const auto& k : w.society.contacts) {
+                if (k.stage != ContactStage::Standoff) continue;
+                double x, y, h;
+                s.bodyPosition(at(w.civilians, k.civilian).body, x, y, h);
+                stood[4 * int64_t{k.civilian} + 1] = {x, y};
+                for (const auto& v : k.views)
+                    s.bodyPosition(at(w.people, v.officer).body, x, y, h), stood[4 * int64_t{v.officer} + 2] = {x, y};
+            }
             const SimTime was = w.now;
             s.advance(busy ? 1 : 30);
             for (const auto& d : w.society.discharges) {
@@ -1690,7 +1703,9 @@ void firearms() {
                     double x, y, h;
                     const Id them = static_cast<Id>(d.target / 4);
                     s.bodyPosition(d.target % 4 == 2 ? at(w.people, them).body : at(w.civilians, them).body, x, y, h);
-                    CHECK(s.inSight(d.x, d.y, x, y));
+                    const auto then = stood.find(d.target); // whoever is shot at may be behind a corner a second later
+                    CHECK(s.inSight(d.x, d.y, x, y) ||
+                          (busy && then != stood.end() && s.inSight(d.x, d.y, then->second.x, then->second.y)));
                 }
                 wide += !d.hit;
             }

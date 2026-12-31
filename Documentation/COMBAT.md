@@ -58,6 +58,7 @@ The same six cities, 20 days, per city and week. `python3 Benchmarks/encounters.
 | Shots | 0 → 0.1 | 5.2 → 13.1 | 16.6 → 26.4 |
 | People who gave up | 1.6 → 2.7 | 4.3 → 5.2 | 7.9 → 13.2 |
 | Response teams that came | 0 → 0 | 2.0 → 2.5 | 5.4 → 8.5 |
+| Median length of an encounter in seconds, lowest and highest city | 15–55 → 10–35 | 45–250 → 45–115 | 105–190 → 55–105 |
 | Deaths in the city, of any cause | 1.2 → 1.8 | 1.8 → 1.5 | 1.5 → 1.9 |
 | Technical support on duty | 52% → 99% | 58% → 97% | 69% → 98% |
 | Negotiators who arrived, all cities | 12 → 37 | 54 → 148 | 146 → 266 |
@@ -69,6 +70,7 @@ that these differences may be chance.
 
 ## Limits
 
+- The typical encounter has become shorter, not longer, so there are more of them but each gives less time to watch and to arrive.
 - Armoured rescue seldom arrives in time (38 of 265 requests in High intensity): it is asked for only once somebody lies hurt.
 - Encounters indoors remain very rare, and there are no rural districts.
 - There is no shared command of several services, and no communications or logistics unit.

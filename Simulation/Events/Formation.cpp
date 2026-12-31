@@ -9,9 +9,10 @@
 
 namespace metro {
 namespace {
-constexpr double kReached = 45;  ///< metres to the person at which the way there is over
-constexpr double kTogether = 28; ///< whoever is further from the leader comes on their own way
-constexpr double kLooks = 9;     ///< metres to each side that the leader looks for room
+constexpr double kReached = 45;   ///< metres to the person at which the way there is over
+constexpr double kFromCover = 60; ///< as far as somebody in cover may stay, the same as in Standoff.cpp
+constexpr double kTogether = 28;  ///< whoever is further from the leader comes on their own way
+constexpr double kLooks = 9;      ///< metres to each side that the leader looks for room
 } // namespace
 
 /// What the leader wants now, and in which shape. Said aloud when it changes.
@@ -27,9 +28,11 @@ void Simulation::leadStep(PoliceContact& k, const std::vector<size_t>& fit, int 
     const Place &me = at(w.people, k.coordinator).body.at, &them = at(w.civilians, k.civilian).body.at;
     const double dx = them.x - me.x, dy = them.y - me.y, distance = std::hypot(dx, dy);
     k.leadNext = w.now + r.between(2, 4);
+    // Whoever leads from behind cover, with the person in view, stays there: nobody orders what they do not do themselves.
+    const bool settled = v.response == Response::Shelter && v.sees && distance <= kFromCover;
     const LeaderOrder next = v.yields                                                      ? LeaderOrder::Arrest
                              : hurt >= sizeOf(fit) && v.danger > 0.5                       ? LeaderOrder::FallBack
-                             : k.building == kNone && distance > kReached                  ? LeaderOrder::MoveUp
+                             : k.building == kNone && distance > kReached && !settled      ? LeaderOrder::MoveUp
                              : v.danger > (k.order == LeaderOrder::TakeCover ? 0.45 : 0.6) ? LeaderOrder::TakeCover
                                                                                            : LeaderOrder::Surround;
     if (next != k.order) {
@@ -43,7 +46,7 @@ void Simulation::leadStep(PoliceContact& k, const std::vector<size_t>& fit, int 
         k.formation = Formation::Loose;
         return;
     }
-    if (distance <= kReached) {
+    if (distance <= kReached || settled) {
         k.formation = next == LeaderOrder::Surround ? Formation::Perimeter : Formation::Loose;
         return;
     }
@@ -66,6 +69,13 @@ bool Simulation::formationSpot(const PoliceContact& k, const std::vector<size_t>
     if (k.coordinator == kNone || officer == k.coordinator || k.formation == Formation::Loose) return false;
     const Place &lead = at(w.people, k.coordinator).body.at, &me = at(w.people, officer).body.at;
     if (lead.kind != PlaceKind::Point || std::hypot(me.x - lead.x, me.y - lead.y) > kTogether) return false;
+    if (const auto v = std::find_if(k.views.begin(), k.views.end(), [&](const Impression& i) { return i.officer == officer; });
+        v != k.views.end()) { // who has arrived, stays in cover, leaves or helps somebody is not on the way with them
+        const Place& them = at(w.civilians, k.civilian).body.at;
+        const double near = v->response == Response::Shelter && v->sees ? kFromCover : kReached;
+        if (std::hypot(me.x - them.x, me.y - them.y) <= near || v->response == Response::Withdraw || v->response == Response::Aid)
+            return false;
+    }
     int n = 0;
     for (size_t i : fit) {
         const Id other = k.views[i].officer;
