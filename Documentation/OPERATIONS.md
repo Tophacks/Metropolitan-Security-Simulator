@@ -21,7 +21,7 @@ The generator (`Simulation/Events/Campaign.cpp`) arranges only the beginning. Fr
 |---|---|---|
 | Armed person in the street | A resident with a short temper, a street that crews can reach, a caller | Whether they give up, run, threaten or fire; who comes |
 | Two groups meet | Two groups that are not at peace, as many members as are fit and at large, a street | Whether they talk, hold, press or leave; whether the police come in time |
-| Planned arrest at a home | A case file with a warrant, held by a service with the power to arrest: municipal, provincial or federal | Which crews and specialists go, how they enter, whether the person is there, armed or willing |
+| Planned arrest at a home | A case file with a warrant for somebody who may be armed or has said they will not come out, held by a service with the power to arrest: municipal, provincial or federal | Which crews and specialists go, how they enter, whether the person is there, armed or willing |
 
 The same beginning does not follow itself while another is possible, and the district changes. Operations get harder over about twelve: tempers, numbers and weapons grow. The campaign draws from its own random numbers, so the living city is not affected by it.
 
@@ -46,22 +46,23 @@ Twelve campaigns of twelve operations in each profile (`Benchmarks/results/opera
 
 | Profile | Beginning | Operations | With danger | Median danger | With shots | Detained (without force) | Officers / others hurt | Services there |
 |---|---|---|---|---|---|---|---|---|
-| Realism | Armed person | 64 | 83% | 40 s | 0% | 63 (49) | 0 / 0 | 3.06 |
-| Realism | Two groups | 42 | 100% | 115 s | 19% | 22 (10) | 0 / 5 | 1.64 |
-| Realism | Planned arrest | 38 | 55% | 25 s | 0% | 34 (21) | 0 / 0 | 2.08 |
-| Action | Armed person | 59 | 83% | 180 s | 36% | 47 (22) | 6 / 11 | 3.37 |
-| Action | Two groups | 45 | 100% | 50 s | 31% | 4 (0) | 1 / 35 | 1.38 |
-| Action | Planned arrest | 40 | 68% | 95 s | 20% | 30 (17) | 0 / 6 | 2.58 |
-| High intensity | Armed person | 56 | 86% | 148 s | 39% | 44 (17) | 5 / 11 | 3.04 |
-| High intensity | Two groups | 50 | 100% | 80 s | 54% | 16 (4) | 2 / 63 | 1.7 |
-| High intensity | Planned arrest | 38 | 50% | 80 s | 26% | 31 (11) | 1 / 3 | 2.13 |
+| Realism | Armed person | 62 | 87% | 42 s | 0% | 62 (49) | 0 / 0 | 3.26 |
+| Realism | Two groups | 44 | 98% | 125 s | 9% | 25 (10) | 0 / 1 | 1.64 |
+| Realism | Planned arrest | 38 | 29% | 40 s | 0% | 32 (17) | 0 / 0 | 2.16 |
+| Action | Armed person | 57 | 81% | 178 s | 44% | 42 (17) | 13 / 12 | 3.21 |
+| Action | Two groups | 49 | 100% | 85 s | 47% | 9 (2) | 0 / 53 | 1.61 |
+| Action | Planned arrest | 38 | 53% | 182 s | 32% | 18 (3) | 2 / 11 | 2.47 |
+| High intensity | Armed person | 59 | 80% | 110 s | 46% | 39 (16) | 7 / 16 | 3.08 |
+| High intensity | Two groups | 49 | 100% | 80 s | 59% | 16 (7) | 3 / 62 | 1.8 |
+| High intensity | Planned arrest | 36 | 44% | 170 s | 33% | 18 (1) | 1 / 10 | 2.36 |
 
-Nobody died in these 432 operations. A campaign of twelve took 1.4 to 1.9 seconds to compute without a view, with four running at once.
+Nobody died in these 432 operations; in longer campaigns some do. A campaign of twelve took 1.2 to 1.5 seconds to compute without a view, with four running at once.
 
 ## Limits
 
 - Three kinds of beginning. There are no rural operations: Town12 has no rural district.
-- A third to a half of the planned arrests pass without a dangerous encounter. That is meant, but it can be a quiet few minutes.
+- About half of the planned arrests pass without a dangerous encounter, and more than that in Realism. That is meant, but it can be a quiet few minutes.
+- Commanders lose patience sooner than in the living city (at most seven minutes instead of 45), so that the player need not wait.
 - Specialist teams often arrive after a meeting of groups is over, because those last about a minute.
 - Services do not command an operation together; each crew answers to its own service.
 - Characters, animation, sound and effects are those of the 3D observer. Configurable blood and casualty animations belong to the visual overhaul and are not part of this change.

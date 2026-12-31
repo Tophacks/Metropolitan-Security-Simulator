@@ -970,7 +970,8 @@ const listOf = lines => { const ul = document.createElement('ul'); ul.append(...
 /** Goes to the place of the operation. The picture there changes to the encounter as soon as there is one. */
 function operationView() { fight = null; if (mode !== 'operation') setMode('operation'); press(); }
 async function replayOf(o) {
-  const all = (await get('/api/replays')).filter(r => r.closed && r.from >= o.began - 60 && r.from <= (o.ended || Infinity) && r.district === o.district), r = all.at(-1);
+  $('target').textContent = 'Loading the recording';
+  const all = (await get('/api/replays')).filter(r => r.from >= o.began - 60 && r.from <= (o.ended || Infinity) && r.district === o.district), r = all.at(-1);
   if (r) chooseReplay(r.id); else $('target').textContent = 'Nothing of this operation was recorded: there was no dangerous encounter, or it is too long ago.';
 }
 function missionPoll(r) {

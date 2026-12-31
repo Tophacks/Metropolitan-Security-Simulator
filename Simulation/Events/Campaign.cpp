@@ -216,7 +216,17 @@ bool Simulation::missionArrest(Mission& m) {
             all.push_back({-nerveOf(c.id) - 0.15 * (soul(c.id).network != kNone), c.id});
     if (services.empty() || all.size() < 40) return false;
     std::sort(all.begin(), all.end());
-    const Id who = at(all, r.index(std::min(sizeOf(all), 50 - static_cast<int>(35 * m.level)))).second;
+    Id who = at(all, r.index(std::min(sizeOf(all), 50 - static_cast<int>(35 * m.level)))).second;
+    // Some have let it be known that they will not come out. Then it is up to the commander to wait, to go in or to leave.
+    const bool defiant = r.chance(w.scenario.tuning.profile == Profile::Realism ? 0.3 : 0.6);
+    if (defiant) {
+        // Somebody who stays where they are rather than run or give in.
+        const auto stays = [&](Id x) { return 0.5 * soul(x).impulse + soul(x).conscience; };
+        for (int n = 0; n < 8; ++n)
+            if (const Id other = at(all, r.index(sizeOf(all) / 3)).second; stays(other) < stays(who)) who = other;
+        soul(who).anger = std::max(soul(who).anger, r.range(0.85, 1.0));
+        at(w.civilians, who).trust = std::min(at(w.civilians, who).trust, 0.1);
+    }
     const Id agency = at(services, r.index(sizeOf(services)));
     const Building& home = at(w.buildings, at(w.civilians, who).home);
 
@@ -253,8 +263,8 @@ bool Simulation::missionArrest(Mission& m) {
     m.operation = op.id, m.agency = agency, m.suspect = who, m.building = home.id, m.district = home.district;
     m.x = home.x, m.y = home.y;
     m.task = "The " + at(w.agencies, agency).shortName + " has a warrant for somebody in a house on " +
-             (streetInFront(home) == kNone ? at(w.districts, home.district).name : at(w.edges, streetInFront(home)).name) +
-             " who may be armed.";
+             (streetInFront(home) == kNone ? at(w.districts, home.district).name : at(w.edges, streetInFront(home)).name) + " " +
+             (defiant ? "who has said they will not come out." : "who may be armed.");
     noteOn(op, "authorised");
     s.operations.push_back(std::move(op));
     operationPlanned(s.operations.back(), w.now + 2 * kMinute, 0.5 + 0.35 * m.level);

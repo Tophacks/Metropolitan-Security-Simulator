@@ -1468,7 +1468,7 @@ void operations() {
             ++at(kinds, idx(m.kind)), at(dangerous, idx(m.kind)) += m.danger > 0;
             if (m.outcome == "the person is hurt" || m.outcome == "handed to the ambulance crew") CHECK(m.othersHurt > 0);
             held += m.detained, calm += m.surrendered, hurt += m.officersHurt + m.othersHurt, teams += m.specialists;
-            indoors += m.building != kNone;
+            indoors += m.operation != kNone && at(w.society.operations, m.operation).inside;
             if (m.agency != kNone) {
                 std::lock_guard<std::mutex> guard(lock);
                 leaders.insert(m.agency);
@@ -1487,9 +1487,9 @@ void operations() {
     for (auto& t : all) t.join();
     led = sizeOf(leaders);
     std::printf("operations: %d armed (%d with danger), %d groups (%d), %d arrests (%d) by %d services; %d held, %d gave up, "
-                "%d hurt, %d still hurt later, %d teams\n",
+                "%d hurt, %d still hurt later, %d teams, %d times indoors\n",
                 kinds[0].load(), dangerous[0].load(), kinds[1].load(), dangerous[1].load(), kinds[2].load(), dangerous[2].load(),
-                led.load(), held.load(), calm.load(), hurt.load(), stillHurt.load(), teams.load());
+                led.load(), held.load(), calm.load(), hurt.load(), stillHurt.load(), teams.load(), indoors.load());
     for (const auto& n : kinds) CHECK(n >= 8);                         // every kind of beginning
     CHECK(2 * dangerous[0] > kinds[0] && 2 * dangerous[1] > kinds[1]); // that can be watched
     CHECK(dangerous[2] > 0 && indoors > 0 && led > 1 && teams > 0);

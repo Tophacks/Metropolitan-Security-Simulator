@@ -461,8 +461,9 @@ void Simulation::operationEncounter(Operation& op) {
     // The commander waits, goes in, or leaves it for another day.
     const double calm = op.commander == kNone ? 0.4 : observerOf(op.commander).judgement;
     const double restraint = effectOf(at(w.agencies, op.agency), Policy::ForceRestraint);
-    const auto patience =
-        static_cast<SimTime>(static_cast<double>(kPatience) * (0.15 + 0.5 * calm + 0.35 * restraint) * (op.answered ? 1 : 0.4));
+    // In Operations Mode the player waits as well, so nobody waits longer than this.
+    const double longest = static_cast<double>(w.campaign.on ? 7 * kMinute : kPatience);
+    const auto patience = static_cast<SimTime>(longest * (0.15 + 0.5 * calm + 0.35 * restraint) * (op.answered ? 1 : 0.4));
     if (waited < patience) return again();
     if (there.size() == 1 && op.risk > 0.45) return operationEnds(op, OpResult::BrokenOff, "too dangerous for one crew");
     Id unit = there[0]; // a response team, if there is one

@@ -29,6 +29,7 @@ inline int campaignPace(const World& w) {
     const Mission& m = k.missions.back();
     if (m.stage == MissionStage::Danger) return 1;
     if (m.stage == MissionStage::Aftermath) return w.now - m.since < 20 ? 1 : 10;
+    if (m.operation != kNone && at(w.society.operations, m.operation).inside) return 4; // they look through the house
     if (!m.crews) return 20;
     const auto& all = w.society.contacts;
     const bool met = m.incident != kNone && std::any_of(all.begin(), all.end(), [&](const PoliceContact& q) {

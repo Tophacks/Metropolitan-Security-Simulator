@@ -52,28 +52,28 @@ The same six cities, 20 days, per city and week. `python3 Benchmarks/encounters.
 
 | | Realism | Action | High intensity |
 |---|---|---|---|
-| Violent crimes reported | 12.2 → 11.2 | 45.6 → 45.7 | 91.7 → 89.0 |
-| Armed standoffs | 1.2 → 2.0 | 6.1 → 7.9 | 13.0 → 20.5 |
-| Meetings of groups | 1.1 → 1.1 | 6.1 → 4.6 | 9.3 → 2.6 |
-| Fights between groups | 0 → 0 | 0.2 → 1.8 | 0.6 → 1.5 |
-| Shots | 0 → 0.1 | 5.2 → 13.1 | 16.6 → 26.4 |
-| People who gave up | 1.6 → 2.7 | 4.3 → 5.2 | 7.9 → 13.2 |
-| Response teams that came | 0 → 0 | 2.0 → 2.5 | 5.4 → 8.5 |
-| Median length of an encounter in seconds, lowest and highest city | 15–55 → 10–35 | 45–250 → 45–115 | 105–190 → 55–105 |
-| Deaths in the city, of any cause | 1.2 → 1.8 | 1.8 → 1.5 | 1.5 → 1.9 |
-| Technical support on duty | 52% → 99% | 58% → 97% | 69% → 98% |
-| Negotiators who arrived, all cities | 12 → 37 | 54 → 148 | 146 → 266 |
-| Tactical medics who arrived | 0 → 9 | 14 → 87 | 37 → 168 |
-| Technicians who arrived | 0 → 34 | 12 → 99 | 43 → 206 |
+| Violent crimes reported | 12.2 → 11.8 | 45.6 → 47.4 | 91.7 → 86.6 |
+| Armed standoffs | 1.2 → 2.0 | 6.1 → 9.7 | 13.0 → 20.2 |
+| Meetings of groups | 1.1 → 1.1 | 6.1 → 4.1 | 9.3 → 4.1 |
+| Fights between groups | 0 → 0 | 0.2 → 1.4 | 0.6 → 2.2 |
+| Shots | 0 → 0.1 | 5.2 → 13.8 | 16.6 → 29.1 |
+| People who gave up | 1.6 → 2.7 | 4.3 → 7.1 | 7.9 → 13.2 |
+| Response teams that came | 0 → 0 | 2.0 → 3.1 | 5.4 → 7.5 |
+| Median length of an encounter in seconds, lowest and highest city | 15–55 → 10–35 | 45–250 → 60–200 | 105–190 → 60–105 |
+| Deaths in the city, of any cause | 1.2 → 2.0 | 1.8 → 1.5 | 1.5 → 1.7 |
+| Technical support on duty | 52% → 99% | 58% → 94% | 69% → 95% |
+| Negotiators who arrived, all cities | 12 → 35 | 54 → 157 | 146 → 304 |
+| Tactical medics who arrived | 0 → 8 | 14 → 88 | 37 → 177 |
+| Technicians who arrived | 0 → 34 | 12 → 98 | 43 → 198 |
 
-There is more to see, and not because more crime is reported. Groups meet less often than before; a likely reason is that real fights are followed by truces and losses, but this was not tested by itself. Deaths are so few (20 to 32 in 120 days for each profile)
+There is more to see, and not because more crime is reported. Groups meet less often than before; a likely reason is that real fights are followed by truces and losses, but this was not tested by itself. Deaths are so few (25 to 35 in 120 days for each profile)
 that these differences may be chance.
 
 ## Limits
 
 - The typical encounter has become shorter, not longer, so there are more of them but each gives less time to watch and to arrive.
-- Armoured rescue seldom arrives in time (38 of 265 requests in High intensity): it is asked for only once somebody lies hurt.
-- Encounters indoors remain very rare, and there are no rural districts.
+- Armoured rescue seldom arrives in time (39 of 274 requests in High intensity): it is asked for only once somebody lies hurt.
+- Encounters indoors remain very rare in the living city (Operations Mode has them), and there are no rural districts.
 - There is no shared command of several services, and no communications or logistics unit.
 - Groups have no lasting strategy or alliances beyond their quarrels, truces and reprisals.
 - There is no setting for how injuries are shown. That belongs to the work on characters and materials.
