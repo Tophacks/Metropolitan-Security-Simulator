@@ -8,7 +8,7 @@ How people are made, what was measured, and what still looks wrong. They are cle
 
 ## Making a person
 
-A person is an entry in `CityAssets/Specifications/characters.json` or `uniforms.json`. There is nothing to sculpt and nothing to download.
+A person is an entry in `CityAssets/Specifications/characters.json` or `uniforms.json`. There is nothing to sculpt and nothing to download: the public-domain base mesh that every body and head starts from is [in the repository](../CityAssets/Base/LICENSE.md).
 
 ```json
 {"id": "transit_patrol", "name": "Transit Police, patrol uniform", "base": ["person", "transit_police", "patrol"],
@@ -65,10 +65,10 @@ Eight agencies have four uniforms each. Nine specialists (`traffic_officer`, `re
 
 ## How it works
 
-Shapes are smooth unions of simple solids, described by a distance function. Quad grids are projected onto that function, so the topology is the same for everybody.
+Bodies and heads start from one public-domain (CC0) human mesh with its shape targets. Everything worn, the hands, the hair, all colours and all movement are this project's own. Clothing is laid over a distance function of the body with quad grids, so the topology is the same for everybody.
 
-1. `people/anatomy.py` builds the body and skeleton. Limb lengths follow Drillis and Contini (1966).
-2. `people/head.py` builds the face, eyes, teeth and blend shapes. `skin.py` paints colour and pores.
+1. `people/base.py` mixes the base mesh for sex, age, muscle and weight. `people/anatomy.py` fits it to the requested height and weight and builds the skeleton. Limb lengths follow Drillis and Contini (1966).
+2. `people/head.py` shapes the face from 25 seeded features and adds eyes, teeth and blend shapes. `skin.py` paints colour and pores.
 3. `people/cloth.py` wraps clothing around the body with room for the fabric. `hands.py` builds palm, webs, fingers and a bare forearm as one surface and paints its creases. `wardrobe.py`, `limbs.py`, `headgear.py` and `insignia.py` add garments and equipment.
 4. Skin weights depend on position alone, so layers of clothing move together. A vertex follows at most four bones.
 5. `people/hair.py` traces locks of hair over the head in the direction they are combed. Each lock is a strip with its own strand texture and takes its shading from the head below it, so that hundreds of strips light as one mass. Long locks are pushed out of the neck and shoulders.
@@ -82,7 +82,7 @@ Steps 1 to 5 need only NumPy, so CI checks every shape without Blender. The same
 | LOD1 | 34,000 | 512 px | 8 |
 | LOD2 | 8,000 | 256 px, eyes painted on | none |
 
-Blend shapes use the common facial-capture names (`jawOpen`, `eyeBlinkLeft`). That set has 52. The 15 missing ones are `tongueOut`, `jawForward`, `mouthClose`, `mouthLeft`, `mouthRight`, and the left and right or upper and lower forms of cheek squint, dimple, press, roll and shrug. Nothing in the simulation or the observer plays any of them yet.
+Blend shapes use the common facial-capture names (`jawOpen`, `eyeBlinkLeft`). That set has 52. The 15 missing ones are `tongueOut`, `jawForward`, `mouthClose`, `mouthLeft`, `mouthRight`, and the left and right or upper and lower forms of cheek squint, dimple, press, roll and shrug. The observer plays blinking, and the jaw and brows while somebody talks or argues.
 
 ## Held tools
 
@@ -106,7 +106,7 @@ A clip does not bring its tool along: the viewer has to attach it. The browser o
 - The 23 earlier bones keep their names and parents. Thirty finger bones and two grip bones are new.
 - Animation clip names, sockets and file names are unchanged.
 - Files are larger: about 9 to 13 MB, 2.6 to 3.5 MB and 0.7 to 0.9 MB for the three levels. The full model was 0.6 MB before.
-- The light level now carries the animation clips too. The browser observer uses it for everyone and swaps in the LOD1 model, or LOD0 at high detail, only near the camera.
+- The light level carries the animation clips too, with every frame of the walk and run, so it is about 2 MB. The browser observer uses it for everyone and swaps in the LOD1 model, or LOD0 at high detail, only near the camera.
 - Nothing was checked in Unreal. The import script is unchanged and still has never been run.
 
 ## What was measured
@@ -144,8 +144,8 @@ Limits of these checks:
 Judged from the renders on this page.
 
 **Faces**
-- They read as people from a few metres and as game characters up close. Skin is too smooth and even, lips are stiff, and the brows of some people look worried.
-- Faces are related: every seed varies the same 25 features of one underlying head. Ancestry is limited to skin tone and those features.
+- They read as people up close, and as game characters in a portrait. Skin is still too even, and at rest the face is neutral.
+- Faces are related: every seed varies the same 25 features of one underlying head.
 - Age is mostly wrinkles, colour and hair. Sagging is slight.
 - On pale skin a faint greenish tint is left at the corners of the mouth in some expressions. It comes from light scattering in the renderer, not from the texture.
 
@@ -186,5 +186,9 @@ Judged from the renders on this page.
 
 **Rendering**
 - These pictures come from Blender Cycles. Light scattering in skin is not stored in GLB files, so skin looks harder in the observer and would need its own material in Unreal.
+
+## In the observer
+
+A uniform is one model, but its wearers are not one person. `people.js` gives each of them, for as long as they live, one of the heads that fit under the same hat, the skin and hands that go with it, a height within 3.5%, and, for people in private clothes, one of 12 tops and 8 trousers. All clothing and equipment of a figure is one surface with the weave, roughness and metal in its vertices, so a person is drawn in about 10 calls instead of 37. `gait.js` keeps the ball of a planted foot in place and leans the body into turns and starts; `seats.js` lets people down into a vehicle.
 
 Measured or scanned heads, groomed hair and simulated cloth would help most. Each needs source data or tools that this project does not have, so they are listed as tasks rather than promised.
