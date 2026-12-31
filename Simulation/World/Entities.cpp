@@ -421,6 +421,8 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
                                : said[idx(k->stage)]);
             o.integer("officers", std::max(sizeOf(k->views), sizeOf(at(w.units, k->unit).crew)));
             o.integer("bystanders", k->bystanders);
+            if (k->incident != kNone) o.integer("district", at(w.incidents, k->incident).district);
+            o.integer("grave", grave(k) + (grave(k) == 2 && k->shown)); // from 2 on it is something for the combat observer
         });
         // Before the closing bracket: crews who look for somebody in a house, with a number of their own.
         std::string searches;
@@ -461,6 +463,8 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
                 if (first[1] != kNone) o.integer("officer", 4 * int64_t{first[1]} + 1);
                 o.num("x", c.x, 2), o.num("y", c.y, 2);
                 o.str("words", c.stage == ClashStage::Open ? "Two groups fight" : "Two groups face each other");
+                o.integer("district", c.district);
+                o.integer("grave", c.stage == ClashStage::Open ? 3 : 2);
                 o.integer("fighters", there);
                 o.integer("officers", 0);
                 o.integer("bystanders", 0);

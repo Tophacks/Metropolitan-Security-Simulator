@@ -13,6 +13,7 @@ import { EmergencyView, lean } from './emergency.js';
 import { InteriorView } from './interior.js';
 import { Devices } from './devices.js';
 import { Angles } from './tactical.js';
+import { ActionWatch, headline } from './action.js';
 import { Town } from './town.js';
 import { configureAvatar } from './physical/character-selection.js';
 
@@ -894,7 +895,7 @@ async function poll() {
   try {
     if (!replay && ((mode === 'inside' && house >= 0) || home !== null)) await visit(home ?? house);
     if (replay) return await replayPoll();
-    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); crews.receive(E.scenes, E.children); fights.receive(E.moments, E.now); if (watching()) chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
+    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); crews.receive(E.scenes, E.children); fights.receive(E.moments, E.now); lookForAction(); if (watching()) chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
     [...$('speeds').children].forEach(b => b.setAttribute('aria-pressed', String(+b.value === speed)));
     await damage();
   } catch { /* the next poll tries again */ } finally { polling = false; }
@@ -923,6 +924,30 @@ async function replayPoll(moved) {
   crews.receive(E.scenes, E.children); fights.receive(E.moments, E.now); chooseFight(); $('scrub').value = String(R.at - first); mark();
   $('clock').textContent = `Replay, day ${Math.floor(E.now / 86400) + 1}, ${clock(E.now)}`; $('play').textContent = R.rate ? 'Pause' : 'Play';
 }
+// --- the combat observer ------------------------------------------------------------------------------------------------------------------
+const action = new ActionWatch(), notices = new Map();
+/** Shows this encounter without starting the camera over. */
+function show(e) { if (!watching()) setMode('encounter'); fight = { ...e }; history(); chooseFight(); }
+function notice(e, text, does, on) {
+  let n = notices.get(e.id);
+  if (!n) { n = document.createElement('li'); notices.set(e.id, n); $('notices').prepend(n); }
+  n.replaceChildren(Object.assign(document.createElement('span'), { textContent: text }), Object.assign(document.createElement('button'), { textContent: does, onclick: on }));
+  clearTimeout(n.timer); n.timer = setTimeout(() => { n.remove(); notices.delete(e.id); }, does === 'Watch' ? 120000 : 45000);
+  while (notices.size > 4) { const [id, old] = notices.entries().next().value; clearTimeout(old.timer); old.remove(); notices.delete(id); }
+}
+function lookForAction() {
+  const { began, ended } = action.receive(E.encounters), time = performance.now();
+  for (const e of began) notice(e, headline(e, map.districts), 'Watch', () => { action.current = e; action.since = action.shot = time; show(e); });
+  for (const e of ended) notice(e, `${headline(e, map.districts)}: over`, 'Replay', async () => { const r = (await get('/api/replays')).find(r => r.about === e.id && r.closed); if (r) chooseReplay(r.id); else $('target').textContent = 'The recording is not ready yet, or nothing happened that was worth keeping.'; });
+  if (mode === 'foot') return; // whoever walks there themselves is only told
+  const e = action.choose(E.encounters, time); if (e) show(e);
+  const m = action.view(mode, time, home !== null); if (m !== mode) { mode = m; press(); }
+}
+$('action').onclick = async () => {
+  const on = !action.on; await post('/api/watch', { on });
+  if (on) { action.on = true; if (!watching() && mode !== 'foot') setMode('encounter'); } else action.stop();
+  $('action').setAttribute('aria-pressed', String(on)); poll();
+};
 async function listReplays() {
   const all = await get('/api/replays'), box = $('replays'), was = box.value;
   box.replaceChildren(Object.assign(document.createElement('option'), { value: '', textContent: all.length ? 'Live' : 'Live (no replays yet)' }), ...all.filter(r => r.closed).reverse().map(r => Object.assign(document.createElement('option'), { value: String(r.id), textContent: `Day ${Math.floor(r.from / 86400) + 1}, ${clock(r.from)}, ${map.districts[r.district].name}: ${r.words.toLowerCase()}, ${r.outcome || 'recording ends'}` })));
@@ -958,8 +983,9 @@ async function start() {
   const camera_ = new URLSearchParams(location.search).get('camera');
   if (camera_ in MODES) setMode(camera_);
   if (new URLSearchParams(location.search).get('play') === '1') setMode('foot');
+  if (r.watch || new URLSearchParams(location.search).get('action') === '1') $('action').click();
   setInterval(poll, 400); requestAnimationFrame(loop);
-  window.observer = { pace, devices, crews, indoor, fights, fight: () => fight, time: () => viewTime, visit, walk: () => walk, setMode, next, actors, gear, track, chooseReplay, replay: () => replay, camera, destruction, renderer, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
+  window.observer = { pace, devices, crews, indoor, fights, fight: () => fight, action, notices, time: () => viewTime, visit, walk: () => walk, setMode, next, actors, gear, track, chooseReplay, replay: () => replay, camera, destruction, renderer, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
 }
 $('quality').value = Object.keys(QUALITY).find(k => QUALITY[k] === Q);
 start().catch(e => { $('message').textContent = 'The city could not be loaded: ' + e.message; });

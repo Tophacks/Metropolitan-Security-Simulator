@@ -6,6 +6,7 @@
 #include "World/Replay.h"
 #include "World/View.h"
 #include "Transportation/Town12Graph.h"
+#include "Watch.h"
 #include "Encounters.h"
 
 #include <algorithm>
@@ -475,7 +476,7 @@ int serve(Simulation& sim, const std::string& demo, const std::string& scenarioP
             if (!(dt >= 0 && dt <= 366.0 * kDay))
                 problem("can advance by at most one year at a time");
             else
-                recorder.advance(sim, static_cast<SimTime>(dt)), reply = "{\"now\":" + std::to_string(sim.w.now) + "}";
+                reply = advanceWatching(sim, recorder, static_cast<SimTime>(dt), number("watch", 0) > 0);
         } else if (op == "command" || op == "minister_command") {
             Command c;
             c.type = est::commandByName(text("type"));

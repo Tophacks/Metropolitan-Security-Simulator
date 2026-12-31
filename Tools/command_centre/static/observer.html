@@ -13,6 +13,7 @@
 <div id="bottom">
   <div role="group" aria-label="Camera" id="cameras"></div>
   <button id="next" title="Key N">Next</button>
+  <button id="action" aria-pressed="false" title="Slows the clock and shows dangerous encounters wherever they begin">Combat observer</button>
   <span id="indoors" hidden><label>Floor <select id="floor"></select></label> <label>View <select id="inview"><option value="overview">Overview</option><option value="corridor">Corridor camera</option><option value="follow">Follow somebody</option></select></label></span>
   <label>Detail <select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
   <label>On-foot character <select id="avatar" aria-label="On-foot character"></select></label>
@@ -24,6 +25,7 @@
   <span id="target" aria-live="polite"></span>
   <span id="stats"></span>
 </div>
+<ul id="notices" aria-label="Dangerous encounters" aria-live="polite"></ul>
 <ol id="history" aria-label="Course of the encounter" aria-live="polite" hidden></ol>
 <p id="message">Loading the city</p>
 <script type="module" src="observer.js"></script>

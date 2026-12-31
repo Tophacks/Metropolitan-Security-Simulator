@@ -27,6 +27,8 @@ STATIC, EXPORTS, SAVES = HERE / "static", ROOT / "CityAssets" / "Exports", ROOT 
 PACKS = {"town12": ROOT / "CityAssets" / "Town12"}
 #: simulated seconds per real second. The dashboard calls 60 "1x": one simulated hour per real minute.
 SPEEDS = (0, 1, 60, 300, 1200, 6000)
+#: seconds for which the observer still looks at the place where an encounter has ended
+AFTERMATH = 20
 PROFILES = ("realism", "action", "high_intensity")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml", ".json": "application/json", ".webp": "image/webp",
          ".gz": "application/octet-stream"}
@@ -41,6 +43,11 @@ class City:
         self.control = threading.RLock()
         self.speed = 0
         self.clock_generation = 0
+        # The combat observer: real time while something dangerous goes on, and the chosen speed again afterwards.
+        self.watch = False
+        self.resume = None  # the speed to go back to
+        self.began = None  # the encounter that began last
+        self.calm_since = None  # city time since when nothing dangerous has gone on
         self.load_factor = 0.0  # share of real time spent simulating
         self.map = self.ask({"op": "map"}, raw=True)
         if not self.map:
@@ -60,9 +67,31 @@ class City:
     def set_speed(self, speed):
         # Caller may already hold control (the successful load path does).
         with self.control:
+            self.resume = None  # whoever chooses a speed keeps it
             if speed != self.speed:
                 self.speed = speed
                 self.clock_generation += 1
+
+    def set_watch(self, on):
+        with self.control:
+            if not on and self.resume:
+                self.set_speed(self.resume)
+            self.watch, self.resume, self.began, self.calm_since = on, None, None, None
+
+    def watched(self, reply):
+        """After a step while somebody watches: slow down when a danger begins, and speed up again once it has been over for a while."""
+        if "began" in reply:
+            self.began = reply["began"]
+            if self.speed > 1:
+                before = self.speed
+                self.set_speed(1)
+                self.resume = before
+        if reply.get("dangers"):
+            self.calm_since = None
+        elif self.calm_since is None:
+            self.calm_since = reply["now"]
+        elif self.resume and reply["now"] - self.calm_since >= AFTERMATH:
+            self.set_speed(self.resume)
 
     def clock(self):
         last, owed, generation = time.monotonic(), 0.0, self.clock_generation
@@ -80,7 +109,12 @@ class City:
                 last = now
                 if self.speed and owed >= 1:
                     step = min(int(owed), 1800)
-                    self.ask({"op": "advance", "seconds": step})
+                    if self.watch:
+                        reply = self.ask({"op": "advance", "seconds": step, "watch": 1})
+                        if "now" in reply:
+                            self.watched(reply)
+                    else:
+                        self.ask({"op": "advance", "seconds": step})
                     # When the machine cannot keep up, time slows down instead of piling up.
                     owed = min(owed - step, 1800)
                     self.load_factor = 0.9 * self.load_factor + 0.1 * (time.monotonic() - now) / 0.05
@@ -127,7 +161,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/state":
             with city.control:
                 state = city.ask({"op": "state"}, raw=True).strip()
-                snapshot = '{"speed":%d,"load":%.2f,"assets":%s,"state":%s}' % (city.speed, city.load_factor, "true" if EXPORTS.is_dir() else "false", state or "null")
+                snapshot = '{"speed":%d,"watch":%s,"resume":%d,"load":%.2f,"assets":%s,"state":%s}' % (city.speed, "true" if city.watch else "false", city.resume or 0, city.load_factor, "true" if EXPORTS.is_dir() else "false", state or "null")
             return self.send(snapshot, status=200 if state else 503)
         if url.path == "/api/detail":
             return self.send(city.ask({"op": "detail", "kind": q.get("kind", ""), "id": int(q["id"]) if re.fullmatch(r"\d{1,9}", q.get("id", "")) else -1}))
@@ -191,6 +225,11 @@ class Handler(BaseHTTPRequestHandler):
             if q.get("speed") not in SPEEDS:
                 return {"error": f"speed must be one of {SPEEDS}"}
             city.set_speed(q["speed"])
+            return {"ok": True}
+        if path == "/api/watch":
+            if not isinstance(q.get("on"), bool):
+                return {"error": "on must be true or false"}
+            city.set_watch(q["on"])
             return {"ok": True}
         if path == "/api/skip":
             hours = q.get("hours")
