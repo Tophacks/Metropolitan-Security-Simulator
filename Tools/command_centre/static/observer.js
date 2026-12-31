@@ -19,7 +19,7 @@ import { getIn, getOut, seatOf } from './seats.js';
 import { casts, lifted, weld } from './coats.js';
 import { compact, dressed, express, giveHead, headOf, stature } from './people.js';
 import { SPEED, carry, course, plant } from './gait.js';
-import { CarLights } from './carlights.js';
+import { CarLights, lampPlaces } from './carlights.js';
 import { configureAvatar } from './physical/character-selection.js';
 
 const $ = id => document.getElementById(id);
@@ -255,13 +255,14 @@ async function car(id, p) {
       o.castShadow = o.receiveShadow = true;
       if (PRIVATE.has(p.vehicle) && /M_(silver|teal|wine)/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.setHex(PAINT[p.id % PAINT.length]); }
       if (/beacon_(blue|red)/.test(o.material.name)) { o.material = o.material.clone(); lights.push(o.material); }
-      if (/M_(taillamp|headlamp)/.test(o.material.name)) { o.material = o.material.clone(); lit.push([o.material, /tail/.test(o.material.name) ? 'tail' : 'head']); }
+      if (/M_(taillamp|headlamp)/.test(o.material.name)) { o.material = o.material.clone(); lit.push([o.material, /tail/.test(o.material.name) ? 'tail' : 'head', o]); }
     }
   });
   const shape = new T.Box3().setFromObject(object).getSize(new T.Vector3());
   for (const w of wheels) if (/^wheel_f/.test(w.name)) w.userData.steers = true;
+  object.updateMatrixWorld(true); const places = lampPlaces(lit.map(([, kind, o]) => [o, kind]), object);
   if (p.dents?.length) dent(object, p.dents);
-  return { object, wheels, lights, lit, beacons: new Set(lights.map(m => m.name)).size, long: shape.x, wide: Math.min(shape.z, 2.6), lampAt: shape.y > 2.2 ? 0.95 : 0.68, shape, heavy: shape.y > 2.2, dents: p.dents?.length ? JSON.stringify(p.dents) : '' };
+  return { object, wheels, lights, lit, places, beacons: new Set(lights.map(m => m.name)).size, long: shape.x, wide: Math.min(shape.z, 2.6), lampAt: shape.y > 2.2 ? 0.95 : 0.68, shape, heavy: shape.y > 2.2, dents: p.dents?.length ? JSON.stringify(p.dents) : '' };
 }
 async function figure(id, p) {
   const who = p?.id ?? 0, face = Q.close && p ? headOf(id, who, k => category[k]) : id;
@@ -415,17 +416,22 @@ const patches = (() => {
   const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   f.addColorStop(0, 'rgba(0,0,0,0.75)'); f.addColorStop(0.55, 'rgba(0,0,0,0.4)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
   const m = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 600);
-  m.count = 0; m.frustumCulled = false; m.renderOrder = 1; scene.add(m); return m;
+  m.count = 0; m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return m; // over the light on the road: a lamp does not shine through the floor of its own vehicle
 })();
 const patchSize = new T.Vector3(), patchAt = new T.Vector3(), patchTurn = new T.Quaternion(), patchTilt = new T.Euler(0, 0, 0, 'YZX'), patchM = new T.Matrix4();
 function contact(all) {
   let n = 0;
   for (const a of all.values()) {
-    if (n >= 600 || a.x === undefined || a.p?.on !== undefined || Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > 90) continue;
+    if (n >= 598 || a.x === undefined || a.p?.on !== undefined || Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > 90) continue;
     const lies = a.person && a.low, big = !a.person && HEAVY.has(a.p?.vehicle);
     patchSize.set(...(a.person ? lies ? [2.1, 1, 1.1] : [0.95, 1, 0.95] : big ? [8.6, 1, 3.5] : [5.9, 1, 2.7]));
     patchTilt.set(0, a.yaw, a.person ? 0 : a.object.rotation.z);
     patches.setMatrixAt(n++, patchM.compose(patchAt.set(a.x, a.floor + 0.03, a.z), patchTurn.setFromEuler(patchTilt), patchSize));
+    if (!a.person && a.long) patches.setMatrixAt(n++, patchM.compose(patchAt, patchTurn, patchSize.set(a.long * 1.12, 1, a.wide * 0.98))); // darkest right below
+  }
+  for (const [p, x, z, h, up] of standing) {
+    if (n >= 598 || Math.hypot(x - camera.position.x, z - camera.position.z) > 90) continue;
+    patchTilt.set(0, -h, 0); patches.setMatrixAt(n++, patchM.compose(patchAt.set(x, (town ? ground(x, z, up) : 0.1) + 0.03, z), patchTurn.setFromEuler(patchTilt), patchSize.set(...(HEAVY.has(p.vehicle) ? [8.6, 1, 3.5] : [5.9, 1, 2.7]))));
   }
   patches.count = n; patches.instanceMatrix.needsUpdate = true;
 }
@@ -538,7 +544,9 @@ function motion(dt) {
 /** Standing vehicles that nobody looks at closely, drawn as copies of one light model per kind. */
 const parked = new T.Group(), stock = new Map(); scene.add(parked);
 let parkedKey = '';
+let standing = []; // the vehicles that are drawn as copies
 function park(list) {
+  standing = list;
   const key = list.map(([p, x, z]) => `${p.id}:${x.toFixed(1)}:${z.toFixed(1)}`).join();
   if (key === parkedKey) return;
   parkedKey = key;

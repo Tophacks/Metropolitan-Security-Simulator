@@ -16,3 +16,10 @@ test('a vehicle keeps its shape, its wheels, its lamps and its glass when its pa
   const rim = wheel.children[0]; assert.equal(rim.name, 'coat'); // it still turns with its wheel
   const f = rim.geometry.attributes.finish; assert.deepEqual([f.getX(0), f.getX(24), f.getY(24)].map(x => +x.toFixed(2)), [0.9, 0.3, 0.9]);
 });
+test('the glare of a lamp sits on the lamp, whatever sticks out of the vehicle', async () => {
+  const { lampPlaces } = await import('../../Tools/command_centre/static/carlights.js');
+  const car = new T.Group(), lamp = (x, y, z) => { const m = new T.Mesh(new T.BoxGeometry(0.1, 0.1, 0.2)); m.position.set(x, y, z); car.add(m); return m; };
+  const list = [[lamp(2.2, 0.7, 0.7), 'head'], [lamp(2.2, 0.7, -0.7), 'head'], [lamp(0.6, 1.4, 0.9), 'head'], [lamp(-2.3, 0.9, 0.65), 'tail'], [lamp(-2.3, 0.9, -0.65), 'tail']];
+  car.position.set(40, 0, -7); car.rotation.y = 1.1; car.updateMatrixWorld(true); const p = lampPlaces(list, car), near = (a, b) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-3, `${a} / ${b}`));
+  near(p.head, [2.25, 0.7, 0.7]); near(p.tail, [-2.35, 0.9, 0.65]);
+});

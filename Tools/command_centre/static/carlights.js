@@ -23,6 +23,17 @@ export function signals(a, p, dt, dark) {
   return { head: dark > 0.15 && (p.moving || works), brake: s.brake > 0, left: s.turn > 0 || (p.status === 'on_scene' && !p.moving), right: s.turn < 0 || (p.status === 'on_scene' && !p.moving), beacon: works, wheel: v > 0.4 ? T.MathUtils.clamp(Math.atan(2.8 * s.bend / Math.max(v, 1.5)), -0.55, 0.55) : a.wheel || 0 };
 }
 
+/** Where a pair of lamps sits: ahead, up and to the side, from the shape of the lamps themselves. Mirrors and push bars make a vehicle larger than its lamps. */
+export function lampPlaces(meshes, root) {
+  const out = {}, v = new T.Vector3(), back = root.matrixWorld.clone().invert();
+  for (const [kind, sign] of [['head', 1], ['tail', -1]]) {
+    const at = []; for (const [o, k] of meshes) if (k === kind) { const m = back.clone().multiply(o.matrixWorld), g = o.geometry.attributes.position; for (let i = 0; i < g.count; i++) { v.fromBufferAttribute(g, i).applyMatrix4(m); at.push([v.x * sign, v.y, Math.abs(v.z)]); } }
+    if (!at.length) continue; const end = Math.max(...at.map(p => p[0])), near = at.filter(p => p[0] > end - 0.6), mean = i => near.reduce((s, p) => s + p[i], 0) / near.length; // what sits at that end, not a lamp on the roof
+    out[kind] = [end * sign, mean(1), mean(2)];
+  }
+  return out;
+}
+
 export class CarLights {
   constructor(scene) {
     this.group = new T.Group(); const flat = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ray = flat.clone().translate(0.5, 0, 0);
@@ -41,14 +52,14 @@ export class CarLights {
     }
     near.sort((x, y) => x[0] - y[0]);
     for (const [far, a, L] of near) {
-      const cos = Math.cos(a.yaw), sin = -Math.sin(a.yaw), long = a.long / 2, wide = a.wide / 2, at = (f, h, s) => this.p.set(a.x + cos * f - sin * s, a.floor + h, a.z + sin * f + cos * s), lit = 0.05 + 0.95 * dark;
+      const cos = Math.cos(a.yaw), sin = -Math.sin(a.yaw), long = a.long / 2, wide = a.wide / 2, at = (f, h, s) => this.p.set(a.x + cos * f - sin * s, a.floor + h, a.z + sin * f + cos * s), lit = 0.05 + 0.95 * dark, H = a.places?.head || [long * 0.95, a.lampAt, wide * 0.72], B = a.places?.tail || [-long, a.lampAt + 0.12, wide * 0.76];
       const spot = (f, h, s, size, r, g, b, facing) => { at(f, h, s); const dx = camera.position.x - this.p.x, dz = camera.position.z - this.p.z, d = Math.hypot(dx, dz) || 1, seen = facing ? Math.max(0, (dx * cos + dz * sin) * facing / d) : 1; if (seen < 0.05) return; this.q.copy(camera.quaternion); this.s.setScalar(size); this.put(this.glare, r * seen, g * seen, b * seen); };
       if (L.head) {
-        this.e.set(0, a.yaw, 0); this.q.setFromEuler(this.e); at(long - 0.2, 0.05, 0); this.s.set(17, 1, 11); this.put(this.beam, 0.115 * dark, 0.105 * dark, 0.085 * dark);
-        for (const s of [-1, 1]) spot(long * 0.95, a.lampAt, s * wide * 0.72, 0.7, 0.6 * dark, 0.57 * dark, 0.5 * dark, 1);
+        this.e.set(0, a.yaw, 0); this.q.setFromEuler(this.e); at(H[0] + 0.25, 0.05, 0); this.s.set(17, 1, 11); this.put(this.beam, 0.115 * dark, 0.105 * dark, 0.085 * dark);
+        for (const s of [-1, 1]) spot(H[0] + 0.03, H[1], s * H[2], 0.7, 0.6 * dark, 0.57 * dark, 0.5 * dark, 1);
       }
-      if (L.brake || L.head) { const k = L.brake ? 0.9 : 0.28; for (const s of [-1, 1]) spot(-long, a.lampAt + 0.12, s * wide * 0.76, L.brake ? 0.8 : 0.5, k * lit, 0.05 * k * lit, 0.03 * k * lit, -1); if (dark > 0.3) { this.e.set(0, a.yaw, 0); this.q.setFromEuler(this.e); at(-long - 1.1, 0.05, 0); this.s.set(3.4, 1, 3.6); this.put(this.pool, 0.30 * k * dark, 0.02 * k * dark, 0.01); } }
-      if (blink) for (const [on, s] of [[L.left, -1], [L.right, 1]]) if (on) for (const f of [-1, 1]) spot(f * long * 0.97, a.lampAt + 0.05, s * wide * 0.9, 0.55, 1.0 * lit, 0.42 * lit, 0.03, 0);
+      if (L.brake || L.head) { const k = L.brake ? 0.9 : 0.28; for (const s of [-1, 1]) spot(B[0] - 0.03, B[1], s * B[2], L.brake ? 0.8 : 0.5, k * lit, 0.05 * k * lit, 0.03 * k * lit, -1); if (dark > 0.3) { this.e.set(0, a.yaw, 0); this.q.setFromEuler(this.e); at(B[0] - 1.1, 0.05, 0); this.s.set(3.4, 1, 3.6); this.put(this.pool, 0.30 * k * dark, 0.02 * k * dark, 0.01); } }
+      if (blink) for (const [on, s] of [[L.left, -1], [L.right, 1]]) if (on) for (const f of [-1, 1]) spot(f > 0 ? H[0] : B[0], f > 0 ? H[1] : B[1], s * ((f > 0 ? H[2] : B[2]) + 0.12), 0.55, 1.0 * lit, 0.42 * lit, 0.03, 0);
       if (L.beacon && a.beacons) {
         const c = flash ? [0.10, 0.22, 1.3] : a.beacons > 1 ? [1.3, 0.09, 0.07] : [0, 0, 0]; if (a.beacons > 1 || flash) spot(0, a.shape.y + 0.02, (flash ? -1 : 1) * wide * 0.4, 1.5, c[0] * 0.55 * lit, c[1] * 0.55 * lit, c[2] * 0.55 * lit, 0);
         if (dark > 0.1) { this.q.identity(); at(0, 0.05, 0); this.s.set(20, 1, 20); this.put(this.pool, c[0] * 0.05 * dark, c[1] * 0.05 * dark, c[2] * 0.05 * dark); if (this.wash.length < 2 && far < 60) this.wash.push([a.x, a.floor + a.shape.y + 0.5, a.z, c]); }
