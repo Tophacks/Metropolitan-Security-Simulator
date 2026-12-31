@@ -32,6 +32,11 @@ try {
       const o = window.observer, wait = n => new Promise(r => setTimeout(r, n)), get = u => fetch(u).then(r => r.json());
       document.querySelectorAll('body > :not(canvas)').forEach(e => { e.style.visibility = 'hidden'; });
       const near = async (x, y) => (await get(`/api/entities?x=${x.toFixed(1)}&y=${y.toFixed(1)}`));
+      if (s.inside) { // rooms: the first building of the kind, a floor and one of the cameras of the interior view
+        const b = (await get('/api/map')).buildings.filter(b => b.kind === s.inside.kind)[s.inside.n || 0]; o.setMode('inside'); await o.visit(b.id); o.indoor.set(s.inside.floor || 0, s.inside.view); o.indoor.pick = s.inside.pick || 0;
+        const t0 = performance.now(); let quiet = 0; while (performance.now() - t0 < 120000 && quiet < 4) { await wait(1000); quiet = o.indoor.pending.size ? 0 : quiet + 1; }
+        const r = o.renderer.info.render; return { building: b.id, calls: r.calls, triangles: r.triangles, seconds: Math.round((performance.now() - t0) / 1000) };
+      }
       let c = s.at, h = s.heading || 0;
       if (s.find) { // the first person or vehicle that fits, ordered by distance from the place, then by key
         const e = await near(...s.at), list = (s.find.kind === 'vehicle' ? e.vehicles : e.people).filter(p => Object.entries(s.find.where || {}).every(([k, v]) => v === '*' ? p[k] !== undefined : v === null ? p[k] === undefined : p[k] === v));
@@ -42,7 +47,7 @@ try {
       const place = () => { const base = o.ground(c[0], c[1], s.found?.z), eye = (s.above ? o.ground(x, z) : base) + s.up; o.view(x, eye, z, Math.atan2(c[1] - z, c[0] - x), Math.atan2(base + (s.look ?? 1) - eye, s.away)); };
       if (s.fov) { o.camera.fov = s.fov; o.camera.updateProjectionMatrix(); }
       place(); const t0 = performance.now(); let quiet = 0;
-      while (performance.now() - t0 < 90000 && quiet < 3) { await wait(1000); place(); const t = o.town(); quiet = (!t || (t.settled() && ![...t.cells.values()].some(c => c.state === 'loading'))) && performance.now() - t0 > (s.wait || 9) * 1000 ? quiet + 1 : 0; }
+      while (performance.now() - t0 < 180000 && quiet < 3) { await wait(1000); place(); const t = o.town(); quiet = (!t || (t.settled() && ![...t.cells.values()].some(c => c.state === 'loading'))) && ![...o.actors.values()].some(a => a.near && !a.near.parts.length) && performance.now() - t0 > (s.wait || 9) * 1000 ? quiet + 1 : 0; }
       const r = o.renderer.info.render; return { found: s.found && (s.found.key ?? s.found.id), calls: r.calls, triangles: r.triangles, seconds: Math.round((performance.now() - t0) / 1000) };
     }, s);
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));

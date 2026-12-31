@@ -100,7 +100,7 @@ jobs:
         with: {python-version: "3.13"}
       - run: pip install -r CityAssets/requirements.txt bpy==5.1.0
       - run: OMP_NUM_THREADS=1 python -m CityAssets build --jobs 4
-      - run: node --test Tests/models/grip.test.mjs
+      - run: node --test Tests/models/grip.test.mjs "Tests/visual/*.test.mjs"
       - uses: actions/upload-artifact@v4
         with: {name: models, path: CityAssets/Exports, if-no-files-found: error}
   # The desktop preview is packed only when everything above has passed.
