@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // What an engagement adds to the ground: boulders, trunks and dry stone walls in open country, and smoke. All of it is where the
 // simulation says, because people hide behind it.
-import * as T from 'three';
+import * as T from './vendor/three.min.js';
 
 /** How thick a cloud is at a time, 0 to 1: it needs some seconds to spread and thins out at the end. */
 export const thickness = (s, now) => Math.max(0, Math.min(1, (now - s.from) / 3, (s.until - now) / 6));

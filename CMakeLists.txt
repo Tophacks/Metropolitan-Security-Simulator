@@ -104,6 +104,8 @@ endforeach()
 add_executable(metrosim_combat_tests Tests/simulation/combat_tests.cpp)
 target_link_libraries(metrosim_combat_tests PRIVATE metrosim_core)
 add_test(NAME combat.core COMMAND metrosim_combat_tests)
+add_executable(metrosim_combat_benchmark Benchmarks/combat_engine.cpp)
+target_link_libraries(metrosim_combat_benchmark PRIVATE metrosim_core)
 
 # Residents as characters: offences, police contact, casualties, assemblies (Documentation/SOCIETY.md).
 add_executable(metrosim_society_tests Tests/simulation/society_tests.cpp)

@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <set>
 
 namespace metro {
 
@@ -42,7 +43,29 @@ combat::WeaponKind weaponOf(est::Category c) {
            : c == est::Category::Shotgun                                  ? combat::WeaponKind::Shotgun
                                                                           : combat::WeaponKind::Sidearm;
 }
+/// Whether a building belongs to the kind of place that was asked for; -1 is any.
+bool fitsGround(const Building& b, int ground) {
+    switch (ground < 0 ? Ground::Count : static_cast<Ground>(ground)) {
+    case Ground::Residential:
+        return b.kind == BuildingKind::House;
+    case Ground::Apartments:
+        return b.kind == BuildingKind::Apartment;
+    case Ground::Commercial:
+        return b.kind == BuildingKind::Shop || b.kind == BuildingKind::Office;
+    case Ground::Industrial:
+        return b.kind == BuildingKind::Factory || b.kind == BuildingKind::Warehouse;
+    default:
+        return b.kind <= BuildingKind::Warehouse;
+    }
+}
 } // namespace
+
+/// Whether a street runs through places of that kind.
+bool Simulation::lined(double x, double y, int ground) const {
+    std::set<Id> houses;
+    buildingsAround(x, y, 45, houses);
+    return std::count_if(houses.begin(), houses.end(), [&](Id b) { return fitsGround(at(w.buildings, b), ground); }) >= 2;
+}
 
 /// Made-up names, one for each group of the city.
 std::string factionName(Id network) {
@@ -92,7 +115,7 @@ TeamKind Simulation::teamKind(const Unit& u) const {
 
 /// Whether a team could set out now.
 bool Simulation::teamFree(const Unit& u) const {
-    if (teamKind(u) == TeamKind::Count || u.incident != kNone || u.ending || u.shiftEnds - w.now < 40 * kMinute) return false;
+    if (teamKind(u) == TeamKind::Count || u.incident != kNone || u.ending || u.shiftEnds - w.now < 25 * kMinute) return false;
     if (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning) return false;
     if (u.status == UnitStatus::Station && !crewTogether(u)) return false;
     return !engaged(u.id) && std::all_of(u.crew.begin(), u.crew.end(),
@@ -293,13 +316,7 @@ bool Simulation::missionBattle(Mission& m) {
         std::vector<Id> all;
         for (const bool anywhere : {false, true}) {
             for (const Building& b : w.buildings) {
-                const bool fits = ground == static_cast<int>(Ground::Residential)  ? b.kind == BuildingKind::House
-                                  : ground == static_cast<int>(Ground::Apartments) ? b.kind == BuildingKind::Apartment
-                                  : ground == static_cast<int>(Ground::Commercial)
-                                      ? b.kind == BuildingKind::Shop || b.kind == BuildingKind::Office
-                                  : ground == static_cast<int>(Ground::Industrial)
-                                      ? b.kind == BuildingKind::Factory || b.kind == BuildingKind::Warehouse
-                                      : b.kind <= BuildingKind::Warehouse;
+                const bool fits = fitsGround(b, ground);
                 if (!fits || (!anywhere && b.district == last) || b.width * b.depth < 90 || streetInFront(b) == kNone) continue;
                 if (at(w.edges, streetInFront(b)).closures == 0) all.push_back(b.id);
             }
@@ -319,8 +336,9 @@ bool Simulation::missionBattle(Mission& m) {
         e.x = b.x, e.y = b.y, e.sx = door.x, e.sy = door.y;
     } else {
         const bool open = ground == static_cast<int>(Ground::Open) || (ground < 0 && !three && r.chance(0.25));
-        e.edge = missionStreet(kStandOff + 6, open);
-        if (e.edge == kNone && open) e.edge = missionStreet(kStandOff + 6);
+        const int kind = open ? -1 : ground;
+        e.edge = missionStreet(kStandOff + 6, open, kind);
+        if (e.edge == kNone && (open || kind >= 0)) e.edge = missionStreet(kStandOff + 6);
         if (e.edge == kNone) return false;
         const Edge& s = at(w.edges, e.edge);
         e.district = s.district;
@@ -333,7 +351,9 @@ bool Simulation::missionBattle(Mission& m) {
         const RoadSpot far = streetSpot(e.edge, s.length / 2 + (from ? 0.5 : -0.5) * kStandOff, 1.2, true);
         const RoadSpot near = streetSpot(e.edge, s.length / 2 - (from ? 0.5 : -0.5) * kStandOff, 1.2, true);
         e.x = far.x, e.y = far.y, e.sx = near.x, e.sy = near.y;
-        if (open) openGround(e);
+        std::set<Id> houses;
+        buildingsAround(e.x, e.y, 55, houses);
+        if (open || houses.size() < 2) openGround(e);
     }
     // Who.
     const int faction = static_cast<int>(k.setting(CampaignSetting::Faction));

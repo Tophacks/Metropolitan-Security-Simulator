@@ -116,7 +116,7 @@ def test_a_player_commands_a_sandbox(game):
     assert order("operations_deploy", a=team["unit"], b=1) == {"ok": True} and "error" in order("operations_deploy", a=team["unit"], b=0)
     assert order("operations_request", a=2) == {"ok": True}
     now = game.campaign()
-    assert now["funds"] < c["funds"] and now["engagement"]["cost"] > 0 and sum(t["sent"] for t in now["ready"]) == 2
+    assert now["funds"] < c["funds"] and now["engagement"]["cost"] > 0 and sum(t["sent"] for t in now["ready"]) >= 2  # the first crews go by themselves
     assert next(t for t in now["ready"] if t["unit"] == team["unit"])["reserve"]
     assert order("operations_deploy", a=team["unit"], b=3) == {"ok": True} and order("operations_order", a=2) == {"ok": True}
     assert game.campaign()["engagement"]["will"] == "hold"

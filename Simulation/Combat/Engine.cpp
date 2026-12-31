@@ -108,13 +108,13 @@ struct Scene {
         Side& s = of(b.sides, side);
         if (now < s.thinks) return;
         s.thinks = now + kCommandEvery;
-        int came = 0, able = 0;
+        int joined = 0, fit = 0;
         std::vector<int> squads;
         for (int q = 0; q < static_cast<int>(b.squads.size()); ++q) {
             if (of(b.squads, q).side != side) continue;
-            came += of(b.squads, q).came;
+            joined += of(b.squads, q).came;
             const int left = ableIn(b, q);
-            able += left;
+            fit += left;
             if (left) squads.push_back(q);
             int& leader = of(b.squads, q).leader;
             if (left && (leader < 0 || !of(b.fighters, leader).able()))
@@ -126,7 +126,7 @@ struct Scene {
         }
         if (squads.empty()) return;
         const double mine = strength(side, false), theirs = strength(side, true), share = mine / std::max(0.01, mine + theirs);
-        const double loss = 1 - static_cast<double>(able) / std::max(1, came);
+        const double loss = 1 - static_cast<double>(fit) / std::max(1, joined);
         const bool late = now - b.began > b.tuning.longest;
         const bool lost = loss > 0.35 + 0.5 * s.resolve || (loss > 0.25 && share < 0.42 - 0.22 * s.resolve);
         if (s.will == Will::Withdraw || (s.will == Will::Free && (lost || (late && share < 0.5))) || (late && loss > 0.5)) {
@@ -267,9 +267,9 @@ struct Scene {
         if (f.shots > 0 && f.pressure < 0.6 && now - f.settled > kStays + 7 * (me % 3) - 8 * b.tuning.aggression) {
             const double way = std::atan2(foe.y - f.at.y, foe.x - f.at.x) + (rng.chance(0.5) ? 1.4 : -1.4);
             const double go = inside ? rng.range(2, 5) : rng.range(5, 11);
-            for (const double turn : {way, way + 3.14159265}) {
+            for (const double side : {way, way + 3.14159265}) {
                 Spot aside = f.at;
-                aside.x += go * std::cos(turn), aside.y += go * std::sin(turn);
+                aside.x += go * std::cos(side), aside.y += go * std::sin(side);
                 if (Spot p; shelterNear(me, aside, foe, inside ? 4 : 7, p) && apart(p, f.at) > 2) return void(f.goal = p);
                 if (!hidden && env.free(aside) && !taken(aside, me) && env.sees(f.at, aside)) return void(f.goal = aside);
             }
@@ -460,19 +460,19 @@ struct Scene {
             }
     }
     void finish() {
-        std::vector<int> able(b.sides.size());
-        for (const Combatant& f : b.fighters) able[static_cast<size_t>(f.side)] += f.able();
+        std::vector<int> stand(b.sides.size());
+        for (const Combatant& f : b.fighters) stand[static_cast<size_t>(f.side)] += f.able();
         bool on = false;
-        for (int x = 0; x < static_cast<int>(able.size()); ++x)
-            for (int y = 0; y < static_cast<int>(able.size()); ++y) on |= of(able, x) && of(able, y) && hostile(x, y);
-        for (int x = 0; x < static_cast<int>(able.size()); ++x) // those who are still to come will find somebody
-            for (int y = 0; y < static_cast<int>(able.size()); ++y) on |= (b.awaited >> x & 1) && of(able, y) && hostile(x, y);
+        for (int x = 0; x < static_cast<int>(stand.size()); ++x)
+            for (int y = 0; y < static_cast<int>(stand.size()); ++y) on |= of(stand, x) && of(stand, y) && hostile(x, y);
+        for (int x = 0; x < static_cast<int>(stand.size()); ++x) // those who are still to come will find somebody
+            for (int y = 0; y < static_cast<int>(stand.size()); ++y) on |= (b.awaited >> x & 1) && of(stand, y) && hostile(x, y);
         const bool endless = now - b.began > 2 * b.tuning.longest;
         if (on && !endless) return;
         b.ended = now;
         int most = 0, down = 0, gaveUp = 0, left = 0;
-        for (int x = 0; x < static_cast<int>(able.size()); ++x)
-            if (of(able, x) > most) most = of(able, x), b.winner = x;
+        for (int x = 0; x < static_cast<int>(stand.size()); ++x)
+            if (of(stand, x) > most) most = of(stand, x), b.winner = x;
         if (on) b.winner = -1;
         for (const Combatant& f : b.fighters)
             if (f.side != b.winner)

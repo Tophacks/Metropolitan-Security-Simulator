@@ -682,7 +682,8 @@ class Simulation {
     // Operations Mode, see Campaign.cpp
     double nerveOf(Id civilian) const;
     std::string beginCampaign();
-    Id missionStreet(double room, bool country = false);
+    Id missionStreet(double room, bool country = false, int ground = -1);
+    bool lined(double x, double y, int ground) const;
     bool missionArmed(Mission& m);
     bool missionGroups(Mission& m);
     bool missionArrest(Mission& m);

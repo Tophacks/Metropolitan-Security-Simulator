@@ -430,6 +430,10 @@ void Simulation::dispatch(Incident& inc) {
                     (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning))
                     continue;
                 if (u.ending || (u.status == UnitStatus::Station && !crewTogether(u))) continue;
+                // In a campaign the response teams wait for operations.
+                if (w.campaign.on && cap != Capability::Tactical &&
+                    at(w.vehicles, u.vehicle).kind == VehicleKind::ArmouredResponse)
+                    continue;
                 const Agency& ag = at(w.agencies, u.agency);
                 if (!ag.can[idx(cap)] || !provides(at(w.vehicles, u.vehicle).kind, cap)) continue;
                 double penalty = 0;

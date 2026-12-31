@@ -802,7 +802,7 @@ function steer(dt) {
       if (!f) return;
       const away = f.foe ? Math.hypot(f.foe.x - f.who.x, f.foe.z - f.who.z) : 0, back = f.foe ? Math.atan2(f.who.z - f.foe.z, f.who.x - f.foe.x) : fight.back || 0; fight.back = back;
       const r = Math.min(13, 6.5 + away * 0.12) * (fight.near || 1), up = underfoot(f.who.x, f.who.z), s = openAngle(f.who.x, f.who.z, back + 0.55 + (yaw - 0.6), r);
-      const want = new T.Vector3(f.who.x + Math.cos(s ?? back) * r * (s === null ? 0.5 : 1), up + (s === null ? 9 : 2.9) - pitch * 2 - 1, f.who.z + Math.sin(s ?? back) * r * (s === null ? 0.5 : 1)), ahead = Math.min(0.4, 9 / Math.max(9, away));
+      const want = new T.Vector3(f.who.x + Math.cos(s ?? back) * r * (s === null ? 0.5 : 1), up + (s === null ? 9 : 2.9) - pitch * 2 - 1, f.who.z + Math.sin(s ?? back) * r * (s === null ? 0.5 : 1)), ahead = Math.min(0.4, 3.5 / Math.max(3.5, away));
       const aimAt = new T.Vector3(f.who.x + ((f.foe?.x ?? f.who.x) - f.who.x) * ahead, up + 1.1, f.who.z + ((f.foe?.z ?? f.who.z) - f.who.z) * ahead);
       fight.at ||= aimAt.clone();
       if (camera.position.distanceTo(want) > 45) { camera.position.copy(want); fight.at.copy(aimAt); } else { camera.position.lerp(want, Math.min(1, dt * 1.7)); fight.at.lerp(aimAt, Math.min(1, dt * 2.2)); }

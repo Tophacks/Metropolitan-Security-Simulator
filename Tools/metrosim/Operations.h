@@ -13,7 +13,9 @@ namespace metro {
 
 /// At some hour of the first day between nine and eight in the evening, when the services are at work. The number decides which.
 inline std::string openCampaign(Simulation& sim) {
-    sim.advanceTo(std::max<SimTime>(sim.w.now, (9 + static_cast<SimTime>(sim.w.seed % 11)) * kHour));
+    // By day, and with a shift at work that has some hours before it.
+    const auto hour = 9 + static_cast<SimTime>(sim.w.seed % 11);
+    sim.advanceTo(std::max<SimTime>(sim.w.now, (hour == 13 ? 15 : hour) * kHour + 28 * kMinute));
     Command c;
     c.type = CommandType::BeginCampaign;
     return sim.apply(c);

@@ -27,14 +27,16 @@ inline std::vector<Id> dangers(const World& w) {
 inline int campaignPace(const World& w) {
     const Campaign& k = w.campaign;
     if (!k.on) return 0;
-    if (k.missions.empty() || k.missions.back().stage == MissionStage::Over) return 30; // time to read the report
+    if (k.missions.empty() || k.missions.back().stage == MissionStage::Over)
+        return k.next - w.now > 12 * kMinute ? 90 : 30; // time to read the report
     const Mission& m = k.missions.back();
     if (m.stage == MissionStage::Danger) return 1;
     if (m.stage == MissionStage::Aftermath) return w.now - m.since < 20 ? 1 : 10;
     if (m.operation != kNone && at(w.society.operations, m.operation).inside) return 4; // they look through the house
     if (m.engagement != kNone) {
         const Engagement& e = at(k.engagements, m.engagement);
-        if (e.stage == EngagementStage::Planning && k.setting(CampaignSetting::Control) > 0 && !e.delegated)
+        if (e.stage == EngagementStage::Planning && w.now > at(w.incidents, e.incident).reported &&
+            k.setting(CampaignSetting::Control) > 0 && !e.delegated)
             return 2; // to decide in peace
         return e.stage == EngagementStage::Secured ? 2 : e.arrived ? 4 : 15;
     }

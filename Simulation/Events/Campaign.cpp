@@ -61,7 +61,7 @@ std::string Simulation::beginCampaign() {
 }
 
 /// Of a few streets the one that crews reach soonest: long enough, open, and in another district than the last operation.
-Id Simulation::missionStreet(double room, bool country) {
+Id Simulation::missionStreet(double room, bool country, int ground) {
     Rng& r = w.campaign.rng;
     const auto& past = w.campaign.missions;
     std::vector<Id> streets;
@@ -71,10 +71,11 @@ Id Simulation::missionStreet(double room, bool country) {
             if ((x.kind != RoadKind::Street && !(country && x.kind == RoadKind::Arterial)) || x.closures > 0 ||
                 x.length < room + 30)
                 continue;
-            if (!country && !anywhere && !past.empty() && past.back().district == x.district) continue;
+            if (!country && ground < 0 && !anywhere && !past.empty() && past.back().district == x.district) continue;
             const RoadSpot a = streetSpot(e, x.length / 2 - room / 2, 1.2, true),
                            b = streetSpot(e, x.length / 2 + room / 2, 1.2, true);
             if (!inSight(a.x, a.y, b.x, b.y)) continue;
+            if (ground >= 0 && !lined((a.x + b.x) / 2, (a.y + b.y) / 2, ground)) continue;
             std::set<Id> houses;
             if (country) buildingsAround((a.x + b.x) / 2, (a.y + b.y) / 2, 80, houses);
             if (houses.size() < 2) streets.push_back(e);
@@ -290,12 +291,19 @@ void Simulation::missionFound() {
         k.next = wanted > w.now ? wanted : wanted + kDay;
         return schedule(k.next, EventType::MissionStep, kNone);
     }
+    if (!w.units.empty()) { // not while one shift goes home and the next one is not there yet
+        const SimTime change = endOfShift(w.now);
+        if (change - w.now < 50 * kMinute) return k.next = change + 25 * kMinute, schedule(k.next, EventType::MissionStep, kNone);
+        if (endOfShift(w.now - 20 * kMinute) <= w.now)
+            return k.next = w.now + 25 * kMinute, schedule(k.next, EventType::MissionStep, kNone);
+    }
     // Most of them are fights; how many depends on the profile. The player may ask for one kind.
     const double share = w.scenario.tuning.profile == Profile::Realism  ? 0.55
                          : w.scenario.tuning.profile == Profile::Action ? 0.8
                                                                         : 0.9;
     std::vector<MissionKind> kinds;
-    if (r.chance(share)) {
+    // A player who commands gets operations in which there is something to command.
+    if (r.chance(share) || k.setting(CampaignSetting::Control) > 0) {
         kinds = {MissionKind::Stronghold, MissionKind::Raid, MissionKind::ThreeSided};
         for (int i = 2; i > 0; --i) std::swap(at(kinds, i), at(kinds, r.index(i + 1)));
         std::stable_partition(kinds.begin(), kinds.end(),
