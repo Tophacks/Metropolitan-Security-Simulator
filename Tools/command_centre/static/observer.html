@@ -20,11 +20,14 @@
   <a href="physical.html">Training yard</a>
   <label>Replays <select id="replays"><option value="">Live</option></select></label>
   <span id="player" hidden><button id="play">Pause</button> <input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Position in the replay"> <button id="live">Back to live</button></span>
+  <button id="more" hidden aria-pressed="false">All cameras</button>
+  <a id="menu" href="menu.html">Main menu</a>
   <button id="sound" aria-pressed="false">Sound off</button>
   <span id="nearby"></span>
   <span id="target" aria-live="polite"></span>
   <span id="stats"></span>
 </div>
+<section id="mission" aria-label="Operation" aria-live="polite" hidden></section>
 <ul id="notices" aria-label="Dangerous encounters" aria-live="polite"></ul>
 <ul id="forces" aria-label="Who takes part" hidden></ul>
 <ol id="history" aria-label="Course of the encounter" aria-live="polite" hidden></ol>

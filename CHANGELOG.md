@@ -2,6 +2,22 @@
 
 What a player notices, the newest first. Details and evidence are in [the ledger](Documentation/LEDGER.md).
 
+## Operations Mode
+
+**Added**
+
+- A main menu with Operations Mode, Living City and the Training yard. The game opens with it.
+- Operations Mode: one generated operation after the other, in a city that remembers them. Somebody with a weapon in a street, two groups who meet, or a planned arrest at a home by a municipal, provincial or federal service.
+- The camera, the clock and a card follow each operation. Afterwards the card says what came of it and which people, vehicles and groups carry something into the next one. Recordings can be seen again.
+- Campaigns are saved apart from living cities, and by themselves after each operation.
+- `metrosim operations` and `Benchmarks/operations.py` measure what there is to see.
+
+**Fixed**
+
+- Officers no longer wait behind a corner from which they cannot see the person, and a leader in cover no longer orders the others out of it.
+
+**Known limits** and measurements are in [OPERATIONS.md](Documentation/OPERATIONS.md).
+
 ## The living city in conflict
 
 **Added**

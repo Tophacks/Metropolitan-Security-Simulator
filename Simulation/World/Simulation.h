@@ -665,7 +665,17 @@ class Simulation {
     // Planned arrests (Events/PlannedArrest.cpp)
     void applyForArrest(Case& f);
     void operationStep(Id operation);
-    void operationPlanned(Operation& op);
+    /// With a time, the crews are called together at once to leave then, and the danger is taken for at least `risk`.
+    void operationPlanned(Operation& op, SimTime leaves = 0, double risk = 0);
+    // Operations Mode, see Campaign.cpp
+    double nerveOf(Id civilian) const;
+    std::string beginCampaign();
+    Id missionStreet(double room);
+    bool missionArmed(Mission& m);
+    bool missionGroups(Mission& m);
+    bool missionArrest(Mission& m);
+    void missionFound();
+    void missionStep(Id id);
     void operationBriefing(Operation& op);
     void operationDeparts(Operation& op);
     void operationEncounter(Operation& op);

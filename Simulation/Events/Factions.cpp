@@ -552,6 +552,7 @@ void Simulation::clashStep(Id id) {
     }
     const auto turn = [&](ClashStage stage) { c->stage = stage, c->since = w.now; };
     if (c->stage == ClashStage::Gathering) {
+        if (w.now < c->called) return schedule(c->called, EventType::ClashStep, id); // only in Operations Mode
         const bool all = !coming[0] && !coming[1];
         if (here[0] >= 1 && here[1] >= 1 && (all || w.now - c->called > 20 * kMinute || here[0] + here[1] >= 6)) {
             turn(ClashStage::Facing);

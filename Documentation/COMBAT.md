@@ -2,6 +2,7 @@
 
 How dangerous encounters come about, who takes part, how to see them, and what is still missing. The mechanics of a single standoff, a fight
 between groups and a specialist team are described in [SOCIETY.md](SOCIETY.md). There is one encounter system, in `Simulation/Events`, and everything here is part of it.
+Generated operations one after the other are described in [OPERATIONS.md](OPERATIONS.md).
 Everything is fictional and abstract: no real organisation, event, tactic or weapon is reproduced.
 
 ## Audit

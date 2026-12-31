@@ -1407,6 +1407,94 @@ void acceptance() {
     }
 }
 
+/// Operations Mode: one operation after the other, each with a beginning that somebody can watch, in a city that keeps what
+/// they cost.
+void operations() {
+    std::array<std::atomic<int>, 3> kinds{}, dangerous{};
+    std::atomic<int> led = 0, calm = 0, held = 0, hurt = 0, stillHurt = 0, indoors = 0, teams = 0;
+    std::set<Id> leaders;
+    std::mutex lock;
+    Command begin;
+    begin.type = CommandType::BeginCampaign;
+    const auto town = [&](uint64_t seed) {
+        Simulation s = city(seed, seed % 3 ? Profile::Action : Profile::HighIntensity);
+        World& w = s.w;
+        s.advance((9 + static_cast<SimTime>(seed)) * kHour);
+        CHECK(s.save().find("\"campaign\"") == std::string::npos); // the living city knows nothing of it
+        CHECK(campaignJson(s) == "null");
+        CHECK(s.apply(begin).empty() && !s.apply(begin).empty());
+        Id before = kNone;
+        std::set<Id> wounded;
+        SimTime loaded = 0;
+        const SimTime limit = w.now + 3 * kDay;
+        while (w.now < limit) {
+            s.advance(5);
+            const auto& all = w.campaign.missions;
+            if (all.empty()) continue;
+            const Mission& m = all.back();
+            if (m.id != before) {
+                before = m.id;
+                for (Id p : wounded) stillHurt += at(w.people, p).status == PersonStatus::Injured;
+                CHECK(m.stage == MissionStage::Approach && !m.name.empty() && !m.task.empty() && m.began <= w.now);
+                CHECK(m.district != kNone && m.level >= 0 && m.level <= 1);
+                if (all.size() > 1) {
+                    const Mission& last = all[all.size() - 2];
+                    CHECK(last.stage == MissionStage::Over && last.ended > last.began && !last.outcome.empty() &&
+                          last.name != m.name);
+                    CHECK(last.hits <= last.shots && last.surrendered <= last.detained && last.ended <= m.began);
+                }
+            }
+            for (const auto& p : w.people)
+                if (p.status == PersonStatus::Injured) wounded.insert(p.id);
+            Json page;
+            std::string error;
+            if (w.now % 60 == 0)
+                CHECK(parseJson(campaignJson(s), page, error) && page.find("operations") && page.find("services"));
+            if (m.stage == MissionStage::Danger && all.size() == 3 &&
+                !loaded) { // goes on alike from a save, in steps of any size
+                loaded = w.now;
+                Simulation t, u;
+                const std::string half = s.save();
+                CHECK(t.load(half).empty() && u.load(half).empty() && t.w.campaign.missions.size() == all.size());
+                for (int n = 0; n < 60; ++n) t.advance(20);
+                u.advance(1200);
+                CHECK(t.stateHash() == u.stateHash());
+            }
+            if (all.size() == 9) break;
+        }
+        CHECK(w.campaign.missions.size() == 9);
+        for (const Mission& m : w.campaign.missions) {
+            if (m.stage != MissionStage::Over) continue;
+            ++at(kinds, idx(m.kind)), at(dangerous, idx(m.kind)) += m.danger > 0;
+            held += m.detained, calm += m.surrendered, hurt += m.officersHurt + m.othersHurt, teams += m.specialists;
+            indoors += m.building != kNone;
+            if (m.agency != kNone) {
+                std::lock_guard<std::mutex> guard(lock);
+                leaders.insert(m.agency);
+            }
+        }
+        if (seed == 1) { // the number and the commands are enough to see it all again
+            Simulation again = city(seed, Profile::Action);
+            again.advance((9 + static_cast<SimTime>(seed)) * kHour);
+            CHECK(again.apply(begin).empty());
+            again.advanceTo(w.now);
+            CHECK(again.stateHash() == s.stateHash());
+        }
+    };
+    std::vector<std::thread> all;
+    for (uint64_t seed = 1; seed <= 6; ++seed) all.emplace_back(town, seed);
+    for (auto& t : all) t.join();
+    led = sizeOf(leaders);
+    std::printf("operations: %d armed (%d with danger), %d groups (%d), %d arrests (%d) by %d services; %d held, %d gave up, "
+                "%d hurt, %d still hurt later, %d teams\n",
+                kinds[0].load(), dangerous[0].load(), kinds[1].load(), dangerous[1].load(), kinds[2].load(), dangerous[2].load(),
+                led.load(), held.load(), calm.load(), hurt.load(), stillHurt.load(), teams.load());
+    for (const auto& n : kinds) CHECK(n >= 8);                         // every kind of beginning
+    CHECK(2 * dangerous[0] > kinds[0] && 2 * dangerous[1] > kinds[1]); // that can be watched
+    CHECK(dangerous[2] > 0 && indoors > 0 && led > 1 && teams > 0);
+    CHECK(held > 0 && calm > 0 && hurt > 0); // and every kind of end
+}
+
 /// Cities that are left alone: nobody is armed, angered or sent by the test. Teams are there at every hour, some of them before
 /// there is anybody to talk to, and groups that meet do what their leaders want.
 void natural() {
@@ -2548,6 +2636,7 @@ int main(int argc, char** argv) {
                                                    {"profiles", profiles},
                                                    {"specialists", specialists},
                                                    {"natural", natural},
+                                                   {"operations", operations},
                                                    {"replay", replay},
                                                    {"law", law},
                                                    {"emergency", emergency},

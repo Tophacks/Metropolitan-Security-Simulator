@@ -6,6 +6,7 @@
 #include "Core/Rng.h"
 #include "World/Society.h"
 #include "World/Basics.h"
+#include "World/Campaign.h"
 #include "Emergency/State.h"
 #include "Establishment/State.h"
 #include "World/Enums.h"
@@ -57,6 +58,7 @@ enum class EventType : int {
     SearchStep,  ///< of a search for somebody: incident
     Breakdown,   ///< a vehicle gives up on the road: mover, generation
     SupportStep, ///< of a specialist team that was asked for
+    MissionStep, ///< Operations Mode: the next one is found, or the present one is followed
     Count
 };
 struct Event {
@@ -1038,7 +1040,8 @@ enum class CommandType : int {
     SetOversightFunding,
     AnswerRecommendation,
     SetProtocol,
-    SetProfile, ///< a = Profile: how often things come to a fight; a setting of the game, not an order of the minister
+    SetProfile,    ///< a = Profile: how often things come to a fight; a setting of the game, not an order of the minister
+    BeginCampaign, ///< turns this city into one of Operations Mode, for good
     Count
 };
 constexpr const char* kCommandNames[] = {
@@ -1046,7 +1049,7 @@ constexpr const char* kCommandNames[] = {
     "authorise_reform",      "set_cooperation",        "decide_request",  "review_investigation", "set_recovery_budget",
     "prioritise_damage",     "report_physical_damage", "advise_official", "trigger_incident",     "report_impact",
     "enable_officers",       "focus_officer",          "advise_officer",  "set_staffing",         "set_strength",
-    "set_oversight_funding", "answer_recommendation",  "set_protocol",    "set_profile"};
+    "set_oversight_funding", "answer_recommendation",  "set_protocol",    "set_profile",          "begin_campaign"};
 
 /// Every outside influence on the simulation is a command. Scenario + seed + command list reproduces a run exactly.
 struct Command {
@@ -1269,6 +1272,7 @@ struct World {
     OfficerStats officerStats;
     RegionalLife regional;
     Society society;
+    Campaign campaign; ///< Operations Mode
     LawState law;
     EmergencyState emergency;
     est::State establishment; ///< officials' profiles, divisions, equipment and accountability; see Establishment/
@@ -1343,6 +1347,7 @@ inline void io(auto& a, World& v) {
     a("regional", v.regional);
     if (std::remove_cvref_t<decltype(a)>::kReading || v.society.enabled) a("society", v.society);
     if (std::remove_cvref_t<decltype(a)>::kReading || v.law.enabled) a("law", v.law);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.campaign.on) a("campaign", v.campaign);
 }
 
 } // namespace metro

@@ -6,6 +6,7 @@
 #include "World/Replay.h"
 #include "World/View.h"
 #include "Transportation/Town12Graph.h"
+#include "Operations.h"
 #include "Watch.h"
 #include "Encounters.h"
 
@@ -496,18 +497,27 @@ int serve(Simulation& sim, const std::string& demo, const std::string& scenarioP
             // then does the old city go.
             std::string bad = findMap(folder, s);
             if (bad.empty()) bad = sim.create(s, static_cast<uint64_t>(std::max(1.0, number("seed", 1))));
+            if (bad.empty() && number("operations", 0) > 0) bad = openCampaign(sim);
             recorder.clear();
             if (bad.empty())
                 reply = "{\"ok\":true}";
             else
                 problem(bad);
+        } else if (op == "next") { // what is left of the pause between two operations
+            const Campaign& k = sim.w.campaign;
+            if (!k.on || k.next == 0)
+                problem("an operation is under way");
+            else {
+                recorder.advance(sim, std::max<SimTime>(0, k.next - sim.w.now) + 1);
+                reply = "{\"ok\":true}";
+            }
         } else if (op == "save")
             reply = sim.save();
         else if (op == "load") {
             const std::string bad = sim.load(text("text"));
             recorder.clear();
             if (bad.empty())
-                reply = "{\"ok\":true}";
+                reply = std::string("{\"ok\":true,\"operations\":") + (sim.w.campaign.on ? "true}" : "false}");
             else
                 problem(bad);
         } else
@@ -802,6 +812,7 @@ constexpr const char* kHelp = R"(metrosim <command> [--option value]...
                                                           inspect real Town12 directed lanes (not a city session)
   log     --days N [--level 0|1|2]                        simulate and print the last log entries
   encounters --days N                                     count what there is to see in a city that is left alone
+  operations --count N [--save file]                      play that many operations of a new campaign and count what there was to see
   officers --days N [--without planning|learning|uncertainty|deliberation]
                                                           measure how officers behave and decide
   leadership [--agency key] [--seeds N]                   compare leadership decisions after 30, 90 and 365 days
@@ -895,6 +906,14 @@ int main(int argc, char** argv) {
     if (command == "encounters") {
         printEncounters(watchEncounters(sim, days), kProfileNames[idx(sim.w.scenario.tuning.profile)],
                         std::strtoull(o.get("seed", "1").c_str(), nullptr, 10));
+        return 0;
+    }
+    if (command == "operations") {
+        if (!sim.w.campaign.on)
+            if (const std::string problem = openCampaign(sim); !problem.empty()) return fail(problem);
+        std::cout << runOperations(sim, std::clamp(std::atoi(o.get("count", "10").c_str()), 1, 1000)) << "\n";
+        if (const std::string path = o.get("save", ""); !path.empty() && !writeFile(path, sim.save()))
+            return fail("cannot write " + path);
         return 0;
     }
     if (command == "officers") return evaluateOfficers(o, sim, end);

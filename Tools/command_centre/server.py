@@ -26,9 +26,11 @@ STATIC, EXPORTS, SAVES = HERE / "static", ROOT / "CityAssets" / "Exports", ROOT 
 #: Asset packs of imported cities, by the name that the map gives.
 PACKS = {"town12": ROOT / "CityAssets" / "Town12"}
 #: simulated seconds per real second. The dashboard calls 60 "1x": one simulated hour per real minute.
-SPEEDS = (0, 1, 60, 300, 1200, 6000)
+SPEEDS = (0, 1, 4, 10, 20, 60, 300, 1200, 6000)
 #: seconds for which the observer still looks at the place where an encounter has ended
 AFTERMATH = 20
+#: the save that the game writes itself: a campaign after each operation, either kind of city when the other one is opened
+AUTOSAVE = "Autosave"
 PROFILES = ("realism", "action", "high_intensity")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml", ".json": "application/json", ".webp": "image/webp",
          ".gz": "application/octet-stream"}
@@ -48,6 +50,12 @@ class City:
         self.resume = None  # the speed to go back to
         self.began = None  # the encounter that began last
         self.calm_since = None  # city time since when nothing dangerous has gone on
+        # Operations Mode: the city is a campaign, and with `pace` the simulation says how fast its time should pass.
+        self.operations = False
+        self.pace = False
+        self.lived = False  # whether time has passed in this city
+        self.over = None  # operations that are over; one more is a reason to save
+        self.on_over = lambda: None
         self.load_factor = 0.0  # share of real time spent simulating
         self.map = self.ask({"op": "map"}, raw=True)
         if not self.map:
@@ -77,6 +85,28 @@ class City:
             if not on and self.resume:
                 self.set_speed(self.resume)
             self.watch, self.resume, self.began, self.calm_since = on, None, None, None
+
+    def set_pace(self, on):
+        with self.control:
+            self.pace = on and self.operations
+            if self.pace and not self.speed:
+                self.set_speed(1)  # the next step says what is right
+
+    def opened(self, operations):
+        """Another city has taken the place of the one before. It stands still until somebody looks at it."""
+        with self.control:
+            self.map = self.ask({"op": "map"}, raw=True)
+            self.set_speed(0)
+            self.clock_generation += 1
+            self.operations, self.pace, self.over = operations, False, None
+
+    def paced(self, reply):
+        if self.pace and self.speed and reply.get("pace", self.speed) != self.speed:
+            self.set_speed(reply["pace"])
+        if "over" in reply:
+            if self.over is not None and reply["over"] > self.over:
+                self.on_over()
+            self.over = reply["over"]
 
     def watched(self, reply):
         """After a step while somebody watches: slow down when a danger begins, and speed up again once it has been over for a while."""
@@ -109,10 +139,13 @@ class City:
                 last = now
                 if self.speed and owed >= 1:
                     step = min(int(owed), 1800)
-                    if self.watch:
+                    self.lived = True
+                    if self.watch or self.operations:
                         reply = self.ask({"op": "advance", "seconds": step, "watch": 1})
                         if "now" in reply:
-                            self.watched(reply)
+                            if self.watch and not self.pace:
+                                self.watched(reply)
+                            self.paced(reply)
                     else:
                         self.ask({"op": "advance", "seconds": step})
                     # When the machine cannot keep up, time slows down instead of piling up.
@@ -161,7 +194,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/state":
             with city.control:
                 state = city.ask({"op": "state"}, raw=True).strip()
-                snapshot = '{"speed":%d,"watch":%s,"resume":%d,"load":%.2f,"assets":%s,"state":%s}' % (city.speed, "true" if city.watch else "false", city.resume or 0, city.load_factor, "true" if EXPORTS.is_dir() else "false", state or "null")
+                snapshot = '{"speed":%d,"pace":%s,"watch":%s,"resume":%d,"load":%.2f,"assets":%s,"state":%s}' % (city.speed, "true" if city.pace else "false", "true" if city.watch else "false", city.resume or 0, city.load_factor, "true" if EXPORTS.is_dir() else "false", state or "null")
             return self.send(snapshot, status=200 if state else 503)
         if url.path == "/api/detail":
             return self.send(city.ask({"op": "detail", "kind": q.get("kind", ""), "id": int(q["id"]) if re.fullmatch(r"\d{1,9}", q.get("id", "")) else -1}))
@@ -181,7 +214,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send({"error": "id and from must be numbers"}, status=400)
             return self.send(city.ask({"op": "replay", "id": int(q["id"]), "from": int(q["from"])}, raw=True).strip())
         if url.path == "/api/saves":
-            return self.send(sorted(p.name.removesuffix(".save.json") for p in self.saves.glob("*.save.json")))
+            folder = self.folder(q["operations"] == "1" if "operations" in q else city.operations)
+            return self.send(sorted(p.name.removesuffix(".save.json") for p in folder.glob("*.save.json")))
+        if url.path == "/api/mode":  # for the main menu
+            world = json.loads(city.map)
+            return self.send({"operations": city.operations, "name": world["name"], "possible": world.get("map") == "town12"})
         path = unquote(url.path)
         pack = re.fullmatch(r"/packs/([a-z0-9]{1,20})/(.+)", path)
         if pack and pack[1] not in PACKS:
@@ -219,11 +256,38 @@ class Handler(BaseHTTPRequestHandler):
             reply = self.act(urlparse(self.path).path, q)
         self.send(reply, status=400 if "error" in reply else 200)
 
+    @classmethod
+    def folder(cls, operations):
+        """Campaigns are kept apart from the saves of the living city."""
+        return cls.saves / "operations" if operations else cls.saves
+
+    @classmethod
+    def keep(cls):
+        """Saves the running city by itself, in the folder of its kind."""
+        city = cls.city
+        return store_save(cls.folder(city.operations) / f"{AUTOSAVE}.save.json", city.ask({"op": "save"}, raw=True))
+
+    def leave(self, operations):
+        """Before a city of the other kind opens, the present one is saved, unless nothing has happened in it."""
+        if operations != self.city.operations and (self.city.operations or self.city.lived):
+            return self.keep()
+        return {"ok": True}
+
     def act(self, path, q):
         city = self.city
+        if path == "/api/pace":
+            if not isinstance(q.get("on"), bool):
+                return {"error": "on must be true or false"}
+            if not city.operations:
+                return {"error": "only a campaign has a pace of its own"}
+            city.set_pace(q["on"])
+            return {"ok": True}
+        if path == "/api/next":
+            return city.ask({"op": "next"})
         if path == "/api/speed":
             if q.get("speed") not in SPEEDS:
                 return {"error": f"speed must be one of {SPEEDS}"}
+            city.pace = False
             city.set_speed(q["speed"])
             return {"ok": True}
         if path == "/api/watch":
@@ -235,6 +299,7 @@ class Handler(BaseHTTPRequestHandler):
             hours = q.get("hours")
             if not isinstance(hours, (int, float)) or not 0 < hours <= 24 * 31:
                 return {"error": "can skip between 0 and 744 hours"}
+            city.lived = True
             return city.ask({"op": "advance", "seconds": int(hours * 3600)})
         if path == "/api/new":
             seed, tension, profile = q.get("seed"), q.get("tension"), q.get("profile", "realism")
@@ -242,10 +307,18 @@ class Handler(BaseHTTPRequestHandler):
                 return {"error": f"profile must be one of {PROFILES}"}
             if type(seed) is not int or not 0 < seed < 10**9 or not isinstance(tension, (int, float)) or not 0 <= tension <= 1:
                 return {"error": "a new city needs a number from 1 and a tension from 0 to 1"}
+            operations = q.get("operations", False)
+            if not isinstance(operations, bool):
+                return {"error": "operations must be true or false"}
+            if operations and json.loads(city.map).get("map") != "town12":
+                return {"error": "Operations Mode needs the streets of Town12: start the server with --town12"}
+            left = self.leave(operations)
+            if "error" in left:
+                return left
             city.set_speed(0)
-            reply = city.ask({"op": "new", "seed": seed, "tension": tension, "profile": PROFILES.index(profile)})
-            city.map = city.ask({"op": "map"}, raw=True)
-            city.clock_generation += 1
+            reply = city.ask({"op": "new", "seed": seed, "tension": tension, "profile": PROFILES.index(profile), "operations": int(operations)})
+            city.opened(operations and "error" not in reply)
+            city.lived = False
             return reply
         if path == "/api/profile":  # a setting of the game, not an order of the minister
             if q.get("profile") not in PROFILES:
@@ -261,20 +334,31 @@ class Handler(BaseHTTPRequestHandler):
             name = q.get("name")
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,39}", name):
                 return {"error": "use up to 40 letters, digits, spaces, hyphens or underscores"}
-            file = Handler.saves / f"{name}.save.json"
+            operations = q.get("operations", city.operations)
+            if not isinstance(operations, bool):
+                return {"error": "operations must be true or false"}
+            file = self.folder(city.operations if path == "/api/save" else operations) / f"{name}.save.json"
             if path == "/api/save":
                 return store_save(file, city.ask({"op": "save"}, raw=True))
             if not file.is_file():
                 return {"error": "no such save"}
             try:
                 saved = file.read_text(encoding="utf-8")
+                campaign = bool((json.loads(saved).get("campaign") or {}).get("on"))
             except (OSError, UnicodeError):
                 return {"error": "could not read the saved city"}
+            except (ValueError, AttributeError, RecursionError):
+                campaign = operations  # the simulation says what is wrong with it
+            if campaign != operations:
+                return {"error": "this save is a campaign of Operations Mode" if campaign else "this save is a living city, not a campaign"}
+            left = self.leave(operations)
+            if "error" in left:
+                return left
             reply = city.ask({"op": "load", "text": saved})
-            if "error" not in reply:
-                city.map = city.ask({"op": "map"}, raw=True)
-                city.set_speed(0)
-                city.clock_generation += 1
+            if "error" in reply:
+                return reply
+            city.opened(reply.pop("operations"))
+            city.lived = True
             return reply
         return {"error": "unknown action"}
 
@@ -346,11 +430,13 @@ def main():
     if not a.yard:
         Handler.city = City(a.binary, arguments)
     Handler.saves = a.saves
+    if Handler.city:
+        Handler.city.on_over = Handler.keep
     server = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     server.daemon_threads = True
     here = f"http://127.0.0.1:{server.server_port}/"  # by number: Windows tries IPv6 for "localhost" first, which costs seconds per request
     print(f"Training yard: {here}physical.html" if a.yard else f"Command centre: {here}   3D observer: {here}observer.html   Training yard: {here}physical.html", flush=True)
-    page = "physical.html" if a.yard else ""
+    page = "physical.html" if a.yard else "menu.html"
     if a.demo and Handler.city:
         page = "observer.html?follow=" + Handler.city.ask({"op": "demo"})["follow"]
         print(f"Demonstration: {here}{page}   (choose Real time to watch it)", flush=True)

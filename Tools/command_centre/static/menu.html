@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metropolitan Security Simulator</title>
+<link rel="stylesheet" href="menu.css">
+</head>
+<body>
+<main>
+  <h1>Metropolitan Security Simulator</h1>
+  <p id="status" role="status">Asking which city is running</p>
+  <section aria-labelledby="ops">
+    <h2 id="ops">Operations Mode</h2>
+    <p>One operation after the other in a city that remembers them. People, vehicles, stocks and groups go into the next one as the last one left them.</p>
+    <div class="does" id="operations"></div>
+    <form id="campaign" hidden>
+      <label>Encounters <select name="profile"><option value="action">Action</option><option value="high_intensity">High intensity</option><option value="realism">Realism</option></select></label>
+      <label>City number <input name="seed" type="number" min="1" max="999999" required></label>
+      <button class="main">Begin campaign</button>
+    </form>
+    <ul id="campaigns" hidden></ul>
+  </section>
+  <section aria-labelledby="living">
+    <h2 id="living">Living City</h2>
+    <p>Run the ministry: appoint, fund and answer for the services of a city that goes about its day.</p>
+    <div class="does" id="city"></div>
+    <ul id="cities" hidden></ul>
+  </section>
+  <section aria-labelledby="yard">
+    <h2 id="yard">Training yard</h2>
+    <p>Walk about and try the movement on your own.</p>
+    <div class="does"><a class="button" href="physical.html">Open the yard</a></div>
+  </section>
+</main>
+<script type="module" src="menu.js"></script>
+</body>
+</html>

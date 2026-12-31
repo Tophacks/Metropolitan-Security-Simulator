@@ -109,8 +109,12 @@ Id Simulation::startContact(Id unit, Id civilian, Purpose purpose, Id incident, 
     if (purpose != Purpose::Interview) {
         const Character& p = soul(civilian);
         const double chance = s.rng.uniform(), temper = s.rng.normal(0, 0.1);
-        const bool planned = offence != kNone && at(s.offences, offence).severity > 0.6 &&
-                             (at(s.offences, offence).kind == OffenceKind::Robbery || at(s.offences, offence).reprisal);
+        const auto& ops = w.campaign.missions; // in Operations Mode the warrant is for somebody who is armed more often than not
+        const bool sought = !ops.empty() && ops.back().stage != MissionStage::Over && ops.back().operation != kNone &&
+                            ops.back().suspect == civilian && s.rng.chance(0.55 + 0.4 * ops.back().level);
+        const bool planned =
+            sought || (offence != kNone && at(s.offences, offence).severity > 0.6 &&
+                       (at(s.offences, offence).kind == OffenceKind::Robbery || at(s.offences, offence).reprisal));
         const int arms = p.network == kNone ? 0 : at(w.regional.networks, p.network).arms; // what the group has got hold of
         const double more = w.scenario.tuning.frequency().weapons * (0.4 + p.impulse) * (1.2 - p.conscience);
         k.carries = planned || chance < 0.12 * p.impulse * (1.2 - p.conscience) + 0.03 * std::min(5, arms) + more

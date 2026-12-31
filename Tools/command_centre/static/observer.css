@@ -22,3 +22,13 @@ body.action #bottom > :not(#next, #action, #target, #player, #sound) { display: 
 #caption { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); background: #13211cdd; padding: 8px 14px; border-radius: 8px; max-width: 560px; opacity: 0; transition: opacity 0.4s; }
 #caption.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #caption { transition: none; } }
+/* Operations Mode */
+#mission { position: fixed; left: 14px; top: 74px; width: min(360px, calc(100vw - 28px)); max-height: calc(100vh - 170px); overflow: auto; background: #13211cee; border-radius: 8px; padding: 12px 16px 14px; }
+#mission[hidden] { display: none; } #mission h2 { font-size: 19px; margin: 0; } #mission h3 { font-size: 14px; margin: 12px 0 4px; } #mission p { margin: 2px 0 6px; } #mission .soft { color: #b9cac1; }
+#mission ul { margin: 0; padding: 0; list-style: none; } #mission li { margin: 3px 0; } #mission li strong { font-weight: 600; } #mission .does { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#mission.danger { box-shadow: inset 4px 0 #e0443f; } #mission summary { cursor: pointer; margin-top: 10px; }
+body.operations #notices, body.operations #bottom > :not(#next, #target, #player, #sound, #cameras, #menu), body.operations #cameras { display: none; }
+body.operations #bottom.all > * { display: revert; } body.operations #bottom.all > #cameras { display: flex; } body.operations #bottom.all > [hidden] { display: none; }
+/* While something dangerous goes on the picture comes first: the card shrinks to a strip, and the course shows only its end. */
+#mission.danger { padding: 8px 14px; max-width: 300px; } #mission.danger p, #mission.danger h3 { display: none; } #mission.danger h2 { font-size: 15px; } #mission.danger li { display: inline; } #mission.danger li + li::before { content: ', '; }
+body.operations #history { max-width: 300px; background: #13211cb0; } body.operations #history li:nth-last-child(n + 5) { display: none; }

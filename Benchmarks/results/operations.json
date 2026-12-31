@@ -1,0 +1,239 @@
+{
+ "cities": 12,
+ "operations_each": 12,
+ "profiles": {
+  "realism": {
+   "seconds_per_campaign": 1.37,
+   "armed_person": {
+    "operations": 64,
+    "with_danger": 0.83,
+    "median_danger_seconds": 40,
+    "median_minutes": 11.1,
+    "with_shots": 0.0,
+    "crews": 5.16,
+    "specialists": 0.3,
+    "services": 3.06,
+    "shots": 0,
+    "hits": 0,
+    "detained": 63,
+    "surrendered": 49,
+    "officers_hurt": 0,
+    "others_hurt": 0,
+    "treated": 0,
+    "deaths": 0,
+    "outcomes": {
+     "taken to a station": 63,
+     "got away": 1
+    }
+   },
+   "groups": {
+    "operations": 42,
+    "with_danger": 1.0,
+    "median_danger_seconds": 115.0,
+    "median_minutes": 7.7,
+    "with_shots": 0.19,
+    "crews": 2.55,
+    "specialists": 0.05,
+    "services": 1.64,
+    "shots": 31,
+    "hits": 6,
+    "detained": 22,
+    "surrendered": 10,
+    "officers_hurt": 0,
+    "others_hurt": 5,
+    "treated": 2,
+    "deaths": 0,
+    "outcomes": {
+     "one side is gone": 23,
+     "they part after words": 8,
+     "ended by the police": 6,
+     "they lose sight of each other": 3,
+     "the others did not come": 2
+    }
+   },
+   "planned_arrest": {
+    "operations": 38,
+    "with_danger": 0.55,
+    "median_danger_seconds": 25,
+    "median_minutes": 17.9,
+    "with_shots": 0.0,
+    "crews": 3.92,
+    "specialists": 0.97,
+    "services": 2.08,
+    "shots": 0,
+    "hits": 0,
+    "detained": 34,
+    "surrendered": 21,
+    "officers_hurt": 0,
+    "others_hurt": 0,
+    "treated": 0,
+    "deaths": 0,
+    "outcomes": {
+     "the person comes along without resistance": 13,
+     "taken to a station": 11,
+     "the person is detained after resistance": 10,
+     "nobody is at home": 2,
+     "too dangerous for one crew": 1,
+     "postponed": 1
+    }
+   }
+  },
+  "action": {
+   "seconds_per_campaign": 1.47,
+   "armed_person": {
+    "operations": 59,
+    "with_danger": 0.83,
+    "median_danger_seconds": 180,
+    "median_minutes": 12.2,
+    "with_shots": 0.36,
+    "crews": 5.98,
+    "specialists": 0.73,
+    "services": 3.41,
+    "shots": 51,
+    "hits": 16,
+    "detained": 47,
+    "surrendered": 22,
+    "officers_hurt": 5,
+    "others_hurt": 11,
+    "treated": 7,
+    "deaths": 0,
+    "outcomes": {
+     "taken to a station": 47,
+     "handed to the ambulance crew": 11,
+     "lost from sight": 1
+    }
+   },
+   "groups": {
+    "operations": 45,
+    "with_danger": 1.0,
+    "median_danger_seconds": 50,
+    "median_minutes": 6.7,
+    "with_shots": 0.31,
+    "crews": 2.22,
+    "specialists": 0.11,
+    "services": 1.38,
+    "shots": 94,
+    "hits": 19,
+    "detained": 4,
+    "surrendered": 0,
+    "officers_hurt": 0,
+    "others_hurt": 35,
+    "treated": 2,
+    "deaths": 0,
+    "outcomes": {
+     "one side withdraws": 32,
+     "they lose sight of each other": 4,
+     "they part after words": 4,
+     "ended by the police": 2,
+     "one side is gone": 2,
+     "the others did not come": 1
+    }
+   },
+   "planned_arrest": {
+    "operations": 40,
+    "with_danger": 0.68,
+    "median_danger_seconds": 95,
+    "median_minutes": 18.2,
+    "with_shots": 0.2,
+    "crews": 4.4,
+    "specialists": 1.32,
+    "services": 2.58,
+    "shots": 13,
+    "hits": 7,
+    "detained": 30,
+    "surrendered": 17,
+    "officers_hurt": 0,
+    "others_hurt": 0,
+    "treated": 0,
+    "deaths": 0,
+    "outcomes": {
+     "the person comes along without resistance": 11,
+     "taken to a station": 10,
+     "the person is detained after resistance": 9,
+     "the person is hurt": 6,
+     "it is the wrong address": 2,
+     "got away": 1,
+     "nobody is at home": 1
+    }
+   }
+  },
+  "high_intensity": {
+   "seconds_per_campaign": 1.88,
+   "armed_person": {
+    "operations": 56,
+    "with_danger": 0.86,
+    "median_danger_seconds": 147.5,
+    "median_minutes": 12.4,
+    "with_shots": 0.39,
+    "crews": 5.59,
+    "specialists": 0.75,
+    "services": 3.04,
+    "shots": 73,
+    "hits": 17,
+    "detained": 44,
+    "surrendered": 17,
+    "officers_hurt": 5,
+    "others_hurt": 11,
+    "treated": 5,
+    "deaths": 0,
+    "outcomes": {
+     "taken to a station": 44,
+     "handed to the ambulance crew": 11,
+     "got away": 1
+    }
+   },
+   "groups": {
+    "operations": 50,
+    "with_danger": 1.0,
+    "median_danger_seconds": 80.0,
+    "median_minutes": 6.8,
+    "with_shots": 0.54,
+    "crews": 2.82,
+    "specialists": 0.18,
+    "services": 1.7,
+    "shots": 157,
+    "hits": 33,
+    "detained": 16,
+    "surrendered": 4,
+    "officers_hurt": 0,
+    "others_hurt": 63,
+    "treated": 16,
+    "deaths": 0,
+    "outcomes": {
+     "one side withdraws": 38,
+     "one side is gone": 6,
+     "the others did not come": 3,
+     "they lose sight of each other": 2,
+     "ended by the police": 1
+    }
+   },
+   "planned_arrest": {
+    "operations": 38,
+    "with_danger": 0.5,
+    "median_danger_seconds": 140,
+    "median_minutes": 18.6,
+    "with_shots": 0.29,
+    "crews": 4.39,
+    "specialists": 1.24,
+    "services": 2.13,
+    "shots": 31,
+    "hits": 5,
+    "detained": 31,
+    "surrendered": 11,
+    "officers_hurt": 1,
+    "others_hurt": 0,
+    "treated": 0,
+    "deaths": 0,
+    "outcomes": {
+     "the person is detained after resistance": 15,
+     "taken to a station": 11,
+     "the person comes along without resistance": 5,
+     "the person is hurt": 3,
+     "it is the wrong address": 2,
+     "nobody there can carry it out": 1,
+     "got away": 1
+    }
+   }
+  }
+ }
+}
