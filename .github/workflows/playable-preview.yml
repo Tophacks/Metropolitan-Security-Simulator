@@ -13,7 +13,7 @@ concurrency:
   group: playable-preview-${{ github.sha }}
   cancel-in-progress: true
 env:
-  ref: 726a73d419a65f5797edcd3894075f3e62f3d256
+  ref: 497a47f4a8b1a7e0df8e407892381e1740e8629b
   models_run: "53020708529"
   PYTHON_VERSION: 3.13.9
 jobs:
