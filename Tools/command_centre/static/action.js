@@ -39,3 +39,9 @@ export class ActionWatch {
 
 /** One line about an encounter, for the notice. */
 export const headline = (e, districts) => `${e.words}${districts[e.district] ? ' in ' + districts[e.district].name : ''}`;
+
+/** Who takes part, one line for each force: how many can go on, what they do, and what it has cost them. */
+export const forceLines = forces => (forces || []).map(f => {
+  const lost = [f.hurt && `${f.hurt} hurt`, f.left && `${f.left} gone`].filter(Boolean).join(', ');
+  return { side: f.side, text: `${f.name}${f.kind === 'person' ? '' : ` (${f.strength})`}: ${f.doing}${lost ? ', ' + lost : ''}` };
+});

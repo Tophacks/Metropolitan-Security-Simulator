@@ -13,7 +13,7 @@ import { EmergencyView, lean } from './emergency.js';
 import { InteriorView } from './interior.js';
 import { Devices } from './devices.js';
 import { Angles } from './tactical.js';
-import { ActionWatch, headline } from './action.js';
+import { ActionWatch, forceLines, headline } from './action.js';
 import { Town } from './town.js';
 import { configureAvatar } from './physical/character-selection.js';
 
@@ -582,6 +582,7 @@ function chooseFight() {
   const now = (replay ? E.inside?.building : fight?.building) ?? null; if (now !== home) { home = now; if (home !== null) { indoor.view = 'overview'; indoor.floor = fight.floor || 0; if (!replay) visit(home); } }
   if (replay && E.inside && E.inside !== indoor.data) indoor.receive(E.inside, 1000 * Math.max(1, E.inside.now - (indoor.data?.now ?? E.inside.now)));
   if (home !== null && fight.floor !== undefined && indoor.floor !== fight.floor && indoor.data?.building === home) indoor.set(fight.floor, indoor.view);
+  $('forces').replaceChildren(...(same ? forceLines(fight.forces) : []).map(f => Object.assign(document.createElement('li'), { textContent: f.text, className: 'side' + f.side })));
   $('target').textContent = !fight ? 'No encounter at the moment. Officers are on patrol; this camera waits for the next one.' : `${fight.words}, ${fight.officers} ${fight.officers === 1 ? 'officer' : 'officers'}${fight.bystanders ? `, ${fight.bystanders} bystanders` : ''}`;
 }
 let awaited = 0; // until then the followed vehicle may still be loading
@@ -593,7 +594,7 @@ const press = () => [...$('cameras').children].forEach((b, i) => b.setAttribute(
 function setMode(m) {
   if (m === 'foot' && mode !== 'foot') enter(); else if (m !== 'foot') leave();
   if (m === 'inside') nearest = [camera.position.x, camera.position.z];
-  mode = m; pick = 0; following = null; home = null; $('next').hidden = m === 'foot'; $('indoors').hidden = m !== 'inside'; $('history').hidden = m !== 'encounter' && m !== 'tactical'; fight = null;
+  mode = m; pick = 0; following = null; home = null; $('next').hidden = m === 'foot'; $('indoors').hidden = m !== 'inside'; $('history').hidden = $('forces').hidden = m !== 'encounter' && m !== 'tactical'; fight = null;
   press();
   if (m === 'street' && town) { const q = roadside(camera.position.x, camera.position.z), o = q.kerb + 1; camera.position.set(q.x - q.uz * o, q.up + 1.85, q.z + q.ux * o); yaw = Math.atan2(q.uz, q.ux); pitch = 0; }
   else if (m === 'street') { const e = map.edges.reduce((best, e) => { const f = e => Math.hypot((e.x1 + e.x2) / 2 - camera.position.x, (e.y1 + e.y2) / 2 - camera.position.z); return e.kind !== 'water' && f(e) < f(best) ? e : best; }); camera.position.set((e.x1 + e.x2) / 2, 1.8, (e.y1 + e.y2) / 2 + ROAD[e.kind] / 2 + 1); pitch = 0; }

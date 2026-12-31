@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Residents as characters in Town12: offences that somebody commits and perhaps nobody notices, police contact, custody,
 // casualties and assemblies. Everything is watched second by second, as a camera would see it: nobody may appear out of nowhere.
+#include "Events/Forces.h"
 #include "Institutions/Fleet.h"
 #include "Intelligence/Threat.h"
 #include "Physics/Crowd.h"
@@ -1402,6 +1403,78 @@ void acceptance() {
     }
 }
 
+/// Cities that are left alone: nobody is armed, angered or sent by the test. Teams are there at every hour, some of them before
+/// there is anybody to talk to, and groups that meet do what their leaders want.
+void natural() {
+    std::array<std::atomic<int>, 4> hours{}, ready{};
+    std::array<std::atomic<int>, 5> aims{};
+    std::atomic<int> meetings = 0, fought = 0, early = 0, standoffs = 0;
+    std::atomic<bool> saved = false;
+    const auto town = [&](uint64_t seed) {
+        Simulation s = city(seed, seed % 2 ? Profile::HighIntensity : Profile::Action);
+        World& w = s.w;
+        std::set<Id> met, open;
+        SimTime hour = 8 * kHour;
+        while (w.now < 8 * kDay) {
+            bool busy = false;
+            for (const auto& c : w.society.clashes) {
+                CHECK(c.aim[0] >= 0 && c.aim[0] < 5 && c.aim[1] >= 0 && c.aim[1] < 5);
+                if (c.stage != ClashStage::Facing && c.stage != ClashStage::Open) continue;
+                busy = true;
+                if (met.insert(c.id).second) ++meetings;
+                if (c.stage == ClashStage::Open && open.insert(c.id).second) ++fought;
+                for (int a : c.aim) ++aims[static_cast<size_t>(a)];
+                const auto forces = forcesIn(s, clashKey(c.id));
+                CHECK(forces.size() >= 2 && forces[0].side == 1 && forces[1].side == 2);
+                int all = 0;
+                for (const Force& f : forces)
+                    if (f.kind == ForceKind::Group) all += f.strength + f.hurt + f.left;
+                CHECK(all == sizeOf(c.fighters));
+                Json page; // what the observer gets while they are at it
+                std::string error;
+                const std::string seen = entitiesJson(s, c.x, c.y, {});
+                CHECK(parseJson(seen, page, error) && seen.find("\"kind\":\"group\"") != std::string::npos);
+                if (c.aim[0] && !saved.exchange(true)) { // they still want the same after loading
+                    Simulation t, u;
+                    const std::string half = s.save();
+                    CHECK(t.load(half).empty() && u.load(half).empty() && at(t.w.society.clashes, c.id).aim == c.aim);
+                    for (int n = 0; n < 30; ++n) t.advance(10);
+                    u.advance(300);
+                    CHECK(t.stateHash() == u.stateHash());
+                }
+            }
+            for (const auto& k : w.society.contacts) {
+                if (k.stage != ContactStage::Standoff) continue;
+                const auto forces = forcesIn(s, k.id);
+                CHECK(forces.size() > 1 && forces[0].kind == ForceKind::Person);
+                for (const Force& f : forces) CHECK(!f.name.empty() && !f.doing.empty() && f.strength + f.hurt + f.left > 0);
+            }
+            CHECK(forcesIn(s, sizeOf(w.society.contacts)).empty() && forcesIn(s, kNone).empty());
+            s.advance(busy ? 5 : 60);
+            if (w.now < hour) continue;
+            hour += kHour;
+            std::array<bool, 4> there{};
+            for (const auto& u : w.units)
+                if (const int k = u.status == UnitStatus::OffDuty ? -1 : s.specialistOf(u); k >= 0)
+                    there[static_cast<size_t>(k)] = true;
+            for (size_t k = 0; k < 4; ++k) ++hours[k], ready[k] += there[k];
+        }
+        for (const auto& x : w.society.supports) early += x.arrived > 0 && x.by == kNone;
+        standoffs += w.society.stats.standoffs;
+    };
+    std::vector<std::thread> all;
+    for (uint64_t seed = 1; seed <= 4; ++seed) all.emplace_back(town, seed);
+    for (auto& a : all) a.join();
+    for (size_t k = 0; k < 4; ++k) {
+        std::printf("  %s: on duty in %d of %d hours\n", kSpecialismNames[k], ready[k].load(), hours[k].load());
+        CHECK(ready[k] > 0.8 * hours[k]);
+    }
+    std::printf("  %d standoffs, %d meetings of groups, %d of them fights; %d teams came without being asked for by officers\n",
+                standoffs.load(), meetings.load(), fought.load(), early.load());
+    CHECK(standoffs > 10 && early > 3 && fought > 0 && fought < meetings); // not every meeting ends in a fight
+    CHECK(aims[static_cast<size_t>(ClashAim::Hold)] + aims[static_cast<size_t>(ClashAim::Talk)] > 0 &&
+          aims[static_cast<size_t>(ClashAim::Press)] > 0);
+}
 } // namespace
 
 /// Planned arrests: they follow from a case, need an authorisation, take crews that exist, and end in many ways.
@@ -2459,6 +2532,7 @@ int main(int argc, char** argv) {
                                                    {"factions", factions},
                                                    {"profiles", profiles},
                                                    {"specialists", specialists},
+                                                   {"natural", natural},
                                                    {"replay", replay},
                                                    {"law", law},
                                                    {"emergency", emergency},

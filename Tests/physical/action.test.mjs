@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ActionWatch, headline } from '../../Tools/command_centre/static/action.js';
+import { ActionWatch, forceLines, headline } from '../../Tools/command_centre/static/action.js';
 
 const one = (id, grave, more) => ({ id, grave, words: 'A standoff', district: 0, ...more });
 
@@ -47,4 +47,12 @@ test('the picture changes between near and above, and stays near indoors', () =>
 test('the notice says what and where', () => {
   assert.equal(headline(one(1, 2), [{ name: 'Harbour' }]), 'A standoff in Harbour');
   assert.equal(headline(one(1, 2, { district: undefined }), []), 'A standoff');
+});
+
+test('a crew, a team, a group and a person are described in the same way', () => {
+  const lines = forceLines([
+    { kind: 'person', side: 1, name: 'The person', doing: 'uneasy', strength: 1, hurt: 0, left: 0 },
+    { kind: 'group', side: 2, name: 'Second group', doing: 'leaving', strength: 2, hurt: 1, left: 3 }]);
+  assert.deepEqual(lines, [{ side: 1, text: 'The person: uneasy' }, { side: 2, text: 'Second group (2): leaving, 1 hurt, 3 gone' }]);
+  assert.deepEqual(forceLines(undefined), []);
 });

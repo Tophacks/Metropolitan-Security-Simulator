@@ -23,8 +23,8 @@ jobs:
           # The town in three parts for the same reason; the last one takes whatever the others do not name.
           - {name: sanitizers-town-a, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^society[.](indoors|inquiry|replay|saves|pace)$"}
           - {name: sanitizers-town-b, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^society[.](law|assembly|factions|judgement|sanity|crime|operation|contact)$"}
-          - {name: sanitizers-town-d, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^society[.](tactics|firearms|plots|profiles|specialists)$"}
-          - {name: sanitizers-town-c, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(society|map|town12|emergency)[.]", without: "^society[.](indoors|inquiry|replay|saves|pace|law|assembly|factions|judgement|sanity|crime|operation|contact|tactics|firearms|plots|profiles|specialists)$"}
+          - {name: sanitizers-town-d, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^society[.](tactics|firearms|plots|profiles|specialists|natural)$"}
+          - {name: sanitizers-town-c, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(society|map|town12|emergency)[.]", without: "^society[.](indoors|inquiry|replay|saves|pace|law|assembly|factions|judgement|sanity|crime|operation|contact|tactics|firearms|plots|profiles|specialists|natural)$"}
     name: simulation (${{ matrix.name }})
     runs-on: ubuntu-24.04
     timeout-minutes: 120 # allow slow runners to complete long multi-year tests

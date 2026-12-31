@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Which persons and vehicles can be seen around a point, and where exactly. Every row is a simulated individual under its
 // permanent number, so whoever comes back to a place finds the same ones there.
+#include "Events/Forces.h"
 #include "Establishment/View.h"
 #include "Institutions/Fleet.h"
 #include "World/Identity.h"
@@ -397,6 +398,18 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             return k->stage == ContactStage::Standoff ? 2 : k->stage == ContactStage::Struggle || k->stage == ContactStage::Chase;
         };
         std::stable_sort(now.begin(), now.end(), [&](auto a, auto b) { return grave(a) > grave(b); });
+        const auto sides = [&](std::string& text, Obj& o, Id encounter) { // who takes part, into the text that `o` writes to
+            list(o.key("forces"), forcesIn(sim, encounter), [&](const Force& f) {
+                Obj q(text);
+                q.str("kind", kForceKindNames[idx(f.kind)]);
+                q.integer("side", f.side);
+                if (f.agency != kNone) q.integer("agency", f.agency);
+                if (f.leader != kNone) q.integer("leader", f.leader);
+                q.str("name", f.name), q.str("doing", f.doing);
+                q.integer("strength", f.strength), q.integer("hurt", f.hurt), q.integer("left", f.left);
+                q.flag("there", f.there);
+            });
+        };
         list(j.key("encounters"), now, [&](const PoliceContact* k) {
             static constexpr const char* said[] = {"Officers approach a person",
                                                    "Officers talk with a person",
@@ -422,6 +435,7 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             o.integer("officers", std::max(sizeOf(k->views), sizeOf(at(w.units, k->unit).crew)));
             o.integer("bystanders", k->bystanders);
             if (k->incident != kNone) o.integer("district", at(w.incidents, k->incident).district);
+            if (k->standoff) sides(out, o, k->id);
             o.integer("grave", grave(k) + (grave(k) == 2 && k->shown)); // from 2 on it is something for the combat observer
         });
         // Before the closing bracket: crews who look for somebody in a house, with a number of their own.
@@ -464,6 +478,7 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
                 o.num("x", c.x, 2), o.num("y", c.y, 2);
                 o.str("words", c.stage == ClashStage::Open ? "Two groups fight" : "Two groups face each other");
                 o.integer("district", c.district);
+                sides(searches, o, clashKey(c.id));
                 o.integer("grave", c.stage == ClashStage::Open ? 3 : 2);
                 o.integer("fighters", there);
                 o.integer("officers", 0);
