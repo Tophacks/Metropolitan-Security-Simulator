@@ -244,7 +244,8 @@ void Simulation::factionStands(Engagement& e, int side, const std::vector<Id>& w
         if (plan && !rooms.empty()) {
             const Room& k = plan->rooms[static_cast<size_t>(at(rooms, (n / 2 * 7 + squad) % sizeOf(rooms)))];
             for (int t = 0; t < 12 && !found; ++t) {
-                plan->toWorld(r.range(k.p0 + 0.5, k.p1 - 0.5), r.range(k.q0 + 0.5, k.q1 - 0.5), p.x, p.y);
+                const double q = r.range(k.q0 + 0.5, k.q1 - 0.5), along = r.range(k.p0 + 0.5, k.p1 - 0.5);
+                plan->toWorld(along, q, p.x, p.y);
                 p.floor = k.floor, found = !taken(p);
             }
         }
@@ -260,7 +261,8 @@ void Simulation::factionStands(Engagement& e, int side, const std::vector<Id>& w
             const Edge& s = at(w.edges, e.edge);
             const double l = std::hypot(middle.x - threat.x, middle.y - threat.y);
             Point2 back{middle.x + 45 * (middle.x - threat.x) / l, middle.y + 45 * (middle.y - threat.y) / l};
-            back = freeGround(back.x + r.range(-3, 3), back.y + r.range(-3, 3));
+            const double dy = r.range(-3, 3), dx = r.range(-3, 3);
+            back = freeGround(back.x + dx, back.y + dy);
             if (s.length > 0 && ground.free({back.x, back.y})) p.x = back.x, p.y = back.y;
             if (!b.squads.back().reserve) b.squads.back().start = p, b.squads.back().reserve = true;
         }

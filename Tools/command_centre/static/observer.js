@@ -726,11 +726,22 @@ function openAngle(x, z, angle, r, except, margin = 0.8, from = 0.4) {
   for (let i = 0; i < 16; i++) { const s = angle + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8; if (!blocked(s)) return s; }
   return null;
 }
-/** Where to stand for a view of (x, z): not in or behind a building, a wall or a tree, near the angle and distance that were wished for. */
+/** Whether a vehicle stands between two points, or around the second one. */
+function throughVehicle(cars, a, b, only) {
+  return cars.some(({ x, z, floor, yaw, p }) => {
+    const big = HEAVY.has(p?.vehicle), half = big ? 4 : 2.7, tall = floor + (big ? 3.2 : 1.8), c = Math.cos(yaw), k = Math.sin(yaw);
+    for (let t = only ? 1 : 0.06; t < 1.001; t += 0.047) {
+      const px = a.x + (b.x - a.x) * t - x, pz = a.z + (b.z - a.z) * t - z;
+      if (a.y + (b.y - a.y) * t < tall && Math.abs(px * c - pz * k) < half && Math.abs(px * k + pz * c) < 1.5) return true;
+    }
+    return false;
+  });
+}
+/** Where to stand for a view of (x, z): not in or behind a building, a vehicle, a wall or a tree, near the angle and distance that were wished for. */
 let woods = { x: 0, z: 0, until: 0, trees: [], walls: [] };
 function lookout(x, up, z, angle, r, high) {
   if (town && !(Math.hypot(woods.x - x, woods.z - z) < 6 && woods.until > performance.now())) woods = { x, z, until: performance.now() + 4000, trees: town.treesNear(x, z, 30), walls: town.wallsNear(x, z, 30) };
-  const head = new T.Vector3(x, up + 1.4, z), near = new T.Vector3();
+  const head = new T.Vector3(x, up + 1.4, z), near = new T.Vector3(), cars = [...actors.values()].filter(a => !a.person && a.x !== undefined && Math.hypot(a.x - x, a.z - z) < r + 5);
   // First with nothing in between, then at least outside the buildings and the crowns.
   for (const strict of [true, false]) for (const [far, tall] of [[1, 1], [0.8, 0.7], [0.6, 0.5], [0.45, 0.35]]) {
     for (let i = 0; i < 14; i++) {
@@ -739,7 +750,7 @@ function lookout(x, up, z, angle, r, high) {
       const v = new T.Vector3(x + Math.cos(wish) * d, up + Math.max(1.7, high * tall), z + Math.sin(wish) * d);
       if (!town) return v;
       near.lerpVectors(head, v, 0.25); // whoever leans on a wall is not hidden by it
-      if (!throughTree(woods.trees, v, strict ? near : v) && !throughWall(woods.walls, v, strict ? near : v)) return v;
+      if (!throughVehicle(cars, head, v, !strict) && !throughTree(woods.trees, v, strict ? near : v) && !throughWall(woods.walls, v, strict ? near : v)) return v;
     }
   }
   return new T.Vector3(x + 0.5, up + 2.6, z + 0.5);
@@ -830,8 +841,11 @@ function steer(dt) {
         return;
       }
       const away = f.foe ? Math.hypot(f.foe.x - f.who.x, f.foe.z - f.who.z) : 0, back = f.foe ? Math.atan2(f.who.z - f.foe.z, f.who.x - f.foe.x) : fight.back || 0; fight.back = back;
-      const r = Math.min(13, 6.5 + away * 0.12) * (fight.near || 1), up = underfoot(f.who.x, f.who.z), ahead = Math.min(0.4, 3.5 / Math.max(3.5, away));
-      const want = lookout(f.who.x, up, f.who.z, back + 0.55 + (yaw - 0.6), r, 2 - pitch * 2);
+      if ((E.moments || []).some(m => (m.kind === 'attack' || m.kind === 'force') && E.now - m.t < 12)) fight.loud = E.now;
+      fight.loud ??= E.now;
+      fight.calm = (fight.calm || 0) + ((E.now - fight.loud > 8 ? 1 : 0) - (fight.calm || 0)) * Math.min(1, dt); // while nobody shoots: farther away and higher, to see where everybody is
+      const r = (Math.min(13, 6.5 + away * 0.12) + 8 * fight.calm) * (fight.near || 1), up = underfoot(f.who.x, f.who.z), ahead = Math.min(0.4, 3.5 / Math.max(3.5, away));
+      const want = lookout(f.who.x, up, f.who.z, back + 0.55 + (yaw - 0.6), r, 2 + 6 * fight.calm - pitch * 2);
       const aimAt = new T.Vector3(f.who.x + ((f.foe?.x ?? f.who.x) - f.who.x) * ahead, up + 1.1, f.who.z + ((f.foe?.z ?? f.who.z) - f.who.z) * ahead);
       fight.at ||= aimAt.clone();
       if (travel(want, Math.min(1, dt * 1.7), 45)) fight.at.copy(aimAt); else fight.at.lerp(aimAt, Math.min(1, dt * 2.2));
