@@ -2,6 +2,28 @@
 
 What a player notices, the newest first. Details and evidence are in [the ledger](Documentation/LEDGER.md).
 
+## The living city in conflict
+
+**Added**
+
+- Combat observer: a button in the 3D observer that slows the clock when a dangerous encounter begins anywhere in the city, takes the camera there and gives the speed back afterwards. Notices tell of encounters in any case, with a button for the recording when they are over.
+- A list of who takes part in the encounter, how many of them can go on and what they are doing.
+- Rival groups act as groups. Their leaders talk, hold, press forward or leave, so meetings end in more ways, and some become real fights. Only with Action and High intensity.
+- `metrosim encounters` and `Benchmarks/encounters.py` count what there is to see in a city that nobody touches.
+
+**Changed**
+
+- Specialist teams are on duty at nearly every hour, and set out with the crews of a dangerous planned arrest or after a call about a weapon. Far more of them arrive in time.
+- With Action and High intensity some offenders are still there when the police come. The number of reported crimes stays about the same.
+
+**Fixed**
+
+- A specialist vehicle that arrived first at a planned arrest could be taken for the crew that goes to the door.
+
+**Known limits** and measurements are in [COMBAT.md](Documentation/COMBAT.md).
+
+**Saves** made before this load as before. Teams in them keep their shifts until new members join. New cities with the same seed take another course than before.
+
 ## Combat and tactical operations
 
 **Added**
