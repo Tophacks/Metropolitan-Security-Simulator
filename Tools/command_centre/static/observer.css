@@ -37,5 +37,6 @@ body.operations #history { max-width: 300px; background: #13211cb0; } body.opera
 #command[hidden] { display: none; } #command h2 { font-size: 19px; margin: 0; } #command h3 { font-size: 14px; margin: 14px 0 6px; } #command p { margin: 2px 0 6px; } #command .soft, #command .sums { color: #b9cac1; } #command .bad { color: #ffb4a0; }
 #command .supply, #command .choices { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; } #command .choices button, #command .supply button { margin: 0; border-radius: 5px; text-align: left; line-height: 1.25; } #command .supply small { display: block; font-size: 12px; color: inherit; opacity: 0.85; } #command button:disabled { opacity: 0.5; cursor: default; }
 #command label { display: block; margin-top: 8px; } #command ul { margin: 0 0 10px; padding: 0; list-style: none; } #command li { display: flex; gap: 8px; align-items: center; padding: 3px 0; } #command li span { flex: 1; } #command summary { cursor: pointer; margin: 10px 0 6px; }
+body.again #mission, body.again #command { display: none; }
 body.commands #history, body.commands #forces { display: none; }
 @media (max-width: 760px) { #command { top: auto; bottom: 70px; max-height: 46vh; } }

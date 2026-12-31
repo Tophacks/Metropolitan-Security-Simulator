@@ -1513,7 +1513,7 @@ void engagements() {
     std::array<std::atomic<int>, idx(MissionKind::Count)> kinds{};
     std::array<std::atomic<int>, 4> winners{};
     std::atomic<int> fights = 0, shots = 0, moved = 0, still = 0, teams = 0, hurt = 0, gaveUp = 0, away = 0, floors = 0,
-                     close = 0;
+                     close = 0, stuck = 0;
     std::atomic<long> seconds = 0;
     std::array<std::array<std::atomic<int>, 2>, 2> steps{}, gone{}; // outdoors and inside; the services and the others
     const auto town = [&](uint64_t seed) {
@@ -1534,12 +1534,13 @@ void engagements() {
                   static_cast<double>(3 + static_cast<int>(seed % 3)))
                   .empty());
         std::map<int64_t, combat::Spot> before;
+        std::map<int64_t, int> held; // seconds in which somebody walks and gets nowhere
         std::set<Id> ordered, pulled;
         SimTime loaded = 0;
         while (w.campaign.missions.size() < 5 && w.now < 3 * kDay) {
             const Engagement* e = std::as_const(s).engagementNow();
             if (!e || !e->fighting) {
-                before.clear();
+                before.clear(), held.clear();
                 s.advance(1);
                 if (e = std::as_const(s).engagementNow(); commands && e && e->stage == EngagementStage::Planning &&
                                                           !ordered.count(e->id) &&
@@ -1594,6 +1595,10 @@ void engagements() {
                     ++(went > 0.3 ? moved : still), ++at(steps[f.at.building != kNone], f.side == 0 ? 0 : 1),
                         at(gone[f.at.building != kNone], f.side == 0 ? 0 : 1) += went > 0.3;
                 floors += f.at.floor != was->second.floor;
+                const bool goes = f.activity == combat::Activity::Walking || f.activity == combat::Activity::Running;
+                int& waits = held[f.key];
+                waits = goes && went < 0.1 && f.at.floor == was->second.floor ? waits + 1 : 0;
+                stuck += waits >= 5; // every second after the fifth
                 if (f.at.building == kNone) CHECK(s.houseAt(f.at.x, f.at.y) == kNone || went < 6);
                 for (const auto& g : e->battle.fighters)
                     close += &g > &f && g.able() && g.at.building == f.at.building && g.at.floor == f.at.floor &&
@@ -1621,10 +1626,10 @@ void engagements() {
     for (uint64_t seed = 1; seed <= 6; ++seed) all.emplace_back(town, seed);
     for (auto& t : all) t.join();
     std::printf("engagements: %d fights (%d %d %d) in %ld seconds, %d shots, %d hurt, %d gave up, %d got away, %d teams; won by "
-                "nobody %d, services %d, groups %d %d; %d steps, %d still, %d floors, %d too close\n",
+                "nobody %d, services %d, groups %d %d; %d steps, %d still, %d floors, %d too close, %d stuck\n",
                 fights.load(), kinds[3].load(), kinds[4].load(), kinds[5].load(), seconds.load(), shots.load(), hurt.load(),
                 gaveUp.load(), away.load(), teams.load(), winners[0].load(), winners[1].load(), winners[2].load(),
-                winners[3].load(), moved.load(), still.load(), floors.load(), close.load());
+                winners[3].load(), moved.load(), still.load(), floors.load(), close.load(), stuck.load());
     for (size_t i = 0; i < 2; ++i)
         std::printf("  %s: services take a step in %d of %d seconds, groups in %d of %d\n", i ? "inside" : "outdoors",
                     gone[i][0].load(), steps[i][0].load(), gone[i][1].load(), steps[i][1].load());
@@ -1632,7 +1637,7 @@ void engagements() {
     CHECK(shots > 30 * fights && teams >= 2 * fights && hurt > fights && gaveUp > 0 && away > 0);
     CHECK(winners[1] > 0 && winners[2] + winners[3] > 0);
     CHECK(4 * moved > still); // they do not stand and shoot
-    CHECK(close * 200 < moved + still);
+    CHECK(close * 200 < moved + still && stuck * 200 < moved + still);
 }
 
 /// Cities that are left alone: nobody is armed, angered or sent by the test. Teams are there at every hour, some of them before

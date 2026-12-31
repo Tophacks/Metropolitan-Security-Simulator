@@ -14,7 +14,7 @@ This is an early prototype. The integrated regional alpha candidate is described
 |---|---|
 | Simulation core (C++20, no dependencies) | Works. Tested with GCC and Clang on Linux and Visual Studio on Windows, and with address and undefined-behaviour sanitizers |
 | Establishment: recruitment, divisions, equipment, procurement, oversight | Works. See [how it behaves and what was measured](Documentation/ESTABLISHMENT.md) |
-| Operations Mode (browser, Town12) | Works. Generated operations one after the other, automatic cameras and pace, replays, persistent campaigns with their own saves. See [OPERATIONS.md](Documentation/OPERATIONS.md) |
+| Operations Mode (browser, Town12) | Works. Generated fights between groups and the services one after the other, to watch, to command or to set up in a sandbox, automatic cameras and pace, replays, persistent campaigns with their own saves. See [OPERATIONS.md](Documentation/OPERATIONS.md) |
 | Command centre (browser) | Works. Policy, leadership searches, officers, budgets, agency files, map, incidents, repairs, history, saves |
 | 3D observer (browser, WebGL) | Works. Eleven cameras, animated people in their issued equipment, vehicles, broken windows and walls, debris, fire, smoke and worksites |
 | [Physical layer](Documentation/PHYSICAL.md) (browser) | Works. Walk, drive and interact on foot, in the city or a training yard. Frame rate not yet measured on a graphics card |

@@ -34,9 +34,6 @@ int64_t officerNo(Id p) { return 4 * int64_t{p} + 2; }
 int64_t residentNo(Id c) { return 4 * int64_t{c} + 1; }
 bool isOfficer(int64_t who) { return who % 4 == 2; }
 Id idOf(int64_t who) { return static_cast<Id>(who / 4); }
-Capability needOf(TeamKind k) {
-    return k == TeamKind::Patrol ? Capability::Patrol : k == TeamKind::Medical ? Capability::Medical : Capability::Tactical;
-}
 combat::WeaponKind weaponOf(est::Category c) {
     return c == est::Category::PatrolRifle || c == est::Category::Carbine ? combat::WeaponKind::Carbine
            : c == est::Category::PrecisionRifle                           ? combat::WeaponKind::Rifle
@@ -798,12 +795,12 @@ void Simulation::engagementDecided(Engagement& e) {
     double& trust = at(w.districts, e.district).confidence;
     trust = sway(trust, won ? 0.02 : -0.03);
     if (best >= 0) { // whoever used the most force answers for it, as after any other encounter
-        Id hurt = kNone;
+        Id struck = kNone;
         for (const Combatant& f : b.fighters)
-            if (!isOfficer(f.key) && f.activity == combat::Activity::Down) hurt = idOf(f.key);
+            if (!isOfficer(f.key) && f.activity == combat::Activity::Down) struck = idOf(f.key);
         Inquiry q;
-        q.officer = idOf(at(b.fighters, best).key), q.civilian = hurt, q.incident = e.incident, q.harm = 0.6;
-        if (hurt != kNone) openInquiry(q, nullptr);
+        q.officer = idOf(at(b.fighters, best).key), q.civilian = struck, q.incident = e.incident, q.harm = 0.6;
+        if (struck != kNone) openInquiry(q, nullptr);
     }
     for (Id u : std::vector<Id>(at(w.incidents, e.incident).units))
         if (const Unit& x = at(w.units, u); x.status == UnitStatus::OnScene && teamKind(x) != TeamKind::Count) takeUpWork(u);

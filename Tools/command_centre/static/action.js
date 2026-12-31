@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The combat observer: notices dangerous encounters anywhere in the city, says so, and decides which one the camera shows and from where.
 // It only chooses among encounters that the simulation reports. The clock is slowed by the server, see `watched` in server.py.
+import { BATTLE } from './battle.js';
+
 const GRAVE = 2; // a standoff or two groups face to face; 3 when a weapon is out or they fight
 const STAY = 9000, NEAR = 13000, ABOVE = 7000, LINGER = 12000; // milliseconds of real time
 
@@ -29,7 +31,7 @@ export class ActionWatch {
   /** The picture changes between close and from above; indoors and on foot it stays. */
   view(mode, time, indoors) {
     if (!this.on || !this.current || this.over || (mode !== 'encounter' && mode !== 'tactical')) return mode;
-    if (indoors) return 'encounter';
+    if (indoors || this.current.id <= BATTLE) return 'encounter'; // in a large fight the picture stays with the people
     if (time - this.shot < (mode === 'encounter' ? NEAR : ABOVE)) return mode;
     this.shot = time;
     return mode === 'encounter' ? 'tactical' : 'encounter';

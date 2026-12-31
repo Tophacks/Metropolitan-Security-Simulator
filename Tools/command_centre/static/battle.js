@@ -2,6 +2,7 @@
 // People who take part in an engagement, as the observer shows them: what they carry, how low they go, how they pass from one
 // place to the next, and where a camera sees most of it. Who is where and what they do comes from the simulation (`side`,
 // `posture`, `act` and `arm` of a person).
+export const BATTLE = -10000000; // the encounters of whole engagements have numbers from here downwards
 const RIFLES = { carbine: ['patrol_rifle', 'rifle_corvane_r2'], rifle: ['precision_rifle', 'rifle_aldane_ranger'], shotgun: ['shotgun', 'shotgun_tarnfield_bulwark'], automatic: ['tactical_carbine', 'carbine_hexley_strand'] };
 export const fights = p => p?.side !== undefined;
 

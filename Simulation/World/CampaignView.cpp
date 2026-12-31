@@ -93,12 +93,12 @@ std::string campaignJson(const Simulation& sim) {
         }
         if (const Engagement* e = sim.engagementNow()) writeEngagement(sim, *e, j.key("engagement"));
         // Every team that could be sent, for whoever commands.
-        std::vector<const Unit*> ready;
+        std::vector<const Unit*> crews;
         for (const auto& u : w.units)
             if (sim.teamKind(u) != TeamKind::Count &&
                 (sim.teamFree(u) || (sim.engagementNow() && u.incident != kNone && u.incident == sim.engagementNow()->incident)))
-                ready.push_back(&u);
-        list(j.key("ready"), ready, [&](const Unit* u) {
+                crews.push_back(&u);
+        list(j.key("ready"), crews, [&](const Unit* u) {
             const TeamKind kind = sim.teamKind(*u);
             double fatigue = 0, x, y, h;
             for (Id p : u->crew) fatigue += at(w.people, p).fatigue / static_cast<double>(u->crew.size());

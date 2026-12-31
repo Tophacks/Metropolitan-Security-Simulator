@@ -17,7 +17,7 @@ import { ActionWatch, forceLines, headline } from './action.js';
 import { KIND, Operations, condition, results } from './operations.js';
 import { Command, money } from './command.js';
 import { Terrain } from './terrain.js';
-import { fights as takesPart, focusOf, glide, kitOf, lowness } from './battle.js';
+import { BATTLE, fights as takesPart, focusOf, glide, kitOf, lowness } from './battle.js';
 import { Town } from './town.js';
 import { configureAvatar } from './physical/character-selection.js';
 
@@ -599,7 +599,6 @@ function chooseFight() {
 }
 let awaited = 0; // until then the followed vehicle may still be loading
 let scenic = null; // where the camera stands at a scene
-const BATTLE = -10000000; // the encounters of whole engagements have numbers from here downwards
 let mode = 'aerial', followed = null, following = null, pick = 0, yaw = 0.6, pitch = -0.5, spin = 0;
 const keys = new Set(), aerialDistrict = () => map.districts[pick % map.districts.length];
 for (const [k, name] of Object.entries(MODES)) $('cameras').append(Object.assign(document.createElement('button'), { textContent: name, hidden: k === 'operation', onclick: () => { own = k === 'operation'; if (!own && action.on && ops) action.current = null; setMode(k); } }));
@@ -719,13 +718,39 @@ $('next').onclick = () => next();
 const look = (x, y, z) => { camera.lookAt(x, y, z); };
 const look3 = (x, z, angle, r, up = ground(x, z)) => { const px = x + Math.cos(angle) * r, pz = z + Math.sin(angle) * r; camera.position.set(px, Math.max(up, town ? ground(px, pz, up + 6) : 0) + r * 0.3 - pitch * 6, pz); look(x, up + 2.5, z); };
 /** An angle near `angle` from which (x, z) can be seen at distance r without standing in a building or looking through one. */
-function openAngle(x, z, angle, r, except) {
+function openAngle(x, z, angle, r, except, margin = 0.8, from = 0.4) {
   // How far (px, pz) lies outside the walls of a building, which may stand askew.
   const inside = (b, px, pz, m) => { const c = Math.cos(b.h || 0), s = Math.sin(b.h || 0), dx = px - b.x, dz = pz - b.y; return Math.abs(dx * c + dz * s) < b.w / 2 + m && Math.abs(dz * c - dx * s) < b.d / 2 + m; };
   const near = map.buildings.filter(b => b !== except && Math.hypot(b.x - x, b.y - z) < Math.hypot(b.w, b.d) / 2 + r + 2);
-  const blocked = s => { for (let t = 0.4; t <= 1.05; t += 0.1) { const px = x + Math.cos(s) * r * t, pz = z + Math.sin(s) * r * t; if (near.some(b => inside(b, px, pz, 0.8))) return true; } return false; };
+  const blocked = s => { for (let t = from; t <= 1.05; t += 0.1) { const px = x + Math.cos(s) * r * t, pz = z + Math.sin(s) * r * t; if (near.some(b => inside(b, px, pz, margin))) return true; } return false; };
   for (let i = 0; i < 16; i++) { const s = angle + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8; if (!blocked(s)) return s; }
   return null;
+}
+/** Where to stand for a view of (x, z): not in or behind a building, a wall or a tree, near the angle and distance that were wished for. */
+let woods = { x: 0, z: 0, until: 0, trees: [], walls: [] };
+function lookout(x, up, z, angle, r, high) {
+  if (town && !(Math.hypot(woods.x - x, woods.z - z) < 6 && woods.until > performance.now())) woods = { x, z, until: performance.now() + 4000, trees: town.treesNear(x, z, 30), walls: town.wallsNear(x, z, 30) };
+  const head = new T.Vector3(x, up + 1.4, z), near = new T.Vector3();
+  // First with nothing in between, then at least outside the buildings and the crowns.
+  for (const strict of [true, false]) for (const [far, tall] of [[1, 1], [0.8, 0.7], [0.6, 0.5], [0.45, 0.35]]) {
+    for (let i = 0; i < 14; i++) {
+      const wish = angle + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 7, d = r * far;
+      if (openAngle(x, z, wish, d, undefined, 2.2) !== wish) continue; // shop fronts and porches reach out of the plan of a house
+      const v = new T.Vector3(x + Math.cos(wish) * d, up + Math.max(1.7, high * tall), z + Math.sin(wish) * d);
+      if (!town) return v;
+      near.lerpVectors(head, v, 0.25); // whoever leans on a wall is not hidden by it
+      if (!throughTree(woods.trees, v, strict ? near : v) && !throughWall(woods.walls, v, strict ? near : v)) return v;
+    }
+  }
+  return new T.Vector3(x + 0.5, up + 2.6, z + 0.5);
+}
+/** Goes there smoothly; when a building is in between, at once. */
+function travel(want, share, far) {
+  const at = camera.position, dx = want.x - at.x, dz = want.z - at.z, d = Math.hypot(dx, dz);
+  if (d > far || d > 0.5 && openAngle(at.x, at.z, Math.atan2(dz, dx), d, undefined, 0.8, 0) !== Math.atan2(dz, dx)) { at.copy(want); return true; }
+  at.lerp(want, share);
+  if (woods.trees.length && throughTree(woods.trees, at, at)) { at.copy(want); return true; } // not through the leaves
+  return false;
 }
 /** The height of the street there: what the nearest figure stands on, because the highest surface can be a bridge or a roof. */
 function underfoot(x, z) {
@@ -778,9 +803,9 @@ function steer(dt) {
     if (!fight) return;
     const on = (E.encounters || []).some(e => e.id === fight.id), all = on ? [...actors].filter(([k, a]) => a.person && a.p && (k === 'p:' + fight.officer || k === 'p:' + fight.person || a.p.drawn || a.p.holds === 'sidearm') && Math.hypot(a.x - fight.x, a.z - fight.y) < 24).map(([, a]) => a) : [];
     const xs = [fight.x, ...all.map(a => a.x)], zs = [fight.y, ...all.map(a => a.z)], mid = v => (Math.min(...v) + Math.max(...v)) / 2, x = mid(xs), z = mid(zs), up = underfoot(x, z);
-    const wide = Math.max(6, Math.min(15, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2 + 3)), r = wide * 1.75 * above, s = yaw + 0.3, want = new T.Vector3(x + Math.cos(s) * r * 0.42, up + r, z + Math.sin(s) * r * 0.42), aimAt = new T.Vector3(x, up + 0.8, z);
+    const wide = Math.max(6, Math.min(15, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2 + 3)), r = wide * 1.75 * above, s = yaw + 0.3, want = fight.id <= BATTLE ? lookout(x, up, z, s, r * 0.8, r * 0.7) : new T.Vector3(x + Math.cos(s) * r * 0.42, up + r, z + Math.sin(s) * r * 0.42), aimAt = new T.Vector3(x, up + 0.8, z);
     fight.at ||= aimAt.clone();
-    if (camera.position.distanceTo(want) > 90) { camera.position.copy(want); fight.at.copy(aimAt); } else { camera.position.lerp(want, Math.min(1, dt * 1.6)); fight.at.lerp(aimAt, Math.min(1, dt * 1.6)); }
+    if (fight.id <= BATTLE ? travel(want, Math.min(1, dt * 1.6), 60) : camera.position.distanceTo(want) > 90 && camera.position.copy(want)) fight.at.copy(aimAt); else { if (fight.id > BATTLE) camera.position.lerp(want, Math.min(1, dt * 1.6)); fight.at.lerp(aimAt, Math.min(1, dt * 1.6)); }
     look(fight.at.x, fight.at.y, fight.at.z);
   } else if (mode === 'operation') { // the place, or the first crew that comes near it
     const m = ops?.now || ops?.campaign?.operations.at(-1), door = m?.building >= 0 && map.buildings[m.building]; if (!m) return;
@@ -791,8 +816,8 @@ function steer(dt) {
     const x = focus ? focus.x : working.length ? (working.reduce((t, a) => t + a.x, o.x) / (working.length + 1)) : o.x, z = focus ? focus.z : working.length ? (working.reduce((t, a) => t + a.z, o.y) / (working.length + 1)) : o.y;
     const r = focus ? 15 : working.length ? 14 + working.reduce((t, a) => Math.max(t, Math.hypot(a.x - x, a.z - z)), 0) * 0.5 : 24, up = ground(x, z);
     if (scenic?.of !== 'o' + o.id + (focus ? 'c' : '')) { const q = roadside(o.x, o.y); scenic = { of: 'o' + o.id + (focus ? 'c' : ''), side: Math.atan2(q.z - o.y, q.x - o.x) || 0 }; }
-    scenic.side += dt * 0.03; const a = openAngle(x, z, scenic.side + yaw - 0.6, r), s = a ?? scenic.side, want = new T.Vector3(x + Math.cos(s) * r * (a === null ? 0.5 : 1), up + r * (a === null ? 1.3 : 0.38) - pitch * 5 - 2.5, z + Math.sin(s) * r * (a === null ? 0.5 : 1));
-    if (camera.position.distanceTo(want) > 60) camera.position.copy(want); else camera.position.lerp(want, Math.min(1, dt * 1.2));
+    scenic.side += dt * 0.03;
+    travel(lookout(x, up, z, scenic.side + yaw - 0.6, r, r * 0.38 - pitch * 5 - 2.5), Math.min(1, dt * 1.2), 60);
     look(x, up + 1.2, z);
   } else if (mode === 'encounter' || burning()) {
     if (home !== null && indoor.data?.building === home) { indoor.frameAll(camera, [fight.officer, fight.person], yaw, pitch, dt, false); return; }
@@ -801,11 +826,11 @@ function steer(dt) {
       const f = fight.focus = focusOf([...actors.values()].filter(a => takesPart(a.p) && Math.hypot(a.x - fight.x, a.z - fight.y) < 130).map(a => ({ id: a.p.id * 4 + (a.p.officer ? 2 : 1), x: a.x, z: a.z, side: a.p.side, act: a.p.act })), fight.focus, performance.now());
       if (!f) return;
       const away = f.foe ? Math.hypot(f.foe.x - f.who.x, f.foe.z - f.who.z) : 0, back = f.foe ? Math.atan2(f.who.z - f.foe.z, f.who.x - f.foe.x) : fight.back || 0; fight.back = back;
-      const r = Math.min(13, 6.5 + away * 0.12) * (fight.near || 1), up = underfoot(f.who.x, f.who.z), s = openAngle(f.who.x, f.who.z, back + 0.55 + (yaw - 0.6), r);
-      const want = new T.Vector3(f.who.x + Math.cos(s ?? back) * r * (s === null ? 0.5 : 1), up + (s === null ? 9 : 2.9) - pitch * 2 - 1, f.who.z + Math.sin(s ?? back) * r * (s === null ? 0.5 : 1)), ahead = Math.min(0.4, 3.5 / Math.max(3.5, away));
+      const r = Math.min(13, 6.5 + away * 0.12) * (fight.near || 1), up = underfoot(f.who.x, f.who.z), ahead = Math.min(0.4, 3.5 / Math.max(3.5, away));
+      const want = lookout(f.who.x, up, f.who.z, back + 0.55 + (yaw - 0.6), r, 2 - pitch * 2);
       const aimAt = new T.Vector3(f.who.x + ((f.foe?.x ?? f.who.x) - f.who.x) * ahead, up + 1.1, f.who.z + ((f.foe?.z ?? f.who.z) - f.who.z) * ahead);
       fight.at ||= aimAt.clone();
-      if (camera.position.distanceTo(want) > 45) { camera.position.copy(want); fight.at.copy(aimAt); } else { camera.position.lerp(want, Math.min(1, dt * 1.7)); fight.at.lerp(aimAt, Math.min(1, dt * 2.2)); }
+      if (travel(want, Math.min(1, dt * 1.7), 45)) fight.at.copy(aimAt); else fight.at.lerp(aimAt, Math.min(1, dt * 2.2));
       const floor = underfoot(camera.position.x, camera.position.z) + 1.2; if (camera.position.y < floor) camera.position.y = floor;
       look(fight.at.x, fight.at.y, fight.at.z); return;
     }
@@ -950,9 +975,9 @@ async function chooseReplay(id) {
   for (let plan = null, i = 0; i < frames.length; i++) if (frames[i].inside) { if (frames[i].inside.rooms) plan = frames[i].inside; frames[i].inside = { ...plan, ...frames[i].inside }; } // the plan comes once
   setMode('encounter'); fight = null; snaps.length = 0; viewTime = null;
   replay = { one, frames, at: frames[0].now, rate: 1, last: performance.now() };
-  $('scrub').max = String(frames.at(-1).now - frames[0].now); $('player').hidden = false; $('speeds').hidden = true; await replayPoll(true);
+  $('scrub').max = String(frames.at(-1).now - frames[0].now); $('player').hidden = false; $('speeds').hidden = true; document.body.classList.add('again'); await replayPoll(true);
 }
-function stopReplay() { if (!replay) return; replay = null; fight = null; home = null; snaps.length = 0; viewTime = null; $('player').hidden = true; $('speeds').hidden = false; $('replays').value = ''; if (ops && own) operationView(); }
+function stopReplay() { if (!replay) return; replay = null; fight = null; home = null; snaps.length = 0; viewTime = null; $('player').hidden = true; $('speeds').hidden = false; document.body.classList.remove('again'); $('replays').value = ''; if (ops && own) operationView(); }
 async function replayPoll(moved) {
   const R = replay, now = performance.now(), first = R.frames[0].now;
   R.at = Math.min(R.frames.at(-1).now, R.at + (now - R.last) / 1000 * R.rate); R.last = now; speed = R.rate;

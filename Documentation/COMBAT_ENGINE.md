@@ -47,9 +47,9 @@ The same state and random numbers give the same second, also after a save. The c
 | People who fight | Median | 95 of 100 seconds below |
 |---|---|---|
 | 10 | 0.01 ms | 0.03 ms |
-| 25 | 0.03 ms | 0.06 ms |
-| 50 | 0.10 ms | 0.16 ms |
-| 100 | 0.32 ms | 0.47 ms |
+| 25 | 0.04 ms | 0.07 ms |
+| 50 | 0.10 ms | 0.17 ms |
+| 100 | 0.33 ms | 0.60 ms |
 
 Drawing them is a different cost and is not in these numbers.
 

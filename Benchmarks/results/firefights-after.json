@@ -1,0 +1,467 @@
+{
+ "seeds": 10,
+ "operations_each": 10,
+ "profiles": {
+  "realism": {
+   "all": {
+    "operations": 100,
+    "dangerous": 0.88,
+    "firefight": 0.51,
+    "sustained_firefight": 0.48,
+    "seconds_until_first_shot": 267,
+    "seconds_of_fire": 129,
+    "participants": 20,
+    "specialists_present": 0.67,
+    "ended_without_a_shot": 0.47,
+    "somebody_surrendered": 0.48,
+    "surrendered": 72,
+    "hurt_or_detained": 571,
+    "outcomes": {
+     "the group is overcome": 24,
+     "taken to a station": 22,
+     "the group is overcome, at a high price": 9,
+     "one side is gone": 8,
+     "the crews have to pull back": 6,
+     "the building is cleared": 5,
+     "most of them get away": 5,
+     "the person comes along without resistance": 4,
+     "they part after words": 3,
+     "nobody there can carry it out": 3,
+     "ended by the police": 3,
+     "the person is detained after resistance": 2,
+     "both sides break off": 1,
+     "most of them give up": 1,
+     "it is the wrong address": 1,
+     "got away": 1,
+     "handed to the ambulance crew": 1,
+     "the street is cleared and the group scattered": 1
+    }
+   },
+   "by_kind": {
+    "armed_person": {
+     "operations": 19,
+     "dangerous": 0.895,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.105,
+     "ended_without_a_shot": 0.895,
+     "somebody_surrendered": 0.421,
+     "surrendered": 8,
+     "hurt_or_detained": 19,
+     "outcomes": {
+      "taken to a station": 18,
+      "handed to the ambulance crew": 1
+     }
+    },
+    "groups": {
+     "operations": 14,
+     "dangerous": 1.0,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.071,
+     "ended_without_a_shot": 1.0,
+     "somebody_surrendered": 0.071,
+     "surrendered": 1,
+     "hurt_or_detained": 8,
+     "outcomes": {
+      "one side is gone": 8,
+      "they part after words": 3,
+      "ended by the police": 3
+     }
+    },
+    "planned_arrest": {
+     "operations": 15,
+     "dangerous": 0.4,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.8,
+     "ended_without_a_shot": 1.0,
+     "somebody_surrendered": 0.267,
+     "surrendered": 4,
+     "hurt_or_detained": 10,
+     "outcomes": {
+      "the person comes along without resistance": 4,
+      "taken to a station": 4,
+      "nobody there can carry it out": 3,
+      "the person is detained after resistance": 2,
+      "it is the wrong address": 1,
+      "got away": 1
+     }
+    },
+    "raid": {
+     "operations": 17,
+     "dangerous": 0.941,
+     "firefight": 0.941,
+     "sustained_firefight": 0.765,
+     "seconds_until_first_shot": 335.5,
+     "seconds_of_fire": 65.0,
+     "participants": 14.0,
+     "specialists_present": 1.0,
+     "ended_without_a_shot": 0.059,
+     "somebody_surrendered": 0.706,
+     "surrendered": 21,
+     "hurt_or_detained": 91,
+     "outcomes": {
+      "the group is overcome": 8,
+      "the building is cleared": 5,
+      "most of them get away": 3,
+      "most of them give up": 1
+     }
+    },
+    "stronghold": {
+     "operations": 17,
+     "dangerous": 1.0,
+     "firefight": 1.0,
+     "sustained_firefight": 1.0,
+     "seconds_until_first_shot": 282,
+     "seconds_of_fire": 125,
+     "participants": 21,
+     "specialists_present": 1.0,
+     "ended_without_a_shot": 0.0,
+     "somebody_surrendered": 0.471,
+     "surrendered": 10,
+     "hurt_or_detained": 183,
+     "outcomes": {
+      "the group is overcome, at a high price": 6,
+      "the crews have to pull back": 5,
+      "the group is overcome": 4,
+      "most of them get away": 2
+     }
+    },
+    "three_sided": {
+     "operations": 18,
+     "dangerous": 1.0,
+     "firefight": 1.0,
+     "sustained_firefight": 1.0,
+     "seconds_until_first_shot": 3.0,
+     "seconds_of_fire": 365.0,
+     "participants": 24.0,
+     "specialists_present": 1.0,
+     "ended_without_a_shot": 0.0,
+     "somebody_surrendered": 0.833,
+     "surrendered": 28,
+     "hurt_or_detained": 260,
+     "outcomes": {
+      "the group is overcome": 12,
+      "the group is overcome, at a high price": 3,
+      "both sides break off": 1,
+      "the crews have to pull back": 1,
+      "the street is cleared and the group scattered": 1
+     }
+    }
+   }
+  },
+  "action": {
+   "all": {
+    "operations": 100,
+    "dangerous": 0.96,
+    "firefight": 0.81,
+    "sustained_firefight": 0.73,
+    "seconds_until_first_shot": 285,
+    "seconds_of_fire": 110,
+    "participants": 18,
+    "specialists_present": 0.9,
+    "ended_without_a_shot": 0.15,
+    "somebody_surrendered": 0.62,
+    "surrendered": 123,
+    "hurt_or_detained": 866,
+    "outcomes": {
+     "the group is overcome": 35,
+     "the group is overcome, at a high price": 16,
+     "the crews have to pull back": 12,
+     "the building is cleared": 7,
+     "taken to a station": 7,
+     "most of them get away": 6,
+     "one side withdraws": 5,
+     "the person is detained after resistance": 4,
+     "the street is cleared and the group scattered": 3,
+     "most of them give up": 2,
+     "the street is cleared and the group scattered, at a high price": 1,
+     "the person is hurt": 1,
+     "got away": 1
+    }
+   },
+   "by_kind": {
+    "armed_person": {
+     "operations": 7,
+     "dangerous": 0.857,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.286,
+     "ended_without_a_shot": 0.857,
+     "somebody_surrendered": 0.571,
+     "surrendered": 4,
+     "hurt_or_detained": 7,
+     "outcomes": {
+      "taken to a station": 7
+     }
+    },
+    "groups": {
+     "operations": 5,
+     "dangerous": 1.0,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.0,
+     "ended_without_a_shot": 0.8,
+     "somebody_surrendered": 0.0,
+     "surrendered": 0,
+     "hurt_or_detained": 6,
+     "outcomes": {
+      "one side withdraws": 5
+     }
+    },
+    "planned_arrest": {
+     "operations": 6,
+     "dangerous": 0.667,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 1.0,
+     "ended_without_a_shot": 0.667,
+     "somebody_surrendered": 0.0,
+     "surrendered": 0,
+     "hurt_or_detained": 5,
+     "outcomes": {
+      "the person is detained after resistance": 4,
+      "the person is hurt": 1,
+      "got away": 1
+     }
+    },
+    "raid": {
+     "operations": 26,
+     "dangerous": 0.962,
+     "firefight": 0.962,
+     "sustained_firefight": 0.769,
+     "seconds_until_first_shot": 356,
+     "seconds_of_fire": 54,
+     "participants": 12,
+     "specialists_present": 1.0,
+     "ended_without_a_shot": 0.038,
+     "somebody_surrendered": 0.769,
+     "surrendered": 40,
+     "hurt_or_detained": 150,
+     "outcomes": {
+      "the group is overcome": 11,
+      "the building is cleared": 7,
+      "most of them get away": 5,
+      "most of them give up": 2,
+      "the group is overcome, at a high price": 1
+     }
+    },
+    "stronghold": {
+     "operations": 29,
+     "dangerous": 1.0,
+     "firefight": 1.0,
+     "sustained_firefight": 0.897,
+     "seconds_until_first_shot": 301,
+     "seconds_of_fire": 110,
+     "participants": 19,
+     "specialists_present": 1.0,
+     "ended_without_a_shot": 0.0,
+     "somebody_surrendered": 0.586,
+     "surrendered": 28,
+     "hurt_or_detained": 301,
+     "outcomes": {
+      "the crews have to pull back": 10,
+      "the group is overcome, at a high price": 9,
+      "the group is overcome": 6,
+      "the street is cleared and the group scattered": 3,
+      "the street is cleared and the group scattered, at a high price": 1
+     }
+    },
+    "three_sided": {
+     "operations": 27,
+     "dangerous": 1.0,
+     "firefight": 1.0,
+     "sustained_firefight": 1.0,
+     "seconds_until_first_shot": 3,
+     "seconds_of_fire": 339,
+     "participants": 24,
+     "specialists_present": 1.0,
+     "ended_without_a_shot": 0.0,
+     "somebody_surrendered": 0.778,
+     "surrendered": 51,
+     "hurt_or_detained": 397,
+     "outcomes": {
+      "the group is overcome": 18,
+      "the group is overcome, at a high price": 6,
+      "the crews have to pull back": 2,
+      "most of them get away": 1
+     }
+    }
+   }
+  },
+  "high_intensity": {
+   "all": {
+    "operations": 100,
+    "dangerous": 0.9,
+    "firefight": 0.84,
+    "sustained_firefight": 0.74,
+    "seconds_until_first_shot": 288.0,
+    "seconds_of_fire": 118.5,
+    "participants": 17.0,
+    "specialists_present": 0.89,
+    "ended_without_a_shot": 0.12,
+    "somebody_surrendered": 0.59,
+    "surrendered": 113,
+    "hurt_or_detained": 923,
+    "outcomes": {
+     "the group is overcome": 28,
+     "the group is overcome, at a high price": 19,
+     "the crews have to pull back": 13,
+     "taken to a station": 8,
+     "most of them give up": 5,
+     "most of them get away": 5,
+     "both sides break off": 4,
+     "the street is cleared and the group scattered, at a high price": 4,
+     "the building is cleared": 4,
+     "the building is cleared, at a high price": 2,
+     "the street is cleared and the group scattered": 2,
+     "it is the wrong address": 2,
+     "one side withdraws": 1,
+     "handed to the ambulance crew": 1,
+     "heard as a witness": 1,
+     "they lose sight of each other": 1
+    }
+   },
+   "by_kind": {
+    "armed_person": {
+     "operations": 6,
+     "dangerous": 0.667,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.167,
+     "ended_without_a_shot": 0.667,
+     "somebody_surrendered": 0.167,
+     "surrendered": 1,
+     "hurt_or_detained": 6,
+     "outcomes": {
+      "taken to a station": 4,
+      "handed to the ambulance crew": 1,
+      "heard as a witness": 1
+     }
+    },
+    "groups": {
+     "operations": 2,
+     "dangerous": 1.0,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.0,
+     "ended_without_a_shot": 0.0,
+     "somebody_surrendered": 0.0,
+     "surrendered": 0,
+     "hurt_or_detained": 7,
+     "outcomes": {
+      "one side withdraws": 1,
+      "they lose sight of each other": 1
+     }
+    },
+    "planned_arrest": {
+     "operations": 6,
+     "dangerous": 0.0,
+     "firefight": 0.0,
+     "sustained_firefight": 0.0,
+     "seconds_until_first_shot": null,
+     "seconds_of_fire": null,
+     "participants": null,
+     "specialists_present": 0.5,
+     "ended_without_a_shot": 1.0,
+     "somebody_surrendered": 0.167,
+     "surrendered": 1,
+     "hurt_or_detained": 4,
+     "outcomes": {
+      "taken to a station": 4,
+      "it is the wrong address": 2
+     }
+    },
+    "raid": {
+     "operations": 32,
+     "dangerous": 0.938,
+     "firefight": 0.938,
+     "sustained_firefight": 0.719,
+     "seconds_until_first_shot": 350.0,
+     "seconds_of_fire": 75.0,
+     "participants": 12.5,
+     "specialists_present": 1.0,
+     "ended_without_a_shot": 0.062,
+     "somebody_surrendered": 0.531,
+     "surrendered": 43,
+     "hurt_or_detained": 190,
+     "outcomes": {
+      "the group is overcome": 13,
+      "most of them give up": 5,
+      "most of them get away": 5,
+      "the building is cleared": 4,
+      "the building is cleared, at a high price": 2,
+      "the group is overcome, at a high price": 2,
+      "the crews have to pull back": 1
+     }
+    },
+    "stronghold": {
+     "operations": 27,
+     "dangerous": 1.0,
+     "firefight": 1.0,
+     "sustained_firefight": 0.889,
+     "seconds_until_first_shot": 309,
+     "seconds_of_fire": 99,
+     "participants": 17,
+     "specialists_present": 0.963,
+     "ended_without_a_shot": 0.0,
+     "somebody_surrendered": 0.556,
+     "surrendered": 21,
+     "hurt_or_detained": 300,
+     "outcomes": {
+      "the crews have to pull back": 10,
+      "the group is overcome, at a high price": 9,
+      "the street is cleared and the group scattered, at a high price": 4,
+      "the group is overcome": 2,
+      "the street is cleared and the group scattered": 2
+     }
+    },
+    "three_sided": {
+     "operations": 27,
+     "dangerous": 1.0,
+     "firefight": 1.0,
+     "sustained_firefight": 1.0,
+     "seconds_until_first_shot": 3,
+     "seconds_of_fire": 380,
+     "participants": 26,
+     "specialists_present": 1.0,
+     "ended_without_a_shot": 0.0,
+     "somebody_surrendered": 0.926,
+     "surrendered": 47,
+     "hurt_or_detained": 416,
+     "outcomes": {
+      "the group is overcome": 13,
+      "the group is overcome, at a high price": 8,
+      "both sides break off": 4,
+      "the crews have to pull back": 2
+     }
+    }
+   }
+  }
+ }
+}
