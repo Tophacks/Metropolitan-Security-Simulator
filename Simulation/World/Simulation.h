@@ -574,6 +574,7 @@ class Simulation {
     void clashHeard(Clash& c, bool loud);
     void clashHurts(Id clash, int victim, Id by, double harm);
     bool fallsBack(Clash& c, int side, SimTime endurance); ///< whether this side has pulled back to gather again
+    ClashAim clashAim(const Clash& c, int side) const;
     Point2 rallyPoint(const Clash& c, const Fighter& f) const;
     int opponent(const Clash& c, const Fighter& me, double& away) const;
     void clashPoliced(Id clash);

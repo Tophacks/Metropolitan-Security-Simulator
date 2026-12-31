@@ -256,6 +256,7 @@ struct ProfileDef {
     int rallies = 0;       ///< how often a side falls back and gathers again before it gives up
     int most = 5;          ///< members of a group who come to a meeting
     double holdout = 1;    ///< multiplies how long somebody with a weapon holds out against words
+    double lingers = 0;    ///< 0..1: how often somebody who has used violence is still there when the police come
 };
 template <class A> void io(A& a, ProfileDef& v) {
     a("encounters", v.encounters);
@@ -266,8 +267,9 @@ template <class A> void io(A& a, ProfileDef& v) {
     a("rallies", v.rallies);
     a("most", v.most);
     a("holdout", v.holdout);
+    if (std::remove_cvref_t<A>::kReading || v.lingers > 0) a("lingers", v.lingers);
 }
-inline const ProfileDef kProfiles[] = {{}, {4, 0.2, 0.5, 0.3, 1.6, 1, 6, 7}, {8, 0.45, 1, 0.6, 2.4, 2, 7, 10}};
+inline const ProfileDef kProfiles[] = {{}, {4, 0.2, 0.5, 0.3, 1.6, 1, 6, 7, 0.35}, {8, 0.45, 1, 0.6, 2.4, 2, 7, 10, 0.5}};
 
 struct Tuning {
     double incidentRate = 1;   ///< multiplies every incident rate

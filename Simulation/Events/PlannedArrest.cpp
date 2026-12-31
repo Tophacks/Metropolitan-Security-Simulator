@@ -292,7 +292,7 @@ void Simulation::operationEncounter(Operation& op) {
     std::vector<Id> there, coming;
     for (Id u : inc.units) {
         const Unit& k = at(w.units, u);
-        if (k.crew.empty() || provides(at(w.vehicles, k.vehicle).kind, Capability::Medical)) continue;
+        if (k.crew.empty() || standsBack(k) || provides(at(w.vehicles, k.vehicle).kind, Capability::Medical)) continue;
         (k.status == UnitStatus::OnScene ? there : coming).push_back(u);
     }
     if (op.stage == OpStage::Travel) {

@@ -794,6 +794,14 @@ void Simulation::offenceStep(Id id) {
         soul(offender).errand = Errand::Flee;
         return schedule(w.now + r.between(6, 25) * kMinute, EventType::ErrandOver, offender);
     }
+    // In a livelier city some who have used violence are too angry, or too sure of themselves, to go at once.
+    const OffenceKind did = at(s.offences, id).kind;
+    if (const double stays = w.scenario.tuning.frequency().lingers;
+        stays > 0 && soonest < 1e17 && (did == OffenceKind::Assault || did == OffenceKind::Robbery) &&
+        r.chance(stays * (0.4 + soul(offender).impulse))) {
+        soul(offender).errand = Errand::Flee;
+        return schedule(w.now + r.between(7, 20) * kMinute, EventType::ErrandOver, offender);
+    }
     goHome(offender);
     soul(offender).errand = Errand::Flee;
 }
