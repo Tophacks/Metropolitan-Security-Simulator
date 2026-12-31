@@ -287,6 +287,7 @@ void Simulation::supportStep(Id id) {
 
 /// A drone hovers near the person; a robot rolls through the door and along the ground floor. Both can be lost.
 void Simulation::flyOrRoll(Support& s) {
+    if (s.contact == kNone) return; // here before there is anybody to look at
     est::State& e = w.establishment;
     const PoliceContact& k = at(w.society.contacts, s.contact);
     const Unit& u = at(w.units, s.unit);

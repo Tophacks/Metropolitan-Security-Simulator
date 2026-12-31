@@ -16,6 +16,7 @@ button:hover { background: #2e473c; } button[aria-pressed=true] { background: #8
 #history:empty, #history[hidden] { display: none; } #history li:last-child { color: #8fd3bb; }
 #notices { position: fixed; left: 14px; top: 74px; margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; max-width: 360px; }
 #notices li { display: flex; gap: 12px; align-items: center; justify-content: space-between; background: #13211cdd; border-left: 3px solid #e0443f; border-radius: 8px; padding: 6px 8px 6px 12px; }
+body.action #bottom > :not(#next, #action, #target, #player, #sound) { display: none; }
 #caption { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); background: #13211cdd; padding: 8px 14px; border-radius: 8px; max-width: 560px; opacity: 0; transition: opacity 0.4s; }
 #caption.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #caption { transition: none; } }

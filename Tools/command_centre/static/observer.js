@@ -946,7 +946,7 @@ function lookForAction() {
 $('action').onclick = async () => {
   const on = !action.on; await post('/api/watch', { on });
   if (on) { action.on = true; if (!watching() && mode !== 'foot') setMode('encounter'); } else action.stop();
-  $('action').setAttribute('aria-pressed', String(on)); poll();
+  $('action').setAttribute('aria-pressed', String(on)); document.body.classList.toggle('action', on); poll();
 };
 async function listReplays() {
   const all = await get('/api/replays'), box = $('replays'), was = box.value;
