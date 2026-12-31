@@ -8,6 +8,7 @@ import { equipment, UNIFORM } from './equipment.js';
 import { SignalView, points } from './signals.js';
 import { Encounters, hold, once, words as told, modelsFrom } from './encounter.js';
 import { basis, grip, release, astride, stepAside } from './grip.js';
+import { settle as into, arrive, Pace, KNEEL, wounded, limp } from './pose.js';
 import { EmergencyView, lean } from './emergency.js';
 import { InteriorView } from './interior.js';
 import { Angles } from './tactical.js';
@@ -29,7 +30,7 @@ const CREW = { ambulance: 'paramedic', fire_engine: 'firefighter', unmarked_car:
 let map, S, E = null, category = {}, Q = QUALITY[new URLSearchParams(location.search).get('detail')] || QUALITY.medium;
 const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true });
 renderer.toneMapping = T.ACESFilmicToneMapping;
-renderer.shadowMap.type = T.PCFShadowMap;
+renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(55, 1, 0.3, 6000);
 scene.fog = new T.Fog(0xb4c4d0, 500, 2600);
 const sun = new T.DirectionalLight(0xfff0dc, 3), sky = new T.HemisphereLight(0xbfd4e6, 0x6f6a5e, 1.4);
@@ -282,10 +283,15 @@ async function equip(a, id) {
   bone.add(a.held);
 }
 const wrap = v => ((v + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-function play(a, name) { if (a.playing === name || !a.act[name]) return; const next = a.act[name].reset().play(); if (a.playing) next.crossFadeFrom(a.act[a.playing], 0.25); a.playing = name; }
+function play(a, name) {
+  if (a.playing === name || !a.act[name]) return;
+  const next = a.act[name], old = a.now; next.reset().setEffectiveWeight(1).play();
+  if (old && old !== next) next.crossFadeFrom(old, 0.25); // every movement that ends has to fade, or it goes on underneath the others
+  a.now = next; a.playing = name;
+}
 
 /** What the simulation says two people are doing with each other, as clips. Those with several differ from person to person. */
-const DOING = { talk: ['talk'], listen: ['idle'], argue: ['talk'], square: ['ready'], stand: ['idle'], attend: ['idle', 'talk', 'idle'], march: ['idle'], strike: ['strike'], stagger: ['stagger'], shove: ['shove'], work: ['work'], held: ['idle'], escort: ['idle'], lie: ['lie'], sit: ['crouch'], treat: ['treat'], carry: ['work'], shelter: ['crouch'], cover: ['aim'], overwatch: ['aim'], guard: ['guard'], ready: ['ready'], survey: ['guard', 'idle'], examine: ['work', 'crouch'], record: ['idle'], direct: ['idle'], defend: ['aim'], radio: ['radio'], approach: ['idle'], surrender: ['idle'], threaten: ['idle'], hold: ['idle'], hurt: ['hurt'], place: ['work'], hose: ['ready'], lead: ['shield'], column: ['ready'] };
+const DOING = { talk: ['talk'], listen: ['idle'], argue: ['talk'], square: ['ready'], stand: ['idle'], attend: ['idle', 'talk', 'idle'], march: ['idle'], strike: ['strike'], stagger: ['stagger'], shove: ['shove'], work: ['work'], held: ['idle'], escort: ['idle'], lie: ['lie'], sit: ['crouch'], treat: ['treat'], carry: ['work'], shelter: ['crouch'], cover: ['aim'], overwatch: ['aim'], guard: ['guard'], ready: ['ready'], survey: ['guard', 'idle'], examine: ['work', 'crouch'], record: ['idle'], direct: ['idle'], defend: ['aim'], radio: ['radio'], approach: ['idle'], surrender: ['idle'], kneel: ['idle'], threaten: ['idle'], hold: ['idle'], hurt: ['hurt'], place: ['work'], hose: ['ready'], lead: ['shield'], column: ['ready'] };
 /** Turn a bone so that its child lies in a direction: forward, up and to the right of the body. */
 const aim = { p: new T.Vector3(), c: new T.Vector3(), d: new T.Vector3(), q: new T.Quaternion(), w: new T.Quaternion() };
 function point(a, bone, child, x, y, z) {
@@ -305,11 +311,11 @@ function limbs(a, p) {
   if (!board && a.board) { a.object.remove(a.board); a.board = null; }
   const book = !(a.v > 0.25) && (p.doing === 'record' || (p.officer && p.doing === 'listen'));
   if (!book && a.book) { a.object.remove(a.book); a.book = null; }
-  if (!board && !book && !['held', 'escort', 'surrender', 'threaten', 'hold', 'direct', 'lead', 'column', 'hose', 'carry'].includes(p.doing)) return;
+  if (!board && !book && !['held', 'escort', 'surrender', 'kneel', 'threaten', 'hold', 'direct', 'lead', 'column', 'hose', 'carry'].includes(p.doing)) return;
   if (!a.bones) { a.bones = {}; a.object.traverse(o => { if (o.isBone) a.bones[o.name] = o; }); }
   if (p.doing === 'held') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, -0.5, -1, side * 0.22); point(a, 'lowerarm_' + s, 'hand_' + s, -0.35, -0.6, side * -0.85); }
   if (p.doing === 'escort') { point(a, 'upperarm_l', 'lowerarm_l', 0.3, -1, -0.3); point(a, 'lowerarm_l', 'hand_l', 0.6, -0.1, -0.8); }
-  if (p.doing === 'surrender') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, 0.15, 0.25, side); point(a, 'lowerarm_' + s, 'hand_' + s, 0.1, 1, side * 0.1); }
+  if (p.doing === 'surrender' || p.doing === 'kneel') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, 0.15, 0.25, side); point(a, 'lowerarm_' + s, 'hand_' + s, 0.1, 1, side * 0.1); }
   if (p.doing === 'lead') { // the shield before the body, also while walking
     point(a, 'upperarm_l', 'lowerarm_l', 0.75, -0.75, -0.1); point(a, 'lowerarm_l', 'hand_l', 0.55, 0.55, 0.6);
     point(a, 'upperarm_r', 'lowerarm_r', 0.35, -1, 0.25); point(a, 'lowerarm_r', 'hand_r', 1, 0.25, -0.25);
@@ -355,8 +361,8 @@ const LEG = 0.43, bent = { q: new T.Quaternion(), w: new T.Quaternion(), side: n
 /** Out from behind the cover for some seconds, then down again; not all at the same moment. */
 const ducks = p => p.doing === 'cover' && (viewTime + p.id * 2.7) % 9 > 6.2;
 function crouch(a, p, dt) {
-  const still = p.doing === 'cover' || p.doing === 'overwatch', goal = p.drawn && a.v > 0.25 && a.v < 3.6 ? LOW.prowl : !still || a.v > 0.25 ? LOW.none : ducks(p) ? LOW.duck : LOW.kneel;
-  a.low5 ||= [0, 0, 0, 0, 0]; a.low5 = a.low5.map((v, i) => v + (goal[i] - v) * Math.min(1, dt * 7));
+  const still = p.doing === 'cover' || p.doing === 'overwatch', goal = p.doing === 'kneel' && !(a.v > 0.25) ? KNEEL : wounded(p) ? limp(a, viewTime + p.id) : p.drawn && a.v > 0.25 && a.v < 3.6 ? LOW.prowl : !still || a.v > 0.25 ? LOW.none : ducks(p) ? LOW.duck : LOW.kneel;
+  a.sunk = 0; a.low5 ||= [0, 0, 0, 0, 0]; a.low5 = a.low5.map((v, i) => v + (goal[i] - v) * Math.min(1, dt * 7));
   const [tl, cl, tr, cr, lean] = a.low5;
   if (tl + cl + tr + cr + lean < 0.02) return;
   if (!a.bones) { a.bones = {}; a.object.traverse(o => { if (o.isBone) a.bones[o.name] = o; }); }
@@ -370,7 +376,7 @@ function crouch(a, p, dt) {
   };
   for (const [s, t, c] of [['l', tl, cl], ['r', tr, cr]]) { turn('thigh_' + s, t); turn('calf_' + s, -t - c); turn('foot_' + s, c); }
   turn('spine_01', -lean); turn('neck_01', 0.8 * lean);
-  a.object.position.y -= LEG * Math.min(2 - Math.cos(tl) - Math.cos(cl), 2 - Math.cos(tr) - Math.cos(cr));
+  a.sunk = LEG * Math.min(2 - Math.cos(tl) - Math.cos(cl), 2 - Math.cos(tr) - Math.cos(cr)); a.object.position.y -= a.sunk;
 }
 /** Soft dark patches where feet and tyres meet the ground: in the shade of a house everything would seem to float without them. */
 const patches = (() => {
@@ -391,6 +397,35 @@ function contact(all) {
   }
   patches.count = n; patches.instanceMatrix.needsUpdate = true;
 }
+const pace = new Pace();
+/** Shadows of people are drawn where they can be told apart. */
+function shade(a, away) { const on = away < (a.shades === false ? 60 : 70); if (a.shades === on || (a.shades === undefined && on)) return; a.shades = on; a.object.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
+/** One step of a person's movement: what they do, what they hold, and how the one passes into the other. */
+function move(a, p, dt, away) {
+  const officers = p.unit !== undefined && !p.moving ? gear.crew(p.unit) : [], me = officers.findIndex(o => o.id === p.id);
+  if (me >= 0) { a.officer = officers[me]; gear.dress(a, a.officer, a.id); }
+  let act = DOING[p.doing] && DOING[p.doing][p.id % DOING[p.doing].length];
+  if (act === 'aim' && !p.drawn) act = 'ready';
+  if (p.drawn && (act === 'aim' ? ducks(p) : ['guard', 'idle', 'talk', 'radio', undefined].includes(act))) act = 'ready';
+  const now = once(a, dt * (speed ? 1 : 0)), low = act === 'lie' || act === 'hurt';
+  if (a.low && !low && a.act.rise_front && !now) a.once = { clip: 'rise_front', left: 1.5, fresh: true };
+  a.low = low;
+  const reload = a.once?.why === 'reload'; // the hands do that, the body keeps its stance
+  hold(a, p, now);
+  play(a, now && !reload ? basis(a, now) : low ? act : a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : basis(a, reload ? 'ready' : act || (me >= 0 ? gear.stance(officers[me], officers, me) : 'idle')));
+  release(a);
+  a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null; // the clips do not write bones that do not move in them
+  const heldTool = a.playing === "radio" && p.doing === "radio" && !p.holds ? "tool_radio" :
+    a.playing === "work" && a.id === "construction_worker" ? (p.id % 2 ? "tool_pickaxe" : "tool_sledgehammer") : null;
+  equip(a, heldTool).catch(() => {});
+  a.mixer.update(Math.min(dt, 0.3) * (a.playing === 'walk' ? (a.back ? -1 : 1) * (wounded(p) ? 0.8 : 1) * Math.min(2, Math.max(0.6, a.v / 1.35)) : speed ? 1 : 0));
+  if (!now) limbs(a, p);
+  if (!low && !(now && now !== 'aim')) crouch(a, p, dt); else a.low5 = null, a.sunk = 0;
+  if (!low && !now) stepAside(a, a.aside);
+  const way = low ? null : grip(a, p, dt * (speed ? 1 : 0), now, ducks(p));
+  into(a, [a.playing, p.doing, a.inHand, way, a.v > 0.25].join(), dt, p.doing); arrive(a, dt);
+  detail(a, away); gear.fit(a, away);
+}
 function motion(dt) {
   if (snaps.length < 2) { if (!snaps.length) return; viewTime = snaps[0].now; }
   const last = snaps.at(-1), lag = Math.max(1.2, 0.7 * speed);
@@ -410,7 +445,7 @@ function motion(dt) {
   }
   wanted.sort((p, q) => p[0] - q[0]);
   let people = 0;
-  const seen = new Set(), still = [];
+  const seen = new Set(), still = []; pace.begin(camera);
   for (const [far, k, p, x, z, h, up] of wanted) {
     if (p.person && ++people > Q.people && k !== following) continue;
     // Far away a standing vehicle is one of many copies; it becomes a model of its own when it moves or comes close.
@@ -420,9 +455,9 @@ function motion(dt) {
     if (!a) { if (!p.person) still.push([p, x, z, h, up]); if (!pending.has(k)) { pending.add(k); make(k, p).then(v => actors.set(k, v)).catch(() => {}).finally(() => pending.delete(k)); } continue; }
     const dents = p.dents?.length ? JSON.stringify(p.dents) : '';
     if (dents !== (a.dents || '') || a.id !== modelOf(p)) { live.remove(a.object); actors.delete(k); continue; } // rebuilt with its new shape or uniform
-    const move = Math.hypot(x - (a.x ?? x), z - (a.z ?? z)), yaw = -h;
-    if (a.yaw === undefined || move > 40) a.yaw = yaw; else { const d = ((yaw - a.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; a.yaw += d * Math.min(1, dt * 7); }
-    const v = dt > 0 ? move / dt : 0; a.v = (a.v || 0) * 0.9 + v * 0.1;
+    const gone = Math.hypot(x - (a.x ?? x), z - (a.z ?? z)), yaw = -h;
+    if (a.yaw === undefined || gone > 40) a.yaw = yaw; else { const d = ((yaw - a.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; a.yaw += d * Math.min(1, dt * 7); }
+    const v = dt > 0 ? gone / dt : 0; a.v = (a.v || 0) * 0.9 + v * 0.1;
     const floor = town ? ground(x, z, up) : 0.1;
     a.object.position.set(x, floor + (p.on !== undefined ? 1 : 0), z); // the simulation knows the lane, the pavement and the parking space
     a.object.rotation.y = a.yaw; a.floor = floor;
@@ -443,30 +478,12 @@ function motion(dt) {
     }
     a.x = x; a.z = z; a.p = p;
     if (a.mixer) {
-      const officers = p.unit !== undefined && !p.moving ? gear.crew(p.unit) : [], me = officers.findIndex(o => o.id === p.id);
-      if (me >= 0) { a.officer = officers[me]; gear.dress(a, a.officer, a.id); }
-      let act = DOING[p.doing] && DOING[p.doing][p.id % DOING[p.doing].length];
-      if (act === 'aim' && !p.drawn) act = 'ready';
-      if (p.drawn && (act === 'aim' ? ducks(p) : ['guard', 'idle', 'talk', 'radio', undefined].includes(act))) act = 'ready';
-      const now = once(a, dt * (speed ? 1 : 0)), low = act === 'lie' || act === 'hurt';
-      if (a.low && !low && a.act.rise_front && !now) a.once = { clip: 'rise_front', left: 1.5, fresh: true };
-      a.low = low;
-      const reload = a.once?.why === 'reload'; // the hands do that, the body keeps its stance
-      hold(a, p, now);
-      play(a, now && !reload ? basis(a, now) : low ? act : a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : basis(a, reload ? 'ready' : act || (me >= 0 ? gear.stance(officers[me], officers, me) : 'idle')));
-      release(a);
-      a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null; // the clips do not write bones that do not move in them
-      const heldTool = a.playing === "radio" && p.doing === "radio" && !p.holds ? "tool_radio" :
-        a.playing === "work" && a.id === "construction_worker" ? (p.id % 2 ? "tool_pickaxe" : "tool_sledgehammer") : null;
-      equip(a, heldTool).catch(() => {});
-      a.mixer.update(Math.min(dt, 0.1) * (a.playing === 'walk' ? (a.back ? -1 : 1) * Math.min(2, Math.max(0.6, a.v / 1.35)) : speed ? 1 : 0));
-      if (!now) limbs(a, p);
-      if (!low && !(now && now !== 'aim')) crouch(a, p, dt); else a.low5 = null;
-      if (!low && !now) stepAside(a, a.aside);
-      if (!low) grip(a, p, dt * (speed ? 1 : 0), now, ducks(p));
-      detail(a, Math.hypot(far, camera.position.y - floor));
+      const away = Math.hypot(x - camera.position.x, camera.position.y - floor, z - camera.position.z), inView = pace.sees(x, floor + 1, z, 5), step = pace.step(a, inView, away, dt, k === following);
+      a.object.visible = inView; shade(a, away);
+      if (!step) { if (!inView && a.once && (a.once.left -= dt * (speed ? 1 : 0)) <= 0) a.once = null; a.object.position.y -= a.sunk || 0; continue; }
+      move(a, p, step, away);
     }
-    if (a.wheels) for (const w of a.wheels) w.rotation.z -= Math.min(move, 1) / 0.36;
+    if (a.wheels) for (const w of a.wheels) w.rotation.z -= Math.min(gone, 1) / 0.36;
     if (a.lights) { const on = p.status === 'responding' || p.status === 'on_scene'; a.lights.forEach((m, n) => { m.emissiveIntensity = on ? ((performance.now() / 180 | 0) % 2 === n % 2 ? 9 : 0.2) : 0.15; }); }
   }
   for (const [k, a] of actors) if (!seen.has(k)) {
@@ -632,7 +649,7 @@ function nearby() {
   return [...count].sort(([a], [b]) => (b in MEETS) - (a in MEETS)).map(([k, n]) => `${n} on duty ${TASKS[k]}`).join(', ');
 }
 // --- inside ---------------------------------------------------------------------------------------------------------------------------
-const indoor = new InteriorView({ figure, modelOf, play: (a, name) => play(a, basis(a, a.once?.why === 'reload' ? 'ready' : name)), pose: (a, p, dt) => { hold(a, p); limbs(a, p); if (p.officer && !(a.once && a.once.clip !== 'aim')) crouch(a, p, dt); else a.low5 = null; grip(a, p, dt * (speed ? 1 : 0), a.once?.clip, ducks(p)); }, dress: (a, p) => { const o = p.unit !== undefined && gear.crew(p.unit).find(o => o.id === p.id); if (o) gear.dress(a, o, a.id); }, onWords: () => history(), sound: (tool, at) => gear.sound(tool, at) });
+const indoor = new InteriorView({ figure, modelOf, play: (a, name) => play(a, basis(a, a.once?.why === 'reload' ? 'ready' : name)), pose: (a, p, dt) => { hold(a, p); limbs(a, p); if (p.officer && !(a.once && a.once.clip !== 'aim')) crouch(a, p, dt); else a.low5 = null, a.sunk = 0; const way = grip(a, p, dt * (speed ? 1 : 0), a.once?.clip, ducks(p)); into(a, [a.playing, p.doing, a.inHand, way].join(), dt, p.doing); arrive(a, dt); }, dress: (a, p) => { const o = p.unit !== undefined && gear.crew(p.unit).find(o => o.id === p.id); if (o) gear.dress(a, o, a.id); }, onWords: () => history(), sound: (tool, at) => gear.sound(tool, at) });
 let home = null; // the building in which the encounter goes on that the camera follows
 let nearest = null, house = -1;
 /** Stations and other public buildings come first, the nearest of them at the top. Homes can be asked for by number only. */
@@ -810,7 +827,7 @@ addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', ()
 for (const [v, name] of [[0, 'Pause'], [1, 'Real time'], [60, '1×'], [300, '5×'], [1200, '20×'], [6000, '100×']]) $('speeds').append(Object.assign(document.createElement('button'), { textContent: name, value: String(v), onclick: () => post('/api/speed', { speed: v }).then(poll) }));
 
 // --- loop -----------------------------------------------------------------------------------------------------------------------------
-function settle() { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.ratio)); renderer.shadowMap.enabled = Q.shadow > 0; sun.castShadow = Q.shadow > 0; if (Q.shadow) { sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.mapSize.set(Q.shadow, Q.shadow); const c = sun.shadow.camera; c.left = c.bottom = -190; c.right = c.top = 190; c.near = 100; c.far = 1300; c.updateProjectionMatrix(); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.08; } }
+function settle() { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.ratio)); renderer.shadowMap.enabled = renderer.shadowMap.needsUpdate = Q.shadow > 0; sun.castShadow = Q.shadow > 0; if (Q.shadow) { sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.mapSize.set(Q.shadow, Q.shadow); const c = sun.shadow.camera; c.left = c.bottom = -190; c.right = c.top = 190; c.near = 100; c.far = 1300; c.updateProjectionMatrix(); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.08; } }
 $('quality').onchange = async e => { Q = QUALITY[e.target.value]; settle(); for (const a of actors.values()) live.remove(a.object); actors.clear(); for (const l of stock.values()) if (Array.isArray(l)) for (const [m] of l) parked.remove(m), m.dispose(); stock.clear(); parkedKey = ''; destruction.reset(); burntKey = ''; if (mode === 'foot') setMode('street'); await construct(); };
 let frames = 0, since = performance.now(), before = performance.now();
 function loop(now) {
@@ -818,7 +835,7 @@ function loop(now) {
   const dt = Math.min(0.25, (now - before) / 1000); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
-  motion(dt); contact(actors); angles.frame(mode === 'tactical', actors, dt); fights.scale = mode === 'tactical' ? 2.5 : 1; fights.frame(viewTime, dt); crews.frame(dt, speed); crews.siren(gear.audio(), speed ? [...actors.values()].filter(a => a.p?.siren) : []); gear.frame(dt); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); const inside = mode === 'inside' ? !!indoor.data : home !== null && indoor.data?.building === home; if (inside) indoor.frame(dt, speed); renderer.render(inside ? indoor.scene : scene, camera);
+  motion(dt); contact(actors); angles.frame(mode === 'tactical', actors, dt); fights.scale = mode === 'tactical' ? 2.5 : 1; fights.frame(viewTime, dt); crews.frame(dt, speed); crews.siren(gear.audio(), speed ? [...actors.values()].filter(a => a.p?.siren) : []); gear.frame(dt); steer(Math.min(dt, 0.1)); town?.update(camera); daylight(); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = 0.25 + 0.5 * sky.intensity; destruction.frame(dt, speed > 0); const inside = mode === 'inside' ? !!indoor.data : home !== null && indoor.data?.building === home; if (inside) indoor.frame(dt, speed); renderer.shadowMap.needsUpdate ||= inside || frames % 2 === 0; renderer.render(inside ? indoor.scene : scene, camera); // the shadows are drawn anew in every second picture
   for (const m of markers.children) m.visible = Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) > 45; // it would hide what happens there
   frames++;
   if (now - since > 1000) { $('nearby').textContent = mode === 'inside' ? indoor.text() : nearby(); $('stats').textContent = `${Math.round(frames * 1000 / (now - since))} fps, ${(renderer.info.render.triangles / 1e6).toFixed(2)}M triangles, ${renderer.info.render.calls} draws; vehicle contacts: ${map.physics || 'unknown'}`; frames = 0; since = now; }
@@ -894,7 +911,7 @@ async function start() {
   if (camera_ in MODES) setMode(camera_);
   if (new URLSearchParams(location.search).get('play') === '1') setMode('foot');
   setInterval(poll, 400); requestAnimationFrame(loop);
-  window.observer = { crews, indoor, fights, fight: () => fight, time: () => viewTime, visit, walk: () => walk, setMode, next, actors, gear, track, chooseReplay, replay: () => replay, camera, destruction, renderer, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
+  window.observer = { pace, crews, indoor, fights, fight: () => fight, time: () => viewTime, visit, walk: () => walk, setMode, next, actors, gear, track, chooseReplay, replay: () => replay, camera, destruction, renderer, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); camera.position.set(x, y, z); yaw = a; pitch = b; } }; // for tests and screenshots
 }
 $('quality').value = Object.keys(QUALITY).find(k => QUALITY[k] === Q);
 start().catch(e => { $('message').textContent = 'The city could not be loaded: ' + e.message; });

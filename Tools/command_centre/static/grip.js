@@ -3,6 +3,7 @@
 // bent so that the hands close exactly on it. The recorded clips give the shape of the fingers and how the second hand lies on the first.
 // Which weapon it is, and whether it is drawn, comes from the core.
 import * as T from './vendor/three.min.js';
+import { carryOver } from './pose.js';
 
 export const LONG = new Set(['patrol_rifle', 'tactical_carbine', 'precision_rifle', 'shotgun']);
 const FINGER = /^(index|middle|ring|pinky|thumb)_/, UP = new T.Vector3(0, 1, 0), RAD = Math.PI / 180;
@@ -61,7 +62,7 @@ export function stow(a, p, clip) {
     const held = !used && kind === a.inHand && (!long || !p.drawn || category === p.weapon);
     if (held) { used = true; a.weapon = o; }
     const place = a.object.getObjectByName('SOCKET_' + (held ? 'hand_r' : socket !== 'hand_r' ? socket : long ? 'back' : kind === 'device' ? 'hip_l' : 'hip_r'));
-    if (place && o.parent !== place) place.add(o);
+    if (place && o.parent !== place) carryOver(o, place);
   }
 }
 /** The movement of the whole body on which the grip is laid. The clip for long weapons has the second hand far ahead of a pistol. */
