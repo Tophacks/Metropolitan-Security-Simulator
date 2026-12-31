@@ -140,6 +140,12 @@ def tube(m, pts, radius, role, bones, n=8, flat=1.0):
     m.loft(rings, role, True, bone=bones if isinstance(bones, str) else bones(allp))
 
 
+def crease(n):
+    """Turns even waves into cloth: rounded ridges that meet in narrow valleys. Mean about zero."""
+    r = np.sqrt(n * n * 2.2 + 0.030)
+    return np.minimum(r, 1.0) * 1.7 - 0.85
+
+
 class Wear:
     """A garment surface: the body, plus room, plus folds. Panels and pockets attach to the same surface."""
 
@@ -147,28 +153,34 @@ class Wear:
         self.bd, self.base, self.ease, self.amount, self.seed, self.flare, self.side, self.loose = bd, base, ease, folds, seed, flare, side, loose
 
     def folds(self, p):
+        """Slack bunches where a joint bends or a garment is gathered, along lines around the limb, and hangs in long creases elsewhere."""
         bd, k, h = self.bd, self.bd.k, self.bd.h
         x, ay, z = p[:, 0] / k, np.abs(p[:, 1]) / k, p[:, 2] / h
         side = np.sign(p[:, 1])
-        # Slack bunches where a joint bends or a garment is gathered, along lines around the limb.
         wob = 0.35 * noise(np.stack((x * 11 + side * 4, ay * 11, z * 7), 1), self.seed + 1)
+        big = 0.5 + 0.5 * noise(np.stack((x * 8 + side * 6, ay * 8, z * 9), 1), self.seed + 8)  # some places crease, others lie flat
+        line = lambda u, v, w, n: crease(noise(np.stack((u, v, w), 1), self.seed + n))
         if self.base == "leg":
-            knee, crotch, hem = bump(z, 0.285, 0.045), bump(z, 0.475, 0.035), bump(z, 0.075, 0.045)
-            rings = noise(np.stack((x * 7 + side * 9, ay * 7, z * 42 + x * 16 + ay * 9 + wob * 4), 1), self.seed + 2)
-            down = noise(np.stack((x * 26 + side * 3, ay * 26, z * 5), 1), self.seed + 3)
-            return k * ((0.0024 * knee + 0.0022 * crotch * (x > -0.02) + 0.0075 * hem) * rings + 0.0034 * down + 0.0015 * rings)
+            knee, crotch, hem = bump(z, 0.285, 0.055), bump(z, 0.470, 0.040), bump(z, 0.075, 0.050)
+            front = smooth(-0.02, 0.05, x)
+            rings = line(x * 8 + side * 9, ay * 8, z * 40 + x * 20 + ay * 9 + wob * 5, 2)
+            fan = line(x * 10 + side * 5, ay * 10 + z * 14, z * 34 - ay * 60, 9)  # from the crotch outward
+            down = line(x * 24 + side * 3, ay * 24, z * 4.5 + wob, 3)
+            return k * ((0.0062 * knee * (1.25 - 0.6 * front) + 0.0085 * hem) * rings + 0.0060 * crotch * front * fan + (0.0024 + 0.0022 * big) * down)
         if self.base == "arm":
             s, e, w = (np.array(bd.skeleton.head[b]) for b in ("upperarm_l", "lowerarm_l", "hand_l"))
-            q = p * np.array((1, 1, 1)) * np.stack((np.ones(len(p)), side, np.ones(len(p))), 1) - s
+            q = p * np.stack((np.ones(len(p)), side, np.ones(len(p))), 1) - s
             a = q @ (w - s) / np.linalg.norm(w - s) ** 2
-            elbow, cuff, cap = bump(a, 0.54, 0.13), bump(a, 0.93, 0.08), bump(a, 0.05, 0.10)
-            rings = noise(np.stack((x * 9 + side * 9, z * 9, a * 21 + x * 14 + wob * 2), 1), self.seed + 4)
-            return k * (0.0060 * elbow + 0.0050 * cuff + 0.0030 * cap + 0.0014) * rings
-        waist, pit = bump(z, 0.60, 0.040), np.exp(-(((ay - 0.14) / 0.06) ** 2 + ((z - 0.735) / 0.05) ** 2))
-        long = noise(np.stack((x * 15 + side * 5, p[:, 1] / k * 15, z * 6 + wob), 1), self.seed + 5)
-        slant = noise(np.stack((x * 6 + side * 7, (z * 1.75 - 0.7 * ay) * 26, ay * 5), 1), self.seed + 6)
-        across = noise(np.stack((x * 5 + 2, p[:, 1] / k * 5, z * 60 + 8 * ay), 1), self.seed + 7)
-        return k * ((0.0014 + 0.0040 * smooth(0.70, 0.58, z)) * long + 0.0050 * pit * slant + 0.0035 * waist * across)
+            elbow, cuff, cap = bump(a, 0.54, 0.14), bump(a, 0.93, 0.09), bump(a, 0.10, 0.10)
+            rings = line(x * 8 + side * 9, z * 7, a * 14 + x * 12 + wob * 2, 4)
+            down = line(x * 22 + side * 2, (z + a) * 14, a * 3.5 + wob, 10)
+            return k * ((0.0062 * elbow + 0.0048 * cuff + 0.0012) * rings + (0.0020 + 0.0030 * cap + 0.0014 * big) * down)
+        waist, pit = bump(z, 0.600, 0.045), np.exp(-(((ay - 0.135) / 0.065) ** 2 + ((z - 0.745) / 0.055) ** 2))
+        long = line(x * 14 + side * 5, p[:, 1] / k * 14, z * 5 + wob, 5)
+        slant = line(x * 6 + side * 7, (z * 1.75 - 0.9 * ay) * 25 + wob, ay * 5, 6)
+        across = line(x * 5 + 2, p[:, 1] / k * 5, z * 52 + 10 * ay + wob * 2, 7)
+        drape = smooth(0.71, 0.58, z)
+        return k * ((0.0010 + 0.0044 * drape * (0.4 + 0.6 * big)) * long + (0.0066 * pit + 0.0022 * big * smooth(0.66, 0.72, z)) * slant + 0.0052 * waist * big * across)
 
     def __call__(self, p):
         bd = self.bd
@@ -177,13 +189,10 @@ class Wear:
         elif self.base == "arm":
             d = bd.arm(p)
         else:
-            d = bd.trunk(p)
+            d = bd.trunk(p) if self.base == "vest" else bd.shoulders(p)
             low = p[:, 2] < 0.56 * bd.h
             if low.any():
                 d = np.where(low, _blend(d, bd.leg(p), 0.03 * bd.k), d)
-            q = np.stack((p[:, 0], np.abs(p[:, 1]), p[:, 2]), 1)
-            if self.base != "vest":
-                d = _blend(d, bd.solids[0][0](q), 0.045 * bd.k)
         ease = self.ease(p) if callable(self.ease) else self.ease
         if self.loose:  # cloth hangs from the chest and passes outside the waistband instead of following the waist
             f = p[:, 2] / bd.h

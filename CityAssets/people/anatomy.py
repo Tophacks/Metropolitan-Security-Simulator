@@ -11,10 +11,11 @@ from functools import lru_cache
 
 import numpy as np
 
-from ..core.field import Tube, cast, cone, ellipsoid, smin, smooth
+from ..core.field import Tube, cast, cone, ellipsoid, smax, smin, smooth
 from ..core.skeleton import REST_ARM, Skeleton
+from . import base
 
-DENSITY = 1000.0  # kg per cubic metre, lungs partly filled
+DENSITY = 1030.0  # kg per cubic metre, lungs partly filled
 DEFAULTS = {"height": 1.75, "weight": 74.0, "age": 35, "fat": 0.20, "frame": 0.8, "shoulders": 1.0, "hips": 1.0}
 
 #: height fraction, half width, front depth, back depth at 1.75 m for an average adult frame
@@ -41,8 +42,10 @@ class Body:
         self.skeleton = Skeleton.human(self.h, self.sh, self.hip)
         self.fat = self.p["fat"]
         self.old = float(smooth(35, 80, self.p["age"]))
+        self.muscle = float(np.clip(0.55 - 2.4 * (self.fat - (0.27 - 0.10 * frame)), 0.12, 0.92))
         self.lean = self._solve()
         self._shape(self.lean)
+        self._skin()
         self.skeleton.clearance = self._clearance()
 
     # --- form -------------------------------------------------------------------------------------------------------------------------
@@ -88,49 +91,101 @@ class Body:
             r = np.array((0.052, 0.058, 0.058)) * k * bust ** 0.35 * (1 + 0.8 * max(0, extra))
             self.solids.append((lambda p: ellipsoid(p, (0.082 * k, 0.072 * k, (0.716 - 0.010 * self.old) * self.h), r), 0.035))
 
-    def trunk(self, p):
+    def _skin(self):
+        """The fitted base as a distance field, and the cuts that part arms and legs from the trunk."""
+        d, h, k, sk = base.data(), self.h, self.k, self.skeleton
+        v = self.points.copy()
+        v = (v + v[self._mirror()] * (1, -1, 1)) / 2
+        self.form = base.Lattice(v, base.triangles(d.faces), (-0.30, -0.035, -0.02), (0.36, 0.80 * k, 0.90 * h), 0.009, 0.22)
+        a, b = np.array(sk.head["upperarm_l"]), np.array(sk.tail["hand_l"])
+        self._arm = a, (b - a) / np.linalg.norm(b - a)
+        elbow = np.array(sk.head["lowerarm_l"])
+        self._fore = elbow, np.array(sk.head["hand_l"]) - elbow
+
+    @staticmethod
+    def _mirror():
+        return mirror()
+
+    def _whole(self, p):
+        return self.form(np.stack((p[:, 0], np.abs(p[:, 1]), p[:, 2]), 1))
+
+    def _reach(self, p, out=0.0):
+        """Negative inside the space that belongs to the arm: a cone that opens from the shoulder joint, and everything outside the shoulder.
+        `out` moves the cut down the arm."""
+        a, d = self._arm
+        q = np.stack((p[:, 0], np.abs(p[:, 1]), p[:, 2]), 1) - a
+        along = q @ d - out
+        off = np.sqrt(np.maximum((q ** 2).sum(1) - (along + out) ** 2, 0))
+        opening = np.maximum(off - (0.076 + 0.22 * np.maximum(along - 0.05, 0)) * self.k, -along - 0.010 * self.k)
+        # The forearm bends away from that cone, so it and the hand have a space of their own.
+        b, v = self._fore
+        w = q + a - b
+        t = np.clip(w @ v / (v @ v), -0.3, 2.0)
+        fore = np.linalg.norm(w - t[:, None] * v, axis=1) - 0.140 * self.k
+        opening = np.minimum(opening, np.maximum(fore, 0.225 * self.k - np.abs(p[:, 1])))
+        return np.minimum(opening, np.maximum(-0.004 * self.k - q[:, 1] + 0.8 * out, -0.050 * self.k - q[:, 2]))
+
+    def trunk(self, p, out=0.0, soft=0.022):
         """Torso, neck and shoulder girdle, without the free limbs."""
+        p = np.asarray(p, float)
+        d = smax(self._whole(p), -self._reach(p, out * self.k), soft * self.k)
+        d = np.maximum(d, np.maximum(0.435 * self.h - p[:, 2], p[:, 2] - 0.862 * self.h - 0.25 * np.minimum(0, p[:, 0]) + 0.9 * np.maximum(0, p[:, 0] - 0.015 * self.k)))  # up to the chin
         q = np.stack((p[:, 0], np.abs(p[:, 1]), p[:, 2]), 1)
-        d = self.torso(q)
-        for solid, blend in self.solids[1:]:
-            d = smin(d, solid(q), blend * self.k)
-        return d
+        # A core without limbs closes the seat, the armpits and the neck.
+        return smin(d, self.torso(q) + 0.016 * self.k, 0.020 * self.k)
+
+    def shoulders(self, p):
+        """The trunk with the caps of the shoulders, which the body of a garment covers up to the seam of the sleeve."""
+        return self.trunk(p, 0.036, 0.030)
 
     def arm(self, p):
-        q = np.stack((p[:, 0], np.abs(p[:, 1]), p[:, 2]), 1)
-        d = smin(self.arm_upper(q), self.arm_lower(q), 0.006 * self.k)
-        return smin(d, self.solids[0][0](q), 0.025 * self.k)
+        """The arm down to the wrist; hands are modelled on their own."""
+        p = np.asarray(p, float)
+        b, v = self._fore
+        n = np.linalg.norm(v)
+        past = (np.stack((p[:, 0], np.abs(p[:, 1]), p[:, 2]), 1) - b) @ v / n - n - 0.014 * self.k
+        return smax(np.maximum(self._whole(p), self._reach(p)), past, 0.012 * self.k)
 
     def leg(self, p):
+        p = np.asarray(p, float)
         fill = 0.030 * self.k * np.exp(-(((p[:, 2] / self.h - 0.470) / 0.026) ** 2))  # the thighs merge where they meet
         q = np.stack((p[:, 0], np.sqrt(p[:, 1] ** 2 + fill ** 2), p[:, 2]), 1)
-        return smin(self.thigh(q), self.calf(q), 0.006 * self.k)
+        return smax(np.maximum(self.form(q), -self._reach(p)), p[:, 2] - 0.545 * self.h, 0.02 * self.k)
 
     def everything(self, p):
-        return smin(smin(self.trunk(p), self.arm(p), 0.035 * self.k), self.leg(p), 0.030 * self.k)
+        return self._whole(np.asarray(p, float))
 
     # --- weight -----------------------------------------------------------------------------------------------------------------------
+    def _form(self, heavy, girth=1.0):
+        """The base at a given heaviness, on this skeleton."""
+        d = base.data()
+        v = d.mix(base.build(self.p["frame"], self.old, self.muscle, heavy, (1 / 3,) * 3))
+        scale = self.k ** 0.55 * (0.965 + 0.045 * self.p["frame"])
+        world = lambda q: q * scale + np.array((0.006 * self.k, 0.0, self.h - 0.2275 * scale))
+        return base.fit(v, self.skeleton, self.h, self.k, girth, world, heavy)[0]
+
     def volume(self):
-        """Cubic metres, integrated on a lattice; head, hands and feet use typical shares of body volume."""
-        s = 0.018 * self.k
-        x, y, z = np.arange(-0.24, 0.30, s), np.arange(s / 2, 0.80 * self.k, s), np.arange(0.045 * self.h, 0.868 * self.h, s)
-        p = np.stack(np.meshgrid(x, y, z, indexing="ij"), -1).reshape(-1, 3)
-        reach = np.abs(p[:, 1]) < 0.30 * self.k
-        p = p[reach | (p[:, 2] > 0.45 * self.h)]
-        inside = np.clip(0.5 - self.everything(p) / s, 0, 1).sum() * s ** 3 * 2
-        return float(inside) + (0.0046 + 2 * 0.00042 + 2 * 0.00095) * self.k ** 2.6
+        return base.volume(self.points, base.data().faces)
 
     def _solve(self):
+        """Finds how heavy the build must be for the asked weight. Beyond the lightest and heaviest targets the girth changes."""
         target = self.p["weight"] / DENSITY
-        lo, hi = 0.70, 1.45
-        for _ in range(11):
+        lo, hi = -0.2, 1.7
+        for _ in range(10):
             mid = (lo + hi) / 2
-            self._shape(mid)
-            if self.volume() < target:
+            if base.volume(self._form(mid), base.data().faces) < target:
                 lo = mid
             else:
                 hi = mid
-        return (lo + hi) / 2
+        self.heavy, self.girth = (lo + hi) / 2, 1.0
+        self.points = self._form(self.heavy)
+        for _ in range(6):
+            v = self.volume()
+            if abs(v / target - 1) < 0.002:
+                break
+            self.girth *= (target / v) ** 0.55
+            self.points = self._form(self.heavy, self.girth)
+        return float(np.clip(1.0 + 0.35 * (self.heavy - 0.5), 0.8, 1.25))
 
     def _clearance(self):
         """Degrees by which the arms must hang further out so that the hands pass the hips."""
@@ -188,7 +243,7 @@ class Body:
             hipz, kneez, anklez = (sk.head[f"{b}_l"][2] for b in ("thigh", "calf", "foot"))
             down = smooth(hipz + 0.035 * k, hipz - 0.110 * k, p[:, 2] + 0.25 * np.maximum(0, -p[:, 0]))
             if region is None:
-                down = down * 0.8
+                down = down * 0.95
             soft = 0.045 * k if region is None else 0.0002 * k + 0.036 * k * smooth(0.450, 0.50, f)  # below the seat a point belongs to one leg only
             left = smooth(-soft, soft, p[:, 1]) if region != "leg" else (p[:, 1] > 0).astype(float)
             knee = smooth(kneez + 0.055 * k, kneez - 0.055 * k, p[:, 2])
@@ -198,6 +253,24 @@ class Body:
             for side, share in (("l", left), ("r", 1 - left)):
                 out[f"thigh_{side}"], out[f"calf_{side}"], out[f"foot_{side}"] = down * share * (1 - knee), down * share * knee * (1 - ankle), down * share * knee * ankle
         return pack(out, n)
+
+
+@lru_cache(maxsize=1)
+def mirror():
+    """For each point of the base the point on the other side."""
+    p = base.data().average
+    out = np.arange(len(p))
+    left, right, flip = np.nonzero(p[:, 1] > 1e-4)[0], np.nonzero(p[:, 1] < -1e-4)[0], p * (1, -1, 1)
+    order = right[np.argsort(p[right, 2], kind="stable")]
+    z = p[order, 2]
+    for i in left.tolist():
+        a, b = np.searchsorted(z, (p[i, 2] - 1e-3, p[i, 2] + 1e-3))
+        near = order[a:b]
+        r = ((p[near] - flip[i]) ** 2).sum(1)
+        if len(r) and r.min() < 1e-6:
+            j = near[int(np.argmin(r))]
+            out[i], out[j] = j, i
+    return out
 
 
 def pack(table, n):

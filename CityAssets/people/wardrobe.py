@@ -22,10 +22,10 @@ TOPS = {
     "sweater": dict(ease=0.0130, lo=0.520, neck="crew", collar="band", under="shirt", hem="rib"),
     "jacket": dict(ease=0.0160, lo=0.455, neck="deep", collar="lapel", flare=0.004, under="shirt", pockets="low", buttons=2),
     "tunic": dict(ease=0.0140, lo=0.462, neck="high", collar="stand", flare=0.006, placket="hidden", pockets="flap", buttons=5),
-    "parka": dict(ease=0.0270, lo=0.470, neck="high", collar="high", flare=0.010, placket="wide", pockets="low", folds=1.7),
+    "parka": dict(ease=0.0270, lo=0.470, neck="high", collar="high", flare=0.010, placket="wide", pockets="low", folds=1.05),
     "coat": dict(ease=0.0210, lo=0.400, neck="deep", collar="lapel", flare=0.030, under="shirt", buttons=3, pockets="low", folds=1.3),
-    "turnout": dict(ease=0.0290, lo=0.445, neck="high", collar="high", flare=0.016, placket="wide", pockets="low", folds=1.7),
-    "coverall": dict(ease=0.0135, lo=0.560, neck="shirt", collar="shirt", placket=True, pockets="flap", folds=1.4),
+    "turnout": dict(ease=0.0290, lo=0.445, neck="high", collar="high", flare=0.016, placket="wide", pockets="low", folds=1.05),
+    "coverall": dict(ease=0.0135, lo=0.560, neck="shirt", collar="shirt", placket=True, pockets="flap", folds=1.15),
     "base": dict(ease=0.0015, lo=0.560, neck="crew", collar=None, folds=0.0),
 }
 
@@ -167,7 +167,7 @@ class Outfit:
             joint, down = np.array(self.sk.head[f"upperarm_{s}"]), np.array(self.sk.head[f"lowerarm_{s}"]) - np.array(self.sk.head[f"upperarm_{s}"])
             tries = np.linspace(-0.12, 0.0, 49)
             start = float(tries[np.argmax(w(joint + down * tries[:, None]) < -0.012 * k)])
-            ts = np.linspace(start, end, rows) if lod < 2 else np.array([start, start + 0.03, 0.02, 0.14] + ([0.80, 1.0, 1.2] if long else []) + [end])
+            ts = np.linspace(start, end, rows) if lod < 2 else np.array([start, (start + 0.05) / 2, 0.05, 0.14] + ([0.80, 1.0, 1.2] if long else []) + [end])
             G = limb_grid([f"upperarm_{s}", f"lowerarm_{s}"], self.sk, w, start, end, ts, cols, 0.105 * k + t["ease"])
             self.arms[s] = G
             wrap(m, G, "top", self.arm, 0.005)
@@ -226,7 +226,9 @@ class Outfit:
             for r in rows[1:]:
                 q = self.hd.local(r)
                 near = np.maximum(0, 0.012 - self.hd.field(q)) * (np.abs(az - math.pi) > 1.6)
-                r += np.array((1.0, 0, 0)) * (near * 1.4 * self.hd.scale)[:, None]
+                near = np.minimum(near, 0.010)
+                near = (np.roll(near, 1) + 2 * near + np.roll(near, -1)) / 4
+                r += np.array((1.0, 0, -0.5)) * (near * self.hd.scale)[:, None]
         role = "collar"
         if kind == "band":
             wrap(m, np.stack(rows), role, self.trunk, 0.004)
@@ -289,7 +291,7 @@ class Outfit:
             out = np.array((0, y * -d[2], abs(d[1])))
             u = np.array((-1.0 * y, 0, 0))
             at = a + (b - a) * 0.36 + out * 0.055 * k
-            panel(m, w, at, u, -d, (0.076 * k, 0.076 * k), "patch", self.arm, 0.0016, (7, 7), insignia.clip(insignia.MARKS[self.agency][1]), insignia.PATCH)
+            panel(m, w, at, u, -d, (0.076 * k, 0.076 * k), "patch", self.arm, 0.0034, (9, 9), insignia.clip(insignia.MARKS[self.agency][1]), insignia.PATCH)
             mark, count = insignia_rank(self.o.get("rank"))
             if mark == "chevron":
                 for i in range(count):

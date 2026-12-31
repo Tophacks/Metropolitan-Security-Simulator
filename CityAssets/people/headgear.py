@@ -24,13 +24,14 @@ class Hat:
         self.d = np.stack((np.cos(self.az), np.sin(self.az), 0 * self.az), 1)
         o = np.broadcast_to((0.0, 0, 0.160), self.d.shape)
         r = cast(hd.field, o, self.d, 0.15, samples=22)
-        self.r = (r + np.roll(r, 1) + np.roll(r, -1)) / 3 + room
+        self.r = (r + np.roll(r, 1) + np.roll(r, -1)) / 3 + room + (0, 0, 0.0035)[lod]  # flat sides cut across the curve
 
     def ring(self, z, grow=0.0, scale=1.0, tilt=0.0, shift=(0, 0)):
         """Outline of the head at the brim, scaled; `tilt` lowers the front (metres per metre)."""
         r = (self.r * scale + grow)[:, None]
         p = self.d * r + np.array((shift[0], shift[1], 0))
-        return self.hd.world(np.stack((p[:, 0], p[:, 1], z - tilt * p[:, 0]), 1))
+        # Behind the ears a hat comes down again to the bulge of the skull.
+        return self.hd.world(np.stack((p[:, 0], p[:, 1], z - tilt * np.maximum(p[:, 0], -1.1 * p[:, 0] - 0.01)), 1))
 
     def bones(self, p):
         return [((HEAD, 1.0),)] * len(p)
@@ -90,7 +91,7 @@ def headgear(kind, hd, lod, seed=0, agency=None):
     s = hd.scale
     if kind == "peaked_cap":
         h = Hat(hd, lod, 0.0075, agency)
-        lo, tilt = 0.158, 0.16
+        lo, tilt = 0.155, 0.11
         band = [h.ring(lo, 0.0, 1, tilt), h.ring(lo + 0.018, 0.001, 1, tilt), h.ring(lo + 0.036, 0.001, 1, tilt)]
         wrap(m, np.stack(band), "hat_band", h.bones, inward=0.004)
         crown = []

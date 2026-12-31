@@ -1,0 +1,17 @@
+[
+ {"name":"crowd_day","load":"stage6_82","at":[1419,4129],"away":20,"turn":40,"up":4.5,"look":0.8},
+ {"name":"officer_day","load":"stage6_82","at":[1419,4129],"find":{"where":{"uniform":"patrol"}},"away":2.6,"turn":25,"up":1.5,"look":0.95},
+ {"name":"officer_face","load":"stage6_82","at":[1419,4129],"find":{"where":{"uniform":"patrol"}},"away":0.8,"turn":25,"up":1.66,"look":1.6},
+ {"name":"civilian_day","load":"stage6_82","at":[1419,4129],"find":{"where":{"uniform":null}},"away":2.6,"turn":25,"up":1.5,"look":0.95},
+ {"name":"civilian_face","load":"stage6_82","at":[1419,4129],"find":{"where":{"uniform":null}},"away":0.8,"turn":25,"up":1.6,"look":1.54},
+ {"name":"civilians_row","load":"stage6_82","at":[1419,4129],"find":{"where":{"uniform":null},"n":6},"away":5,"turn":-20,"up":1.6,"look":1.0},
+ {"name":"vehicle_day","load":"stage6_82","at":[1419,4129],"find":{"kind":"vehicle"},"away":6.5,"turn":35,"up":1.7,"look":0.7},
+ {"name":"response_day","load":"shots","at":[1425,4127],"find":{"where":{"uniform":"response"}},"away":2.8,"turn":25,"up":1.5,"look":0.95},
+ {"name":"scene_day","load":"shots","at":[1425,4127],"away":14,"turn":200,"up":3,"look":0.8},
+ {"name":"street_day","load":"stage3_291","at":[3521,4301],"away":45,"turn":0,"up":7,"look":2,"above":1},
+ {"name":"skyline_day","load":"stage3_291","at":[3521,4301],"away":260,"turn":60,"up":110,"look":10,"above":1},
+ {"name":"officers_night_rain","load":"clash","at":[3577,3939],"away":9,"turn":60,"up":2.0},
+ {"name":"vehicle_night_rain","load":"clash","at":[3577,3939],"find":{"kind":"vehicle"},"away":7,"turn":35,"up":1.6,"look":0.8},
+ {"name":"officer_night_rain","load":"clash","at":[3577,3939],"find":{"where":{"uniform":"patrol"}},"away":2.4,"turn":25,"up":1.5,"look":1.05},
+ {"name":"scene_rain","load":"tac","at":[2499,3360],"away":16,"turn":30,"up":3,"look":1}
+]

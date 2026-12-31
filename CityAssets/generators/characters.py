@@ -78,7 +78,7 @@ def character(spec, lod):
     a.parts += [m for m in fit.parts.values() if m.faces]
 
     eyes = f.get("eyes", "brown")
-    a.images.update(skin.face_images(hd, FACE_PIXELS[lod], tone, hair if style != "scarf" else "hair_dark", min(1.0, f.get("beard", 0.0)), recede, f.get("makeup", False), lod == 2, style not in ("bald", None, "scarf")))
+    a.images.update(skin.face_images(hd, FACE_PIXELS[lod], tone, hair if style != "scarf" else "hair_dark", min(1.0, f.get("beard", 0.0)), recede, f.get("makeup", False), style not in ("bald", None, "scarf")))
     if lod < 2 and not gloves:
         a.images.update(hand_images(bd, HAND_PIXELS[lod], tone, hd.seed % 9973))
     a.images["eye"] = lambda: skin.eye_image(eyes, hd.seed)
