@@ -2272,6 +2272,7 @@ void encounter() {
         size_t read = 0;
         SimTime last = 0;
         std::map<Id, std::vector<Moment>> course;
+        std::map<int64_t, SimTime> brought; // hurt in a fight between two groups, before the police dealt with them
         std::map<Id, std::pair<ContactStage, SimTime>> stages;
         bool amid = false, team = false;
         while (w.now < 12 * kDay) {
@@ -2288,6 +2289,7 @@ void encounter() {
                 if (m.contact < 0) { // two groups who fight each other; `factions` looks at those
                     const Id clash = clashKey(0) - m.contact;
                     CHECK(m.t <= w.now && clash >= 0 && clash < sizeOf(y.clashes));
+                    if (m.kind == MomentKind::Wounded || m.kind == MomentKind::Fall) brought[m.who] = m.t;
                     continue;
                 }
                 CHECK(m.t <= w.now && m.contact >= 0 && m.contact < sizeOf(y.contacts) && m.who % 4 != m.target % 4);
@@ -2330,6 +2332,8 @@ void encounter() {
         for (const auto& [id, list] : course) {
             const PoliceContact& k = at(y.contacts, id);
             SimTime cuffed = -1, fell = -1;
+            if (const auto i = brought.find(4 * int64_t{k.civilian} + 1); i != brought.end() && i->second <= list.front().t)
+                fell = i->second;
             for (const Moment& m : list) {
                 ++kinds[kMomentNames[idx(m.kind)]];
                 if (m.kind == MomentKind::Restrained) cuffed = m.t;
@@ -2367,7 +2371,7 @@ void encounter() {
     std::vector<std::thread> all;
     for (int n = 0; n < 3; ++n)
         all.emplace_back([&] {
-            for (uint64_t seed; (seed = next++) <= 75;) town(seed);
+            for (uint64_t seed; (seed = next++) <= 81;) town(seed); // a team arrives in time in about one of twenty
         });
     for (auto& x : all) x.join();
     for (const auto& [what, n] : ends) std::printf("  %s: %d\n", what.c_str(), n);
@@ -2521,7 +2525,7 @@ void indoors() {
     });
     std::sort(starts.begin(), starts.end());
     searches = sizeOf(starts);
-    constexpr int kDice = 16;
+    constexpr int kDice = 32; // more people come out to the negotiators, so there are fewer searches to play
     inParallel(searches * kDice, [&](int k) { play(starts[static_cast<size_t>(k / kDice)], 100 + static_cast<uint64_t>(k)); });
     for (const auto& [what, n] : ends) std::printf("  %s %d,", what.c_str(), n);
     std::printf(" %d searches; %d times officers held at the door of a room, up to %d crews came in as well, %d treated inside; "
