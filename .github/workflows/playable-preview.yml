@@ -10,10 +10,10 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: playable-preview
+  group: playable-preview-${{ github.sha }}
   cancel-in-progress: true
 env:
-  ref: 28ef7d6d7c5efded624b98e3bc0395e37fac0d80
+  ref: da685a7610b826a64a9de0b7a4eab489937ef40e
   models_run: "53020708529"
   PYTHON_VERSION: 3.13.9
 jobs:
