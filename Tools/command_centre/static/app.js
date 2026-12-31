@@ -203,7 +203,7 @@ function safety(p) {
       h('details', { 'data-key': 'encounter:' + e.id }, h('summary', {}, 'Course of events'), h('ul', {}, e.moments.map(m => h('li', {}, `${hms(m.t)}  ${told(m)}`)))))))] : []),
     ...(p.specialists?.length ? [h('h3', {}, 'Specialist teams'), h('ul', { class: 'list' }, p.specialists.map(c => h('li', {},
       h('div', { class: 'line' }, h('b', {}, words(c.kind)), h('span', {}, c.unit || '')),
-      h('div', { class: 'muted' }, `Asked for ${at(c.asked)}${c.agency >= 0 ? `, ${S.agencies[c.agency].short}` : ''}${c.minutes >= 0 ? `, there after ${c.minutes} min` : ''}. ${words(c.outcome || c.stage)}.`))))] : []),
+      h('div', { class: 'muted' }, `Asked for on day ${Math.floor(c.asked / 86400) + 1}, ${hms(c.asked)}${c.agency >= 0 ? `, ${S.agencies[c.agency].short}` : ''}${c.minutes >= 0 ? `, there after ${c.minutes} min` : ''}. ${words(c.outcome || c.stage)}.`))))] : []),
     ...(p.clashes.length ? [h('h3', {}, 'Fights between groups'), h('ul', { class: 'list' }, p.clashes.map(c => h('li', {},
       h('div', { class: 'line' }, h('span', {}, map.districts[c.district].name), h('b', {}, c.outcome ? words(c.outcome) : 'Going on now')),
       h('div', { class: 'muted' }, `Day ${Math.floor(c.at / 86400) + 1}, ${hms(c.at)}. ${c.people} people, ${c.hurt} hurt${c.shots ? ', shots were fired' : ''}.`),
@@ -675,13 +675,15 @@ const editing = () => $('panel').matches(':active') || (document.activeElement &
 async function poll(force) {
   if (busy) { if (!force) return; while (busy) await new Promise(r => setTimeout(r, 20)); }
   busy = true;
+  let answered = false;
   try {
     const r = await get('/api/state');
     if (!r.state) throw 0;
+    answered = true;
     interval = received ? Math.min(1500, Math.max(200, performance.now() - received)) : 500;
     S = r.state; received = performance.now(); lastSpeed = r.speed; remember(); header(r.speed); feed();
     if ((force || frame++ % 3 === 0) && !editing()) { const top = $('panel').scrollTop, focus = document.activeElement && $('panel').contains(document.activeElement) ? [...$('panel').querySelectorAll('button,input,summary')].indexOf(document.activeElement) : -1, open = new Set([...$('panel').querySelectorAll('details[open]')].map(d => d.dataset.key)); render(); for (const d of $('panel').querySelectorAll('details')) if (open.has(d.dataset.key)) d.open = true; $('panel').scrollTop = top; if (focus >= 0) [...$('panel').querySelectorAll('button,input,summary')][focus]?.focus({ preventScroll: true }); }
-  } catch { say('The simulation server does not answer. Is it still running?'); } finally { busy = false; }
+  } catch (e) { if (answered) console.error(e); say(answered ? 'Part of this page could not be shown.' : 'The simulation server does not answer. Is it still running?'); } finally { busy = false; }
 }
 async function start() {
   map = await get('/api/map'); selected = null; agency = null; tab = 'briefing'; lastPos.clear(); nextPos.clear();
