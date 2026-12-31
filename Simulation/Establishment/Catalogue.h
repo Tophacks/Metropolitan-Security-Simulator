@@ -39,6 +39,8 @@ const DivisionFacts& facts(DivisionKind k);
 std::vector<Need> loadout(DivisionKind k, bool armed, bool modern = false);
 /// The class of vehicle a division prefers, or -1.
 int vehicleFor(DivisionKind k, bool modern);
+/// Small teams with a vehicle of their own that wait to be asked for, at any hour.
+constexpr bool standby(DivisionKind k) { return k == DivisionKind::Negotiation || k >= DivisionKind::TacticalMedical; }
 
 /// How much a specialism helps with an incident type, 0..1. An abstract capability requirement, not a procedure.
 double relevance(DivisionKind k, const std::string& incidentType);

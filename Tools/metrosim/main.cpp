@@ -6,6 +6,7 @@
 #include "World/Replay.h"
 #include "World/View.h"
 #include "Transportation/Town12Graph.h"
+#include "Encounters.h"
 
 #include <algorithm>
 #include <chrono>
@@ -799,6 +800,7 @@ constexpr const char* kHelp = R"(metrosim <command> [--option value]...
   town12-route --graph file [--from road,section,lane --to road,section,lane]
                                                           inspect real Town12 directed lanes (not a city session)
   log     --days N [--level 0|1|2]                        simulate and print the last log entries
+  encounters --days N                                     count what there is to see in a city that is left alone
   officers --days N [--without planning|learning|uncertainty|deliberation]
                                                           measure how officers behave and decide
   leadership [--agency key] [--seeds N]                   compare leadership decisions after 30, 90 and 365 days
@@ -889,6 +891,11 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (command == "scale") return scale(sim, days);
+    if (command == "encounters") {
+        printEncounters(watchEncounters(sim, days), kProfileNames[idx(sim.w.scenario.tuning.profile)],
+                        std::strtoull(o.get("seed", "1").c_str(), nullptr, 10));
+        return 0;
+    }
     if (command == "officers") return evaluateOfficers(o, sim, end);
     if (command == "log") {
         sim.advanceTo(end);
