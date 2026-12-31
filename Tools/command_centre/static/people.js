@@ -5,6 +5,7 @@
 //   clothes  colours of a civilian's own top and trousers, the same whenever they are seen
 //   express  blinking, and lips that move while somebody talks
 import * as T from './vendor/three.min.js';
+import { casts, lifted } from './coats.js';
 
 // --- one surface -----------------------------------------------------------------------------------------------------------------------
 const SIZE = 256, LAYERS = 32;
@@ -40,7 +41,7 @@ export function cloth(tint = null) {
   m.customProgramCacheKey = () => 'clothes';
   return m;
 }
-const BASE = { material: null }, base = () => BASE.material ||= cloth();
+const BASE = { material: null }, base = () => BASE.material ||= cloth(), over = () => BASE.over ||= Object.assign(lifted(cloth()), { name: 'M_over' });
 /** Skin, faces, hair, glass and insignia have pictures or see-through edges of their own and stay as they are. */
 const plain = m => !m.map && !m.transparent && !m.alphaTest && !m.alphaMap && !/skin|tooth|tongue|mouth|eye|hair|nail|lash|visor|glass|beacon|patch|lettering/i.test(m.name) && (!m.emissive || m.emissive.getHex() === 0 || m.emissiveIntensity === 0);
 const count = g => g.attributes.position.count;
@@ -65,7 +66,7 @@ export function compact(scene) {
       from += c; gone.push(o);
     }
     const g = new T.BufferGeometry(); for (const [k, [size, Kind]] of Object.entries(at)) g.setAttribute(k, new T.BufferAttribute(out[k], size, false)); g.setIndex(index);
-    const mesh = new T.SkinnedMesh(g, base()); mesh.name = key; mesh.bind(skeleton, list[0][0].bindMatrix); mesh.frustumCulled = false; rig.add(mesh);
+    const mesh = new T.SkinnedMesh(g, /^vest/.test(key) ? over() : base()); mesh.name = key; mesh.bind(skeleton, list[0][0].bindMatrix); mesh.frustumCulled = false; rig.add(mesh);
   }
   for (const o of gone) { o.geometry.dispose(); o.removeFromParent(); }
   // What is left of a part keeps its name, so that a vest or a hat can still be taken off whole.
@@ -107,7 +108,7 @@ export function giveHead(root, donor, bones) {
   const fresh = []; donor.traverse(o => { if (!o.isSkinnedMesh) return; const p = partOf(o); if (!p) return; if (p === 'arms') { skin[/hand/.test(o.material.name) ? 'hand' : /nail/.test(o.material.name) ? 'nail' : 'arm'] ||= o.material; return; } fresh.push([o, p]); });
   if (!fresh.length) return;
   const theirs = fresh.map(([o]) => o).find(face)?.material;
-  const top = fresh.map(([o]) => { const m = new T.SkinnedMesh(o.geometry, o.material); m.name = o.name; m.userData.head = true; m.castShadow = true; m.frustumCulled = false; m.bind(new T.Skeleton(o.skeleton.bones.map(b => bones.get(b.name)), o.skeleton.boneInverses), o.bindMatrix); return m; });
+  const top = fresh.map(([o]) => { const m = new T.SkinnedMesh(o.geometry, o.material); m.name = o.name; m.userData.head = true; m.castShadow = casts(m); m.frustumCulled = false; m.bind(new T.Skeleton(o.skeleton.bones.map(b => bones.get(b.name)), o.skeleton.boneInverses), o.bindMatrix); return m; });
   old.forEach(o => { o.visible = false; o.removeFromParent(); }); rig.add(...top);
   root.traverse(o => { if (o.isMesh && partOf(o) === 'arms') { const n = o.material.name, m = /hand/.test(n) ? skin.hand : /nail/.test(n) ? skin.nail : /skin/.test(n) ? skin.arm : null; if (m && !!m.map === !!o.material.map) o.material = m; else if (own && theirs && /hand|skin/.test(n)) o.material = tint(o.material, own, theirs); } }); // somebody in gloves has no skin on the arms to give
   return top;

@@ -39,7 +39,7 @@ try {
       }
       let c = s.at, h = s.heading || 0;
       if (s.find) { // the first person or vehicle that fits, ordered by distance from the place, then by key
-        const e = await near(...s.at), list = (s.find.kind === 'vehicle' ? e.vehicles : e.people).filter(p => Object.entries(s.find.where || {}).every(([k, v]) => v === '*' ? p[k] !== undefined : v === null ? p[k] === undefined : p[k] === v));
+        const e = await near(...s.at), list = (s.find.kind === 'vehicle' ? e.vehicles : e.people).filter(p => Object.entries(s.find.where || {}).every(([k, v]) => v === '*' ? p[k] !== undefined : Array.isArray(v) ? v.includes(p[k]) : v === null ? p[k] === undefined : p[k] === v));
         const d = p => Math.hypot(p.x - s.at[0], p.y - s.at[1]); list.sort((a, b) => d(a) - d(b) || (a.key ?? a.id) - (b.key ?? b.id));
         const p = list[s.find.n || 0]; if (!p) return { missing: list.length }; c = [p.x, p.y]; h = p.h; s.found = p;
       }

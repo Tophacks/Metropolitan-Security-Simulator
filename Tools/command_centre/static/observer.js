@@ -16,6 +16,7 @@ import { Angles } from './tactical.js';
 import { Town } from './town.js';
 import { Atmosphere, Finish, Lamps, indoorImage } from './atmosphere.js';
 import { getIn, getOut, seatOf } from './seats.js';
+import { casts, lifted, weld } from './coats.js';
 import { compact, dressed, express, giveHead, headOf, stature } from './people.js';
 import { SPEED, carry, course, plant } from './gait.js';
 import { CarLights } from './carlights.js';
@@ -52,7 +53,7 @@ scene.add(city, live);
 const loader = new T.GLTFLoader(), models = new Map();
 const model = (id, lod) => {
   const k = id + lod;
-  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`).then(g => { g.scene.traverse(softHair); if (category[id] === 'character') compact(g.scene); else if (category[id] === 'vehicle') g.scene.traverse(varnish); return g; }, e => { if (lod >= 2) throw e; return model(id, lod + 1); })); // a missing file costs detail, not the person
+  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`).then(g => { g.scene.traverse(softHair); if (category[id] === 'character') compact(g.scene); else if (category[id] === 'vehicle') { g.scene.traverse(varnish); weld(g.scene); } else if (category[id] === 'equipment') { g.scene.updateMatrixWorld(true); weld(g.scene, true); if (/^armour/.test(id)) g.scene.traverse(o => { if (o.isMesh) o.material = lifted(o.material.clone()); }); } return g; }, e => { if (lod >= 2) throw e; return model(id, lod + 1); })); // a missing file costs detail, not the person
   return models.get(k);
 };
 /** Locks of hair carry the shading of the whole head, so their back must not be lit with a reversed normal. */
@@ -268,7 +269,7 @@ async function figure(id, p) {
   const object = T.cloneSkinned(g.scene), mixer = new T.AnimationMixer(object), act = {};
   for (const c of g.animations) act[c.name] = mixer.clipAction(c);
   if (head) giveHead(object, head.scene, bonesIn(object));
-  object.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  object.traverse(o => { if (o.isMesh) { o.castShadow = casts(o); o.frustumCulled = false; } });
   if (p) object.scale.setScalar(stature(who));
   const a = { id, face, object, mixer, act, playing: null, near: null, wear: p && !p.uniform && p.clothes !== undefined ? dressed(p) : null };
   wear(a, object);
@@ -286,18 +287,19 @@ function detail(a, distance) {
     a.object.traverse(o => { if (o.isBone) { bones.set(o.name, o); if (!o.parent.isBone) rig = o.parent; } });
     light.push(...rig.children.filter(o => !o.isBone));
     Promise.all([model(a.id, Q.near), a.face !== a.id ? model(a.face, Q.near).catch(() => null) : null]).then(([g, head]) => {
-      const copy = T.cloneSkinned(g.scene), parts = []; let from;
+      const copy = T.cloneSkinned(g.scene), parts = [], small = []; let from;
       if (head) giveHead(copy, head.scene, bonesIn(copy));
       copy.traverse(o => {
         if (o.isBone && !o.parent.isBone) from = o.parent;
-        if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+        if (o.isMesh) { o.castShadow = casts(o); o.frustumCulled = false; if (/mouth|tooth|tongue|skin_wet|nail/.test(o.material.name)) small.push(o); }
         if (o.isSkinnedMesh) o.skeleton = new o.skeleton.constructor(o.skeleton.bones.map(b => bones.get(b.name)), o.skeleton.boneInverses);
       });
       for (const o of [...from.children]) if (!o.isBone) { o.visible = false; rig.add(o); parts.push(o); }
       parts.forEach(o => wear(a, o));
-      a.near = { shown: false, parts, light };
+      a.near = { shown: false, parts, light, small };
     }).catch(() => {});
   }
+  if (a.near?.small) { const see = distance < 5; if (a.near.see !== see) { a.near.see = see; for (const o of a.near.small) o.visible = see; } } // what is inside a mouth, and the nails
   if (a.near?.parts.length && a.near.shown !== near) { a.near.shown = near; const worn = o => !a.hidden?.has(o.name); a.near.parts.forEach(o => { o.visible = near && worn(o); }); a.near.light.forEach(o => { o.visible = !near && worn(o); }); }
 }
 /** Put a tool in the right hand. Its model is built in the frame of the grip bone, so it needs no offset. */
@@ -486,7 +488,7 @@ function motion(dt) {
   for (const [far, k, p, x, z, h, up] of wanted) {
     if (p.person && ++people > Q.people && k !== following) continue;
     // Far away a standing vehicle is one of many copies; it becomes a model of its own when it moves or comes close.
-    if (!p.person && !p.moving && !p.dents && k !== following && Math.hypot(far, camera.position.y - up) > (actors.has(k) ? 130 : 110)) { still.push([p, x, z, h, up]); continue; }
+    if (!p.person && !p.moving && !p.dents && k !== following && Math.hypot(far, camera.position.y - up) > (p.status === 'responding' || p.status === 'on_scene' || p.doors?.length ? 110 : Math.max(30, Q.close * 2.4)) + (actors.has(k) ? 12 : 0)) { still.push([p, x, z, h, up]); continue; }
     seen.add(k);
     const a = actors.get(k);
     if (!a) { if (!p.person) still.push([p, x, z, h, up]); if (!pending.has(k)) { pending.add(k); make(k, p).then(v => actors.set(k, v)).catch(() => {}).finally(() => pending.delete(k)); } continue; }
@@ -561,7 +563,7 @@ function park(list) {
 
 const gear = equipment({ ground: (x, z) => town ? ground(x, z) : 0.1, scene, camera, model, get, figure: id => actors.get('p:' + (4 * id + 2)), state: () => S, detail: () => Q.near, speed: () => speed });
 
-modelsFrom(id => model(id, Q.near).then(g => { const m = g.scene.clone(); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); return m; }));
+modelsFrom(id => model(id, Q.near).then(g => { const m = g.scene.clone(); m.traverse(o => { if (o.isMesh) o.castShadow = casts(o); }); return m; }));
 const angles = new Angles(scene), carlights = new CarLights(scene);
 const crews = new EmergencyView({ scene, camera, ground: (x, z, about) => town ? ground(x, z, about) : 0.1, flat, hot: () => destruction.hot || [] });
 /** What stands where a shot ended: a vehicle, the wall of a house, or nothing but the ground. */
