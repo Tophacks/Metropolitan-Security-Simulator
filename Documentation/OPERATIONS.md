@@ -87,7 +87,25 @@ Simulation only, on a shared cloud machine that was also running tests:
 
 10, 25, 50 and 100 people in the core alone are in [COMBAT_ENGINE.md](COMBAT_ENGINE.md#cost).
 
-Drawing at 1280 × 720 and Low quality: about 640 draw calls and 2.5 million triangles in a fight in the city centre, 330 and 1.0 million in the fields, 60 and 0.02 million inside a building. No frame rate is given, because it was drawn without a graphics card.
+What has to be drawn at 1280 × 720, at the same place in the city centre with an operation on the way:
+
+| Quality | Draw calls | Triangles |
+|---|---|---|
+| Low | 603 | 1.8 million |
+| Medium | 648 | 3.5 million |
+| High | 615 | 4.3 million |
+
+It was drawn without a graphics card, so this says nothing about frame rates. Nobody has measured those on real hardware yet.
+
+### Pictures
+
+All of them are from the running game, drawn without a graphics card.
+
+| | |
+|---|---|
+| ![A fight in a street](images/operations_street.jpg) | ![Two groups fight across a park wall](images/operations_two_groups.jpg) |
+| ![In the fields](images/operations_country.jpg) | ![A taken building](images/operations_indoors.jpg) |
+| ![Command](images/operations_command.jpg) | ![The report, and what is carried on](images/operations_report.jpg) |
 
 ## Limits
 

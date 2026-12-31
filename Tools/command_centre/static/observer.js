@@ -747,7 +747,7 @@ function lookout(x, up, z, angle, r, high) {
 /** Goes there smoothly; when a building is in between, at once. */
 function travel(want, share, far) {
   const at = camera.position, dx = want.x - at.x, dz = want.z - at.z, d = Math.hypot(dx, dz);
-  if (d > far || d > 0.5 && openAngle(at.x, at.z, Math.atan2(dz, dx), d, undefined, 0.8, 0) !== Math.atan2(dz, dx)) { at.copy(want); return true; }
+  if (d > far || want.y - at.y > 12 || d > 0.5 && openAngle(at.x, at.z, Math.atan2(dz, dx), d, undefined, 0.8, 0) !== Math.atan2(dz, dx)) { at.copy(want); return true; }
   at.lerp(want, share);
   if (woods.trees.length && throughTree(woods.trees, at, at)) { at.copy(want); return true; } // not through the leaves
   return false;
@@ -817,7 +817,7 @@ function steer(dt) {
     const r = focus ? 15 : working.length ? 14 + working.reduce((t, a) => Math.max(t, Math.hypot(a.x - x, a.z - z)), 0) * 0.5 : 24, up = ground(x, z);
     if (scenic?.of !== 'o' + o.id + (focus ? 'c' : '')) { const q = roadside(o.x, o.y); scenic = { of: 'o' + o.id + (focus ? 'c' : ''), side: Math.atan2(q.z - o.y, q.x - o.x) || 0 }; }
     scenic.side += dt * 0.03;
-    travel(lookout(x, up, z, scenic.side + yaw - 0.6, r, r * 0.38 - pitch * 5 - 2.5), Math.min(1, dt * 1.2), 60);
+    travel(lookout(x, up, z, scenic.side + yaw - 0.6, r, r * 0.38 - pitch * 5 - 2.5), Math.min(1, dt * 1.2), 60); // from below the street, before it was loaded, at once
     look(x, up + 1.2, z);
   } else if (mode === 'encounter' || burning()) {
     if (home !== null && indoor.data?.building === home) { indoor.frameAll(camera, [fight.officer, fight.person], yaw, pitch, dt, false); return; }
