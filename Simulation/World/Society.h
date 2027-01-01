@@ -837,6 +837,7 @@ struct Operation {
     bool overstated = false, wrongAddress = false; ///< the truth, which nobody at the briefing knows
     bool answered = false, inside = false;         ///< the person spoke through the door; the crews went in
     SimTime asked = 0, granted = 0, planned = 0, since = 0, closed = 0;
+    SimTime next = 0;                 ///< when the crews at the house act next, 0 when nothing is arranged
     Id entrant = kNone;               ///< the crew that went in
     int room = kNone, hides = kNone;  ///< where they look now, and where the person is
     SimTime entered = 0, reached = 0; ///< the house, and this room
@@ -866,6 +867,7 @@ inline void io(auto& a, Operation& v) {
     a("wa", v.wrongAddress);
     a("ans", v.answered);
     a("in", v.inside);
+    a("nx", v.next);
     a("en", v.entrant);
     a("ro", v.room);
     a("hi", v.hides);

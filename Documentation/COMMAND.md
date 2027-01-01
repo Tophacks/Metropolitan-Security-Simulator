@@ -39,7 +39,7 @@ Ordered (`establishment`), delivered, given to a division, crewed at the start o
 | Actions that change back and forth | 0.013 | 0.004 to 0.009 |
 | Walking on the spot | 0 | 0 |
 
-What changed, all in the simulation and not in the drawing: whoever arrives takes the nearest free spot; officers walk around people who talk or protest, and a march walks around the crews; stretchers and people under arrest are brought round the houses to the vehicle; whoever is relieved in the street goes home at once. People on a walk along the pavement still step aside by a rule that only depends on where everybody is at that moment.
+What changed, all in the simulation and not in the drawing: whoever arrives takes the nearest free spot; officers walk around people who talk or protest, and a march walks around the crews; stretchers and people under arrest are brought round the houses to the vehicle; whoever is relieved in the street goes home at once; at a planned arrest the crews act once at a time, no matter how many have arrived. People on a walk along the pavement still step aside by a rule that only depends on where everybody is at that moment.
 
 **The same seed gives a slightly different city than before these changes.** Saves and command logs of the same version still repeat exactly.
 

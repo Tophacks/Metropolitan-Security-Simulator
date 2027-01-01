@@ -540,7 +540,7 @@ void Simulation::crewLooks(Id unit) {
     if (engagementAt(u.incident)) return; // see Engagements.cpp
     const Id incident = u.incident;
     if (Operation* op = operationAt(incident); op && !provides(at(w.vehicles, u.vehicle).kind, Capability::Medical)) {
-        if (op->stage == OpStage::Travel) schedule(w.now + 1, EventType::OperationStep, op->id);
+        if (op->stage == OpStage::Travel) operationNext(*op, w.now + 1);
         return;
     }
     if (provides(at(w.vehicles, u.vehicle).kind, Capability::Medical) && at(w.agencies, u.agency).can[idx(Capability::Medical)]) {

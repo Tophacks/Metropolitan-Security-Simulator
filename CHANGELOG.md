@@ -17,6 +17,7 @@ What a player notices, the newest first. Details and evidence are in [the ledger
 - People no longer stand in one another when they talk, protest or work at a scene.
 - Stretchers and people under arrest are brought round the houses to the vehicle. Before, some jumped there when the time was up.
 - Officers relieved in the street go home at once instead of standing there for up to 17 minutes.
+- At planned arrests, each arriving crew made everybody act once more: officers moved too fast, and the person was more likely to open the door the more crews came. Both are fixed. More people now stay inside, so more houses are searched.
 - Very large fights cost half as much.
 - The same city number gives a slightly different city than before.
 

@@ -732,6 +732,7 @@ class Simulation {
     // Planned arrests (Events/PlannedArrest.cpp)
     void applyForArrest(Case& f);
     void operationStep(Id operation);
+    void operationNext(Operation& op, SimTime t);
     /// With a time, the crews are called together at once to leave then, and the danger is taken for at least `risk`.
     void operationPlanned(Operation& op, SimTime leaves = 0, double risk = 0);
     // Operations Mode, see Campaign.cpp

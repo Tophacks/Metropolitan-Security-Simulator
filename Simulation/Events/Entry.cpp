@@ -151,7 +151,7 @@ void Simulation::crewOut(Id unit, Id building) {
 void Simulation::entryStep(Operation& op, const std::vector<Id>& there) {
     Rng& r = w.society.rng;
     const Id id = op.id;
-    const auto again = [&] { schedule(w.now + 1, EventType::OperationStep, id); };
+    const auto again = [&] { operationNext(at(w.society.operations, id), w.now + 1); };
     const Civilian& c = at(w.civilians, op.suspect);
     Id lead = kNone;
     const Unit& u = at(w.units, op.entrant);
