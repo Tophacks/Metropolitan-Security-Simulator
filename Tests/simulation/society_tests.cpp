@@ -1558,6 +1558,9 @@ void engagements() {
             }
             ++seconds;
             const Id id = e->id;
+            for (const auto& p : w.society.patients) // whoever waits for an ambulance is not at a police station
+                if (p.civilian != kNone && p.stage != CareStage::Over)
+                    CHECK(at(w.civilians, p.civilian).state == CivilianState::AwaitingCare);
             for (const auto& f : e->battle.fighters) before[f.key] = f.at;
             if (e->battle.first && !loaded && w.now - e->battle.first > 10) { // goes on alike from a save
                 loaded = w.now;

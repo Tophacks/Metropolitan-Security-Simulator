@@ -20,6 +20,7 @@ What a player notices, the newest first. Details and evidence are in [the ledger
 - Officers relieved in the street go home at once instead of standing there for up to 17 minutes.
 - At planned arrests, each arriving crew made everybody act once more: officers moved too fast, and the person was more likely to open the door the more crews came. Both are fixed. More people now stay inside, so more houses are searched.
 - Follow no longer loses somebody who was chosen just before the next report.
+- After a fight, wounded people who surrendered wait for the ambulance. Before, the police could take them to a station while a crew went on treating them where they had been.
 - On foot, light blows add up for 20 seconds. Before, several of them more than a second apart were never recorded.
 - Very large fights cost half as much.
 - The same city number gives a slightly different city than before.

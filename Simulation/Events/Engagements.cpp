@@ -821,6 +821,10 @@ void Simulation::engagementSecured(Engagement& e) {
             e.held.push_back(f.key), goHome(who);
             continue;
         }
+        if (at(w.civilians, who).state == CivilianState::AwaitingCare) { // wounded as well: the ambulance takes them, not the police
+            e.held.push_back(f.key);
+            continue;
+        }
         Id unit = kNone;
         double least = 1e18;
         for (Id u : at(w.incidents, e.incident).units) {
