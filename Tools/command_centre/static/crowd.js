@@ -38,7 +38,7 @@ export class Crowd {
   /** @param model (id, lod) => Promise of a glTF @param colours p => { top, legs } or null for a uniform */
   constructor({ scene, model, colours = () => null, most = 512 }) { this.root = new T.Group(); scene.add(this.root); this.model = model; this.colours = colours; this.most = most; this.kinds = new Map(); this.queue = []; this.places = new Map(); this.shown = 0; this.M = new T.Matrix4(); this.C = new T.Color(); }
   at(key) { return this.places.get(key); }
-  ready(id) { const k = this.kinds.get(id); if (!k) { this.kinds.set(id, { mesh: null }); this.model(id, 2).then(g => this.queue.push(this.bake(id, g))).catch(() => {}); } return !!k?.mesh; }
+  ready(id) { const k = this.kinds.get(id); if (!k) { this.kinds.set(id, { mesh: null }); this.model(id, 2).then(g => this.queue.push(this.bake(id, g))).catch(e => console.warn('A far figure could not be made:', id, e)); } return !!k?.mesh; }
   /** One pose at a time, so that a new kind of figure does not hold up the picture. */
   *bake(id, g) {
     const object = T.cloneSkinned(g.scene), mixer = new T.AnimationMixer(object), clips = new Map(g.animations.map(c => [c.name, c])), parts = []; object.updateMatrixWorld(true);
@@ -58,7 +58,8 @@ export class Crowd {
   }
   /** @param list [{ key, id, p, x, y, z, yaw, clip, phase, scale }] everybody who is drawn this way in this picture */
   draw(list) {
-    const t = performance.now(); while (this.queue.length && performance.now() - t < 3) if (this.queue[0].next().done) this.queue.shift();
+    const t = performance.now(), room = Math.min(40, Math.max(3, (t - (this.last ?? t)) * 0.15)); this.last = t; // a seventh of a picture's time
+    while (this.queue.length && performance.now() - t < room) if (this.queue[0].next().done) this.queue.shift();
     this.places.clear(); this.shown = 0; for (const k of this.kinds.values()) k.n = 0; const Y = new T.Vector3(0, 1, 0), q = new T.Quaternion(), at = new T.Vector3(), s = new T.Vector3();
     for (const o of list) { this.places.set(o.key, { x: o.x, y: o.y, z: o.z, floor: o.y }); if (!this.ready(o.id)) continue; const k = this.kinds.get(o.id); if (k.n >= this.most) continue; const i = k.n++; k.mesh.setMatrixAt(i, this.M.compose(at.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.yaw), s.setScalar(o.scale || 1))); k.pose.setXYZ(i, ...frameOf(o.clip, o.phase)); const c = this.colours(o.p); if (c) { this.C.set(c.top); k.top.setXYZ(i, this.C.r, this.C.g, this.C.b); this.C.set(c.legs); k.legs.setXYZ(i, this.C.r, this.C.g, this.C.b); } else { k.top.setXYZ(i, -1, 0, 0); k.legs.setXYZ(i, -1, 0, 0); } this.shown++; }
     for (const k of this.kinds.values()) if (k.mesh) { k.mesh.count = k.n; if (k.n) for (const a of [k.mesh.instanceMatrix, k.pose, k.top, k.legs]) { a.clearUpdateRanges(); a.addUpdateRange(0, k.n * a.itemSize); a.needsUpdate = true; } }

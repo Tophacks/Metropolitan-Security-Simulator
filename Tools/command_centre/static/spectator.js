@@ -124,7 +124,7 @@ export class Spectator {
     if (this.picked.first !== f) return;
     const key = JSON.stringify([title, rows, people.map(o => [o.name, o.health])]); if (key === this.told) return; this.told = key;
     const dl = el('dl'); for (const [k, v] of rows) if (v || v === 0) dl.append(el('dt', k), el('dd', v)); const does = el('div', '', { className: 'does' }), act = (name, title_, f_) => el('button', name, { title: title_, onclick: e => { e.target.blur(); f_(); } });
-    does.append(act('Follow', 'Key F', () => this.o.follow()), act('Go there', 'Key G', () => this.o.go())); if (f.unit >= 0) does.append(act('Whole team', 'Everybody of this unit', () => this.team())); does.append(act('Close', 'Key Esc', () => this.clear()));
+    does.append(act('Follow this', 'Key F', () => this.o.follow()), act('Go there', 'Key G', () => this.o.go())); if (f.unit >= 0) does.append(act('Whole team', 'Everybody of this unit', () => this.team())); does.append(act('Close', 'Key Esc', () => this.clear()));
     const crew = el('ul'); crew.append(...people.map(o => el('li', `${o.name}, ${words(o.rank)}${o.health < 0.995 ? ', hurt' : ''}`))); box.replaceChildren(el('h2', title), dl, ...(people.length ? [el('h3', 'Crew'), crew] : []), does); box.hidden = false;
   }
 

@@ -49,6 +49,7 @@ try {
   assert.equal(await page.evaluate(() => observer.state().agencies.length), 14);
   // Blood is a setting of the picture that outlives the page; the sounds are made here, stay within the scale, and a shot is louder than what it hits.
   assert.equal(await page.locator('#blood').inputValue(), 'on');
+  await page.getByRole('button', { name: 'More', exact: true }).click(); // the named cameras, the character and blood
   await page.selectOption('#blood', 'off'); assert.equal(await page.evaluate(() => localStorage.getItem('metro.blood')), 'off');
   await page.selectOption('#blood', 'on'); assert.equal(await page.evaluate(() => localStorage.getItem('metro.blood')), 'on');
   const loud = await page.evaluate(async () => {

@@ -48,12 +48,14 @@ try {
     rows.push({ people: n, ...(await page.evaluate(() => { const f = [...observer.actors.values()].filter(a => a.person), i = observer.renderer.info.memory; return { figures: f.length, far: observer.crowd?.shown ?? 0, heap_mib: Math.round((performance.memory?.usedJSHeapSize || 0) / 2 ** 20), geometries: i.geometries, textures: i.textures }; })), script_ms: script.median, script_p95_ms: script.p95, frame_ms: drawn.frame, draws: drawn.calls, triangles: drawn.triangles });
     if (opt.shot) await page.screenshot({ path: `${opt.shot}-${n}.png` });
   }
+  const renderer = await page.evaluate(() => { const gl = observer.renderer.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER); });
   const more = await page.evaluate(async () => {
     window.load = null; const at = () => [observer.camera.position.x, observer.camera.position.z], [x, z] = at(), t = performance.now(); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); let frames = 0; while (Math.hypot(at()[0] - x, at()[1] - z) < 1e-4 && frames < 60) { await new Promise(requestAnimationFrame); frames++; } dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
-    const post = (u, b) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()), key = { frames, ms: Math.round(performance.now() - t) }, asks = []; for (let i = 0; i < 15; i++) { const a = performance.now(); await (await fetch(`/api/entities?x=${x.toFixed(1)}&y=${z.toFixed(1)}`)).text(); asks.push(performance.now() - a); }
-    await post('/api/speed', { speed: 0 }); const a = performance.now(); await post('/api/skip', { hours: 1 }); return { key_to_movement: key, entities_ms: +asks.sort((p, q) => p - q)[7].toFixed(1), simulated_hour_ms: Math.round(performance.now() - a) };
+    return { key_to_movement: { frames, ms: Math.round(performance.now() - t) } };
   });
-  const renderer = await page.evaluate(() => { const gl = observer.renderer.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER); });
+  // The simulation by itself: asked from outside, while the page stands still.
+  await page.goto('about:blank'); const ask = (path, body) => fetch(url + path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.text()), asks = []; await ask('api/speed', { speed: 0 });
+  for (let i = 0; i < 25; i++) { const a = performance.now(); await ask(`api/entities?x=${eye.x}&y=${eye.y}`); asks.push(performance.now() - a); } const a = performance.now(); await ask('api/skip', { hours: 1 }); Object.assign(more, { entities_ms: +asks.sort((p, q) => p - q)[12].toFixed(1), simulated_hour_ms: Math.round(performance.now() - a) });
   const result = { name: opt.name || 'unnamed', detail, load: opt.load || 'new city', at: eye, renderer, hardware_gpu: !/swiftshader|llvmpipe|software/i.test(renderer), rows, ...more };
   console.log(JSON.stringify(result, null, 1)); if (opt.out) await writeFile(opt.out, JSON.stringify(result, null, 1) + '\n');
 } finally { await browser?.close(); server.kill(); }

@@ -77,6 +77,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'The observer test failed' }
           node Tests/command_centre/operations.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node Tests/command_centre/cameras.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Start-Process "$home_\uninstall.exe" "/S _?=$home_" -Wait
           foreach ($folder in 'saves','town12-saves','region-saves') {
             if ((Get-Content "$userHome\$folder\upgrade-test.save.json") -ne '{"preserve":true}') { throw "Saves were changed in $folder" }
