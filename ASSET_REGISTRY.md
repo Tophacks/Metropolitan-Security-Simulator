@@ -47,8 +47,8 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
-| `police_helicopter` | Provincial Police helicopter | provincial_police | 13.07 × 10.01 × 3.15 | 5140 / 1768 / 812 |  | `157e89702a2659a4` |
-| `rescue_helicopter` | Coast Guard rescue helicopter | coast_guard | 15.83 × 12.31 × 3.71 | 5216 / 1844 / 812 |  | `82666c01d03a463e` |
+| `police_helicopter` | Provincial Police helicopter | provincial_police | 13.07 × 10.01 × 3.15 | 5140 / 1768 / 812 | vehicle:police_helicopter | `157e89702a2659a4` |
+| `rescue_helicopter` | Coast Guard rescue helicopter | coast_guard | 15.83 × 12.31 × 3.71 | 5216 / 1844 / 812 | vehicle:rescue_helicopter | `82666c01d03a463e` |
 
 ## Character
 
