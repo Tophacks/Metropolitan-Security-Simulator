@@ -24,6 +24,7 @@ jobs:
           - {name: sanitizers-town-a, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^society[.](indoors|inquiry|replay|saves|pace)$"}
           - {name: sanitizers-town-b, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^society[.](law|assembly|factions|judgement|sanity|crime|operation|contact)$"}
           - {name: sanitizers-town-d, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^society[.](tactics|firearms|plots|profiles|specialists|natural|operations)$"}
+          - {name: sanitizers-command, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(aviation|command)[.]"}
           - {name: sanitizers-town-c, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(society|map|town12|emergency)[.]", without: "^society[.](indoors|inquiry|replay|saves|pace|law|assembly|factions|judgement|sanity|crime|operation|contact|tactics|firearms|plots|profiles|specialists|natural|operations)$"}
     name: simulation (${{ matrix.name }})
     runs-on: ubuntu-24.04
