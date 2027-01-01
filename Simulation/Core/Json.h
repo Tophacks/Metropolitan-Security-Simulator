@@ -90,9 +90,9 @@ class JsonWriter {
             needComma = saved;
         }
     }
-    template <class T> void write(const std::vector<T>& v) { writeRange(v); }
+    template <class T> void write(const std::vector<T>& v) { writeItems(v.data(), v.size()); }
     void write(const std::vector<bool>&) = delete;
-    template <class T, size_t N> void write(const std::array<T, N>& v) { writeRange(v); }
+    template <class T, size_t N> void write(const std::array<T, N>& v) { writeItems(v.data(), N); }
     template <class T> void write(const std::map<std::string, T>& m) {
         out += '{';
         bool first = true;
@@ -113,13 +113,13 @@ class JsonWriter {
         auto r = std::to_chars(b, b + sizeof b, v);
         out.append(b, r.ptr);
     }
-    template <class R> void writeRange(const R& v) {
+    /// Counts instead of comparing iterators: for an array of arrays, optimised MSVC builds compared every inner row with the end
+    /// of the first one and wrote the others as empty.
+    template <class T> void writeItems(const T* items, size_t count) {
         out += '[';
-        bool first = true;
-        for (const auto& e : v) {
-            if (!first) out += ',';
-            first = false;
-            write(e);
+        for (size_t i = 0; i < count; ++i) {
+            if (i) out += ',';
+            write(items[i]);
         }
         out += ']';
     }

@@ -71,6 +71,29 @@ void core() {
         appendNumber(text, v);
         CHECK(parseJson(text, j, e) && j.asDouble() == v);
     }
+    // Arrays of arrays: every row arrives, also where the first ones are like the last.
+    std::array<std::array<int, 4>, 5> table{}, back{};
+    std::array<std::vector<int>, 3> ragged{{{1, 2}, {}, {3}}}, raggedBack;
+    for (size_t row = 0; row < table.size(); ++row)
+        for (size_t c = 0; c < 4; ++c) table[row][c] = r.between(0, 9);
+    table[3] = {};
+    JsonWriter writer;
+    writer.write(table);
+    std::string expected = "[";
+    for (size_t row = 0; row < table.size(); ++row)
+        for (size_t c = 0; c < 4; ++c)
+            expected += (c ? "," : row ? ",[" : "[") + std::to_string(table[row][c]) + (c == 3 ? "]" : "");
+    CHECK(writer.out == expected + "]");
+    CHECK(parseJson(writer.out, j, e));
+    JsonReader reader(j);
+    reader.read(j, back);
+    CHECK(reader.ok() && back == table);
+    JsonWriter uneven;
+    uneven.write(ragged);
+    CHECK(uneven.out == "[[1,2],[],[3]]" && parseJson(uneven.out, j, e));
+    JsonReader unevenReader(j);
+    unevenReader.read(j, raggedBack);
+    CHECK(unevenReader.ok() && raggedBack == ragged);
     // Published reference output of SplitMix64 for seed 0.
     Rng zero{0};
     CHECK(zero.next() == 0xE220A8397B1DCDAFull);
