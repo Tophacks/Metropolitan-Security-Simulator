@@ -34,9 +34,9 @@ Ordered (`establishment`), delivered, given to a division, crewed at the start o
 
 | For each hour of one character | Before | Now |
 |---|---|---|
-| Seconds inside somebody else | 1.94 | 0.02 (14 hours, two seeds) |
-| Jumps of more than 9.5 m | 0.0006 to 0.0013 | 0.0003 to 0.0005 |
-| Actions that change back and forth | 0.013 | 0.004 to 0.009 |
+| Seconds inside somebody else | 1.94 | 0.07 |
+| Jumps | 4 in 6,519 hours | 2 in 6,507 hours |
+| Actions that change back and forth | 0.013 | 0.010 |
 | Walking on the spot | 0 | 0 |
 
 What changed, all in the simulation and not in the drawing: whoever arrives takes the nearest free spot; officers walk around people who talk or protest, and a march walks around the crews; stretchers and people under arrest are brought round the houses to the vehicle; whoever is relieved in the street goes home at once; at a planned arrest the crews act once at a time, no matter how many have arrived. People on a walk along the pavement still step aside by a rule that only depends on where everybody is at that moment.
@@ -47,19 +47,28 @@ What changed, all in the simulation and not in the drawing: whoever arrives take
 
 Simulation alone, one core of a shared 4-core cloud machine, no graphics. `metrosim_agent_benchmark`, one simulated hour from nine o'clock; the cost is for one simulated second:
 
-BENCH1
+| Wanted | Out at once (before / now) | Median | 95 % | 99 % | Longest | Journeys that ended | Stuck | Calls given and reached | Memory |
+|---|---|---|---|---|---|---|---|---|---|
+| 10, 25, 50, 100 | 138 / 139 | 5 → 2 µs | 20 → 13 µs | 57 → 54 µs | 0.1 ms | 219 of 240 → 223 of 243 | 0 | 6 of 6 | 136 to 159 MB |
+| 250 | 205 / 200 | 8 → 4 µs | 33 → 25 µs | 132 → 135 µs | 0.3 ms | 588 of 648 → 557 of 604 | 0 | 14 of 14 | 245 → 242 MB |
+| 500 | 353 / 331 | 16 → 9 µs | 72 → 57 µs | 346 → 298 µs | 0.7 → 0.8 ms | 1406 of 1497 → 1272 of 1358 | 0 | 13 of 14 | 438 → 415 MB |
 
-Below 138 there is no smaller city: that many officers are out at nine even without residents. "Stuck" means less than a metre in 15 minutes while on a journey.
+The others were still on their way when the hour was over. Every size was saved, loaded and continued with the same result. "Before" is the code of this branch before the command work; it had no ledger, so there are no calls to count.
+
+There is no smaller city than 138: that many officers are out at nine even without residents. A town with enough residents for 500 had 331 to 353 people out at that hour. "Stuck" means less than a metre in 15 minutes while on a journey.
 
 Fights, `metrosim_combat_benchmark`, 12 fights of each size, the same shots and results before and after:
 
 | People | Before, median | Now, median |
 |---|---|---|
-| 10 to 100 | 13 to 385 µs | the same within the noise |
-| 250 | 2.28 ms | 1.41 ms |
-| 500 | 9.30 ms | 4.42 ms |
+| 10 | 9 µs | 9 µs |
+| 25 | 32 µs | 29 µs |
+| 50 | 83 µs | 74 µs |
+| 100 | 260 µs | 198 µs |
+| 250 | 1.56 ms | 0.91 ms |
+| 500 | 6.27 ms | 3.04 ms |
 
-At real time even 500 fighters take half a hundredth of the time there is. No graphics card was available, so there are no frame rates here; what drawing costs in software is in [FRONTLINE.md](FRONTLINE.md).
+At real time even 500 fighters take a third of one percent of the time there is. No graphics card was available, so there are no frame rates here; what drawing costs in software is in [FRONTLINE.md](FRONTLINE.md).
 
 ## Not done
 

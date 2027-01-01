@@ -63,7 +63,7 @@ Officers use a state machine, utilities, a short plan and an estimate of what th
 
 Dispatch, patrol plans and crews all end in `sendUnit`. There, and nowhere else, an `Assignment` begins; it ends with a result and a reason. `Simulation/Command` watches them (a sixth of the units every ten seconds) and steps in when a crew can no longer go or gets no nearer. Groups of Operations Mode use the same way in, and the crews still decide what to do there. Helicopters are units like the others; only the way between two places is theirs. See [COMMAND.md](Documentation/COMMAND.md) and [AVIATION.md](Documentation/AVIATION.md).
 
-In the viewer, `groups.js` shows groups, `aircraft.js` helicopters, `surfaces.js` the materials of vehicles, `trail.js` dust and spray, `meadow.js` grass.
+In the viewer, `groups.js` shows groups, `aircraft.js` helicopters, `surfaces.js` the materials of vehicles, `trail.js` dust and spray, `litter.js` stretchers, `meadow.js` grass.
 
 ## The establishment
 

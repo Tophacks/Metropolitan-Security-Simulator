@@ -28,7 +28,7 @@ The numbers are chosen to be plausible for the size. They belong to no real type
 
 ## What they are for
 
-- **Rescue helicopter** (fire and ambulance service): goes to people in danger far from the road, and takes the badly hurt to hospital when the road would be slower. The crew lands within 230 m, walks there, and carries the patient back.
+- **Rescue helicopter** (fire and ambulance service): goes to people in danger far from the road, and takes the badly hurt to hospital when the road would be slower. The crew lands within 230 m, walks there, and carries the patient back on a stretcher (`litter.js`, also used at ambulances).
 - **Police helicopter**: one patrol per shift in daylight, searches for missing people, and circles above armed incidents. It sees and reports. It carries no weapons.
 - Afterwards they go home by themselves: when the task is over, when fuel gets low (a reserve for the way home is always kept), when the shift ends, or when the weather closes in.
 

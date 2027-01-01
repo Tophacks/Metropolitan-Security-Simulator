@@ -35,6 +35,17 @@ the same city to the last byte. A day costs 8% more than before the update, with
 
 Individual officers cost time and memory. Without them (`--officers off`) the same cases take 11, 22, 76, 137 and 472 ms, with a peak of 15 to 89 MiB. The two are not the same city, because officers change what happens, so part of each difference is not cost; the largest case was even slower without them. Saves grow from 0.6 to 1.0 MiB for the prototype and from 1.6 to 3.2 MiB for the region with 3000 civilians.
 
+## Many characters at once
+
+```bash
+cmake --build build --target metrosim_agent_benchmark metrosim_combat_benchmark metrosim_character_audit
+build/metrosim_agent_benchmark Simulation/Data 60    # 10 to 500 characters outdoors, one hour
+build/metrosim_combat_benchmark 12                   # fights of 10 to 500 people, 12 of each
+build/metrosim_character_audit Simulation/Data 24 4  # jumps, overlaps, flickering actions: 24 hours, 4 seeds
+```
+
+Results before and after: [COMMAND.md](../Documentation/COMMAND.md#performance).
+
 ## Officers
 
 ```bash

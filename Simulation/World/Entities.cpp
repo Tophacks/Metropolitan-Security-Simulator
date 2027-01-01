@@ -214,7 +214,13 @@ std::map<int64_t, const char*> doings(const World& w) {
         const char* rests = p.harm > 0.3 || p.stage == CareStage::Loading ? "lie" : "sit";
         p.officer != kNone ? officer(p.officer, rests) : resident(p.civilian, rests);
         if (p.stage == CareStage::Treating) officer(p.medic, "treat");
-        if (p.stage == CareStage::Loading) officer(p.medic, "carry");
+        if (p.stage != CareStage::Loading) continue;
+        officer(p.medic, "carry");
+        for (Id c : at(w.units, p.unit).crew) // the one at the other end of the stretcher, as in Care.cpp
+            if (c != p.medic && at(w.people, c).body.at.kind == PlaceKind::Point) {
+                officer(c, "carry");
+                break;
+            }
     }
     return out;
 }

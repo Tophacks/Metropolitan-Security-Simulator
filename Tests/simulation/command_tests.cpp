@@ -196,20 +196,39 @@ void groups() {
     CHECK(s.apply(order(CommandType::BeginCampaign)).empty());
     s.advance(9 * kHour);
     std::vector<Id> cars, gone;
-    for (const auto& v : s.w.vehicles) {
+    const auto free = [&](const Vehicle& v) {
         bool later;
+        return v.kind == VehicleKind::PatrolCar && v.agency == 0 && v.unit != kNone && s.cannotGo(v.id, later).empty() &&
+               at(s.w.units, v.unit).incident == kNone;
+    };
+    // An hour in which there are enough free cars for a group and for whoever has to take a place in it.
+    while (std::count_if(s.w.vehicles.begin(), s.w.vehicles.end(), free) < 8 && s.w.now < 3 * kDay) s.advance(kMinute);
+    for (const auto& v : s.w.vehicles) {
         if (v.kind != VehicleKind::PatrolCar || v.agency != 0) continue;
-        if (v.unit != kNone && cars.size() < 3 && s.cannotGo(v.id, later).empty() && at(s.w.units, v.unit).incident == kNone)
+        if (cars.size() < 3 && free(v))
             cars.push_back(v.id);
         else if (v.unit == kNone)
             gone.push_back(v.id);
     }
-    CHECK(cars.size() == 3);
+    CHECK(cars.size() == 3 && !gone.empty());
     for (Id v : cars) CHECK(s.apply(order(CommandType::GroupMember, 1, v)).empty());
     CHECK(!s.apply(order(CommandType::GroupMember, 99, cars[0])).empty());
     CHECK(!s.apply(order(CommandType::GroupMember, 1, 99999)).empty());
     CHECK(!s.apply(order(CommandType::GroupTask, 2, 2, 0)).empty()); // nobody in it
     CHECK(!s.apply(order(CommandType::GroupTask, 1, 1, 99999)).empty());
+
+    { // One that nobody is on duty with: a free car of the same kind and service goes instead, and is not taken from the group.
+        Simulation r = s;
+        CHECK(r.apply(order(CommandType::GroupMember, 1, gone[0])).empty());
+        CHECK(r.apply(order(CommandType::GroupTask, 1, static_cast<Id>(GroupOrder::Patrol), 1)).empty());
+        CHECK(r.w.tasking.stats.substituted == 1);
+        std::vector<Id> out;
+        for (const auto& u : r.w.units)
+            if (const Assignment* a = r.assignmentOf(u.id); a && a->origin == TaskOrigin::Player) out.push_back(u.vehicle);
+        CHECK(out.size() == 4 && !std::count(out.begin(), out.end(), gone[0]));
+        for (Id v : cars) CHECK(std::count(out.begin(), out.end(), v) == 1);
+        for (Id v : out) CHECK(at(r.w.vehicles, v).kind == VehicleKind::PatrolCar && at(r.w.vehicles, v).agency == 0);
+    }
 
     // Out on patrol in a certain district, all of them.
     CHECK(s.apply(order(CommandType::GroupTask, 1, static_cast<Id>(GroupOrder::Patrol), 1)).empty());
@@ -221,7 +240,7 @@ void groups() {
     s.advance(4 * kMinute);
 
     // Something happens: the whole group goes there, and one that cannot is replaced.
-    if (!gone.empty()) CHECK(s.apply(order(CommandType::GroupMember, 1, gone[0])).empty());
+    CHECK(s.apply(order(CommandType::GroupMember, 1, gone[0])).empty());
     const Id incident = sizeOf(s.w.incidents);
     Id type = kNone;
     for (Id i = 0; i < sizeOf(s.w.scenario.incidentTypes); ++i)
@@ -230,11 +249,13 @@ void groups() {
             type = i;
     CHECK(s.apply(order(CommandType::TriggerIncident, type, 0, kNone, 0.6)).empty());
     for (int k = 0; k < 60 && at(s.w.incidents, incident).lead == kNone; ++k) s.advance(30);
+    const bool spare = std::any_of(s.w.vehicles.begin(), s.w.vehicles.end(),
+                                   [&](const Vehicle& v) { return free(v) && !std::count(cars.begin(), cars.end(), v.id); });
     CHECK(s.apply(order(CommandType::GroupTask, 1, static_cast<Id>(GroupOrder::Respond), incident)).empty());
     int going = 0;
     for (const auto& u : s.w.units) going += u.incident == incident && u.status == UnitStatus::Responding;
     CHECK(going >= 3);
-    CHECK(gone.empty() || s.w.tasking.stats.substituted == 1);
+    CHECK(s.w.tasking.stats.substituted == (spare ? 1 : 0)); // whenever there is one, and only then
     Simulation copy;
     CHECK(copy.load(s.save()).empty());
     int arrived = 0;

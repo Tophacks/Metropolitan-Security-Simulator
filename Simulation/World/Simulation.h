@@ -803,6 +803,7 @@ class Simulation {
     void comeInside(PoliceContact& k);
     void throughBack(PoliceContact& k);
     void enter(Id person, Id building);
+    void followsIn(const Operation& op, Id person);
     bool reachInside(Patient& p, Id person, double side);
     void slipOut(const Operation& op, PoliceContact& k, const std::vector<Id>& there);
 

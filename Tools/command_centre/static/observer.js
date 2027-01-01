@@ -34,6 +34,7 @@ import { compact, outfit, share, dressed, express, giveHead, headOf, stature } f
 import { SPEED, carry, course, plant } from './gait.js';
 import { CarLights, lampPlaces } from './carlights.js';
 import { Trail } from './trail.js';
+import { Litters } from './litter.js';
 import { Meadow } from './meadow.js';
 import { configureAvatar } from './physical/character-selection.js';
 import { REACH, Viewpoint, ease, passage } from './viewpoint.js';
@@ -396,7 +397,8 @@ function limbs(a, p) {
     point(a, 'upperarm_r', 'lowerarm_r', -0.1, -1, 0.3); point(a, 'lowerarm_r', 'hand_r', 0.9, 0.1, -0.35);
     point(a, 'upperarm_l', 'lowerarm_l', 0.65, -0.75, -0.1); point(a, 'lowerarm_l', 'hand_l', 0.85, 0.2, 0.4);
   }
-  if (p.doing === 'carry') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, 0.25, -1, side * 0.15); point(a, 'lowerarm_' + s, 'hand_' + s, 0.75, -0.55, side * 0.05); }
+  if (p.doing === 'carry' && a.bears) for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, 0.15 * a.bears, -1, side * 0.1); point(a, 'lowerarm_' + s, 'hand_' + s, 0.35 * a.bears, -1, 0); } // the ends of a stretcher
+  else if (p.doing === 'carry') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, 0.25, -1, side * 0.15); point(a, 'lowerarm_' + s, 'hand_' + s, 0.75, -0.55, side * 0.05); }
   if (a.inHand === 'long') return; // both hands are on it
   if (p.doing === 'threaten') { point(a, 'upperarm_r', 'lowerarm_r', 0.95, 0.1, 0.3); point(a, 'lowerarm_r', 'hand_r', 1, 0.15, -0.1); }
   if (p.doing === 'hold') { point(a, 'upperarm_r', 'lowerarm_r', 0.2, -1, 0.25); point(a, 'lowerarm_r', 'hand_r', 0.9, -0.3, -0.1); }
@@ -559,6 +561,7 @@ function motion(dt) {
     const first = b.drawn || b.holds ? 0.1 : 1; // in a crowd those are drawn before the bystanders
     wanted.push([Math.hypot(x - camera.position.x, z - camera.position.z) * first, k, b, x, z, a.h + turn * t, town || b.airborne ? a.up + (b.up - a.up) * t : 0, a]);
   }
+  litters.begin(wanted.filter(q => q[2].person && (q[2].doing === 'lie' || q[2].doing === 'carry')).map(q => [q[1], q[2].doing, q[3], q[4]]), dt);
   wanted.sort((p, q) => p[0] - q[0]);
   let people = 0, rank = 0;
   const seen = new Set(), still = [], away = []; pace.begin(lens()); looks++;
@@ -578,7 +581,7 @@ function motion(dt) {
     if (a.yaw === undefined || gone > 40) a.yaw = yaw; else { const d = ((yaw - a.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; a.yaw += d * Math.min(1, dt * 7); }
     const v = dt > 0 ? gone / dt : 0; a.v = (a.v || 0) * 0.9 + v * 0.1;
     const floor = town ? ground(x, z, up) : 0.1;
-    a.object.position.set(x, floor + (p.on !== undefined ? 1 : 0), z); // the simulation knows the lane, the pavement and the parking space
+    a.object.position.set(x, floor + (p.on !== undefined ? 1 : 0) + litters.lift(k), z); if (p.doing === 'carry') a.bears = litters.side(k, h); // the simulation knows the lane, the pavement and the parking space
     a.object.rotation.y = a.fell?.face ?? a.yaw; a.floor = floor;
     if (a.person && far < 60 && mode !== 'foot') { const s = bodies.clear(a, x, floor, z, dt, !a.fell && !a.low); a.object.position.x += s.x; a.object.position.z += s.z; }
     if (a.flight) { if (p.airborne || a.p?.airborne) a.object.position.y = a.floor = up; pose(a, p, was, t, speed ? shown : 0); } // in the air the height is its own
@@ -618,7 +621,7 @@ function motion(dt) {
     }
     drop(a); actors.delete(k);
   }
-  park(still); distant(away, dt);
+  litters.frame(actors); park(still); distant(away, dt);
   const [lx, lz] = centreOfView(), high = camera.position.y - ground(camera.position.x, camera.position.z), low_ = high < 14, at = { x: low_ ? camera.position.x : lx, z: low_ ? camera.position.z : lz };
   bodies.frame(speed ? dt * Math.min(speed, 2) : 0, mode !== 'foot' && !within() && high < 110 && Math.hypot(at.x - camera.position.x, at.z - camera.position.z) < 130 ? at : null);
   riders.frame(within() ? [] : [...actors].filter(([, a]) => a.wheels && a.p?.aboard && !a.light.visible && a.x !== undefined && a.object.visible).map(([k, a]) => [Math.hypot(a.x - camera.position.x, camera.position.y - a.floor, a.z - camera.position.z), k, a]).filter(r => r[0] < 32).sort((p, q) => p[0] - q[0]), speed ? dt : 0);
@@ -664,7 +667,7 @@ function park(list) {
 const gear = equipment({ ground: (x, z) => town ? ground(x, z) : 0.1, scene, camera, model, get, figure: id => actors.get('p:' + (4 * id + 2)), state: () => S, detail: () => Q.near, speed: () => speed });
 
 modelsFrom(id => model(id, Q.near).then(g => { const m = g.scene.clone(); m.traverse(o => { if (o.isMesh) o.castShadow = casts(o); }); return m; }));
-const angles = new Angles(scene), carlights = new CarLights(scene), trail = new Trail(scene, qualityName()), meadow = new Meadow(scene, qualityName());
+const angles = new Angles(scene), carlights = new CarLights(scene), trail = new Trail(scene, qualityName()), litters = new Litters(scene), meadow = new Meadow(scene, qualityName());
 const crews = new EmergencyView({ scene, camera, ground: (x, z, about) => town ? ground(x, z, about) : 0.1, flat, hot: () => destruction.hot || [] });
 /** What stands where a shot ended: a vehicle, the wall of a house, or nothing but the ground. */
 function surface(x, z) {

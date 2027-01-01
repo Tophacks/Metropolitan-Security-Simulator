@@ -81,22 +81,22 @@ constexpr Tank tankOf(VehicleKind k) {
     switch (k) {
     case VehicleKind::ArmouredResponse:
     case VehicleKind::ArmouredRescue:
-        return {140, 34};
+        return Tank{140, 34};
     case VehicleKind::FireEngine:
     case VehicleKind::RescueTruck:
     case VehicleKind::RecoveryTruck:
     case VehicleKind::CommandVehicle:
-        return {220, 42};
+        return Tank{220, 42};
     case VehicleKind::Ambulance:
     case VehicleKind::ForensicVan:
     case VehicleKind::SupportVan:
-        return {85, 18};
+        return Tank{85, 18};
     case VehicleKind::PatrolBoat:
-        return {700, 260};
+        return Tank{700, 260};
     case VehicleKind::CutterVessel:
-        return {9000, 1800};
+        return Tank{9000, 1800};
     default:
-        return {68, 14};
+        return Tank{68, 14};
     }
 }
 
