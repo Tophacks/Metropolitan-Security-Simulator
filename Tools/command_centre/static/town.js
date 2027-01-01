@@ -5,8 +5,9 @@
 // Detail follows the camera. The ground of the whole map is always there, coarse; the cells around the camera replace theirs with the full
 // surface. Everything that stands on it is drawn as instances, with the level of detail chosen by size and distance; distant trees are pictures.
 import * as T from './vendor/three.min.js';
+import { NOISE } from './atmosphere.js';
 
-const RANGE = { low: 350, medium: 600, high: 900 }, DETAIL = { low: 0.55, medium: 1, high: 1.6 }, TREES = 140, TILE = 10, MASK = 64;
+const RANGE = { low: 350, medium: 600, high: 900, ultra: 1200 }, DETAIL = { low: 0.55, medium: 1, high: 1.6, ultra: 2.2 }, TREES = 140, TILE = 10, MASK = 64;
 const unpack = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 const padded = n => n + 3 & ~3;
 const cellKey = (i, j) => i + '_' + j;
@@ -65,10 +66,12 @@ class Pool {
   }
   done() { if (!this.mesh) return; this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = true; if (this.coloured) this.mesh.instanceColor.needsUpdate = true; }
 }
+/** Pavements whose picture is so strong that its repetition is all one sees: how far they go to plain stone. */
+const SOFTEN = { MI_Sidewalk_Skyscrapper: 0.72, MI_Sidewalk_Apartment: 0.3, MI_Sidewalk_Community: 0.3 };
 const WHITE = new T.Color(1, 1, 1), SHADE = { least: 30, sizes: 25, most: 200 }; // metres; how far off things still have a shadow
 
 export class Town {
-  /** @param o {renderer, map, quality: 'low' | 'medium' | 'high', shade(building): Color} */
+  /** @param o {renderer, map, quality: 'low' | 'medium' | 'high' | 'ultra', shade(building): Color} */
   static async load(name, o) {
     const base = `/packs/${name}/`, reply = await fetch(base + 'pack.json');
     if (!reply.ok) throw new Error('the asset pack of this city is missing');
@@ -78,7 +81,7 @@ export class Town {
   constructor(base, pack, models, far, trees, o) {
     Object.assign(this, { base, pack, o, models, far });
     this.root = new T.Group(); this.ground = new T.Group(); this.things = new T.Group(); this.root.add(this.ground, this.things);
-    this.light = { night: { value: 0 } }; this.eye = { value: new T.Vector3(1e9, 0, 1e9) };
+    this.light = { night: { value: 0 }, wet: { value: 0 } }; this.eye = { value: new T.Vector3(1e9, 0, 1e9) };
     this.textures = new Map(); this.materials = pack.materials.map(m => this.material(m));
     this.cells = new Map(pack.cells.map(c => [cellKey(c.x, c.z), { ...c, key: cellKey(c.x, c.z), state: 'far' }])); this.loading = 0; this.epoch = 0; this.pools = new Map(); this.last = null; this.hidden = new Set(); this.colours = new Map();
     this.distant(); this.forest(trees); this.own(); this.crossings();
@@ -96,30 +99,51 @@ export class Town {
     if (m.map) out.map = this.texture(m.map, true);
     if (m.normal && this.o.quality !== 'low') { out.normalMap = this.texture(m.normal, false); out.normalScale.set(1, -1); }
     if (m.alpha) out.alphaTest = m.alpha;
+    if (/_Glass$/.test(m.name)) { out.color.setRGB(0.145, 0.18, 0.20); out.metalness = 0.8; out.roughness = 0.06; } // panes mirror the sky and the houses opposite
     if (m.opacity) { out.transparent = true; out.opacity = m.opacity; }
     if (m.line) { out.polygonOffset = true; out.polygonOffsetFactor = -1; out.polygonOffsetUnits = -2; }
     if (m.light) { out.emissiveMap = this.texture(m.light, true); out.emissive.set(0xffffff); }
     if (m.window) out.emissive.set(0xffd9a0);
     if (m.lamp) out.emissive.set(0xffe2b0);
-    const { night } = this.light;
-    if (m.world || m.light || m.window || m.lamp) out.onBeforeCompile = s => {
-      s.uniforms.night = night;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
+    const { night, wet } = this.light, ground = m.world || m.line, soft = SOFTEN[m.name] || 0, wall = /^MI?_(Apt|Skysc|House|[Ff]arm|City_Wall|ParkWall|Highway_Wall|SafetyWall)/.test(m.name) && !/Glass|Interior|Intrior/.test(m.name) && !ground;
+    if (ground || wall || m.light || m.window || m.lamp) out.onBeforeCompile = s => {
+      s.uniforms.night = night; s.uniforms.wet = wet;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace; varying float vFoot;')
         .replace('#include <uv_vertex>', `#include <uv_vertex>
           vec4 place = vec4(position, 1.0);
           #ifdef USE_INSTANCING
             place = instanceMatrix * place;
           #endif
-          vPlace = (modelMatrix * place).xyz;
+          vPlace = (modelMatrix * place).xyz; vFoot = vPlace.y - modelMatrix[3].y;
+          #ifdef USE_INSTANCING
+            vFoot -= instanceMatrix[3].y;
+          #endif
           ${m.world ? `#ifdef USE_MAP\n vMapUv = vPlace.xz / ${m.world.toFixed(1)};\n #endif\n #ifdef USE_NORMALMAP\n vNormalMapUv = vPlace.xz / ${m.world.toFixed(1)};\n #endif` : ''}`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night; varying vec3 vPlace;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night; varying vec3 vPlace; varying float vFoot;');
       // A second, very wide sample of the same texture hides that it repeats.
       if (m.world) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef USE_MAP\n diffuseColor.rgb *= 0.7 + 0.3 * texture2D(map, vMapUv * 0.073).g / max(0.03, textureLod(map, vMapUv, 12.0).g);\n#endif');
+      // Streets are never one even colour: tar and repairs, stains, dust at the edges; and in rain they darken, and water stands where they are low.
+      if (ground) s.fragmentShader = s.fragmentShader.replace('uniform float night;', `uniform float night, wet; ${NOISE} float worn, pool;`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          worn = fbm2(vPlace.xz * 0.11); float stain = smoothstep(0.58, 0.80, fbm2(vPlace.xz * 0.47 + 9.0)), fine = value2(vPlace.xz * 7.0);
+          ${soft ? `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.262, 0.245) * (0.75 + 0.5 * dot(diffuseColor.rgb, vec3(0.6))), ${soft.toFixed(2)});` : ''}
+          diffuseColor.rgb *= (0.82 + 0.36 * worn) * (1.0 - 0.20 * stain) * (0.94 + 0.12 * fine);
+          pool = smoothstep(0.50, 0.66, fbm2(vPlace.xz * 0.23 + 31.0)) * smoothstep(0.90, 0.985, normalize(cross(dFdx(vPlace), dFdy(vPlace))).y * (gl_FrontFacing ? 1.0 : 1.0) * sign(normalize(cross(dFdx(vPlace), dFdy(vPlace))).y)) * ${m.world && /Grass|Landscape/.test(m.name) ? '0.0' : '1.0'};
+          diffuseColor.rgb *= mix(1.0, mix(0.58, 0.40, pool), wet);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.90 + 0.12 * worn), mix(0.42, 0.13, pool), wet);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, wet * mix(0.35, 0.985, pool)));');
+      // Walls: splashed and dusty at the foot, streaked by rain below every ledge, and no two parts of quite the same tone.
+      if (wall) s.fragmentShader = s.fragmentShader.replace('uniform float night;', `uniform float night, wet; ${NOISE} float worn;`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 face = abs(normalize(cross(dFdx(vPlace), dFdy(vPlace)))); vec2 along = vec2(face.x > face.z ? vPlace.z : vPlace.x, vPlace.y); worn = fbm2(along * vec2(0.13, 0.06));
+          float streak = smoothstep(0.52, 0.82, fbm2(along * vec2(2.3, 0.10) + 5.0)) * (1.0 - face.y), foot = smoothstep(1.9, 0.0, vFoot + 1.3 * (fbm2(along * vec2(1.1, 0.7)) - 0.5)) * (1.0 - face.y);
+          diffuseColor.rgb *= (0.84 + 0.32 * worn) * (1.0 - 0.24 * streak) * mix(vec3(1.0), vec3(0.60, 0.565, 0.51), foot * 0.75) * (1.0 - 0.22 * wet);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor * (0.92 + 0.16 * worn) - 0.28 * wet, 0.1, 1.0);');
       // Behind some windows somebody is at home; which ones depends on the place alone.
       s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${m.window ? 'vec3 room = floor(vPlace / vec3(3.6, 3.3, 3.6)); totalEmissiveRadiance *= step(0.62, fract(sin(dot(room, vec3(12.9898, 78.233, 37.719))) * 43758.5453)) * 0.8;' : ''} totalEmissiveRadiance *= night;`);
     };
-    out.customProgramCacheKey = () => [m.world, !!m.window, !!m.light, !!m.lamp].join();
+    out.customProgramCacheKey = () => [m.world, !!m.window, !!m.light, !!m.lamp, !!ground, wall, soft, /Grass|Landscape/.test(m.name)].join();
     return out;
   }
   geometry(buffer, m, uv) {
@@ -342,8 +366,8 @@ export class Town {
   update(camera) {
     const p = camera.position, d = camera.getWorldDirection(new T.Vector3()), l = this.last;
     if (!this.streamed || performance.now() - this.streamed > 250) { this.streamed = performance.now(); const low = Math.max(0, p.y - this.height(p.x, p.z)), t = d.y < -0.1 ? Math.min(400, low / -d.y) : 0; this.stream(p.x + d.x * t, p.z + d.z * t); }
-    if (l && l.p.distanceTo(p) < 6 && l.d.dot(d) > 0.985 && l.aspect === camera.aspect && l.hidden === this.hidden) return;
-    this.last = { p: p.clone(), d, aspect: camera.aspect, hidden: this.hidden };
+    if (l && l.p.distanceTo(p) < 6 && l.d.dot(d) > 0.985 && l.aspect === camera.aspect && Math.abs(l.fov - camera.fov) < 2 && l.hidden === this.hidden) return;
+    this.last = { p: p.clone(), d, aspect: camera.aspect, fov: camera.fov, hidden: this.hidden };
     this.eye.value.copy(p);
     const wide = camera.clone(false); wide.fov = Math.min(120, camera.fov + 24); wide.far = 5000; wide.updateProjectionMatrix(); wide.updateMatrixWorld();
     const view = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse)), ball = new T.Sphere(), s = this.pack.cell, k = DETAIL[this.o.quality], models = this.pack.models;
@@ -389,6 +413,14 @@ export class Town {
     this.last = null;
   }
   night(v) { this.light.night.value = v; }
+  wet(v) { this.light.wet.value = v; }
+  /** The n street lamps nearest to a place as [x, y, z] of their glass. */
+  lamps(x, z, n) {
+    const s = this.pack.cell, found = [];
+    const add = rows => { for (let i = 0; i < rows.n; i++) { const m = this.pack.models[rows.model[i]]; if (!/GlassInt$/.test(m.name) || this.absent(rows, i)) continue; const o = i * 16, d = (rows.place[o + 12] - x) ** 2 + (rows.place[o + 14] - z) ** 2; if (d > 14400) continue; const [lo, hi] = this.box(rows.model[i]); M.fromArray(rows.place, o); const p = new T.Vector3((lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2).applyMatrix4(M); found.push([d, [p.x, p.y, p.z]]); } };
+    for (const c of [...this.always, ...this.cells.values()]) if (c.rows && Math.abs(x - (c.x + 0.5) * s) < s / 2 + 120 && Math.abs(z - (c.z + 0.5) * s) < s / 2 + 120) add(c.rows);
+    return found.sort((a, b) => a[0] - b[0]).slice(0, n).map(f => f[1]);
+  }
 
   // --- for the other parts of the view ---------------------------------------------------------------------------------------------------
   /** A model as (geometry in metres, material, name) pairs, for the damage view. */

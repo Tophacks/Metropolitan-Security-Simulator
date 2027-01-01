@@ -11,7 +11,7 @@ import mathutils
 import numpy as np
 
 from .core.materials import FINISHES, finish_for
-from .core.skeleton import ANIMATIONS, HOLDS, grounded, turned
+from .core.skeleton import ANIMATIONS, HOLDS, STRIDES, grounded, turned
 from .core.texture import TILES, strands, tile
 
 FPS = 30
@@ -137,18 +137,22 @@ def mesh_object(part, livery, prefix="", asset=None):
     me.polygons.foreach_set("material_index", index)
     me.polygons.foreach_set("use_smooth", part.smooth)
     # Box projection at one UV unit per metre, so tiling engine materials keep their scale.
-    uv = me.uv_layers.new(name="UVMap")
-    given = part.uvs or [None] * len(part.faces)
-    for p, own in zip(me.polygons, given):
+    count = np.array([len(f) for f in part.faces])
+    corner = np.fromiter((i for f in part.faces for i in f), int, count.sum())
+    normals = np.empty(len(me.polygons) * 3, np.float32)
+    me.polygons.foreach_get("normal", normals)
+    n = np.abs(normals.reshape(-1, 3))
+    # Two of the three axes per face; the first of equal ones wins.
+    pair = np.array(((1, 2), (0, 2), (0, 1)))[np.argmax(n, axis=1)].repeat(count, axis=0)
+    at = np.array(part.verts, np.float32)[corner]
+    flat = np.stack((at[np.arange(len(at)), pair[:, 0]], at[np.arange(len(at)), pair[:, 1]]), 1)
+    if part.uvs:
+        start = np.concatenate(([0], np.cumsum(count)[:-1]))
+        own = [k for k, u in enumerate(part.uvs) if u]
         if own:
-            for li, c in zip(p.loop_indices, own):
-                uv.data[li].uv = c
-            continue
-        n = [abs(c) for c in p.normal]
-        a, b = ((1, 2), (0, 2), (0, 1))[n.index(max(n))]
-        for li in p.loop_indices:
-            co = me.vertices[me.loops[li].vertex_index].co
-            uv.data[li].uv = (co[a], co[b])
+            where = np.concatenate([np.arange(start[k], start[k] + count[k]) for k in own])
+            flat[where] = np.array([c for k in own for c in part.uvs[k]], np.float32)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", flat.astype(np.float32).ravel())
     if part.shading:
         me.normals_split_custom_set_from_vertices(part.shading)
     elif any(part.smooth) and not part.morphs:  # skin that moves has no hard edges
@@ -233,7 +237,7 @@ def add_actions(ob, sk):
         act = bpy.data.actions.new(name)
         ob.animation_data.action = act
         frames = round(seconds * FPS)
-        step = 4 if frames > 60 else 1 if name in HOLDS else 2  # a fast swing needs every frame, or a hand drifts off the handle
+        step = 4 if frames > 60 else 1 if name in HOLDS or name in STRIDES else 2  # a fast swing needs every frame, or a hand drifts off the handle
         marks = sorted(set(range(0, frames, step)) | {frames})
         for fr in marks:
             set_pose(ob, grounded(sk, name, fr / frames))

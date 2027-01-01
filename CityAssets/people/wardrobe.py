@@ -22,10 +22,10 @@ TOPS = {
     "sweater": dict(ease=0.0130, lo=0.520, neck="crew", collar="band", under="shirt", hem="rib"),
     "jacket": dict(ease=0.0160, lo=0.455, neck="deep", collar="lapel", flare=0.004, under="shirt", pockets="low", buttons=2),
     "tunic": dict(ease=0.0140, lo=0.462, neck="high", collar="stand", flare=0.006, placket="hidden", pockets="flap", buttons=5),
-    "parka": dict(ease=0.0270, lo=0.470, neck="high", collar="high", flare=0.010, placket="wide", pockets="low", folds=1.7),
+    "parka": dict(ease=0.0270, lo=0.470, neck="high", collar="high", flare=0.010, placket="wide", pockets="low", folds=1.05),
     "coat": dict(ease=0.0210, lo=0.400, neck="deep", collar="lapel", flare=0.030, under="shirt", buttons=3, pockets="low", folds=1.3),
-    "turnout": dict(ease=0.0290, lo=0.445, neck="high", collar="high", flare=0.016, placket="wide", pockets="low", folds=1.7),
-    "coverall": dict(ease=0.0135, lo=0.560, neck="shirt", collar="shirt", placket=True, pockets="flap", folds=1.4),
+    "turnout": dict(ease=0.0290, lo=0.445, neck="high", collar="high", flare=0.016, placket="wide", pockets="low", folds=1.05),
+    "coverall": dict(ease=0.0135, lo=0.560, neck="shirt", collar="shirt", placket=True, pockets="flap", folds=1.15),
     "base": dict(ease=0.0015, lo=0.560, neck="crew", collar=None, folds=0.0),
 }
 
@@ -79,7 +79,7 @@ class Outfit:
         self.wear = wear = Wear(self.bd, "top", t["ease"] * (1 if kind == "base" else k), t["folds"], self.seed, t["flare"], loose=float(t["lo"] < 0.55))
         if t.get("under"):
             self.under(t)
-        rows, cols = ((50, 72), (26, 40), (11, 18))[lod]
+        rows, cols = ((62, 84), (26, 40), (11, 18))[lod]
         G = trunk_grid(self.bd, wear, t["lo"], neckline(t["neck"], k), rows, cols)
         self.grid = G
         yoke = self.o.get("yoke")
@@ -160,14 +160,14 @@ class Outfit:
         flare = 0.0 if long else 0.004
         ease = lambda p: t["ease"] * k * (0.80 if self.kind != "base" else 1.0) * (0.45 + 0.55 * smooth(0.0, 0.055 * k, self._down(p))) + 0.002 * k + flare
         w = self.arm_wear = Wear(self.bd, "arm", ease, t["folds"], self.seed + 11)
-        rows, cols = ((46 if long else 20, 30), (22 if long else 10, 18), (8 if long else 4, 9))[lod]
+        rows, cols = ((64 if long else 24, 34), (22 if long else 10, 18), (8 if long else 4, 9))[lod]
         self.arms = {}
         for s in "lr":
             # Start just inside the shoulder: any earlier and the first ring would close to a point.
             joint, down = np.array(self.sk.head[f"upperarm_{s}"]), np.array(self.sk.head[f"lowerarm_{s}"]) - np.array(self.sk.head[f"upperarm_{s}"])
             tries = np.linspace(-0.12, 0.0, 49)
             start = float(tries[np.argmax(w(joint + down * tries[:, None]) < -0.012 * k)])
-            ts = np.linspace(start, end, rows) if lod < 2 else np.array([start, start + 0.03, 0.02, 0.14] + ([0.80, 1.0, 1.2] if long else []) + [end])
+            ts = np.linspace(start, end, rows) if lod < 2 else np.array([start, (start + 0.05) / 2, 0.05, 0.14] + ([0.80, 1.0, 1.2] if long else []) + [end])
             G = limb_grid([f"upperarm_{s}", f"lowerarm_{s}"], self.sk, w, start, end, ts, cols, 0.105 * k + t["ease"])
             self.arms[s] = G
             wrap(m, G, "top", self.arm, 0.005)
@@ -226,7 +226,9 @@ class Outfit:
             for r in rows[1:]:
                 q = self.hd.local(r)
                 near = np.maximum(0, 0.012 - self.hd.field(q)) * (np.abs(az - math.pi) > 1.6)
-                r += np.array((1.0, 0, 0)) * (near * 1.4 * self.hd.scale)[:, None]
+                near = np.minimum(near, 0.010)
+                near = (np.roll(near, 1) + 2 * near + np.roll(near, -1)) / 4
+                r += np.array((1.0, 0, -0.5)) * (near * self.hd.scale)[:, None]
         role = "collar"
         if kind == "band":
             wrap(m, np.stack(rows), role, self.trunk, 0.004)
@@ -241,7 +243,7 @@ class Outfit:
         if self.lod == 2:
             return
         n, w = (26, 15)[self.lod], (6, 4)[self.lod]
-        rowsback = min(22 if self.lod == 0 else 12, rows)
+        rowsback = min(30 if self.lod == 0 else 12, rows)
         for y in (1, -1):
             a = np.concatenate((np.linspace(0.05, 0.60, n // 2), np.linspace(0.63, math.pi, n - n // 2)))
             size = np.interp(a, (0.05, 0.16, 0.56, 0.60, 0.64, 0.80, 1.3, math.pi), (0.004, 0.040, 0.086, 0.080, 0.050, 0.056, 0.048, 0.046)) * k * wide
@@ -289,7 +291,7 @@ class Outfit:
             out = np.array((0, y * -d[2], abs(d[1])))
             u = np.array((-1.0 * y, 0, 0))
             at = a + (b - a) * 0.36 + out * 0.055 * k
-            panel(m, w, at, u, -d, (0.076 * k, 0.076 * k), "patch", self.arm, 0.0016, (7, 7), insignia.clip(insignia.MARKS[self.agency][1]), insignia.PATCH)
+            panel(m, w, at, u, -d, (0.076 * k, 0.076 * k), "patch", self.arm, 0.0034, (9, 9), insignia.clip(insignia.MARKS[self.agency][1]), insignia.PATCH)
             mark, count = insignia_rank(self.o.get("rank"))
             if mark == "chevron":
                 for i in range(count):
@@ -319,14 +321,14 @@ class Outfit:
         kind = self.o.get("bottom", "trousers")
         m, k, h, lod, bd = self.part("bottom"), self.k, self.h, self.lod, self.bd
         boots = self.o.get("shoes", "oxford") in ("boots", "heavy_boots")
-        ease = {"trousers": 0.0105, "cargo": 0.0145, "turnout": 0.030, "shorts": 0.0020, "slacks": 0.0095}[kind] * k
+        ease = {"trousers": 0.0105, "cargo": 0.0115, "turnout": 0.030, "shorts": 0.0020, "slacks": 0.0095}[kind] * k
         folds = {"shorts": 0.0, "slacks": 0.7, "turnout": 1.6}.get(kind, 1.1)
-        tucked = boots and kind == "cargo"
+        tucked = kind == "cargo" and self.o.get("shoes") == "heavy_boots"  # everybody else wears the trousers over the boot
         hem = {"shorts": 0.400}.get(kind, 0.125 if tucked else 0.032)
         low = lambda p: smooth(0.40, 0.10, p[:, 2] / h)
         spread = {"trousers": 0.007, "slacks": 0.006, "turnout": 0.012, "cargo": 0.006, "shorts": 0.0}[kind] * k
         # Straight legs: cloth hangs from the thigh instead of hugging the calf.
-        room = lambda p: ease + (spread + 0.010 * k * bump(p[:, 2] / h, 0.09, 0.06) * (kind != "shorts")) * low(p) + (0.010 * k * bump(p[:, 2] / h, 0.19, 0.05) if tucked else 0) - (0.008 * k * smooth(0.165, 0.130, p[:, 2] / h) if tucked else 0)
+        room = lambda p: ease + (spread + 0.010 * k * bump(p[:, 2] / h, 0.09, 0.06) * (kind != "shorts")) * low(p) + (0.004 * k * bump(p[:, 2] / h, 0.17, 0.04) if tucked else 0) - (0.008 * k * smooth(0.165, 0.130, p[:, 2] / h) if tucked else 0)
         hips = Wear(bd, "hips", ease, 0.0 if kind == "shorts" else 0.6, self.seed + 21)
         half, inner = ((20, 9), (12, 5), (6, 3))[lod]
         top, crotch = 0.606, 0.468
@@ -366,7 +368,7 @@ class Outfit:
         mid = len(verts)
         verts += [tuple(x) for x in bridge]
         self.legs = {}
-        lrows = (44, 22, 8)[lod]
+        lrows = (76, 26, 8)[lod]
         zl = crotch - 0.018 - (crotch - 0.018 - hem) * np.linspace(0, 1, lrows)
         for s, y in (("l", 1), ("r", -1)):
             head = [(rows - 1) * cols + (j if y > 0 else (-j) % cols) for j in range(half + 1)] + [mid + i for i in range(inner)]
@@ -386,6 +388,8 @@ class Outfit:
                 D.append(np.stack((np.cos(a), np.sin(a) * y, 0 * a), 1))
             O, D = np.stack(O), np.stack(D)
             G = O + D * cast(wear, O.reshape(-1, 3), D.reshape(-1, 3), 0.17 * k, samples=16).reshape(lrows, count, 1)
+            if kind != "shorts":
+                G, wear = self.hang(G, zl, wear)
             G[..., 2] = zl[:, None] * h
             if half > 6:  # let the seat run out into the inseam gradually
                 reach = half // 3
@@ -413,6 +417,47 @@ class Outfit:
         self.hips, self.waist = hips, H
         if self.fine and kind != "shorts":
             self.leg_details(m, kind)
+
+    def hang(self, G, z, wear):
+        """Cloth falls in a straight line from the thigh to the calf and the hem; it does not follow the hollow of the knee."""
+        c = G.mean(1, keepdims=True)
+        d = (G - c) * (1, 1, 0)
+        r = np.linalg.norm(d, axis=2)
+        soft = r.copy()  # the outline without its folds
+        for _ in range(max(1, len(z) // 12)):
+            soft[1:-1] = (soft[:-2] + 2 * soft[1:-1] + soft[2:]) / 4
+        at = -np.asarray(z)
+        straight = np.empty_like(soft)
+        for j in range(soft.shape[1]):
+            top = []
+            for i in range(len(at)):  # upper convex hull of the outline
+                while len(top) > 1 and (soft[top[-1], j] - soft[top[-2], j]) * (at[i] - at[top[-2]]) <= (soft[i, j] - soft[top[-2], j]) * (at[top[-1]] - at[top[-2]]):
+                    top.pop()
+                top.append(i)
+            straight[:, j] = np.interp(at, at[top], soft[top, j])
+        share = 0.80 * smooth(0.44, 0.36, np.asarray(z))[:, None]
+        grown = r + (straight - soft) * share
+        G = c + d * (grown / np.maximum(r, 1e-6))[..., None]
+        if wear.side:
+            G[..., 1] = np.where(G[..., 1] * wear.side < 0.0004, 0.0004 * wear.side, G[..., 1])
+        # The same change as a surface, for pockets, pads and bands.
+        up = np.asarray(z)[::-1]
+        ang = np.unwrap(np.arctan2(d[..., 1], d[..., 0]), axis=1)
+        turn = np.linspace(-math.pi, math.pi, 25)
+        more = np.stack([np.interp(turn, *(q[np.argsort(ang_)] for ang_ in [(ang[i] + math.pi) % (2 * math.pi) - math.pi] for q in (ang_, (grown - r)[i])), period=2 * math.pi) for i in range(len(z))])[::-1]
+        mid = c[::-1, 0]
+
+        def hung(p):
+            f = np.clip(np.interp(p[:, 2] / self.h, up, np.arange(len(up))), 0, len(up) - 1.001)
+            i = f.astype(int)
+            t = f - i
+            o = mid[i] * (1 - t)[:, None] + mid[i + 1] * t[:, None]
+            a = np.clip((np.arctan2(p[:, 1] - o[:, 1], p[:, 0] - o[:, 0]) + math.pi) / (2 * math.pi) * 24, 0, 23.999)
+            j = a.astype(int)
+            u = a - j
+            e = (more[i, j] * (1 - u) + more[i, j + 1] * u) * (1 - t) + (more[i + 1, j] * (1 - u) + more[i + 1, j + 1] * u) * t
+            return wear(p) - e * (p[:, 2] / self.h < up[-1])
+        return G, hung
 
     def leg_details(self, m, kind):
         k, h = self.k, self.h
@@ -687,6 +732,30 @@ class Outfit:
                 Q = np.stack([P + side * e for e in (-0.016 * k, 0.0, 0.016 * k)], 1)
                 patch(m, Q, np.repeat(n[:, None], 3, 1), 0.0070, "strap", self.trunk, depth=0.003)
 
+    def gaiter(self):
+        """A knitted tube worn over the neck, the mouth and the nose."""
+        m, hd, n = self.part("gear"), self.hd, (40, 24, 12)[self.lod]
+        az = 2 * np.pi * np.arange(n) / n
+        front = 0.5 + 0.5 * np.cos(az)
+        rows = (15, 8, 4)[self.lod]
+        ring = np.stack((np.cos(az), np.sin(az), 0 * az), 1)
+        z = -0.074 + (0.060 + 0.036 * front ** 1.5 + 0.074) * np.linspace(0, 1, rows)[:, None]
+        O = np.stack((np.full_like(z, -0.004), 0 * z, z), 2)
+        D = np.broadcast_to(ring, O.shape)
+        r = cast(hd.field, O.reshape(-1, 3), D.reshape(-1, 3), 0.16, samples=30).reshape(rows, n)
+        chin = int(np.argmin(np.abs(z[:, 0] - 0.012)))
+        t = np.linspace(0, 1, chin + 1)[:, None]
+        r[:chin + 1] = np.maximum(r[:chin + 1], r[0] + (r[chin] - r[0]) * t ** 1.5)  # hangs from the chin to the neck
+        for i in range(chin + 1, rows - 1):  # and is stretched from the chin over the lips to the nose
+            for j in range(i + 1, rows):
+                for q in range(chin, i):
+                    r[i] = np.maximum(r[i], r[q] + (r[j] - r[q]) * (i - q) / (j - q))
+        wide = np.maximum(r, np.maximum(np.roll(r, 1, 1), np.roll(r, -1, 1)) - 0.004)  # a knit does not sink in beside the nose
+        r = np.maximum(r, (np.roll(wide, 1, 1) + 2 * wide + np.roll(wide, -1, 1)) / 4)
+        slack = 0.0022 * np.sin(np.linspace(0, 1, rows) * 19)[:, None] * smooth(0.03, -0.02, z)
+        P = hd.world(O + D * (r + 0.0074 + slack)[..., None])
+        wrap(m, P, "gaiter", lambda p: [(("head", float(s)), ("neck_01", float(1 - s))) for s in smooth(-0.045, 0.0, (p[:, 2] - hd.base[2]) / hd.scale)], inward=0.003)
+
     def bands(self):
         """Reflective bands on protective clothing."""
         m, k = self.part("gear"), self.k
@@ -715,15 +784,31 @@ class Outfit:
             _, wear = self.legs[s]
             c = np.array(self.sk.head[f"calf_{s}"])
             one = lambda p, s=s: [((f"calf_{s}", 0.65), (f"thigh_{s}", 0.35))] * len(p)
-            panel(m, wear, c + np.array((0.08 * k, 0, 0.004)), FRONT, UP, (0.120 * k, 0.165 * k), "polymer", one, 0.018, n, lambda a, b: (a * (1 - 0.5 * b * b), b), depth=0.004)
-            panel(m, wear, c + np.array((0.09 * k, 0, 0.004)), FRONT, UP, (0.070 * k, 0.090 * k), "polymer", one, 0.024, (5, 5), depth=0.004)
+
+            def cup(field, at, way, wide, tall, high):
+                """The field with a rounded bulge at `at`, which gives a pad its domed shape."""
+                at, way = np.asarray(at), np.asarray(way, float) / np.linalg.norm(way)
+                side = np.cross(way, (1.0, 0, 0)) if abs(way[0]) < 0.8 else np.cross(way, (0, 1.0, 0))
+                side /= np.linalg.norm(side)
+                return lambda p: field(p) - high * np.maximum(0, 1 - ((p - at) @ side / wide) ** 2 - ((p - at) @ way / tall) ** 2) ** 0.7
+            at = c + np.array((0.075 * k, 0, 0.006))
+            soft = cup(wear, at, UP, 0.082 * k, 0.110 * k, 0.018)
+            panel(m, soft, at, FRONT, UP, (0.138 * k, 0.185 * k), "strap", one, 0.004, n, lambda a, b: (a * (1 - 0.9 * b * b), b), depth=0.010)
+            panel(m, soft, at, FRONT, UP, (0.104 * k, 0.135 * k), "polymer", one, 0.011, n, lambda a, b: (a * (1 - 1.1 * b * b), b * (1 - 0.35 * a * a)), depth=0.008)
+            for dz in (-0.055, 0.060):  # straps round the back of the knee
+                q = c + np.array((0, 0, dz * k))
+                turn = np.radians(np.linspace(62, 298, (16, 9)[self.lod]))
+                O = np.broadcast_to(q, (len(turn), 3))
+                D = np.stack((np.cos(turn), np.sin(turn), 0 * turn), 1)
+                e = O + D * cast(wear, O, D, 0.17 * k, samples=20)[:, None]
+                P = np.stack([e + UP * u for u in (-0.013 * k, 0.013 * k)], 1)
+                patch(m, P, np.repeat(D[:, None], 2, 1), 0.0035, "strap", one, depth=0.004)
             e = np.array(self.sk.head[f"lowerarm_{s}"])
             a = np.array(self.sk.head[f"upperarm_{s}"])
             d = (e - a) / np.linalg.norm(e - a)
             el = lambda p, s=s: [((f"lowerarm_{s}", 0.6), (f"upperarm_{s}", 0.4))] * len(p)
-            panel(m, self.arm_wear, e + np.array((-0.06 * k, 0, 0)), np.cross(d, (1.0, 0, 0)), d, (0.080 * k, 0.130 * k), "polymer", el, 0.013, few, lambda a, b: (a * (1 - 0.6 * b * b), b))
-            out = np.array((0, y * 0.8, 0.6))
-            panel(m, self.arm_wear, a + d * 0.055 * k + out * 0.06 * k, np.array((1.0, 0, 0)), d, (0.110 * k, 0.130 * k), "polymer", self.arm, 0.011, few, lambda a, b: (a * (1 - 0.5 * (b > 0) * b * b), b))
+            at = e + np.array((-0.06 * k, 0, 0))
+            panel(m, cup(self.arm_wear, at, d, 0.055 * k, 0.080 * k, 0.010), at, np.cross(d, (1.0, 0, 0)), d, (0.078 * k, 0.120 * k), "strap", el, 0.005, few, lambda a, b: (a * (1 - 0.9 * b * b), b), depth=0.006)
 
 
 def insignia_rank(rank):

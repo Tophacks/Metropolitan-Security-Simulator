@@ -20,10 +20,10 @@ export class Library {
     for (const [name, c] of Object.entries(data.clips)) {
       const f = new Float32Array(c.frames * this.size);
       for (let k = 0; k < c.frames; k++) { f.set(c.rotation.slice(k * this.count * Q, (k + 1) * this.count * Q), k * this.size); f.set(c.offset.slice(k * 3, k * 3 + 3), k * this.size + this.count * Q); }
-      this.clips[name] = { data: f, frames: c.frames, seconds: c.seconds, loop: c.loop, stride: 0 };
+      this.clips[name] = { data: f, frames: c.frames, seconds: c.seconds, loop: c.loop, stride: c.stride || 0 };
     }
     // Runners also travel while neither foot is down, which the planted foot does not show; the factors stand for that flight.
-    for (const [n, flight] of [['walk', 1], ['run', 1.1], ['sprint', 1.6], ['limp', 1], ['crouch_walk', 1]]) this.clips[n].stride = this.measure(n) * flight;
+    for (const n of ['walk', 'run', 'sprint', 'limp', 'crouch_walk']) this.clips[n].stride ||= this.measure(n);
     // Upper body carries actions while the legs keep walking.
     const upper = new Set(['spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', ...['l', 'r'].flatMap(s => ['clavicle_', 'upperarm_', 'lowerarm_', 'hand_'].map(b => b + s))]); this.upper = this.names.map(n => (upper.has(n) ? 1 : 0));
   }

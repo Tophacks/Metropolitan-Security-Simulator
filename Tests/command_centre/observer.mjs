@@ -47,6 +47,21 @@ try {
   assert.equal(await page.locator('#city').textContent(), 'Greater Harrowgate');
   assert.equal(await page.locator('#message').textContent(), '');
   assert.equal(await page.evaluate(() => observer.state().agencies.length), 14);
+  // Blood is a setting of the picture that outlives the page; the sounds are made here, stay within the scale, and a shot is louder than what it hits.
+  assert.equal(await page.locator('#blood').inputValue(), 'on');
+  await page.getByRole('button', { name: 'More', exact: true }).click(); // the named cameras, the character and blood
+  await page.selectOption('#blood', 'off'); assert.equal(await page.evaluate(() => localStorage.getItem('metro.blood')), 'off');
+  await page.selectOption('#blood', 'on'); assert.equal(await page.evaluate(() => localStorage.getItem('metro.blood')), 'on');
+  const loud = await page.evaluate(async () => {
+    const { Sounds } = await import('./sounds.js'), most = {};
+    for (const [name, tool, away] of [['shot', 'service_pistol', 5], ['far', 'service_pistol', 200], ['rifle', 'patrol_rifle', 5], ['wall', 'wall', 5], ['ground', 'ground', 5], ['metal', 'metal', 5], ['body', 'body', 5], ['case', 'case', 5]]) {
+      const context = new OfflineAudioContext(2, 2 * 44100, 44100); new Sounds(context).play(tool, away, 0);
+      most[name] = (await context.startRendering()).getChannelData(0).reduce((m, v) => (v !== v ? NaN : Math.max(m, Math.abs(v))), 0);
+    }
+    return most;
+  });
+  for (const [name, v] of Object.entries(loud)) assert.ok(v > 0.02 && v < 1, `${name}: ${v}`);
+  assert.ok(loud.rifle > loud.shot && loud.shot > loud.far && loud.shot > loud.ground && loud.shot > loud.case, JSON.stringify(loud));
   // Record measured animation-frame intervals and draw load, not a predicted FPS or a software-based GPU claim.
   const measure = async mode => {
     const result = await page.evaluate(async () => {
@@ -95,7 +110,7 @@ try {
   const after = await state();
   assert.equal(after.now, 3600);
   // An actual skinned original response officer, not a fallback mannequin.
-  assert.equal(await page.locator('#avatar option').count(), 52);
+  assert.equal(await page.locator('#avatar option').count(), 56);
   await page.selectOption('#avatar', 'response_officer');
   await page.getByRole('button', { name: 'On foot', exact: true }).click();
   await page.waitForFunction(() => {
