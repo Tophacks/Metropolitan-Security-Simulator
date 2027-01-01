@@ -13,6 +13,7 @@ import { settle as into, arrive, Pace, KNEEL, wounded, limp } from './pose.js';
 import { EmergencyView } from './emergency.js';
 import { Bodies } from './bodies.js';
 import { chassis, ride } from './chassis.js';
+import { Beat } from './beat.js';
 import { Occupants } from './occupants.js';
 import { InteriorView } from './interior.js';
 import { Devices } from './devices.js';
@@ -236,7 +237,7 @@ function centreOfView() {
 
 // --- moving things --------------------------------------------------------------------------------------------------------------------
 // Snapshots carry simulation time. The view runs slightly behind the newest one and blends between two, so motion is even.
-const snaps = []; let viewTime = null, speed = 0;
+const snaps = [], beat = new Beat(); let viewTime = null, speed = 0, shown = 0; // shown: simulated seconds since the last picture
 function snapshot() {
   if (snaps.length && E.now < snaps.at(-1).now) { snaps.length = 0; viewTime = null; }
   const m = new Map(); // a vehicle keeps its key for life, and so does a person
@@ -535,10 +536,10 @@ function drop(a) { bodies.drop(a); live.remove(a.object); a.mixer?.stopAllAction
 function motion(dt) {
   if (snaps.length < 2) { if (!snaps.length) return; viewTime = snaps[0].now; }
   const last = snaps.at(-1), lag = Math.max(1.2, 0.7 * speed);
-  if (viewTime === null) viewTime = last.now - lag;
-  viewTime += dt * speed;
-  viewTime += (last.now - lag - viewTime) * Math.min(1, dt * 1.5);
+  if (viewTime === null) { viewTime = last.now - lag; beat.reset(); }
+  const from = viewTime; viewTime = beat.next(viewTime, last.now, lag, dt, speed);
   if (speed === 0) viewTime = Math.min(last.now, viewTime + dt * 30);
+  shown = Math.max(0, viewTime - from);
   let i = snaps.length - 1;
   while (i > 0 && snaps[i].now > viewTime) i--;
   const A = snaps[i], B = snaps[Math.min(i + 1, snaps.length - 1)], t = B.now > A.now ? Math.max(0, Math.min(1, (viewTime - A.now) / (B.now - A.now))) : 1;
@@ -576,7 +577,7 @@ function motion(dt) {
     if (a.wheels) { // the slope of the road, and the body on its springs; a crash throws it about as the core says
       const cos = Math.cos(a.yaw), sin = -Math.sin(a.yaw), under = (u, w) => ground(x + cos * u - sin * w, z + sin * u + cos * w, up); let slope = 0, bumps = null; a.object.rotation.order = 'YZX';
       if (town) { slope = Math.atan2(under(1.6, 0) - under(-1.6, 0), 3.2); if (far < 40 && a.rest.length) bumps = a.rest.map(([u, w]) => Math.max(-0.12, Math.min(0.12, under(u, w) - floor - Math.tan(slope) * u))); }
-      const way = ((x - (a.x ?? x)) * cos + (z - (a.z ?? z)) * sin) * (gone > 40 ? 0 : 1), sim = dt * speed, c = ride(a.chassis, sim, sim > 0 ? way / sim : 0, a.yaw, bumps, p.roll !== undefined ? [p.pitch, p.roll] : null);
+      const way = ((x - (a.x ?? x)) * cos + (z - (a.z ?? z)) * sin) * (gone > 40 ? 0 : 1), sim = speed ? shown : 0, c = ride(a.chassis, sim, sim > 0 ? way / sim : 0, a.yaw, bumps, p.roll !== undefined ? [p.pitch, p.roll] : null);
       a.went = way; a.object.rotation.z = slope + c.pitch; a.object.rotation.x = c.roll; a.object.position.y += c.heave;
       crews.doors(a, p.doors, dt);
     }

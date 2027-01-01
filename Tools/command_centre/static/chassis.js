@@ -28,6 +28,7 @@ export const held = (a, high, span, w) => 4 * a * high / (span * span * w * w);
  * vehicle about; there a dive and a lean to the left are positive.
  */
 export function ride(c, dt, go, yaw, bumps = null, given = null) {
+  if (c.yaw !== null && !(dt > 0)) return c; // time stands still, and so does everything
   if (c.yaw === null || dt <= 0 || dt > 0.5) { c.v = go; c.yaw = yaw; if (dt > 0.5 || c.yaw === null) Object.assign(c, { ax: 0, az: 0, heave: 0, pitch: 0, roll: 0, dh: 0, dp: 0, dr: 0 }); if (!(dt > 0)) return c; }
   else { // what is seen is a position, so the push is smoothed a little before the springs feel it
     const k = 1 - Math.exp(-dt * 9), along = clamp((go - c.v) / dt, 11), across = clamp(-go * turnOf(yaw - c.yaw) / dt, 9); c.ax += (along - c.ax) * k; c.az += (across - c.az) * k; c.v = go; c.yaw = yaw;
