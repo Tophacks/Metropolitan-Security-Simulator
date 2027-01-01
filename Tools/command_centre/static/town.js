@@ -33,15 +33,15 @@ class Relief {
       }
     }
   }
-  /** Highest surface at (x, z) that is not above `under`, or -Infinity. */
+  /** Highest surface at (x, z) that is not above `under`, or -Infinity. `found` then names its first index. */
   at(x, z, under) {
-    let best = -Infinity; const p = this.p, t = this.t;
+    let best = -Infinity; this.found = -1; const p = this.p, t = this.t;
     for (const i of this.squares.get(Math.floor(x / TILE) * 65536 + Math.floor(z / TILE)) || []) {
       const a = t[i] * 3, b = t[i + 1] * 3, c = t[i + 2] * 3, d = (p[b + 2] - p[c + 2]) * (p[a] - p[c]) + (p[c] - p[b]) * (p[a + 2] - p[c + 2]);
       const u = ((p[b + 2] - p[c + 2]) * (x - p[c]) + (p[c] - p[b]) * (z - p[c + 2])) / d, v = ((p[c + 2] - p[a + 2]) * (x - p[c]) + (p[a] - p[c]) * (z - p[c + 2])) / d;
       if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue;
       const y = u * p[a + 1] + v * p[b + 1] + (1 - u - v) * p[c + 1];
-      if (y <= under && y > best) best = y;
+      if (y <= under && y > best) best = y, this.found = i;
     }
     return best;
   }
@@ -197,6 +197,16 @@ export class Town {
     const near = (v, k) => { const r = v / this.pack.cell - k; return r < 0.1 ? [0, -1] : r > 0.9 ? [0, 1] : [0]; };
     for (const di of near(x, i)) for (const dj of near(z, j)) { const c = this.cells.get(cellKey(i + di, j + dj)), r = c && this.relief(c); if (r) best = Math.max(best, r.at(x, z, about + 1.2)); }
     return best === -Infinity ? (about < 1e8 ? about : 0) : best;
+  }
+
+  /** Name of the material of the ground at (x, z), for what wheels throw up. */
+  surface(x, z, about = 1e9) {
+    const s = this.pack.cell, i = Math.floor(x / s), j = Math.floor(z / s); let best = -Infinity, name = '';
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      const c = this.cells.get(cellKey(i + di, j + dj)), r = c && this.relief(c), y = r ? r.at(x, z, about + 1.2) : -Infinity; if (y <= best) continue;
+      const k = r.found, g = c[c.reliefOf].groups.find(([, f, n]) => k >= f && k < f + n); best = y; name = g ? this.pack.materials[g[0]].name : '';
+    }
+    return name;
   }
 
   // --- what stands on it ------------------------------------------------------------------------------------------------------------------
