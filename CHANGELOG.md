@@ -2,6 +2,24 @@
 
 What a player notices, the newest first. Details and evidence are in [the ledger](Documentation/LEDGER.md).
 
+## Vehicles, streets and grass
+
+**Added**
+
+- Cars, trucks, boats and helicopters have real cabs: seats, steering wheels, dashboards, pedals, door linings. You can look through their windows.
+- Two new vehicles in the traffic: a pickup and a box truck.
+- Vehicles get dirty with the distance they drive, and rust with their condition. Agency vehicles are cleaned in the workshop, private cars now and then by their owners. Rain makes paint shine.
+- Dust behind vehicles on earth and grass, spray on wet roads, foam behind boats.
+- Grass near the camera, where the map has grass.
+
+**Changed**
+
+- People who meet on the pavement step aside instead of walking through one another.
+- From the street, buildings hidden behind others are no longer drawn: about half the triangles in a narrow street, 1 to 37% fewer in wider places, with the same picture.
+- On a slow computer a flight of the camera takes as long as on a fast one.
+
+What came from Frontline, what did not, the measurements and the limits are in [FRONTLINE.md](Documentation/FRONTLINE.md).
+
 ## Cameras for every scale
 
 **Added**
