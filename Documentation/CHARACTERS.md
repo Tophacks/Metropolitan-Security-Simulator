@@ -111,7 +111,7 @@ A clip does not bring its tool along: the viewer has to attach it. The browser o
 
 ## What was measured
 
-`python -m CityAssets people` repeats this for all 41 characters and fails if anything leaves its range. Measured in all seven animation clips, four moments each.
+`python -m CityAssets people` repeats this for all characters and fails if anything leaves its range. Measured in all seven animation clips, four moments each.
 
 | Check | Accepted | Result |
 |---|---|---|

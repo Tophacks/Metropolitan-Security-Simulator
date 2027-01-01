@@ -4,7 +4,7 @@ An audit of the picture before the visual update, what was changed, what it cost
 
 ## Why it looked artificial
 
-Judged from the same saved cities and cameras as the comparisons below, in the order of how much each one mattered.
+Judged from the same saved cities and cameras before and after, in the order of how much each one mattered.
 
 | Cause | Seen as | Now |
 |---|---|---|
@@ -51,7 +51,7 @@ An engine change would bring the lower half of this table. It would also need a 
 
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
-| People drawn | 14 | 45 | 110 | 160 |
+| People with a skeleton of their own (more are drawn as [light figures](CAMERA.md#rendering)) | 14 | 45 | 110 | 160 |
 | Detailed people within | none | 14 m | 25 m | 45 m |
 | Shadow map | none | 2048 | 4096 | 4096 |
 | Sky light and reflections | no | yes | yes | sharper |
@@ -61,13 +61,14 @@ An engine change would bring the lower half of this table. It would also need a 
 
 Low keeps the plain light of before and is meant for computers without a graphics card.
 
-@@COST@@
+The cost is measured together with the cameras, by software drawing only: see [CAMERA.md](CAMERA.md#measurements). Frame rates on a graphics card have not been measured.
 
-## Comparisons
+## Still open in this update
 
-Left: before. Right: now. Both are the running observer, from the same saved city, camera and settings (high, 1280 × 720).
-
-@@PICTURES@@
+- Comparison pictures of before and after from the same cameras are not in this document yet.
+- The soft shadow below standing people can lie up to 0.4 m beside their feet.
+- Injuries, marks and sounds of a hit are in and have tests, but have not been looked at indoors or with blood switched off.
+- Wet pavement can show a hard blue spot beside a beacon, and the underside of some vehicles is too bright.
 
 ## What still looks wrong
 
