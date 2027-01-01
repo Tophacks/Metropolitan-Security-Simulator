@@ -104,13 +104,15 @@ export class Viewpoint {
     // Behind whoever drives or walks, until the player turns the view.
     if (target.yaw !== undefined && this.behind) { this.want.yaw += turned(target.yaw - this.want.yaw) * share(dt, 0.8); this.want.yaw = this.yaw + turned(this.want.yaw - this.yaw); }
   }
+  /** The ground below a height, or null where there is none: then `ground` only gives back the height it was asked about, and whoever kept above that would climb for ever. */
+  floor(x, z, about) { const g = this.ground(x, z, about); return g === about && !(this.ground(x, z) > about) ? null : g; }
   fly(dx, dy, dz, dt) {
     const e = this.eye, wall = (x, y, z) => this.set.collide && this.solid(x, y, z) && !this.solid(e.x, e.y, e.z); // whoever is inside already may leave
     if (wall(e.x + dx, e.y, e.z)) this.v.x = dx = 0; e.x += dx; // each way for itself, so that the camera slides along a wall
     if (wall(e.x, e.y, e.z + dz)) this.v.z = dz = 0; e.z += dz;
-    if (this.mode === 'street') { const g = this.ground(e.x, e.z, e.y - EYE + 0.4) + EYE; e.y += (g - e.y) * share(dt, 0.09); return; }
+    if (this.mode === 'street') { const g = this.floor(e.x, e.z, e.y - EYE + 0.4); if (g !== null) e.y += (g + EYE - e.y) * share(dt, 0.09); return; }
     if (wall(e.x, e.y + dy, e.z)) this.v.y = dy = 0; e.y += dy;
-    const least = this.ground(e.x, e.z, e.y) + 0.4; if (e.y < least) { e.y = least; this.v.y = Math.max(0, this.v.y); }
+    const g = this.floor(e.x, e.z, e.y), least = g === null ? -Infinity : g + 0.4; if (e.y < least) { e.y = least; this.v.y = Math.max(0, this.v.y); }
   }
   /** Where the eye of a view around a place is. It never goes below the ground, and with `collide` it moves softly out of a house. */
   place(soft = 1) {
