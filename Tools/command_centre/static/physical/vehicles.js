@@ -24,7 +24,7 @@ export function runOver(world, box, fx, fz) {
     // Outward normal of the nearer side, and how fast that side moves toward the person.
     const end = ha - Math.abs(a) < hb - Math.abs(b), nx = end ? fx * Math.sign(a) : -fz * Math.sign(b), nz = end ? fz * Math.sign(a) : fx * Math.sign(b), closing = (box.vx - p.vx) * nx + (box.vz - p.vz) * nz;
     if (closing < 1.6) continue;
-    box.hits.set(p.id, world.now); harm(world, p, { amount: 80 * severity(2, 15, closing), floor: true, push: closing * 0.75, lift: Math.min(3, closing * 0.22), dx: nx, dz: nz, zone: world.random() < 0.6 ? 'legs' : 'torso', cause: 'vehicle' });
+    box.hits.set(p.id, world.now); harm(world, p, { amount: 80 * severity(2, 15, closing), floor: true, push: closing * 0.75, lift: Math.min(3, closing * 0.22), dx: nx, dz: nz, zone: world.random() < 0.6 ? 'legs' : 'torso', cause: 'vehicle', driver: box.driver ?? null });
   }
 }
 
@@ -58,7 +58,7 @@ export class Vehicle {
       this.damage = this.damage + s - this.damage * s; world.emit('crash', { id: this.id, jolt: Math.round(jolt * 100) / 100, driver: this.driver, x: this.x + this.fx * end, z: this.z + this.fz * end });
       const d = this.driver !== null && world.characters.get(this.driver); if (d && jolt > 6) harm(world, d, { amount: 55 * severity(6, 14, jolt), zone: 'torso', cause: 'crash' });
     }
-    runOver(world, { x: this.x, y: this.y, z: this.z, vx: this.body.vx, vz: this.body.vz, hits: this.hits, ...this.spec }, this.fx, this.fz);
+    runOver(world, { x: this.x, y: this.y, z: this.z, vx: this.body.vx, vz: this.body.vz, hits: this.hits, ...this.spec, driver: this.driver }, this.fx, this.fz);
   }
   state() { const b = this.body; return [this.id, b.x, b.y, b.z, b.qx, b.qy, b.qz, b.qw, b.vx, b.vy, b.vz, this.damage, this.steering, this.seat.claim]; }
 }

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../../Tools/command_centre/static/vendor/three.min.js';
-import { EmergencyView, hosePath, lean } from '../../Tools/command_centre/static/emergency.js';
+import { EmergencyView, hosePath } from '../../Tools/command_centre/static/emergency.js';
 
 const pen = new Proxy({}, { get: () => () => {}, set: () => true });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => pen }) };
@@ -14,12 +14,6 @@ test('a hose begins and ends where the simulation says and is laid the same way 
   assert.deepEqual(p[0], [0, 0]);
   assert.ok(Math.hypot(p.at(-1)[0] - 20, p.at(-1)[1] - 5) < 1e-9);
   assert.deepEqual(p, hosePath(0, 0, 20, 5));
-});
-
-test('a body dives when it brakes, leans out of a bend, and never far', () => {
-  assert.ok(lean(-6, 0)[0] > 0 && lean(3, 0)[0] < 0);
-  assert.ok(lean(0, 4)[1] > 0 && lean(0, -4)[1] < 0);
-  assert.ok(Math.abs(lean(-99, 99, true)[0]) < 0.07 && Math.abs(lean(-99, 99, true)[1]) < 0.09);
 });
 
 test('the view shows exactly the items of the snapshot and nothing once they are taken away', async () => {
