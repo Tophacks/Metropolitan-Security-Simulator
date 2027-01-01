@@ -177,6 +177,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node Tests/command_centre/operations.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node Tests/command_centre/bodies.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node Tests/command_centre/cameras.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Start-Process "$home_\uninstall.exe" "/S _?=$home_" -Wait
