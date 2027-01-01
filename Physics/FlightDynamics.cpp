@@ -9,7 +9,7 @@
 namespace metro::physics {
 
 namespace {
-constexpr double kGravity = 9.81;
+constexpr double kFall = 9.81;
 constexpr double kTurn = 6.283185307179586;
 constexpr double kFlies = 0.9;     ///< rotor speed below which the machine stays on the ground
 constexpr double kResponse = 1.5;  ///< seconds in which an error of the speed is corrected
@@ -24,7 +24,7 @@ double FlightBody::speed() const { return std::sqrt(vx * vx + vy * vy); }
 
 double arrivalSpeed(const RotorSpec& s, double distance) {
     const double d = std::max(0.0, distance);
-    return std::min({s.cruise, std::sqrt(2 * kBraking * kGravity * d), 0.45 * d + 0.05});
+    return std::min({s.cruise, std::sqrt(2 * kBraking * kFall * d), 0.45 * d + 0.05});
 }
 
 double fuelFlow(const RotorSpec& s, const FlightBody& b) {
@@ -51,14 +51,14 @@ double stepFlight(const RotorSpec& s, FlightBody& b, const FlightControls& c, co
     // The stick: the lean that brings the wanted speed, and never more than the machine allows.
     double wantX = (c.vx - b.vx) / kResponse - dragX, wantY = (c.vy - b.vy) / kResponse - dragY;
     const Heading limit = headingOf(s.tilt);
-    const double most = kGravity * limit.sin / limit.cos, want = std::sqrt(wantX * wantX + wantY * wantY);
+    const double most = kFall * limit.sin / limit.cos, want = std::sqrt(wantX * wantX + wantY * wantY);
     if (want > most) wantX *= most / want, wantY *= most / want;
     const double ahead = wantX * cy + wantY * sy, right = -wantX * sy + wantY * cy;
     const auto follow = [&](double& now, double to) {
         now += std::clamp((to - now) * std::min(1.0, dt / s.lag), -kAttitude * dt, kAttitude * dt);
     };
-    follow(b.pitch, -lean(ahead / kGravity));
-    follow(b.roll, lean(right / kGravity));
+    follow(b.pitch, -lean(ahead / kFall));
+    follow(b.roll, lean(right / kFall));
 
     // The collective: lift along the mast, as much as holds the height while the machine leans.
     const Heading nose = headingOf(b.pitch), bank = headingOf(b.roll);
@@ -66,11 +66,11 @@ double stepFlight(const RotorSpec& s, FlightBody& b, const FlightControls& c, co
     const double cushion = 1 + kDownwash * std::max(0.0, 1 - (b.z - ground) / 8);
     const double climb = std::clamp(c.vz, -s.sink * 1.6, s.climb);
     const double lift =
-        std::clamp((kGravity + (climb - b.vz) / 0.9) / std::max(0.5, up), 0.0, s.lift * kGravity * b.rotor * b.rotor * cushion);
+        std::clamp((kFall + (climb - b.vz) / 0.9) / std::max(0.5, up), 0.0, s.lift * kFall * b.rotor * b.rotor * cushion);
     const double push = -lift * nose.sin, side = lift * nose.cos * bank.sin;
     b.vx += (push * cy - side * sy + dragX) * dt;
     b.vy += (push * sy + side * cy + dragY) * dt;
-    b.vz += (lift * up - kGravity) * dt;
+    b.vz += (lift * up - kFall) * dt;
 
     const double turn = std::remainder(c.yaw - b.yaw, kTurn);
     const double rate = std::clamp(0.9 * turn, -s.turn, s.turn);

@@ -424,6 +424,9 @@ std::string ministerAuthority(const World& w, const Command& c) {
         case CommandType::OperationsOrder:
         case CommandType::OperationsRequest:
             return {};
+        case CommandType::GroupMember: // only in Operations Mode, which the simulation checks itself
+        case CommandType::GroupTask:
+            return {};
         case CommandType::EstablishAirService: // paid for by the ministry, whoever flies; a new city has it set up beforehand
             return c.b == 1 ? "a helicopter has to be ordered" : "";
         default:
@@ -437,6 +440,9 @@ std::string ministerAuthority(const World& w, const Command& c) {
 /// runs the simulation, such as a test or a study, gets the city of the scenario alone.
 void startAir(Simulation& sim) {
     if (sim.w.now > 0 || !sim.w.society.enabled) return;
+    Command together;
+    together.type = CommandType::CommandTogether;
+    sim.apply(together);
     for (const char* key : {"metropolitan_police", "fire_ems"})
         for (Id a = 0; a < sizeOf(sim.w.agencies); ++a)
             if (at(sim.w.agencies, a).key == key) {
@@ -453,6 +459,7 @@ int serve(Simulation& sim, const std::string& demo, const std::string& scenarioP
     Recorder recorder;
     Staged staged;
     if (const Demonstration* d = demonstration(demo)) staged = stageDemonstration(sim, *d);
+    if (demo.empty()) startAir(sim);
     while (std::getline(std::cin, line)) {
         Json q;
         std::string reply;

@@ -394,6 +394,7 @@ void Simulation::standDown(Id unit) {
 }
 
 void Simulation::disband(Unit& u) {
+    taskAbandoned(u);
     Agency& ag = at(w.agencies, u.agency);
     setDuty(u, Duty::Standby);
     u.mover = kNone;
@@ -488,6 +489,7 @@ void Simulation::sendUnit(Id unit, Id node, UnitStatus status) {
     if (moving) haltVehicle(v.id), u.mover = kNone;
     u.node = nodeOf(v.place);
     u.status = status;
+    taskBegins(u, node, status);
     if (minds() && status == UnitStatus::Responding) crewSent(u);
     const bool urgent = status == UnitStatus::Responding && !quiet_;
     // Call handling and turnout: crews already on the road leave sooner; preparedness and a good dispatch desk shorten both.
@@ -611,6 +613,8 @@ void Simulation::nextDuty(Unit& u) {
         planWork(u, least, most);
     };
     const bool home = u.status == UnitStatus::Station;
+    if (w.tasking.enabled && !home && !isAircraft(kind) && fuelOf(u.vehicle) < 0.2) // to the pump of the station
+        return sendUnit(u.id, homeNode(at(w.vehicles, u.vehicle)), UnitStatus::Returning);
     if (minds() && home && mind(u.crew[0]).mode == DutyMode::Aftercare && mind(u.crew[0]).activity != Activity::Return)
         enter(u.crew[0], DutyMode::Station, Activity::Desk);
     if (!u.hadBreak && w.now - u.shiftStart >= 3 * kHour + u.id % 4 * 30 * kMinute) return stay(Duty::Break, 30, 30); // staggered
@@ -665,6 +669,7 @@ void Simulation::meetCommunity(const Unit& u) {
 
 void Simulation::unitArrived(Id unit) {
     Unit& u = at(w.units, unit);
+    taskArrived(u);
     if (u.status == UnitStatus::Returning && (u.ending || w.now >= u.shiftEnds)) {
         alight(u);
         u.status = UnitStatus::Station;

@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: Apache-2.0
+// What units are given to do and what becomes of it: in an ordinary city, and under a player who commands groups of them.
+#include "Institutions/Fleet.h"
+#include "World/Simulation.h"
+#include "World/View.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <string>
+
+using namespace metro;
+
+namespace {
+
+int failures = 0, checks = 0;
+std::string dataFolder;
+#define CHECK(cond)                                                                                                              \
+    do {                                                                                                                         \
+        ++checks;                                                                                                                \
+        if (!(cond)) ++failures, failures < 30 ? std::printf("  FAILED %s:%d: %s\n", __FILE__, __LINE__, #cond) : 0;             \
+    } while (0)
+
+std::string slurp(const std::string& name) {
+    std::ifstream f(dataFolder + "/" + name, std::ios::binary);
+    return {std::istreambuf_iterator<char>(f), {}};
+}
+Scenario plan(double rate = 1) {
+    Scenario s;
+    CHECK(loadScenario(slurp("town12.json"), slurp("incident_types.json"), s).empty());
+    CHECK(attachMap(slurp("maps/town12.json"), s).empty());
+    s.tuning.incidentRate *= rate;
+    return s;
+}
+Command order(CommandType type, Id a = kNone, Id b = kNone, Id c_ = kNone, double x = 0) {
+    Command c;
+    c.type = type, c.a = a, c.b = b, c.c = c_, c.x = x;
+    return c;
+}
+Simulation city(uint64_t seed, double rate = 1) {
+    Simulation s;
+    CHECK(s.create(plan(rate), seed).empty());
+    CHECK(s.apply(order(CommandType::CommandTogether)).empty());
+    return s;
+}
+
+/// Three busy days: every unit on its way has a task, every task ends in some way, and the books agree.
+void ledger() {
+    Simulation s = city(5, 2);
+    CHECK(!s.apply(order(CommandType::CommandTogether)).empty()); // once is enough
+    Simulation copy;
+    std::map<Id, Assignment> ended;
+    for (int minute = 0; minute < 3 * 1440; ++minute) {
+        s.advance(kMinute);
+        for (const auto& u : s.w.units) {
+            const Assignment* a = s.assignmentOf(u.id);
+            if (u.status == UnitStatus::Responding) {
+                CHECK(a && a->kind == AssignmentKind::Respond && a->incident == u.incident);
+            } else if (u.status == UnitStatus::Transporting) {
+                CHECK(a && a->kind == AssignmentKind::Transport);
+            } else if (u.status == UnitStatus::OffDuty) {
+                CHECK(!a);
+            }
+            CHECK(!a || (a->unit == u.id && a->vehicle == u.vehicle && a->result == TaskResult::Open));
+        }
+        for (const auto& a : s.w.tasking.log)
+            if (a.result != TaskResult::Open) ended[a.id] = a;
+        if (minute == 1440) CHECK(copy.load(s.save()).empty());
+    }
+    const Tasking& k = s.w.tasking;
+    int given = 0, over = 0, open = 0;
+    for (const auto& kind : k.stats.results) given += kind[0], over += kind[1] + kind[2] + kind[3];
+    for (Id a : k.open) open += a != kNone;
+    CHECK(given == k.next && given == over + open);
+    CHECK(sizeOf(ended) == over);
+    for (const auto& [id, a] : ended) {
+        CHECK(a.ended >= a.began && (!a.arrived || (a.arrived >= a.began && a.arrived <= a.ended)));
+        CHECK((a.result == TaskResult::Completed) == (a.reason == TaskReason::None));
+        CHECK(a.result != TaskResult::Completed || a.arrived);
+    }
+    for (size_t i = 1; i < k.log.size(); ++i) CHECK(k.log[i].id == k.log[i - 1].id + 1);
+    CHECK(k.log.size() < 2 * kAssignmentsKept);
+    const auto& r = k.stats.results[idx(AssignmentKind::Respond)];
+    std::printf("  %d tasks: %d calls, of which %d reached, %d broken off, %d failed; %d new routes, %.1f min to a scene\n",
+                given, r[0], r[1], r[2], r[3], k.stats.recoveries, k.stats.reactionSeconds / 60 / std::max(1, r[1]));
+    double lowest = 1;
+    for (const auto& v : s.w.vehicles)
+        if (v.agency != kNone) lowest = std::min(lowest, s.fuelOf(v.id));
+    std::printf("  %d times at the pump for %.0f litres, lowest tank at the end %.0f%%\n", k.stats.refills, k.stats.litres,
+                100 * lowest);
+    CHECK(k.stats.refills > 20 && k.stats.litres > 200 && lowest > 0.06);
+    CHECK(r[0] > 60 && r[1] > 0.75 * r[0] && r[3] < 0.05 * r[0]);
+    CHECK(stateJson(s).find("\"assignments\"") != std::string::npos);
+
+    copy.advanceTo(s.w.now);
+    CHECK(copy.stateHash() == s.stateHash());
+    Simulation again;
+    World from = s.w;
+    from.scenario.layout = plan().layout;
+    CHECK(again.rebuild(from).empty());
+    CHECK(again.stateHash() == s.stateHash());
+}
+
+/// Metres to the scene as the crow flies.
+double remaining(const Simulation& s, const Unit& u) {
+    double x, y, h;
+    s.vehiclePosition(at(s.w.vehicles, u.vehicle), x, y, h);
+    const Node& n = at(s.w.nodes, at(s.w.incidents, u.incident).node);
+    return std::hypot(n.x - x, n.y - y);
+}
+
+/// A crew can do nothing more on its way to a call: the task fails for that reason, and others go.
+void unavailable() {
+    int tried = 0, replaced = 0;
+    for (uint64_t seed = 1; seed <= 6; ++seed) {
+        Simulation s = city(seed, 2);
+        s.advance(8 * kHour);
+        for (int k = 0; k < 3000 && tried < static_cast<int>(seed); ++k) {
+            s.advance(20);
+            for (const auto& u : s.w.units) {
+                if (u.status != UnitStatus::Responding || u.mover == kNone || !s.assignmentOf(u.id)) continue;
+                const Id unit = u.id, incident = u.incident, task = s.assignmentOf(unit)->id;
+                if (at(s.w.incidents, incident).units.size() != 1 || remaining(s, u) < 400) continue;
+                for (Id p : u.crew) at(s.w.people, p).status = PersonStatus::Injured;
+                s.advance(2 * kMinute);
+                const auto a = std::find_if(s.w.tasking.log.begin(), s.w.tasking.log.end(),
+                                            [&](const Assignment& q) { return q.id == task; });
+                CHECK(a != s.w.tasking.log.end() && a->result == TaskResult::Failed && a->reason == TaskReason::CrewUnfit);
+                CHECK(at(s.w.units, unit).incident != incident);
+                ++tried;
+                replaced += std::any_of(s.w.tasking.log.begin(), s.w.tasking.log.end(), [&](const Assignment& q) {
+                    return q.incident == incident && q.id > task && q.unit != unit;
+                });
+                break;
+            }
+        }
+    }
+    std::printf("  %d crews could not go on, %d times others went at once\n", tried, replaced);
+    CHECK(tried >= 5 && replaced >= tried - 1);
+}
+
+/// Direct command belongs to Operations Mode alone.
+void groups() {
+    Simulation minister = city(3);
+    minister.advance(kHour);
+    CHECK(!minister.apply(order(CommandType::GroupMember, 0, 0)).empty());
+
+    Simulation s = city(3);
+    CHECK(s.apply(order(CommandType::BeginCampaign)).empty());
+    s.advance(9 * kHour);
+    std::vector<Id> cars, gone;
+    for (const auto& v : s.w.vehicles) {
+        bool later;
+        if (v.kind != VehicleKind::PatrolCar || v.agency != 0) continue;
+        if (v.unit != kNone && cars.size() < 3 && s.cannotGo(v.id, later).empty() && at(s.w.units, v.unit).incident == kNone)
+            cars.push_back(v.id);
+        else if (v.unit == kNone)
+            gone.push_back(v.id);
+    }
+    CHECK(cars.size() == 3);
+    for (Id v : cars) CHECK(s.apply(order(CommandType::GroupMember, 1, v)).empty());
+    CHECK(!s.apply(order(CommandType::GroupMember, 99, cars[0])).empty());
+    CHECK(!s.apply(order(CommandType::GroupMember, 1, 99999)).empty());
+    CHECK(!s.apply(order(CommandType::GroupTask, 2, 2, 0)).empty()); // nobody in it
+    CHECK(!s.apply(order(CommandType::GroupTask, 1, 1, 99999)).empty());
+
+    // Out on patrol in a certain district, all of them.
+    CHECK(s.apply(order(CommandType::GroupTask, 1, static_cast<Id>(GroupOrder::Patrol), 1)).empty());
+    for (Id v : cars) {
+        const Unit& u = at(s.w.units, at(s.w.vehicles, v).unit);
+        CHECK(u.status == UnitStatus::Patrolling && s.assignmentOf(u.id)->origin == TaskOrigin::Player);
+        CHECK(at(s.w.nodes, s.assignmentOf(u.id)->node).district == 1);
+    }
+    s.advance(4 * kMinute);
+
+    // Something happens: the whole group goes there, and one that cannot is replaced.
+    if (!gone.empty()) CHECK(s.apply(order(CommandType::GroupMember, 1, gone[0])).empty());
+    const Id incident = sizeOf(s.w.incidents);
+    Id type = kNone;
+    for (Id i = 0; i < sizeOf(s.w.scenario.incidentTypes); ++i)
+        if (at(s.w.scenario.incidentTypes, i).key == "burglary" ||
+            (type == kNone && at(s.w.scenario.incidentTypes, i).key == "violent_crime"))
+            type = i;
+    CHECK(s.apply(order(CommandType::TriggerIncident, type, 0, kNone, 0.6)).empty());
+    for (int k = 0; k < 60 && at(s.w.incidents, incident).lead == kNone; ++k) s.advance(30);
+    CHECK(s.apply(order(CommandType::GroupTask, 1, static_cast<Id>(GroupOrder::Respond), incident)).empty());
+    int going = 0;
+    for (const auto& u : s.w.units) going += u.incident == incident && u.status == UnitStatus::Responding;
+    CHECK(going >= 3);
+    CHECK(gone.empty() || s.w.tasking.stats.substituted == 1);
+    Simulation copy;
+    CHECK(copy.load(s.save()).empty());
+    int arrived = 0;
+    for (int k = 0; k < 40; ++k) {
+        s.advance(kMinute);
+        arrived = 0;
+        for (const auto& a : s.w.tasking.log) arrived += a.incident == incident && a.kind == AssignmentKind::Respond && a.arrived;
+    }
+    CHECK(arrived >= 3);
+    copy.advanceTo(s.w.now);
+    CHECK(copy.stateHash() == s.stateHash());
+
+    CHECK(s.apply(order(CommandType::GroupTask, 1, static_cast<Id>(GroupOrder::Recall))).empty());
+    s.advance(2 * kHour); // those who are with somebody finish that first
+    for (Id v : cars)
+        if (const Id u = at(s.w.vehicles, v).unit; u != kNone) CHECK(at(s.w.units, u).incident != incident);
+    CHECK(s.apply(order(CommandType::GroupMember, 1)).empty());
+    CHECK(s.w.tasking.groups[1].vehicles.empty());
+
+    Simulation again;
+    World from = s.w;
+    from.scenario.layout = plan().layout;
+    CHECK(again.rebuild(from).empty());
+    CHECK(again.stateHash() == s.stateHash());
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 3) return 2;
+    dataFolder = argv[1];
+    const std::string group = argv[2];
+    const std::map<std::string, void (*)()> groups_{{"ledger", ledger}, {"unavailable", unavailable}, {"groups", groups}};
+    const auto found = groups_.find(group);
+    if (found == groups_.end()) return 2;
+    found->second();
+    std::printf("%s: %d checks, %d failures\n", group.c_str(), checks, failures);
+    return failures ? 1 : 0;
+}

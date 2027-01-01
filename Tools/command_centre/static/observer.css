@@ -39,7 +39,11 @@ body.operations #history { max-width: 300px; background: #13211cb0; } body.opera
 #command[hidden] { display: none; } #command h2 { font-size: 19px; margin: 0; } #command h3 { font-size: 14px; margin: 14px 0 6px; } #command p { margin: 2px 0 6px; } #command .soft, #command .sums { color: #b9cac1; } #command .bad { color: #ffb4a0; }
 #command .supply, #command .choices { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; } #command .choices button, #command .supply button { margin: 0; border-radius: 5px; text-align: left; line-height: 1.25; } #command .supply small { display: block; font-size: 12px; color: inherit; opacity: 0.85; } #command button:disabled { opacity: 0.5; cursor: default; }
 #command label { display: block; margin-top: 8px; } #command ul { margin: 0 0 10px; padding: 0; list-style: none; } #command li { display: flex; gap: 8px; align-items: center; padding: 3px 0; } #command li span { flex: 1; } #command summary { cursor: pointer; margin: 10px 0 6px; }
-body.again #mission, body.again #command { display: none; }
+body:has(#groups:not([hidden])) #mission { max-height: calc(54vh - var(--bar, 60px) - 74px); }
+#groups { position: fixed; left: 14px; bottom: calc(var(--bar, 60px) + 24px); width: min(360px, calc(100vw - 28px)); max-height: 42vh; box-sizing: border-box; overflow: auto; background: #13211cee; border-radius: 8px; padding: 12px 16px 14px; }
+#groups[hidden] { display: none; } #groups h2 { font-size: 19px; margin: 0; } #groups h3 { font-size: 14px; margin: 14px 0 6px; } #groups p { margin: 2px 0 6px; } #groups .soft { color: #b9cac1; } #groups .bad { color: #ffb4a0; }
+#groups ul { margin: 0; padding: 0; list-style: none; } #groups li { display: flex; gap: 8px; align-items: center; padding: 3px 0; } #groups li span { flex: 1; } #groups .does { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } #groups select { max-width: 145px; }
+body.again #mission, body.again #command, body.again #groups { display: none; }
 body.commands #history, body.commands #forces { display: none; }
 @media (max-width: 760px) { #command { top: auto; bottom: 70px; max-height: 46vh; } }
 /* What a spectator adds: markers over the picture, what is chosen, the settings of the camera, and how much of the page is shown */
@@ -52,7 +56,7 @@ body.commands #history, body.commands #forces { display: none; }
 #lens label { display: flex; align-items: center; gap: 8px; margin: 5px 0; } #lens input[type=range] { flex: 1; min-width: 80px; accent-color: #8fd3bb; } #lens input[type=checkbox] { accent-color: #8fd3bb; } #lens output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
 #lens .views { margin: 0 0 8px; padding: 0 0 0 20px; } #lens .views:empty { display: none; } #lens .views button { margin: 2px 6px 2px 0; } #lens summary { cursor: pointer; margin-top: 12px; }
 #tip { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); margin: 0; padding: 6px 14px; background: #13211cdd; border-radius: 8px; opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 4; } #tip.on { opacity: 1; }
-body.hud-minimal #bottom > :not(#views, #hud), body.hud-minimal #notices, body.hud-minimal #mission, body.hud-minimal #command, body.hud-minimal #history, body.hud-minimal #forces { display: none; }
+body.hud-minimal #bottom > :not(#views, #hud), body.hud-minimal #notices, body.hud-minimal #mission, body.hud-minimal #command, body.hud-minimal #groups, body.hud-minimal #history, body.hud-minimal #forces { display: none; }
 body.hud-minimal #bottom, body.hud-minimal #top { padding: 4px 6px; background: #13211c90; }
 body.hud-hidden > :not(#view, #tip, script) { display: none; } body.hud-hidden.still #view { cursor: none; }
 @media (prefers-reduced-motion: reduce) { #tip { transition: none; } }

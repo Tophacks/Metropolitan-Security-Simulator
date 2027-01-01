@@ -110,6 +110,11 @@ class Simulation {
     Id parkedIn(Id space) const { return at(taken_, space); } ///< vehicle standing in a space or turning into it, or kNone
     bool atBase(const Vehicle& v) const;                      ///< stands on the premises of its home building
 
+    // --- Command/ -----------------------------------------------------------------------------------------------------------
+    const Assignment* assignmentOf(Id unit) const;       ///< what it is doing, or null
+    double fuelOf(Id vehicle) const;                     ///< 0 to 1
+    std::string cannotGo(Id vehicle, bool& later) const; ///< why a player cannot send it now
+
     // --- Aviation/ ----------------------------------------------------------------------------------------------------------
     std::vector<LandingSite> landing; ///< of the map this city was built from; not saved, see findSites
     const Aircraft* aircraftOf(Id vehicle) const;
@@ -312,6 +317,23 @@ class Simulation {
     void trafficDay();
     void haltVehicle(Id vehicle);
     void scrap(Id vehicle);
+    // Command/Tasking.cpp
+    bool directing_ = false; ///< while an order of a player is carried out
+    std::string openTasking();
+    void refill(Id vehicle);
+    Assignment* openTask(Id unit);
+    void taskBegins(const Unit& u, Id node, UnitStatus status);
+    void taskEnds(Id unit, TaskResult result, TaskReason reason);
+    void finishTask(const Unit& u, TaskReason otherwise);
+    void taskArrived(const Unit& u);
+    void taskAbandoned(const Unit& u);
+    void commandStep(Id share);
+    void checkTask(Id unit);
+    void leaveTask(Id unit);
+    bool directUnit(const UnitGroup& g, Id vehicle);
+    Id substituteFor(Id vehicle, const UnitGroup& g, double x, double y) const;
+    std::string groupCommand(const Command& c);
+    void remindGroup(UnitGroup& g);
     // Aviation/Flight.cpp
     Aircraft* aircraftOf(Id vehicle);
     double clearOver(double ax, double ay, double bx, double by, double half) const;

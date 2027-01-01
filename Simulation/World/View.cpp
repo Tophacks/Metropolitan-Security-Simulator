@@ -684,6 +684,8 @@ std::string stateJson(const Simulation& sim) {
         j.str("weather", nameOf(kWeatherNames, w.weather));
         if (w.society.enabled) j.str("profile", nameOf(kProfileNames, w.scenario.tuning.profile));
         if (w.campaign.on) j.key("campaign") += campaignJson(sim);
+        if (w.tasking.enabled) j.key("tasking") += taskingJson(sim);
+        if (w.aviation.enabled) j.key("aviation") += aviationJson(sim);
         double confidence = 0, residents = 0;
         for (const auto& d : w.districts)
             confidence += d.confidence * d.representedResidents, residents += d.representedResidents;
@@ -728,6 +730,8 @@ std::string stateJson(const Simulation& sim) {
             o.str("name", ag.name);
             o.str("short", ag.shortName);
             o.str("colour", ag.colour);
+            if (const VehicleKind k = sim.helicopterFor(ag); w.society.enabled && k != VehicleKind::Count)
+                o.str("helicopter", nameOf(kVehicleKindNames, k)); // which one it could have
             o.integer("strength", sim.headcount(ag));
             o.integer("authorised", ag.authorisedStrength);
             int duty = 0, training = 0, injured = 0, out_ = 0;
@@ -1140,7 +1144,13 @@ std::string stateJson(const Simulation& sim) {
             o.integer("agency", u.agency);
             o.str("callsign", at(w.vehicles, u.vehicle).callsign);
             o.str("vehicle", nameOf(kVehicleKindNames, at(w.vehicles, u.vehicle).kind));
+            o.integer("vehicle_id", u.vehicle);
             o.str("status", nameOf(kUnitStatusNames, u.status));
+            if (const Assignment* a = sim.assignmentOf(u.id)) {
+                o.str("task", nameOf(kAssignmentKindNames, a->kind));
+                if (a->incident != kNone) o.integer("incident", a->incident);
+                if (a->origin == TaskOrigin::Player) o.flag("directed", true);
+            }
             if (const auto hit = hurt.find(u.vehicle); hit != hurt.end())
                 list(o.key("dents"), hit->second->hits, [&](const Hit& c) { dent(out, c); });
             o.num("x", x, 0);
@@ -1500,6 +1510,7 @@ std::string detailJson(const Simulation& sim, const std::string& kind, Id id) {
             j.integer("unit", v.unit);
             j.num("condition", v.condition, 2);
             j.num("km", v.metres / 1000, 0);
+            j.num("fuel", sim.fuelOf(v.id), 2);
             j.integer("trips", v.trips);
             double x, y, h;
             sim.vehiclePosition(v, x, y, h);

@@ -14,6 +14,8 @@
 #include "Physics/VehicleSweep.cpp"
 #include "Simulation/Aviation/Flight.cpp"
 #include "Simulation/Combat/Engine.cpp"
+#include "Simulation/Command/Tasking.cpp"
+#include "Simulation/Command/View.cpp"
 #include "Simulation/Core/Json.cpp"
 #include "Simulation/Economy/Economy.cpp"
 #include "Simulation/Emergency/Boarding.cpp"

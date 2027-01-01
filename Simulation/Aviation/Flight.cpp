@@ -15,7 +15,7 @@ namespace metro {
 
 namespace {
 constexpr int kSubsteps = 10;      ///< of the flight model in a second
-constexpr double kStorey = 3.5;    ///< metres
+constexpr double kStoreyUp = 3.5;  ///< metres
 constexpr double kRoof = 5;        ///< gables, chimneys and masts
 constexpr double kTrees = 22;      ///< nothing between the houses is higher
 constexpr double kAbove = 30;      ///< kept free below a helicopter on its way
@@ -78,7 +78,7 @@ double Simulation::clearOver(double ax, double ay, double bx, double by, double 
     for (const auto& n : w.nodes)
         if (near(n.x, n.y, half + 150)) top = std::max(top, n.z + kTrees);
     for (const auto& b : w.buildings)
-        if (near(b.x, b.y, half + std::max(b.width, b.depth) / 2)) top = std::max(top, b.z + b.floors * kStorey + kRoof);
+        if (near(b.x, b.y, half + std::max(b.width, b.depth) / 2)) top = std::max(top, b.z + b.floors * kStoreyUp + kRoof);
     return (top < -1e8 ? 0 : top) + kAbove;
 }
 

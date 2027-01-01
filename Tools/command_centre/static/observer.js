@@ -21,6 +21,7 @@ import { Angles } from './tactical.js';
 import { ActionWatch, forceLines, headline } from './action.js';
 import { KIND, Operations, condition, results } from './operations.js';
 import { Command, money } from './command.js';
+import { Groups } from './groups.js';
 import { Terrain } from './terrain.js';
 import { FLIES, Rotors, pose, rig as rotors } from './aircraft.js';
 import { BATTLE, fights as takesPart, focusOf, kitOf, lowness } from './battle.js';
@@ -1253,7 +1254,7 @@ async function poll() {
   try {
     if (!replay && ((mode === 'inside' && house >= 0) || home !== null)) await visit(home ?? house);
     if (replay) return await replayPoll();
-    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); lastPace = r.pace; spectator?.receive(); spectator?.tell(); film(); crews.receive(E.scenes, E.children); terrain?.receive(E); fights.receive(E.moments, E.now); if (S.campaign) missionPoll(r); lookForAction(); if (watching()) chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
+    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); lastPace = r.pace; spectator?.receive(); spectator?.tell(); film(); crews.receive(E.scenes, E.children); terrain?.receive(E); fights.receive(E.moments, E.now); if (S.campaign) { missionPoll(r); if (!teams) { teams = new Groups($('groups'), post, () => spectator?.picked.items || []); teams.after = poll; } teams.receive(S); } lookForAction(); if (watching()) chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
     [...$('speeds').children].forEach(b => b.setAttribute('aria-pressed', String(b.value === 'auto' ? !!r.pace : !r.pace && +b.value === speed)));
     await damage();
   } catch { /* the next poll tries again */ } finally { polling = false; }
@@ -1261,7 +1262,7 @@ async function poll() {
 // --- seeing it again --------------------------------------------------------------------------------------------------------------------
 // The server keeps what could be seen of the last significant encounters. Playing it feeds the same snapshots to the same figures as the
 // live view, so nothing is staged. The city goes on meanwhile.
-let replay = null;
+let replay = null, teams = null;
 async function chooseReplay(id) {
   const all = await get('/api/replays'), one = all.find(r => r.id === id);
   if (!one) return stopReplay();

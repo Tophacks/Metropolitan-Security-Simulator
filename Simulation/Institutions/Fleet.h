@@ -72,11 +72,39 @@ constexpr physics::VehicleSpec vehicleSpec(VehicleKind k) {
         return {1500, 4.7, 1.9, 2.75, 0.55, 2.9, 2.9, 8.2, 7.4, 5.0, 52, 1.6};
     }
 }
+/// What a vehicle on wheels or a boat carries and uses; a helicopter burns by the second, see rotorSpec.
+struct Tank {
+    double litres, per100km;
+    constexpr double range() const { return litres / per100km * 100000; } ///< metres
+};
+constexpr Tank tankOf(VehicleKind k) {
+    switch (k) {
+    case VehicleKind::ArmouredResponse:
+    case VehicleKind::ArmouredRescue:
+        return {140, 34};
+    case VehicleKind::FireEngine:
+    case VehicleKind::RescueTruck:
+    case VehicleKind::RecoveryTruck:
+    case VehicleKind::CommandVehicle:
+        return {220, 42};
+    case VehicleKind::Ambulance:
+    case VehicleKind::ForensicVan:
+    case VehicleKind::SupportVan:
+        return {85, 18};
+    case VehicleKind::PatrolBoat:
+        return {700, 260};
+    case VehicleKind::CutterVessel:
+        return {9000, 1800};
+    default:
+        return {68, 14};
+    }
+}
+
 /// How a helicopter flies.
 constexpr physics::RotorSpec rotorSpec(VehicleKind k) {
     //                                         mass  lift  drag    tilt  lag   climb sink cruise turn spool fuel burn
-    constexpr physics::RotorSpec light{2700, 1.45, 0.00105, 0.40, 0.45, 8.0, 5.0, 58, 0.60, 28, 520, 0.050},
-        medium{3900, 1.40, 0.00095, 0.38, 0.55, 7.5, 4.5, 62, 0.50, 32, 720, 0.070};
+    constexpr physics::RotorSpec light{2700, 1.45, 0.00050, 0.40, 0.45, 8.0, 5.0, 58, 0.60, 28, 520, 0.050},
+        medium{3900, 1.40, 0.00045, 0.38, 0.55, 7.5, 4.5, 62, 0.50, 32, 720, 0.070};
     return k == VehicleKind::PoliceHelicopter ? light : medium;
 }
 /// Length in metres, which is what a vehicle takes up in a queue or at the kerb.

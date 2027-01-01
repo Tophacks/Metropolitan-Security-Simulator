@@ -17,6 +17,8 @@ constexpr double kBreaks = 0.2, kReturns = 0.45;
 double apart(const Spot& a, const Spot& b) {
     return std::hypot(a.x - b.x, a.y - b.y) + 6 * std::abs(a.floor - b.floor) + (a.building != b.building ? 4 : 0);
 }
+/// Certainly further than `reach`, along one axis alone: most of them are, and need no square root.
+bool beyond(const Spot& a, const Spot& b, double reach) { return std::abs(a.x - b.x) > reach || std::abs(a.y - b.y) > reach; }
 template <class T> auto& of(T& all, int i) { return all[static_cast<size_t>(i)]; }
 const WeaponDef& def(WeaponKind k) { return kWeapons[idx(k)]; }
 
@@ -49,6 +51,7 @@ struct Scene {
         int best = -1;
         for (int i = 0; i < static_cast<int>(b.fighters.size()); ++i) {
             const Combatant& x = of(b.fighters, i);
+            if (beyond(f.at, x.at, reach)) continue;
             if (!x.able() || !hostile(f.side, x.side)) continue;
             if (const double d = apart(f.at, x.at); d < reach) reach = d, best = i;
         }
@@ -60,21 +63,23 @@ struct Scene {
         const double reach = def(f.weapon).reach * 1.1;
         for (int i = 0; i < static_cast<int>(b.fighters.size()); ++i) {
             const Combatant& x = of(b.fighters, i);
+            if (beyond(f.at, x.at, reach)) continue;
             if (!x.able() || !hostile(f.side, x.side)) continue;
             double d = apart(f.at, x.at);
             if (d > reach) continue;
             d *= x.activity == Activity::FallingBack ? 1.6 : x.sheltered ? 1.15 : 1; // whoever is a danger, first
             all.push_back({d, i});
         }
-        std::sort(all.begin(), all.end());
-        for (size_t n = 0; n < all.size() && n < 6; ++n)
+        const size_t few = std::min<size_t>(all.size(), 6);
+        std::partial_sort(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(few), all.end());
+        for (size_t n = 0; n < few; ++n)
             if (sees(f.at, of(b.fighters, all[n].second).at)) return all[n].second;
         return -1;
     }
     bool taken(const Spot& p, int but) const {
         for (int i = 0; i < static_cast<int>(b.fighters.size()); ++i) {
             const Combatant& x = of(b.fighters, i);
-            if (i == but || x.activity == Activity::Gone) continue;
+            if (beyond(x.goal, p, 1.1) || i == but || x.activity == Activity::Gone) continue;
             if (std::hypot(x.goal.x - p.x, x.goal.y - p.y) < 1.1 && x.goal.floor == p.floor && x.goal.building == p.building)
                 return true;
         }
@@ -178,7 +183,7 @@ struct Scene {
         if (by >= 0) ++of(b.fighters, by).downed;
         tell(EventKind::Fell, who, by, true, f.wound);
         for (Combatant& x : b.fighters)
-            if (x.able() && x.side == f.side && apart(x.at, f.at) < 40)
+            if (x.able() && x.side == f.side && !beyond(x.at, f.at, 40) && apart(x.at, f.at) < 40)
                 x.nerve = clamp01(x.nerve - (x.squad == f.squad ? 0.07 : 0.03) / b.tuning.endurance);
     }
     void shoot(int me, int target) {
@@ -202,7 +207,7 @@ struct Scene {
             const double harm = gun.harm * rng.range(0.6, 1.3);
             tell(EventKind::Shot, me, target, hit, hit ? harm : 0);
             for (Combatant& y : b.fighters)
-                if (y.able() && y.side == x.side && apart(y.at, x.at) < 3) {
+                if (!beyond(y.at, x.at, 3) && y.able() && y.side == x.side && apart(y.at, x.at) < 3) {
                     y.pressure = std::min(1.2, y.pressure + gun.pressure);
                     y.nerve = clamp01(y.nerve - 0.03 * gun.pressure / b.tuning.endurance);
                 }
@@ -346,9 +351,9 @@ struct Scene {
                 double least = 70;
                 for (int i = 0; i < static_cast<int>(b.fighters.size()); ++i) {
                     const Combatant& x = of(b.fighters, i);
-                    const bool other =
-                        std::any_of(b.fighters.begin(), b.fighters.end(), [&](const Combatant& y) { return y.patient == i; });
-                    if (x.activity != Activity::Down || x.stable || other || hostile(f.side, x.side)) continue;
+                    if (x.activity != Activity::Down || x.stable || hostile(f.side, x.side)) continue;
+                    if (std::any_of(b.fighters.begin(), b.fighters.end(), [&](const Combatant& y) { return y.patient == i; }))
+                        continue; // somebody is with them
                     if (const double away = apart(f.at, x.at); away < least) least = away, f.patient = i;
                 }
                 if (f.patient >= 0) {
@@ -441,13 +446,19 @@ struct Scene {
     }
     /// Nobody stands where somebody else stands.
     void separate() {
+        // Nearly every pair is far apart. The places lie side by side here, so that finding this out costs next to nothing.
+        std::vector<std::pair<double, double>> stands;
+        stands.reserve(b.fighters.size());
+        for (const Combatant& f : b.fighters) stands.push_back({f.at.x, f.at.y});
         for (size_t i = 0; i < b.fighters.size(); ++i)
             for (size_t j = i + 1; j < b.fighters.size(); ++j) {
+                if (std::abs(stands[i].first - stands[j].first) > kApart ||
+                    std::abs(stands[i].second - stands[j].second) > kApart)
+                    continue;
                 Combatant &x = b.fighters[i], &y = b.fighters[j];
                 if (x.activity == Activity::Gone || y.activity == Activity::Gone || x.at.building != y.at.building ||
                     x.at.floor != y.at.floor)
                     continue;
-                if (std::abs(x.at.x - y.at.x) > kApart || std::abs(x.at.y - y.at.y) > kApart) continue;
                 const double d = std::hypot(x.at.x - y.at.x, x.at.y - y.at.y);
                 if (d >= kApart || x.patient == static_cast<int>(j) || y.patient == static_cast<int>(i)) continue;
                 const double way = d > 0.02 ? std::atan2(y.at.y - x.at.y, y.at.x - x.at.x) : static_cast<double>(i + j);
@@ -455,8 +466,8 @@ struct Scene {
                 Spot p = x.at, r = y.at;
                 p.x -= push * std::cos(way), p.y -= push * std::sin(way);
                 r.x += push * std::cos(way), r.y += push * std::sin(way);
-                if (x.able() && env.free(p) && env.sees(x.at, p)) x.at.x = p.x, x.at.y = p.y;
-                if (y.able() && env.free(r) && env.sees(y.at, r)) y.at.x = r.x, y.at.y = r.y;
+                if (x.able() && env.free(p) && env.sees(x.at, p)) x.at.x = p.x, x.at.y = p.y, stands[i] = {p.x, p.y};
+                if (y.able() && env.free(r) && env.sees(y.at, r)) y.at.x = r.x, y.at.y = r.y, stands[j] = {r.x, r.y};
             }
     }
     void finish() {
@@ -607,7 +618,8 @@ double Field::shelter(const Spot& me, const Spot& from) const {
 }
 void Field::shelters(const Spot& me, const Spot& threat, double reach, std::vector<Spot>& out) const {
     for (const Box& k : boxes) {
-        if (std::hypot(k.x - me.x, k.y - me.y) > reach + std::max(k.w, k.d)) continue;
+        const double near = reach + std::max(k.w, k.d);
+        if (std::abs(k.x - me.x) > near || std::abs(k.y - me.y) > near || std::hypot(k.x - me.x, k.y - me.y) > near) continue;
         for (const double u : {-1.0, 0.0, 1.0})
             for (const double v : {-1.0, 0.0, 1.0}) {
                 if (u == 0 && v == 0) continue;

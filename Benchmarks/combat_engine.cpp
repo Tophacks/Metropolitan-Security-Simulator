@@ -15,7 +15,7 @@ using namespace metro::combat;
 int main(int argc, char** argv) {
     const int fights = argc > 1 ? std::max(1, std::atoi(argv[1])) : 12;
     std::printf("{\"fights_per_size\":%d,\"sizes\":[", fights);
-    for (const int people : {10, 25, 50, 100}) {
+    for (const int people : {10, 25, 50, 100, 250, 500}) {
         std::vector<double> cost; // microseconds of each simulated second with at least three quarters of them able
         long shots = 0;
         for (int n = 0; n < fights; ++n) {

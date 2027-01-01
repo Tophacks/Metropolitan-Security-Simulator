@@ -133,11 +133,22 @@ foreach(group ${METRO_EMERGENCY_GROUPS})
 endforeach()
 set_tests_properties(emergency.driving emergency.crashes emergency.demos_a emergency.demos_b emergency.scenes emergency.search emergency.boarding emergency.upkeep emergency.occupants emergency.on_foot PROPERTIES PROCESSORS 3)
 
+# Cost of the city with 10 to 500 characters who are out at once (Documentation/COMMAND.md).
+add_executable(metrosim_agent_benchmark EXCLUDE_FROM_ALL Benchmarks/agents.cpp)
+target_link_libraries(metrosim_agent_benchmark PRIVATE metrosim_core)
+
 # Helicopters (Documentation/AVIATION.md).
 add_executable(metrosim_aviation_tests Tests/simulation/aviation_tests.cpp)
 target_link_libraries(metrosim_aviation_tests PRIVATE metrosim_core)
 foreach(group dynamics rescue week service)
   add_test(NAME aviation.${group} COMMAND metrosim_aviation_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
+endforeach()
+
+# The common command of all units (Documentation/COMMAND.md).
+add_executable(metrosim_command_tests Tests/simulation/command_tests.cpp)
+target_link_libraries(metrosim_command_tests PRIVATE metrosim_core)
+foreach(group ledger unavailable groups)
+  add_test(NAME command.${group} COMMAND metrosim_command_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 
 # Independent imported-map routing fixtures. Actual Town12 graph is generated
