@@ -4,6 +4,8 @@ A helicopter is a vehicle of an agency like its cars. It is bought, crewed, sent
 
 Code: [`Physics/FlightDynamics`](../Physics/FlightDynamics.h) (the machine in the air), [`Simulation/Aviation`](../Simulation/Aviation/State.h) (who flies where and why), `Tools/command_centre/static/aircraft.js` (what you see and hear). Tests: `aviation.*`.
 
+![Two medics carry a patient on a stretcher to the rescue helicopter, which waits with turning blades on a square](images/rescue_helicopter.jpg)
+
 ## The flight
 
 A rigid body below one rotor, ten steps in a simulated second. The pilot asks for a speed, a rate of climb and a heading; the machine leans to get them, and the lean is what accelerates it. So pitch, roll and yaw follow from the flight and are not drawn on top.

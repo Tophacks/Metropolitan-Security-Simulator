@@ -18,6 +18,8 @@ Every ten seconds one sixth of the units is looked at, so each is looked at once
 
 ## Groups (Operations Mode)
 
+![The panel of a group of two patrol cars in Operations Mode](images/groups.jpg)
+
 Choose vehicles or officers on the screen (Shift for several), then **To group 1** to **4**. A group can be sent to an incident, on patrol in a district, or called back. Each member says what it is doing, or why it cannot come. A member that cannot come at all is replaced by a free unit of the same kind and service; one that is busy comes when it is finished.
 
 You say where. How they get there, what they do there and whether anybody uses force stays with the people in them. In the **Living City** the minister does not command units: the core refuses these orders, and the panel is not shown.
