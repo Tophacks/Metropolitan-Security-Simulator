@@ -544,26 +544,43 @@ def heavy(spec, lod):
                         m.cylinder((bx + 0.05, s * (W / 2 - 0.02), base + 0.95 - 0.26 * k), (bx + 0.05, s * (W / 2 + 0.04), base + 0.95 - 0.26 * k), (0.07, 0.07, 0.055)[k], ("white", "white", "metal_dark")[k], 10)
         a.sockets["hose"] = (x0 - 0.2, 0, base + 0.75)
     elif kind == "support":  # a tall box that people can stand and work in, with a flat front and steps at the door
-        z, nose = base - 0.02, 1.35
+        z, nose = base - 0.02, 1.85
         chassis(m, x0 + 0.1, x1 - 0.3, base - 0.10, W)
         m.box((x0 + (L - nose) / 2, 0, (z + H) / 2), (L - nose, W, H - z), "paint", bev)
-        m.box((x1 - nose / 2 - 0.06, 0, z + 0.52), (nose + 0.10, W * 0.94, 1.04), "paint", bev, taper=(0.94, 0.96), shift=-0.03)
-        m.box((x1 - nose / 2 - 0.28, 0, z + 1.04 + (H - z - 1.22) / 2), (nose - 0.30, W * 0.92, H - z - 1.22), "roof_paint", bev, taper=(0.62, 0.94), shift=-0.20)
-        windscreen(m, x1 - nose - 0.22, x1 - 0.20, z + 1.05, H - 0.24, 0.62, -0.20, W * 0.80, 0.07, 0.90)
+        c = cab(m, x1 - nose + 0.06, x1, W * 0.97, z - 0.08, H - z - 0.24, lod, 0.16, axle=axles[0], crew=False, radius=r)
         m.box((x0 + (L - nose) / 2, 0, z + 0.62), (L - nose + 0.012, W + 0.012, 0.16), "stripe")
         for s in (1, -1):
-            m.box((x1 - 0.03, s * W * 0.34, z + 0.46), (0.06, 0.26, 0.18), "head")
             for i in range(2):
                 m.box((x0 + (L - nose) * (0.34 + 0.34 * i), s * (W / 2 - 0.018), z + (H - z) * 0.66), (0.62, 0.05, 0.36), "glass")
             for i in range(3 if lod == 0 else 1):
                 m.box((x0 + 0.35 + i * (L - nose - 0.7) / 2, s * W / 2, H - 0.16), (0.24, 0.05, 0.10), "beacon_a" if i % 2 else "beacon_b")
             if lod < 2:
-                m.box((x1 - nose - 0.02, s * (W / 2 + 0.12), z + 1.35), (0.08, 0.20, 0.34), "trim", 0.02)
                 badge(m, x0 + (L - nose) * 0.12, s * (W / 2 + 0.002), z + (H - z) * 0.60, 0.36, s)
+        if lod == 0:  # window frames, corner posts, lockers, the crew's door with its step and rail, hinges of the doors at the back
+            ln = L - nose
+            for s in (1, -1):
+                for x in (x0 + 0.02, x0 + ln - 0.02):
+                    m.box((x, s * (W / 2 - 0.02), (z + H) / 2), (0.07, 0.07, H - z - 0.08), "metal_dark", 0.02)
+                for i in range(2):
+                    x, zz = x0 + ln * (0.34 + 0.34 * i), z + (H - z) * 0.66
+                    for dx in (-0.33, 0.33):
+                        m.box((x + dx, s * (W / 2 + 0.008), zz), (0.04, 0.03, 0.44), "trim")
+                    for dz in (-0.20, 0.20):
+                        m.box((x, s * (W / 2 + 0.008), zz + dz), (0.70, 0.03, 0.04), "trim")
+                for x in (x0 + ln * 0.12, x0 + ln * 0.60):
+                    locker(m, x, W / 2, z + 0.30, 0.70, 0.40, s, lod, "paint")
+                m.cylinder((x0 + 0.25, s * (W / 2 - 0.10), H + 0.07), (x0 + ln - 0.2, s * (W / 2 - 0.10), H + 0.07), 0.018, "metal", 6)
+                m.cylinder((x0 - 0.03, s * 0.10, z + 0.55), (x0 - 0.03, s * 0.10, z + 1.15), 0.013, "metal", 6)
+                for zz in (z + 0.35, z + 1.0, H - 0.45):
+                    m.box((x0 - 0.006, s * W * 0.215, zz), (0.03, 0.10, 0.05), "metal")
+            door = x0 + ln - 0.55
+            locker(m, door, W / 2, z + (H - z) * 0.46, 0.74, (H - z) * 0.80, -1, lod, "paint")
+            m.box((door, -W / 2 - 0.10, base - 0.24), (0.66, 0.24, 0.035), "metal")
+            m.cylinder((door - 0.46, -W / 2 - 0.05, z + 0.5), (door - 0.46, -W / 2 - 0.05, z + 1.3), 0.014, "metal", 6)
+            m.beam((x0 - 0.02, 0, z + 0.12), (x0 - 0.02, 0, z + (H - z) * 0.82), 0.014, "trim")
         m.box((x0 - 0.10, 0, base - 0.22), (0.24, W * 0.70, 0.06), "metal")
         m.box((x0 + 0.002, 0, z + (H - z) * 0.44), (0.03, W * 0.42, (H - z) * 0.78), "roof_paint")
         m.box((x1 - 0.02, 0, base - 0.06), (0.18, W * 0.94, 0.20), "metal_dark", bev)
-        m.box((x1 - 0.02, 0, z + 0.44), (0.05, W * 0.40, 0.30), "trim")
         m.box((x0 + 1.6, 0.35, H + 0.06), (0.9, 0.7, 0.12), "metal")
         m.cylinder((x0 + 0.5, -0.6, H), (x0 + 0.5, -0.6, H + 0.55), 0.03, "metal_dark", (10, 7, 5)[lod])
         m.cylinder((x0 + 0.5, -0.6, H + 0.55), (x0 + 0.5, -0.6, H + 0.68), 0.09, "white", (14, 9, 6)[lod])

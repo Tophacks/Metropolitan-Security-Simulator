@@ -27,7 +27,7 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 | `fire_engine` | Fire engine | fire_ems | 9.07 × 3.05 × 2.98 | 11484 / 4736 / 1336 | vehicle:fire_engine | `511739f8dcbd7468` |
 | `rescue_truck` | Rescue truck | fire_ems | 8.27 × 3.05 × 3.41 | 11224 / 4576 / 1480 | vehicle:rescue_truck | `839149da23453020` |
 | `command_vehicle` | Incident command vehicle | metropolitan_police | 6.71 × 2.57 × 3.2 | 10904 / 4712 / 1472 | vehicle:command_vehicle | `a76b387a78a13d60` |
-| `support_van` | Specialist support van | metropolitan_police | 7.49 × 2.74 × 3.63 | 4612 / 2128 / 780 | vehicle:support_van | `623a84c2065a73c9` |
+| `support_van` | Specialist support van | metropolitan_police | 7.53 × 2.8 × 3.63 | 10796 / 4444 / 1440 | vehicle:support_van | `184e638a47540fb3` |
 | `armoured_rescue` | Armoured rescue vehicle | metropolitan_police | 7.59 × 3.08 × 3.58 | 6800 / 2196 / 908 | vehicle:armoured_rescue | `e16e73fa3867df68` |
 | `forensic_van` | Forensic investigation van | metropolitan_police | 5.9 × 2.38 × 3.07 | 11364 / 5180 / 1408 | vehicle:forensic_van | `818f3a1f7aeb3529` |
 | `city_bus` | City bus |  | 12.57 × 2.85 × 3.3 | 6131 / 2711 / 866 | vehicle:city_bus, mover:bus | `62578ace443b7365` |

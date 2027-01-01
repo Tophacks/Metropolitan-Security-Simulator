@@ -7795,22 +7795,22 @@
   "source": "vehicles.json",
   "generator": "heavy",
   "size_m": [
-   7.49,
-   2.74,
+   7.53,
+   2.8,
    3.63
   ],
   "lods": [
    {
-    "triangles": 4612,
-    "digest": "623a84c2065a73c9"
+    "triangles": 10796,
+    "digest": "184e638a47540fb3"
    },
    {
-    "triangles": 2128,
-    "digest": "9b6a4306890439b1"
+    "triangles": 4444,
+    "digest": "5048ada236f331f8"
    },
    {
-    "triangles": 780,
-    "digest": "9ccb6f11624e56c0"
+    "triangles": 1440,
+    "digest": "a5ed4eecbedfa198"
    }
   ],
   "parts": [
