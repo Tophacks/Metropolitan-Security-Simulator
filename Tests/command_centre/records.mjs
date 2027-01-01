@@ -55,12 +55,15 @@ try {
   }
   assert.ok(asked, 'nobody asked for a specialist team in twenty days');
   await page.reload();
-  for (const tab of await page.getByRole('tab').all()) {
+  await page.getByRole('tab', { name: /^Decisions/ }).waitFor(); // all() does not wait: before the page is drawn it finds no tabs
+  const tabs = await page.getByRole('tab').all();
+  assert.ok(tabs.length > 1, 'the panel has no tabs');
+  for (const tab of tabs) {
     await tab.click();
     await page.waitForFunction(() => document.querySelector('#panel').innerText.trim().length > 60);
   }
   const seen = [];
-  for (const tab of await page.getByRole('tab').all()) { await tab.click(); await page.waitForTimeout(1500); seen.push(await page.locator('#panel').innerText()); }
+  for (const tab of tabs) { await tab.click(); await page.waitForTimeout(1500); seen.push(await page.locator('#panel').innerText()); }
   assert.ok(seen.some(t => /Specialist teams/.test(t) && /Asked for on day \d+, \d\d:\d\d/.test(t)), 'the request is not shown');
   assert.deepEqual(errors, []);
   console.log('ok: a part of the briefing stays open while the city goes on, and requests for specialist teams are shown');

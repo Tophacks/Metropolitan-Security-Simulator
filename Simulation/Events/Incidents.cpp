@@ -389,7 +389,10 @@ void Simulation::dispatch(Incident& inc) {
     auto needs = inc.arrived ? t.needs : believed.needs;
     const bool team = w.law.enabled && teamWanted(inc.id); // a crew has asked for specialists
     if (!inc.arrived && believed.key == "armed_incident" && inc.reportedSeverity > 0.45)
-        askSupport(Specialism::Negotiation, inc.id, kNone, kNone);
+        for (Specialism with : {Specialism::Negotiation, Specialism::Medical}) askSupport(with, inc.id, kNone, kNone);
+    // Where a commander expects danger, those who can talk and those who can look set out together with the crews.
+    if (const Operation* plan = w.law.enabled && !inc.arrived ? operationAt(inc.id) : nullptr; plan && plan->specialists > 0)
+        for (Specialism with : {Specialism::Negotiation, Specialism::Technical}) askSupport(with, inc.id, kNone, kNone);
     const size_t usual = needs.size();
     if (team) needs.push_back({kCapabilityNames[idx(Capability::Tactical)], 1, 0});
     for (Capability c : sceneWants(inc.id)) {

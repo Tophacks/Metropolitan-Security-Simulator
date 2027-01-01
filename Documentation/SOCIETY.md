@@ -121,6 +121,9 @@ the dashboard, with `--profile` or with `tuning.profile` in a scenario; `tuning.
 
 `society.profiles` compares the three over the same cities, `ProfileDef` in `World/Scenario.h` has the numbers. A save keeps its profile; a save from before has Realism.
 
+When two groups meet in a livelier city, each side has an aim that follows from its leader, the quarrel, the strength of both and the losses: talk, hold, press or leave.
+See [COMBAT.md](COMBAT.md) for what this changes and for the measurements.
+
 ## Specialist teams
 
 `Events/Specialists.cpp`. Officers at an encounter, or the control room, can ask for one of four kinds of team. The request travels by radio, the duty officer
@@ -139,6 +142,9 @@ service's stock with an owner, a condition and a price.
 
 Abstract on purpose: there is no tactic in it, only who is there, what they can see and how well they are trained.
 
-Limits: a team that is not founded or not on shift cannot come, so in Realism most cities go days without one. The robot is not drawn inside houses.
+The control room also sends negotiators and medics after a call about a weapon, and negotiators and technicians with a planned arrest that its commander thinks dangerous.
+How often each team is on duty, comes and helps is in [COMBAT.md](COMBAT.md).
+
+Limits: a team that is not founded or not on shift cannot come, and in Realism there is seldom a reason to ask. The robot is not drawn inside houses.
 Negotiators and technical support are asked for at encounters with the police,
 not at fights between groups; medics and armoured rescue come to both.

@@ -998,6 +998,9 @@ inline void io(auto& a, Fighter& v) {
 }
 enum class ClashStage : int { Gathering, Facing, Open, Over, Count };
 constexpr const char* kClashStageNames[] = {"gathering", "facing", "open", "over"};
+/// What a group as a whole is after in a meeting. Its leader decides; whoever is afraid goes all the same.
+enum class ClashAim : int { None, Talk, Hold, Press, Leave, Count };
+constexpr const char* kClashAimNames[] = {"", "talk", "hold", "press", "leave"};
 struct Clash {
     Id id = kNone, feud = kNone, district = kNone, edge = kNone, offence = kNone, incident = kNone;
     ClashStage stage = ClashStage::Gathering;
@@ -1009,6 +1012,7 @@ struct Clash {
     std::string outcome;
     std::array<int, 2> rallies{};     ///< how often each side has fallen back to gather again
     std::array<SimTime, 2> regroup{}; ///< until when it does so at present
+    std::array<int, 2> aim{};         ///< a ClashAim for each side
 };
 inline void io(auto& a, Clash& v) {
     a("id", v.id);
@@ -1030,6 +1034,7 @@ inline void io(auto& a, Clash& v) {
     a("who", v.fighters);
     a("out", v.outcome);
     if (std::remove_cvref_t<decltype(a)>::kReading || v.rallies[0] || v.rallies[1]) a("ral", v.rallies), a("reg", v.regroup);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.aim[0] || v.aim[1]) a("aim", v.aim);
 }
 /// Moments and discharges of a clash carry this instead of the number of a police contact.
 constexpr Id clashKey(Id clash) { return -100000 - clash; }

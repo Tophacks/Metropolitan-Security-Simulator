@@ -181,10 +181,14 @@ bool Simulation::supportWanted(const Support& s) const {
         at(w.incidents, s.incident).status != IncidentStatus::Reported)
         return false;
     const PoliceContact* k = s.contact >= 0 ? &at(w.society.contacts, s.contact) : nullptr;
-    if (s.kind == Specialism::Negotiation && !k) // on the strength of the call alone, until it is clear what there is
-        return w.now - s.asked < kGiveUpAfter &&
-               std::none_of(w.society.contacts.rbegin(), w.society.contacts.rend(),
-                            [&](const PoliceContact& c) { return c.incident == s.incident && c.standoff; });
+    if (!k) // planned with them: they stay until it is over
+        for (const auto& op : w.society.operations)
+            if (op.incident == s.incident) return op.stage == OpStage::Travel || op.stage == OpStage::Encounter;
+    // On the strength of the call alone, until it is clear what there is.
+    const bool unclear = !k && w.now - s.asked < kGiveUpAfter &&
+                         std::none_of(w.society.contacts.rbegin(), w.society.contacts.rend(),
+                                      [&](const PoliceContact& c) { return c.incident == s.incident && c.standoff; });
+    if (!k && (s.kind == Specialism::Negotiation || (s.kind == Specialism::Medical && unclear && s.by == kNone))) return unclear;
     if (s.kind == Specialism::Negotiation || s.kind == Specialism::Technical)
         return k && k->stage == ContactStage::Standoff && k->stance != Stance::Yielding;
     if (s.patient != kNone) return true;
@@ -283,6 +287,7 @@ void Simulation::supportStep(Id id) {
 
 /// A drone hovers near the person; a robot rolls through the door and along the ground floor. Both can be lost.
 void Simulation::flyOrRoll(Support& s) {
+    if (s.contact == kNone) return; // here before there is anybody to look at
     est::State& e = w.establishment;
     const PoliceContact& k = at(w.society.contacts, s.contact);
     const Unit& u = at(w.units, s.unit);

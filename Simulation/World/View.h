@@ -5,6 +5,9 @@
 
 namespace metro {
 
+/// The operations of a campaign and the state of those who take part, or "null" in the living city.
+std::string campaignJson(const Simulation& sim);
+
 /// How much of an agent the presentation layer should bring to life.
 enum class Fidelity : int { Full, Reduced, Abstract, Count };
 constexpr const char* kFidelityNames[] = {"full", "reduced", "abstract"};

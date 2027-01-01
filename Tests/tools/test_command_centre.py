@@ -4,6 +4,7 @@ import gzip
 import json
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -296,3 +297,65 @@ def test_server_begins_with_a_demonstration_and_shows_the_scene_without_secrets(
         assert any(s["incident"] == incident for s in near["scenes"])
     finally:
         p.terminate()
+
+
+class Script(centre.City):
+    """A clock without a simulation: `replies` says what the core answers to each step."""
+
+    def __init__(self):
+        self.control = threading.RLock()
+        self.speed, self.clock_generation = 0, 0
+        self.watch, self.resume, self.began, self.calm_since = False, None, None, None
+
+
+def test_the_combat_observer_slows_the_clock_and_gives_the_speed_back():
+    city = Script()
+    city.set_speed(300)
+    city.set_watch(True)
+    city.watched({"now": 100, "dangers": 0})
+    assert city.speed == 300
+    city.watched({"now": 105, "dangers": 1, "began": 7})
+    assert (city.speed, city.resume, city.began) == (1, 300, 7)
+    city.watched({"now": 160, "dangers": 0})
+    city.watched({"now": 170, "dangers": 0})
+    assert city.speed == 1  # the place is still worth a look
+    city.watched({"now": 175, "dangers": 1, "began": 8})  # and another one begins
+    city.watched({"now": 200, "dangers": 0})
+    assert (city.speed, city.resume) == (1, 300)
+    city.watched({"now": 200 + centre.AFTERMATH, "dangers": 0})
+    assert (city.speed, city.resume) == (300, None)
+
+
+def test_whoever_chooses_a_speed_keeps_it():
+    city = Script()
+    city.set_speed(1200)
+    city.set_watch(True)
+    city.watched({"now": 5, "dangers": 1, "began": 1})
+    city.set_speed(0)  # paused by hand
+    city.watched({"now": 10, "dangers": 0})
+    city.watched({"now": 500, "dangers": 0})
+    assert city.speed == 0
+    city.set_speed(60)
+    city.watched({"now": 505, "dangers": 1, "began": 2})
+    city.set_watch(False)
+    assert (city.speed, city.watch) == (60, False)
+
+
+def test_watching_does_not_change_the_course_of_the_city():
+    ends = []
+    for watch in (0, 1):
+        lines = []
+        p = subprocess.Popen([BINARY, "serve", "--scenario", ROOT / "Simulation/Data/town12.json", "--seed", "3", "--profile", "high_intensity"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        def ask(**q):
+            p.stdin.write(json.dumps(q) + "\n")
+            p.stdin.flush()
+            return json.loads(p.stdout.readline())
+        now, began = 0, 0
+        while now < 2 * 86400:
+            r = ask(op="advance", seconds=min(1800, 2 * 86400 - now), watch=watch)
+            now, began = r["now"], began + ("began" in r)
+        ends.append((ask(op="state"), began))
+        p.stdin.close()
+        p.wait()
+    assert ends[0][0] == ends[1][0]
+    assert ends[1][1] > 0

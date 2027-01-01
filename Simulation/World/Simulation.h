@@ -574,6 +574,7 @@ class Simulation {
     void clashHeard(Clash& c, bool loud);
     void clashHurts(Id clash, int victim, Id by, double harm);
     bool fallsBack(Clash& c, int side, SimTime endurance); ///< whether this side has pulled back to gather again
+    ClashAim clashAim(const Clash& c, int side) const;
     Point2 rallyPoint(const Clash& c, const Fighter& f) const;
     int opponent(const Clash& c, const Fighter& me, double& away) const;
     void clashPoliced(Id clash);
@@ -664,7 +665,17 @@ class Simulation {
     // Planned arrests (Events/PlannedArrest.cpp)
     void applyForArrest(Case& f);
     void operationStep(Id operation);
-    void operationPlanned(Operation& op);
+    /// With a time, the crews are called together at once to leave then, and the danger is taken for at least `risk`.
+    void operationPlanned(Operation& op, SimTime leaves = 0, double risk = 0);
+    // Operations Mode, see Campaign.cpp
+    double nerveOf(Id civilian) const;
+    std::string beginCampaign();
+    Id missionStreet(double room);
+    bool missionArmed(Mission& m);
+    bool missionGroups(Mission& m);
+    bool missionArrest(Mission& m);
+    void missionFound();
+    void missionStep(Id id);
     void operationBriefing(Operation& op);
     void operationDeparts(Operation& op);
     void operationEncounter(Operation& op);

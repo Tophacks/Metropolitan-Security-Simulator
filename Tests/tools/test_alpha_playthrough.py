@@ -152,10 +152,10 @@ class AlphaPlaythrough(CityTestCase):
 
 class Town12AlphaPlaythrough(CityTestCase):
     """The alpha scenario in Town12. Nobody has to do anything for a week to happen. In this city a protest turns, too."""
-    # Emergency operations changed the deterministic event sequence. Seed 17
+    # Crewing and groups changed the deterministic event sequence. Seed 20
     # exercises both peaceful and disorderly gatherings with the new motion
     # model; retain the original coverage assertions rather than weaken them.
-    seed = 17
+    seed = 20
     scenario_args = ["--town12"]
 
     def week(self, hook=None):

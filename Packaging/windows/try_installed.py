@@ -86,6 +86,18 @@ def town(home):
             assert sum(r[3] for r in after["history"]) > 0
             assert post("api/save", {"name": "town"}) == {"ok": True} and post("api/skip", {"hours": 1}) and post("api/load", {"name": "town"}) == {"ok": True}
             assert json.loads(get("api/state"))["state"] == after
+            for page in ("menu.html", "menu.js", "menu.css", "operations.js"):
+                assert len(get(page)) > 500, page
+            assert post("api/new", {"seed": 3, "tension": 0.5, "profile": "action", "operations": True}) == {"ok": True}
+            for _ in range(5):
+                assert "error" not in post("api/skip", {"hours": 1})
+            campaign = json.loads(get("api/state"))["state"]["campaign"]
+            assert campaign["total"]["operations"] > 1 and campaign["services"]
+            assert post("api/save", {"name": "campaign"}) == {"ok": True}
+            assert (Path(saves) / "operations" / "campaign.save.json").is_file() and "campaign" not in json.loads(get("api/saves?operations=0"))
+            assert post("api/load", {"name": "town", "operations": False}) == {"ok": True}
+            assert json.loads(get("api/state"))["state"] == after
+            print(f"Operations Mode works: {campaign['total']['operations']} operations in five hours, saved apart from the city.")
             print(f"The installed Town12 works: {len(world['edges'])} roads, {len(pack['cells'])} cells and all textures served, two days simulated, saved and loaded.")
         finally:
             p.kill()
