@@ -131,6 +131,13 @@ template <class Each> bool anybodyOutside(const World& w, Each each) {
         if (c.stage == ClashStage::Open)
             for (const auto& f : c.fighters)
                 if (const auto& q = at(w.civilians, f.civilian); q.mover == kNone && here(q.body.at)) return true;
+    if (w.campaign.on && !w.campaign.engagements.empty())
+        if (const Engagement& e = w.campaign.engagements.back(); e.fighting)
+            for (const auto& f : e.battle.fighters)
+                if (f.activity != combat::Activity::Gone && f.at.building == kNone &&
+                    here(f.key % 4 == 2 ? at(w.people, static_cast<Id>(f.key / 4)).body.at
+                                        : at(w.civilians, static_cast<Id>(f.key / 4)).body.at))
+                    return true;
     return false;
 }
 } // namespace

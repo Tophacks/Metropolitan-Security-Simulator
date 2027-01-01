@@ -172,8 +172,8 @@ void Simulation::shiftChange() {
                 if (owned[k]) free[k] = available(static_cast<VehicleKind>(k));
             for (size_t i = 0; i < pool.size(); ++i) {
                 const size_t k = idx(at(w.vehicles, pool[i]).kind);
-                const bool first =
-                    w.law.enabled && static_cast<VehicleKind>(k) == VehicleKind::ArmouredResponse && fielded[k] < 2;
+                const bool first = w.law.enabled && static_cast<VehicleKind>(k) == VehicleKind::ArmouredResponse &&
+                                   fielded[k] < (w.campaign.on ? 3 : 2);             // operations need more of them
                 const double share = first ? -0.5 : (fielded[k] + 0.5) / owned[k];   // response teams choose their people early
                 if (const Id d = reservedFor(at(w.vehicles, pool[i])); d != kNone) { // stays in without enough of its own people
                     const auto own = std::count_if(crew.begin(), crew.end(), [&](Id p) {

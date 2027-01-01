@@ -418,6 +418,10 @@ std::string ministerAuthority(const World& w, const Command& c) {
         case CommandType::FocusOfficer:
         case CommandType::ReportPhysicalDamage:
         case CommandType::ReportImpact:
+        case CommandType::OperationsSetting: // the simulation refuses them outside of a campaign
+        case CommandType::OperationsDeploy:
+        case CommandType::OperationsOrder:
+        case CommandType::OperationsRequest:
             return {};
         default:
             break;
@@ -508,7 +512,8 @@ int serve(Simulation& sim, const std::string& demo, const std::string& scenarioP
             if (!k.on || k.next == 0)
                 problem("an operation is under way");
             else {
-                recorder.advance(sim, std::max<SimTime>(0, k.next - sim.w.now) + 1);
+                for (int n = 0; n < 3 && k.next; ++n) // the first one may only find that it is the wrong time of the day
+                    recorder.advance(sim, std::max<SimTime>(0, k.next - sim.w.now) + 1);
                 reply = "{\"ok\":true}";
             }
         } else if (op == "save")

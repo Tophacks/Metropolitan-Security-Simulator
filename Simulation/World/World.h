@@ -59,6 +59,7 @@ enum class EventType : int {
     Breakdown,   ///< a vehicle gives up on the road: mover, generation
     SupportStep, ///< of a specialist team that was asked for
     MissionStep, ///< Operations Mode: the next one is found, or the present one is followed
+    BattleStep,  ///< one second of a fight between sides: engagement
     Count
 };
 struct Event {
@@ -1040,16 +1041,21 @@ enum class CommandType : int {
     SetOversightFunding,
     AnswerRecommendation,
     SetProtocol,
-    SetProfile,    ///< a = Profile: how often things come to a fight; a setting of the game, not an order of the minister
-    BeginCampaign, ///< turns this city into one of Operations Mode, for good
+    SetProfile,        ///< a = Profile: how often things come to a fight; a setting of the game, not an order of the minister
+    BeginCampaign,     ///< turns this city into one of Operations Mode, for good
+    OperationsSetting, ///< a = CampaignSetting, x = value
+    OperationsDeploy,  ///< a = unit, b = 0 send, 1 send as a reserve, 2 call back, 3 use the reserve
+    OperationsOrder,   ///< a = combat::Will of the crews; 4 lets the commanders decide, 5 takes command back
+    OperationsRequest, ///< a = TeamKind: the nearest such team, b = 1 as a reserve
     Count
 };
 constexpr const char* kCommandNames[] = {
-    "appoint_leader",        "dismiss_leader",         "set_policy",      "set_priority",         "set_budget_share",
-    "authorise_reform",      "set_cooperation",        "decide_request",  "review_investigation", "set_recovery_budget",
-    "prioritise_damage",     "report_physical_damage", "advise_official", "trigger_incident",     "report_impact",
-    "enable_officers",       "focus_officer",          "advise_officer",  "set_staffing",         "set_strength",
-    "set_oversight_funding", "answer_recommendation",  "set_protocol",    "set_profile",          "begin_campaign"};
+    "appoint_leader",        "dismiss_leader",         "set_policy",       "set_priority",         "set_budget_share",
+    "authorise_reform",      "set_cooperation",        "decide_request",   "review_investigation", "set_recovery_budget",
+    "prioritise_damage",     "report_physical_damage", "advise_official",  "trigger_incident",     "report_impact",
+    "enable_officers",       "focus_officer",          "advise_officer",   "set_staffing",         "set_strength",
+    "set_oversight_funding", "answer_recommendation",  "set_protocol",     "set_profile",          "begin_campaign",
+    "operations_setting",    "operations_deploy",      "operations_order", "operations_request"};
 
 /// Every outside influence on the simulation is a command. Scenario + seed + command list reproduces a run exactly.
 struct Command {

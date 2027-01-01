@@ -15,6 +15,9 @@ import { Devices } from './devices.js';
 import { Angles } from './tactical.js';
 import { ActionWatch, forceLines, headline } from './action.js';
 import { KIND, Operations, condition, results } from './operations.js';
+import { Command, money } from './command.js';
+import { Terrain } from './terrain.js';
+import { BATTLE, fights as takesPart, focusOf, glide, kitOf, lowness } from './battle.js';
 import { Town } from './town.js';
 import { configureAvatar } from './physical/character-selection.js';
 
@@ -333,6 +336,7 @@ function limbs(a, p) {
     point(a, 'upperarm_l', 'lowerarm_l', 0.65, -0.75, -0.1); point(a, 'lowerarm_l', 'hand_l', 0.85, 0.2, 0.4);
   }
   if (p.doing === 'carry') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, 0.25, -1, side * 0.15); point(a, 'lowerarm_' + s, 'hand_' + s, 0.75, -0.55, side * 0.05); }
+  if (a.inHand === 'long') return; // both hands are on it
   if (p.doing === 'threaten') { point(a, 'upperarm_r', 'lowerarm_r', 0.95, 0.1, 0.3); point(a, 'lowerarm_r', 'hand_r', 1, 0.15, -0.1); }
   if (p.doing === 'hold') { point(a, 'upperarm_r', 'lowerarm_r', 0.2, -1, 0.25); point(a, 'lowerarm_r', 'hand_r', 0.9, -0.3, -0.1); }
   if (p.doing === 'direct' && !(a.v > 0.25)) { // one arm holds the traffic, the other waves it on
@@ -365,7 +369,7 @@ const LEG = 0.43, bent = { q: new T.Quaternion(), w: new T.Quaternion(), side: n
 /** Out from behind the cover for some seconds, then down again; not all at the same moment. */
 const ducks = p => p.doing === 'cover' && (viewTime + p.id * 2.7) % 9 > 6.2;
 function crouch(a, p, dt) {
-  const still = p.doing === 'cover' || p.doing === 'overwatch', goal = p.doing === 'kneel' && !(a.v > 0.25) ? KNEEL : wounded(p) ? limp(a, viewTime + p.id) : p.drawn && a.v > 0.25 && a.v < 3.6 ? LOW.prowl : !still || a.v > 0.25 ? LOW.none : ducks(p) ? LOW.duck : LOW.kneel;
+  const still = p.doing === 'cover' || p.doing === 'overwatch', goal = p.doing === 'kneel' && !(a.v > 0.25) ? KNEEL : wounded(p) ? limp(a, viewTime + p.id) : takesPart(p) ? LOW[lowness(p, a.v)] : p.drawn && a.v > 0.25 && a.v < 3.6 ? LOW.prowl : !still || a.v > 0.25 ? LOW.none : ducks(p) ? LOW.duck : LOW.kneel;
   a.sunk = 0; a.low5 ||= [0, 0, 0, 0, 0]; a.low5 = a.low5.map((v, i) => v + (goal[i] - v) * Math.min(1, dt * 7));
   const [tl, cl, tr, cr, lean] = a.low5;
   if (tl + cl + tr + cr + lean < 0.02) return;
@@ -402,12 +406,14 @@ function contact(all) {
   patches.count = n; patches.instanceMatrix.needsUpdate = true;
 }
 const pace = new Pace();
+let terrain = null; // what an engagement adds to the ground
 /** Shadows of people are drawn where they can be told apart. */
 function shade(a, away) { const on = away < (a.shades === false ? 60 : 70); if (a.shades === on || (a.shades === undefined && on)) return; a.shades = on; a.object.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
 /** One step of a person's movement: what they do, what they hold, and how the one passes into the other. */
 function move(a, p, dt, away) {
   const officers = p.unit !== undefined && !p.moving ? gear.crew(p.unit) : [], me = officers.findIndex(o => o.id === p.id);
   if (me >= 0) { a.officer = officers[me]; gear.dress(a, a.officer, a.id); }
+  const kit = kitOf(p); if (kit) gear.dress(a, kit, a.id);
   let act = DOING[p.doing] && DOING[p.doing][p.id % DOING[p.doing].length];
   if (act === 'aim' && !p.drawn) act = 'ready';
   if (p.drawn && (act === 'aim' ? ducks(p) : ['guard', 'idle', 'talk', 'radio', undefined].includes(act))) act = 'ready';
@@ -442,9 +448,14 @@ function motion(dt) {
   while (i > 0 && snaps[i].now > viewTime) i--;
   const A = snaps[i], B = snaps[Math.min(i + 1, snaps.length - 1)], t = B.now > A.now ? Math.max(0, Math.min(1, (viewTime - A.now) / (B.now - A.now))) : 1;
   devices.show(A.d, B.d, t, camera, viewTime);
+  if (town) (terrain ||= new Terrain(scene, (x, z) => ground(x, z))).update(viewTime);
   const wanted = [];
   for (const [k, b] of B.m) {
-    const a = A.m.get(k) || b, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+    const a = A.m.get(k) || b; let x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+    if (takesPart(b) && A !== B && Math.hypot(b.x - a.x, b.z - a.z) < 14) {
+      const P = snaps[Math.max(0, i - 1)], N = snaps[Math.min(i + 2, snaps.length - 1)], p = P.m.get(k) || a, n = N.m.get(k) || b;
+      x = glide([P.now, p.x], [A.now, a.x], [B.now, b.x], [N.now, n.x], viewTime); z = glide([P.now, p.z], [A.now, a.z], [B.now, b.z], [N.now, n.z], viewTime);
+    }
     const turn = ((b.h - a.h + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
     const first = b.drawn || b.holds ? 0.1 : 1; // in a crowd those are drawn before the bystanders
     wanted.push([Math.hypot(x - camera.position.x, z - camera.position.z) * first, k, b, x, z, a.h + turn * t, town ? a.up + (b.up - a.up) * t : 0]);
@@ -707,13 +718,50 @@ $('next').onclick = () => next();
 const look = (x, y, z) => { camera.lookAt(x, y, z); };
 const look3 = (x, z, angle, r, up = ground(x, z)) => { const px = x + Math.cos(angle) * r, pz = z + Math.sin(angle) * r; camera.position.set(px, Math.max(up, town ? ground(px, pz, up + 6) : 0) + r * 0.3 - pitch * 6, pz); look(x, up + 2.5, z); };
 /** An angle near `angle` from which (x, z) can be seen at distance r without standing in a building or looking through one. */
-function openAngle(x, z, angle, r, except) {
+function openAngle(x, z, angle, r, except, margin = 0.8, from = 0.4) {
   // How far (px, pz) lies outside the walls of a building, which may stand askew.
   const inside = (b, px, pz, m) => { const c = Math.cos(b.h || 0), s = Math.sin(b.h || 0), dx = px - b.x, dz = pz - b.y; return Math.abs(dx * c + dz * s) < b.w / 2 + m && Math.abs(dz * c - dx * s) < b.d / 2 + m; };
   const near = map.buildings.filter(b => b !== except && Math.hypot(b.x - x, b.y - z) < Math.hypot(b.w, b.d) / 2 + r + 2);
-  const blocked = s => { for (let t = 0.4; t <= 1.05; t += 0.1) { const px = x + Math.cos(s) * r * t, pz = z + Math.sin(s) * r * t; if (near.some(b => inside(b, px, pz, 0.8))) return true; } return false; };
+  const blocked = s => { for (let t = from; t <= 1.05; t += 0.1) { const px = x + Math.cos(s) * r * t, pz = z + Math.sin(s) * r * t; if (near.some(b => inside(b, px, pz, margin))) return true; } return false; };
   for (let i = 0; i < 16; i++) { const s = angle + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8; if (!blocked(s)) return s; }
   return null;
+}
+/** Whether a vehicle stands between two points, or around the second one. */
+function throughVehicle(cars, a, b, only) {
+  return cars.some(({ x, z, floor, yaw, p }) => {
+    const big = HEAVY.has(p?.vehicle), half = big ? 4 : 2.7, tall = floor + (big ? 3.2 : 1.8), c = Math.cos(yaw), k = Math.sin(yaw);
+    for (let t = only ? 1 : 0.06; t < 1.001; t += 0.047) {
+      const px = a.x + (b.x - a.x) * t - x, pz = a.z + (b.z - a.z) * t - z;
+      if (a.y + (b.y - a.y) * t < tall && Math.abs(px * c - pz * k) < half && Math.abs(px * k + pz * c) < 1.5) return true;
+    }
+    return false;
+  });
+}
+/** Where to stand for a view of (x, z): not in or behind a building, a vehicle, a wall or a tree, near the angle and distance that were wished for. */
+let woods = { x: 0, z: 0, until: 0, trees: [], walls: [] };
+function lookout(x, up, z, angle, r, high) {
+  if (town && !(Math.hypot(woods.x - x, woods.z - z) < 6 && woods.until > performance.now())) woods = { x, z, until: performance.now() + 4000, trees: town.treesNear(x, z, 30), walls: town.wallsNear(x, z, 30) };
+  const head = new T.Vector3(x, up + 1.4, z), near = new T.Vector3(), cars = [...actors.values()].filter(a => !a.person && a.x !== undefined && Math.hypot(a.x - x, a.z - z) < r + 5);
+  // First with nothing in between, then at least outside the buildings and the crowns.
+  for (const strict of [true, false]) for (const [far, tall] of [[1, 1], [0.8, 0.7], [0.6, 0.5], [0.45, 0.35]]) {
+    for (let i = 0; i < 14; i++) {
+      const wish = angle + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 7, d = r * far;
+      if (openAngle(x, z, wish, d, undefined, 2.2) !== wish) continue; // shop fronts and porches reach out of the plan of a house
+      const v = new T.Vector3(x + Math.cos(wish) * d, up + Math.max(1.7, high * tall), z + Math.sin(wish) * d);
+      if (!town) return v;
+      near.lerpVectors(head, v, 0.25); // whoever leans on a wall is not hidden by it
+      if (!throughVehicle(cars, head, v, !strict) && !throughTree(woods.trees, v, strict ? near : v) && !throughWall(woods.walls, v, strict ? near : v)) return v;
+    }
+  }
+  return new T.Vector3(x + 0.5, up + 2.6, z + 0.5);
+}
+/** Goes there smoothly; when a building is in between, at once. */
+function travel(want, share, far) {
+  const at = camera.position, dx = want.x - at.x, dz = want.z - at.z, d = Math.hypot(dx, dz);
+  if (d > far || want.y - at.y > 12 || d > 0.5 && openAngle(at.x, at.z, Math.atan2(dz, dx), d, undefined, 0.8, 0) !== Math.atan2(dz, dx)) { at.copy(want); return true; }
+  at.lerp(want, share);
+  if (woods.trees.length && throughTree(woods.trees, at, at)) { at.copy(want); return true; } // not through the leaves
+  return false;
 }
 /** The height of the street there: what the nearest figure stands on, because the highest surface can be a bridge or a roof. */
 function underfoot(x, z) {
@@ -755,7 +803,7 @@ function steer(dt) {
     if (!dragging) spin += dt * 0.02;
     const d = aerialDistrict(), x = d.x + d.w / 2, z = d.y + d.h / 2, r = Math.min(town ? 700 : 1e9, Math.max(d.w, d.h) * 0.62), up = ground(x, z);
     camera.position.set(x + Math.cos(yaw + spin) * r, up + r * 0.42 * (1 - pitch), z + Math.sin(yaw + spin) * r); look(x, up, z);
-  } else if (mode === 'headquarters') {
+  } else if (mode === 'headquarters' || (mode === 'operation' && !ops?.now && !ops?.campaign?.operations.length)) { // nothing has happened yet
     const id = S.agencies[pick % S.agencies.length].id, b = map.buildings.filter(b => b.agency === id).sort((p, q) => /headquarters/.test(q.kind) - /headquarters/.test(p.kind))[0];
     if (b) { const f = town ? [b.door_x - b.x, b.door_y - b.y] : nearestRoad(b.x, b.y), wish = Math.atan2(f[1], f[0]) + 0.5 + (yaw - 0.6), r = Math.max(b.w, b.d) * 1.55, up = b.z || 0, free = town ? openAngle(b.x, b.y, wish, r, b) : wish, s = free ?? wish; camera.position.set(b.x + Math.cos(s) * r, up + (free === null ? r * 1.6 : 17) - pitch * 12, b.y + Math.sin(s) * r); look(b.x, up + 9, b.y); }
   } else if (mode === 'worksite') {
@@ -766,9 +814,9 @@ function steer(dt) {
     if (!fight) return;
     const on = (E.encounters || []).some(e => e.id === fight.id), all = on ? [...actors].filter(([k, a]) => a.person && a.p && (k === 'p:' + fight.officer || k === 'p:' + fight.person || a.p.drawn || a.p.holds === 'sidearm') && Math.hypot(a.x - fight.x, a.z - fight.y) < 24).map(([, a]) => a) : [];
     const xs = [fight.x, ...all.map(a => a.x)], zs = [fight.y, ...all.map(a => a.z)], mid = v => (Math.min(...v) + Math.max(...v)) / 2, x = mid(xs), z = mid(zs), up = underfoot(x, z);
-    const wide = Math.max(6, Math.min(15, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2 + 3)), r = wide * 1.75 * above, s = yaw + 0.3, want = new T.Vector3(x + Math.cos(s) * r * 0.42, up + r, z + Math.sin(s) * r * 0.42), aimAt = new T.Vector3(x, up + 0.8, z);
+    const wide = Math.max(6, Math.min(15, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2 + 3)), r = wide * 1.75 * above, s = yaw + 0.3, want = fight.id <= BATTLE ? lookout(x, up, z, s, r * 0.8, r * 0.7) : new T.Vector3(x + Math.cos(s) * r * 0.42, up + r, z + Math.sin(s) * r * 0.42), aimAt = new T.Vector3(x, up + 0.8, z);
     fight.at ||= aimAt.clone();
-    if (camera.position.distanceTo(want) > 90) { camera.position.copy(want); fight.at.copy(aimAt); } else { camera.position.lerp(want, Math.min(1, dt * 1.6)); fight.at.lerp(aimAt, Math.min(1, dt * 1.6)); }
+    if (fight.id <= BATTLE ? travel(want, Math.min(1, dt * 1.6), 60) : camera.position.distanceTo(want) > 90 && camera.position.copy(want)) fight.at.copy(aimAt); else { if (fight.id > BATTLE) camera.position.lerp(want, Math.min(1, dt * 1.6)); fight.at.lerp(aimAt, Math.min(1, dt * 1.6)); }
     look(fight.at.x, fight.at.y, fight.at.z);
   } else if (mode === 'operation') { // the place, or the first crew that comes near it
     const m = ops?.now || ops?.campaign?.operations.at(-1), door = m?.building >= 0 && map.buildings[m.building]; if (!m) return;
@@ -779,12 +827,31 @@ function steer(dt) {
     const x = focus ? focus.x : working.length ? (working.reduce((t, a) => t + a.x, o.x) / (working.length + 1)) : o.x, z = focus ? focus.z : working.length ? (working.reduce((t, a) => t + a.z, o.y) / (working.length + 1)) : o.y;
     const r = focus ? 15 : working.length ? 14 + working.reduce((t, a) => Math.max(t, Math.hypot(a.x - x, a.z - z)), 0) * 0.5 : 24, up = ground(x, z);
     if (scenic?.of !== 'o' + o.id + (focus ? 'c' : '')) { const q = roadside(o.x, o.y); scenic = { of: 'o' + o.id + (focus ? 'c' : ''), side: Math.atan2(q.z - o.y, q.x - o.x) || 0 }; }
-    scenic.side += dt * 0.03; const a = openAngle(x, z, scenic.side + yaw - 0.6, r), s = a ?? scenic.side, want = new T.Vector3(x + Math.cos(s) * r * (a === null ? 0.5 : 1), up + r * (a === null ? 1.3 : 0.38) - pitch * 5 - 2.5, z + Math.sin(s) * r * (a === null ? 0.5 : 1));
-    if (camera.position.distanceTo(want) > 60) camera.position.copy(want); else camera.position.lerp(want, Math.min(1, dt * 1.2));
+    scenic.side += dt * 0.03;
+    travel(lookout(x, up, z, scenic.side + yaw - 0.6, r, r * 0.38 - pitch * 5 - 2.5), Math.min(1, dt * 1.2), 60); // from below the street, before it was loaded, at once
     look(x, up + 1.2, z);
   } else if (mode === 'encounter' || burning()) {
     if (home !== null && indoor.data?.building === home) { indoor.frameAll(camera, [fight.officer, fight.person], yaw, pitch, dt, false); return; }
     if (!fight || !(E.encounters || []).some(e => e.id === fight.id)) return; // the place stays in view when it is over
+    if (fight.id <= BATTLE) { // many against many: beside those who move or shoot, looking to where the others are
+      const f = fight.focus = focusOf([...actors.values()].filter(a => takesPart(a.p) && Math.hypot(a.x - fight.x, a.z - fight.y) < 130).map(a => ({ id: a.p.id * 4 + (a.p.officer ? 2 : 1), x: a.x, z: a.z, side: a.p.side, act: a.p.act })), fight.focus, performance.now());
+      if (!f) { // the people of a fight elsewhere are only fetched once the camera is there
+        const there = ground(fight.x, fight.y);
+        if (Math.hypot(camera.position.x - fight.x, camera.position.z - fight.y) > 60) { camera.position.copy(lookout(fight.x, there, fight.y, yaw - 0.05, 13, 5)); look(fight.x, there + 1.1, fight.y); }
+        return;
+      }
+      const away = f.foe ? Math.hypot(f.foe.x - f.who.x, f.foe.z - f.who.z) : 0, back = f.foe ? Math.atan2(f.who.z - f.foe.z, f.who.x - f.foe.x) : fight.back || 0; fight.back = back;
+      if ((E.moments || []).some(m => (m.kind === 'attack' || m.kind === 'force') && E.now - m.t < 12)) fight.loud = E.now;
+      fight.loud ??= E.now;
+      fight.calm = (fight.calm || 0) + ((E.now - fight.loud > 8 ? 1 : 0) - (fight.calm || 0)) * Math.min(1, dt); // while nobody shoots: farther away and higher, to see where everybody is
+      const r = (Math.min(13, 6.5 + away * 0.12) + 8 * fight.calm) * (fight.near || 1), up = underfoot(f.who.x, f.who.z), ahead = Math.min(0.4, 3.5 / Math.max(3.5, away));
+      const want = lookout(f.who.x, up, f.who.z, back + 0.55 + (yaw - 0.6), r, 2 + 6 * fight.calm - pitch * 2);
+      const aimAt = new T.Vector3(f.who.x + ((f.foe?.x ?? f.who.x) - f.who.x) * ahead, up + 1.1, f.who.z + ((f.foe?.z ?? f.who.z) - f.who.z) * ahead);
+      fight.at ||= aimAt.clone();
+      if (travel(want, Math.min(1, dt * 1.7), 45)) fight.at.copy(aimAt); else fight.at.lerp(aimAt, Math.min(1, dt * 2.2));
+      const floor = underfoot(camera.position.x, camera.position.z) + 1.2; if (camera.position.y < floor) camera.position.y = floor;
+      look(fight.at.x, fight.at.y, fight.at.z); return;
+    }
     const groups = fight.fighters !== undefined, place = new T.Vector3(fight.x, underfoot(fight.x, fight.y), fight.y), who = actors.get('p:' + fight.person)?.object.position;
     const one = groups ? place : who || place; // two groups: the place where they met, and one of them who is still near
     const o = groups ? (who && who.distanceTo(place) < 30 ? who : place) : actors.get('p:' + fight.officer)?.object.position || one, apart = Math.min(40, Math.hypot(one.x - o.x, one.z - o.z));
@@ -909,7 +976,7 @@ async function poll() {
   try {
     if (!replay && ((mode === 'inside' && house >= 0) || home !== null)) await visit(home ?? house);
     if (replay) return await replayPoll();
-    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); crews.receive(E.scenes, E.children); fights.receive(E.moments, E.now); if (S.campaign) missionPoll(r); lookForAction(); if (watching()) chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
+    const r = await get('/api/state'); S = r.state; speed = r.speed; signals?.update(S); const [cx, cz] = centreOfView(), c = v => Math.max(-99999, Math.min(99999, v)).toFixed(1); E = await get(`/api/entities?x=${c(cx)}&y=${c(cz)}`); snapshot(); crews.receive(E.scenes, E.children); terrain?.receive(E); fights.receive(E.moments, E.now); if (S.campaign) missionPoll(r); lookForAction(); if (watching()) chooseFight(); gear.watch(); mark(); $('city').textContent = map.name; $('clock').textContent = `${S.clock}, ${S.weather}`;
     [...$('speeds').children].forEach(b => b.setAttribute('aria-pressed', String(b.value === 'auto' ? !!r.pace : !r.pace && +b.value === speed)));
     await damage();
   } catch { /* the next poll tries again */ } finally { polling = false; }
@@ -926,16 +993,16 @@ async function chooseReplay(id) {
   for (let plan = null, i = 0; i < frames.length; i++) if (frames[i].inside) { if (frames[i].inside.rooms) plan = frames[i].inside; frames[i].inside = { ...plan, ...frames[i].inside }; } // the plan comes once
   setMode('encounter'); fight = null; snaps.length = 0; viewTime = null;
   replay = { one, frames, at: frames[0].now, rate: 1, last: performance.now() };
-  $('scrub').max = String(frames.at(-1).now - frames[0].now); $('player').hidden = false; $('speeds').hidden = true; await replayPoll(true);
+  $('scrub').max = String(frames.at(-1).now - frames[0].now); $('player').hidden = false; $('speeds').hidden = true; document.body.classList.add('again'); await replayPoll(true);
 }
-function stopReplay() { if (!replay) return; replay = null; fight = null; home = null; snaps.length = 0; viewTime = null; $('player').hidden = true; $('speeds').hidden = false; $('replays').value = ''; if (ops && own) operationView(); }
+function stopReplay() { if (!replay) return; replay = null; fight = null; home = null; snaps.length = 0; viewTime = null; $('player').hidden = true; $('speeds').hidden = false; document.body.classList.remove('again'); $('replays').value = ''; if (ops && own) operationView(); }
 async function replayPoll(moved) {
   const R = replay, now = performance.now(), first = R.frames[0].now;
   R.at = Math.min(R.frames.at(-1).now, R.at + (now - R.last) / 1000 * R.rate); R.last = now; speed = R.rate;
   E = R.frames.findLast(f => f.now <= R.at) || R.frames[0]; S = { ...S, now: E.now };
   if (moved) { snaps.length = 0; viewTime = null; indoor.data = null; }
   if (!snaps.length || E.now !== snaps.at(-1).now) snapshot();
-  crews.receive(E.scenes, E.children); fights.receive(E.moments, E.now); chooseFight(); $('scrub').value = String(R.at - first); mark();
+  crews.receive(E.scenes, E.children); terrain?.receive(E); fights.receive(E.moments, E.now); chooseFight(); $('scrub').value = String(R.at - first); mark();
   $('clock').textContent = `Replay, day ${Math.floor(E.now / 86400) + 1}, ${clock(E.now)}`; $('play').textContent = R.rate ? 'Pause' : 'Play';
 }
 // --- the combat observer ------------------------------------------------------------------------------------------------------------------
@@ -964,7 +1031,7 @@ $('action').onclick = async () => {
   $('action').setAttribute('aria-pressed', String(on)); document.body.classList.toggle('action', on); poll();
 };
 // --- Operations Mode ----------------------------------------------------------------------------------------------------------------------
-let ops = null, own = true; // `own`: the pictures follow the operations until the player takes a camera
+let order = null, ops = null, own = true; // `own`: the pictures follow the operations until the player takes a camera
 const element = (tag, text, more = {}) => Object.assign(document.createElement(tag), { textContent: text }, more);
 const listOf = lines => { const ul = document.createElement('ul'); ul.append(...lines.map(l => typeof l === 'string' ? element('li', l) : l)); return ul; };
 /** Goes to the place of the operation. The picture there changes to the encounter as soon as there is one. */
@@ -974,12 +1041,19 @@ async function replayOf(o) {
   const all = (await get('/api/replays')).filter(r => r.from >= o.began - 60 && r.from <= (o.ended || Infinity) && r.district === o.district), r = all.at(-1);
   if (r) chooseReplay(r.id); else $('target').textContent = 'Nothing of this operation was recorded: there was no dangerous encounter, or it is too long ago.';
 }
+/** Every operation of the campaign, the last one first. */
+function history_(c) {
+  const d = document.createElement('details');
+  d.append(element('summary', 'All operations'), listOf(c.operations.filter(o => o.stage === 'over').reverse().map(o => `${o.name}, day ${Math.floor(o.began / 86400) + 1}: ${KIND[o.kind].toLowerCase()}; ${o.outcome}${o.cost ? `; cost ${money(o.cost)}` : ''}`)));
+  return d;
+}
 function missionPoll(r) {
   if (!ops) { ops = new Operations(); document.body.classList.add('operations'); $('more').hidden = false; [...$('cameras').children].forEach(b => { b.hidden = false; }); }
   const { began, ended } = ops.receive(S.campaign), box = $('mission'), o = ops.now;
   if (began && own) { action.current = null; action.over = 0; operationView(); }
   if (began || ended) box.dataset.for = '';
-  const c = S.campaign, last = c.operations.at(-1), key = JSON.stringify(o ? [o.id, o.stage, o.crews, o.specialists, o.shots, o.detained, o.officers_hurt, o.others_hurt] : [last?.id, 'over', S.now >= c.next]);
+  const c = S.campaign, last = c.operations.at(-1), key = JSON.stringify(o ? [o.id, o.stage, o.crews, o.specialists, o.shots, o.detained, o.officers_hurt, o.others_hurt] : [last?.id, 'over', S.now >= c.next, !last && c.next - S.now > 3600]);
+  order ||= new Command($('command'), post); order.after = poll; order.receive(S.campaign); document.body.classList.toggle('commands', !$('command').hidden);
   if (box.dataset.for === key) return;
   box.dataset.for = key; box.hidden = false; box.classList.toggle('danger', o?.stage === 'danger');
   const does = document.createElement('div'); does.className = 'does';
@@ -989,12 +1063,12 @@ function missionPoll(r) {
     if (!own) does.append(element('button', 'Back to the operation', { onclick: () => { own = true; operationView(); box.dataset.for = ''; poll(); } }));
     return;
   }
-  if (!last) { box.replaceChildren(element('h2', 'The campaign begins'), element('p', 'The first operation is being prepared.')); return; }
+  if (!last) { box.replaceChildren(element('h2', 'The campaign begins'), element('p', c.next - S.now > 3600 ? `The first operation begins at about ${clock(c.next).slice(0, 5)}. Until then the city passes quickly.` : 'The first operation is being prepared.')); return; }
   const state = condition(c), line = x => { const li = document.createElement('li'); li.append(element('strong', x.name + ': '), x.text); return li; }, details = document.createElement('details');
   details.append(element('summary', 'State of the services and groups'), element('h3', 'Services'), listOf(state.services.map(line)), element('h3', 'Groups'), listOf(state.groups.map(line)));
   const t = c.total, worn = state.services.filter(s => s.worn);
   box.replaceChildren(element('h2', `Operation ${last.name} is over`), element('p', `${KIND[last.kind]}: ${last.outcome}`, { className: 'soft' }), listOf(results(last)), element('h3', 'Carried into the next one'), listOf(worn.length ? worn.map(line) : ['Everybody is fit and every vehicle is ready.']),
-    details, element('p', `Campaign so far: ${t.operations} ${t.operations === 1 ? 'operation' : 'operations'}, ${t.detained} detained, ${t.officers_hurt} ${t.officers_hurt === 1 ? 'officer' : 'officers'} hurt, ${t.deaths} ${t.deaths === 1 ? 'death' : 'deaths'}.`, { className: 'soft' }), does);
+    details, history_(c), element('p', `Funds ${money(c.funds)}, spent ${money(c.spent)} on ${t.operations} ${t.operations === 1 ? 'operation' : 'operations'}.`, { className: 'soft' }), element('p', `Campaign so far: ${t.operations} ${t.operations === 1 ? 'operation' : 'operations'}, ${t.detained} detained, ${t.officers_hurt} ${t.officers_hurt === 1 ? 'officer' : 'officers'} hurt, ${t.deaths} ${t.deaths === 1 ? 'death' : 'deaths'}.`, { className: 'soft' }), does);
   does.append(element('button', 'Next operation now', { onclick: async e => { e.target.disabled = true; own = true; if (!(await post('/api/next', {})).error) await post('/api/pace', { on: true }); poll(); } }), element('button', 'Replay', { onclick: () => replayOf(last) }), element('button', 'Hold here', { onclick: () => post('/api/speed', { speed: 0 }) }));
 }
 $('more').onclick = () => { const all = $('bottom').classList.toggle('all'); $('more').setAttribute('aria-pressed', String(all)); };

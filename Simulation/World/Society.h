@@ -1038,6 +1038,8 @@ inline void io(auto& a, Clash& v) {
 }
 /// Moments and discharges of a clash carry this instead of the number of a police contact.
 constexpr Id clashKey(Id clash) { return -100000 - clash; }
+/// The same for a fight of Operations Mode, see Engagement.
+constexpr Id battleKey(Id engagement) { return -10000000 - engagement; }
 
 struct SocietyStats {
     int reported = 0, opened = 0, charged = 0, unsolved = 0, contacts = 0, arrests = 0, released = 0, wrongful = 0, escaped = 0;

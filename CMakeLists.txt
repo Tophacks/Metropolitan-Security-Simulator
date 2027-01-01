@@ -100,11 +100,18 @@ foreach(group layout streets ground week refusals)
   add_test(NAME map.${group} COMMAND metrosim_map_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 
+# The shared combat core by itself, without a city or police.
+add_executable(metrosim_combat_tests Tests/simulation/combat_tests.cpp)
+target_link_libraries(metrosim_combat_tests PRIVATE metrosim_core)
+add_test(NAME combat.core COMMAND metrosim_combat_tests)
+add_executable(metrosim_combat_benchmark Benchmarks/combat_engine.cpp)
+target_link_libraries(metrosim_combat_benchmark PRIVATE metrosim_core)
+
 # Residents as characters: offences, police contact, casualties, assemblies (Documentation/SOCIETY.md).
 add_executable(metrosim_society_tests Tests/simulation/society_tests.cpp)
 find_package(Threads REQUIRED)
 target_link_libraries(metrosim_society_tests PRIVATE metrosim_core Threads::Threads)
-foreach(group crowd apart indoors crime contact assembly judgement saves sanity threat standoff pace inquiry alarm scene law emergency operation tactics interior plots acceptance encounter entry firearms factions profiles specialists natural operations replay)
+foreach(group crowd apart indoors crime contact assembly judgement saves sanity threat standoff pace inquiry alarm scene law emergency operation tactics interior plots acceptance encounter entry firearms factions profiles specialists natural operations engagements replay)
   add_test(NAME society.${group} COMMAND metrosim_society_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 
@@ -114,7 +121,7 @@ foreach(group officials recruitment divisions equipment contacts dissent charact
   add_test(NAME establishment.${group}
            COMMAND metrosim_establishment_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${CMAKE_SOURCE_DIR}/Tests/simulation/saves ${group})
 endforeach()
-set_tests_properties(society.law society.emergency society.standoff society.operation society.tactics society.plots society.acceptance society.encounter society.entry society.natural society.operations PROPERTIES PROCESSORS 3) # several cities at once
+set_tests_properties(society.law society.emergency society.standoff society.operation society.tactics society.plots society.acceptance society.encounter society.entry society.natural society.operations society.engagements PROPERTIES PROCESSORS 3) # several cities at once
 set_tests_properties(establishment.dissent establishment.character establishment.recovery establishment.procurement establishment.restructuring PROPERTIES PROCESSORS 4) # they run several cities at once
 
 # Vehicles, traffic and the work of the emergency services (Documentation/EMERGENCY.md).

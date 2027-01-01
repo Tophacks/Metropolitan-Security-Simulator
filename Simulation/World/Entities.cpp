@@ -99,6 +99,40 @@ std::map<int64_t, const char*> doings(const World& w) {
         if (k.stage != ContactStage::Approach)
             officer(k.officer, talk ? (turn ? "listen" : "talk") : fight ? "shove" : restrain ? "work" : "escort");
     }
+    if (w.campaign.on && !w.campaign.engagements.empty() && w.campaign.engagements.back().stage != EngagementStage::Over)
+        for (const auto& f : w.campaign.engagements.back().battle.fighters) {
+            using enum combat::Activity;
+            const bool police = f.key % 4 == 2, low = f.posture == combat::Posture::Crouched || f.sheltered;
+            const char* what = nullptr;
+            switch (f.activity) {
+            case Waiting:
+                what = police ? "ready" : f.drawn ? "hold" : "stand";
+                break;
+            case Walking:
+            case Running:
+            case FallingBack:
+                what = police ? "ready" : "hold";
+                break;
+            case Aiming:
+            case Firing:
+            case Reloading:
+                what = police ? (low ? "cover" : "overwatch") : "threaten";
+                break;
+            case Sheltered:
+            case Pinned:
+                what = police ? "shelter" : "hold";
+                break;
+            case Treating:
+                what = "treat";
+                break;
+            case Surrendered:
+                what = f.posture == combat::Posture::Kneeling ? "kneel" : "surrender";
+                break;
+            default:
+                break;
+            }
+            if (what && (w.campaign.engagements.back().fighting || f.activity == Surrendered)) out[f.key] = what;
+        }
     for (const auto& b : s.beats) {
         static constexpr const char* names[] = {"survey", "examine", "record", "radio", "direct", "survey", nullptr,  "talk",
                                                 "place",  "guard",   "hose",   "work",  nullptr,  nullptr,  "operate"};
@@ -243,6 +277,14 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
         if (c.stage != ClashStage::Over)
             for (const auto& f : c.fighters)
                 if (f.shown && sim.fights(f)) holds[f.civilian] = f.distant ? "sidearm" : "bar";
+    const Engagement* fight = sim.engagementNow();
+    std::map<int64_t, const combat::Combatant*> fighters;
+    if (fight)
+        for (const auto& f : fight->battle.fighters)
+            if (f.activity != combat::Activity::Gone && (fight->fighting || !f.able())) {
+                fighters[f.key] = &f;
+                if (f.key % 4 == 1 && f.able() && f.drawn) holds[static_cast<Id>(f.key / 4)] = "sidearm";
+            }
     std::map<Id, const Damage*> hurt;
     for (const auto& d : w.damages)
         if (d.kind == TargetKind::Vehicle && d.stage != RecoveryStage::Reopened) hurt[d.target] = &d;
@@ -314,6 +356,15 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             if (e.moving) o.integer("moving", 1);
             if (const auto what = busy.find(e.key); what != busy.end()) o.str("doing", what->second);
             if (const auto h = holds.find(e.id); !e.officer && h != holds.end()) o.str("holds", h->second);
+            if (const auto f = fighters.find(e.key); f != fighters.end()) { // what the combat core makes them do
+                static constexpr const char* arms[] = {"none", "sidearm", "carbine", "rifle", "shotgun", "automatic"};
+                o.integer("side", f->second->side);
+                o.str("posture", combat::kPostureNames[idx(f->second->posture)]);
+                o.str("act", combat::kActivityNames[idx(f->second->activity)]);
+                o.str("arm", arms[idx(f->second->weapon)]);
+                if (f->second->wound > 0.05) o.num("wound", f->second->wound, 2);
+                if (f->second->pressure > 0.3) o.num("pressure", f->second->pressure, 1);
+            }
             if (!e.officer) return;
             est::writeDrawn(sim, e.key, o);
             const Person& p = at(w.people, e.id);
@@ -363,6 +414,22 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             o.num("x", q->x, 2), o.num("y", q->y, 2), o.num("z", q->z, 2), o.num("h", q->h, 3);
             if (q->building != kNone) o.integer("building", q->building);
             o.integer("operator", 4 * int64_t{q->carrier} + 2);
+        });
+        std::vector<const Shelter*> shelters;
+        if (fight)
+            for (const auto& k : fight->shelters) shelters.push_back(&k);
+        list(j.key("shelters"), shelters, [&](const Shelter* k) {
+            Obj o(out);
+            o.str("kind", kShelterNames[k->kind]), o.num("x", k->x, 2), o.num("y", k->y, 2), o.num("h", k->h, 2);
+            o.num("half", k->half, 2);
+        });
+        std::vector<const combat::Smoke*> smokes;
+        if (fight)
+            for (const auto& k : fight->battle.smokes) smokes.push_back(&k);
+        list(j.key("smokes"), smokes, [&](const combat::Smoke* k) {
+            Obj o(out);
+            o.num("x", k->at.x, 1), o.num("y", k->at.y, 1), o.integer("from", k->from), o.integer("until", k->until);
+            if (k->at.building != kNone) o.integer("building", k->at.building), o.integer("floor", k->at.floor);
         });
         std::vector<const SearchEffort*> children; // small, and not among the residents
         for (const auto& q : w.emergency.searches)
@@ -461,6 +528,39 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
                 o.str("words", "Officers search a house");
                 o.integer("officers", sizeOf(at(w.units, op.entrant).crew));
                 o.integer("bystanders", 0);
+            }
+            searches += ',';
+        }
+        if (fight && fight->fighting) {
+            int officers = 0, able = 0;
+            const combat::Combatant *one = nullptr, *other = nullptr; // the two who are closest to each other
+            double least = 1e18;
+            for (const auto& f : fight->battle.fighters) {
+                if (!f.able()) continue;
+                ++(f.side ? able : officers);
+                for (const auto& g : fight->battle.fighters) {
+                    if (!g.able() || g.side <= f.side || g.key % 4 != 1) continue;
+                    const double d = std::hypot(f.at.x - g.at.x, f.at.y - g.at.y) + (f.at.building != g.at.building ? 200 : 0) +
+                                     9 * std::abs(f.at.floor - g.at.floor);
+                    if (d < least) least = d, one = &f, other = &g;
+                }
+            }
+            {
+                Obj o(searches);
+                o.integer("id", battleKey(fight->id));
+                if (other) o.integer("person", other->key);
+                if (one) o.integer("officer", one->key);
+                if (fight->building != kNone) {
+                    int inside = 0;
+                    for (const auto& f : fight->battle.fighters) inside += f.side == 0 && f.at.building != kNone;
+                    if (inside) o.integer("building", fight->building), o.integer("floor", other ? other->at.floor : 0);
+                }
+                o.num("x", fight->x, 2), o.num("y", fight->y, 2);
+                o.str("words", fight->building != kNone ? "A fight in a building" : "A fight in the street");
+                o.integer("district", fight->district);
+                sides(searches, o, battleKey(fight->id));
+                o.integer("grave", 4);
+                o.integer("fighters", able), o.integer("officers", officers), o.integer("bystanders", 0);
             }
             searches += ',';
         }

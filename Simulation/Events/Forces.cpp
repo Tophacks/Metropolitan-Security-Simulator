@@ -59,6 +59,34 @@ void crewsAt(const Simulation& sim, Id incident, const PoliceContact* k, std::ve
 std::vector<Force> forcesIn(const Simulation& sim, Id encounter) {
     const World& w = sim.w;
     std::vector<Force> all;
+    if (encounter <= battleKey(0)) {
+        const Id id = battleKey(0) - encounter;
+        if (id >= sizeOf(w.campaign.engagements)) return all;
+        const Engagement& e = at(w.campaign.engagements, id);
+        static constexpr const char* orders[] = {"holding",   "pressing forward", "going round",   "covering",
+                                                 "gathering", "falling back",     "waiting behind"};
+        for (int i = 0; i < sizeOf(e.battle.squads); ++i) {
+            const combat::Squad& q = at(e.battle.squads, i);
+            Force f;
+            f.side = q.side, f.unit = q.host, f.name = q.name, f.doing = orders[idx(q.order)];
+            f.kind = q.side                 ? ForceKind::Group
+                     : q.kind == "patrol"   ? ForceKind::Crew
+                     : q.kind == "response" ? ForceKind::ResponseTeam
+                                            : ForceKind::Specialists;
+            if (q.host != kNone) f.agency = at(w.units, q.host).agency;
+            if (q.leader >= 0 && q.leader < sizeOf(e.battle.fighters)) f.leader = at(e.battle.fighters, q.leader).key;
+            for (const auto& x : e.battle.fighters)
+                if (x.squad == i) ++(x.able() ? f.strength : x.activity == combat::Activity::Down ? f.hurt : f.left);
+            if (!f.strength) f.doing = "out of it";
+            all.push_back(std::move(f));
+        }
+        std::vector<Force> coming;
+        crewsAt(sim, e.incident, nullptr, coming);
+        for (Force& f : coming)
+            if (std::none_of(all.begin(), all.end(), [&](const Force& x) { return x.unit == f.unit; }))
+                all.push_back(std::move(f));
+        return all;
+    }
     if (encounter <= clashKey(0)) {
         const Id id = clashKey(0) - encounter;
         if (id >= sizeOf(w.society.clashes)) return all;

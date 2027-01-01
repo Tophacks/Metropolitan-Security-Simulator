@@ -2,6 +2,28 @@
 
 What a player notices, the newest first. Details and evidence are in [the ledger](Documentation/LEDGER.md).
 
+## Operations Mode: fights, command and sandbox
+
+**Added**
+
+- Three new kinds of operation: a group holds a street or open country, a group has taken a building, and two groups fight while the services come between them. In Action, 87 of 100 operations now have a real firefight; it was 4.
+- People in a fight run, crouch, kneel, go from shelter to shelter, load, help each other, lose their nerve, retreat or give up. Squads advance, go round, support, gather and hold a reserve.
+- Response, medical, technical, rescue and negotiation teams gather with the crews before it begins.
+- **Command**: choose the teams, pay for them, keep some in reserve, call for more or call them back, and say what they are to achieve. The people in them decide the rest. The commanders take over whenever you like.
+- **Sandbox**: choose the operation, place, group, its numbers and weapons, difficulty, intensity, hour and weather. The same city number and settings give the same operations.
+- Operations in fields and farmland, with boulders, trunks and low walls as shelter.
+- Funds, costs, worn vehicles and used supplies are carried into the next operation.
+
+**Changed**
+
+- When the next operation is far away, for example at a chosen hour, the city passes within seconds.
+- The automatic camera keeps clear of houses and trees and stays beside the people in large fights. It also goes to a fight that begins far from the last one, looks past vehicles, and steps back when nobody shoots.
+- No operation begins just before or after a change of shift, when few teams are there.
+- Within a campaign, response teams keep themselves free for operations.
+- Campaigns that were saved before go on with the new operations. The Living City stays as it was.
+
+**Known limits** and measurements are in [OPERATIONS.md](Documentation/OPERATIONS.md). How the fights work and what another game could use of them is in [COMBAT_ENGINE.md](Documentation/COMBAT_ENGINE.md).
+
 ## Operations Mode
 
 **Added**

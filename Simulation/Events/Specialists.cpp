@@ -61,6 +61,7 @@ bool Simulation::standsBack(const Unit& u) const {
 /// Near somebody armed who has not given up, or between two groups that fight.
 bool Simulation::underThreat(const Place& there) const {
     const Society& s = w.society;
+    if (const Engagement* e = engagementNow(); e && e->fighting && std::hypot(e->x - there.x, e->y - there.y) < 130) return true;
     for (const auto& c : s.clashes)
         if (c.stage == ClashStage::Open && std::hypot(c.x - there.x, c.y - there.y) < 80) return true;
     return std::any_of(s.contacts.rbegin(), s.contacts.rend(), [&](const PoliceContact& k) {
@@ -134,6 +135,7 @@ void Simulation::wantSpecialists(PoliceContact& k, const std::vector<size_t>& fi
 /// Somebody is hurt where an ordinary crew cannot go yet.
 void Simulation::callRescuers(const Patient& p) {
     if (!w.law.enabled || p.stage != CareStage::Waiting || p.in.building != kNone || !underThreat(whereLies(p))) return;
+    if (const Engagement* e = engagementNow(); e && e->fighting) return; // their commander has thought of it
     const Place there = whereLies(p);
     Id contact = kNone, by = kNone, incident = p.incident;
     for (const auto& k : w.society.contacts)

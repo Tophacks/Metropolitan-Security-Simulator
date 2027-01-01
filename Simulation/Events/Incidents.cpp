@@ -388,7 +388,7 @@ void Simulation::dispatch(Incident& inc) {
     // Dispatchers act on what they believe. The true needs only show once a crew is on scene.
     auto needs = inc.arrived ? t.needs : believed.needs;
     const bool team = w.law.enabled && teamWanted(inc.id); // a crew has asked for specialists
-    if (!inc.arrived && believed.key == "armed_incident" && inc.reportedSeverity > 0.45)
+    if (!inc.arrived && believed.key == "armed_incident" && inc.reportedSeverity > 0.45 && !engagementAt(inc.id))
         for (Specialism with : {Specialism::Negotiation, Specialism::Medical}) askSupport(with, inc.id, kNone, kNone);
     // Where a commander expects danger, those who can talk and those who can look set out together with the crews.
     if (const Operation* plan = w.law.enabled && !inc.arrived ? operationAt(inc.id) : nullptr; plan && plan->specialists > 0)
@@ -430,6 +430,10 @@ void Simulation::dispatch(Incident& inc) {
                     (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning))
                     continue;
                 if (u.ending || (u.status == UnitStatus::Station && !crewTogether(u))) continue;
+                // In a campaign the response teams wait for operations.
+                if (w.campaign.on && cap != Capability::Tactical &&
+                    at(w.vehicles, u.vehicle).kind == VehicleKind::ArmouredResponse)
+                    continue;
                 const Agency& ag = at(w.agencies, u.agency);
                 if (!ag.can[idx(cap)] || !provides(at(w.vehicles, u.vehicle).kind, cap)) continue;
                 double penalty = 0;
@@ -486,6 +490,7 @@ void Simulation::incidentUpdate(Id id) {
         held = assemblyHolds(at(w.incidents, id)) || operationHolds(at(w.incidents, id)) || clashHolds(at(w.incidents, id));
         held |= sceneHolds(at(w.incidents, id));
         held |= searchHolds(at(w.incidents, id));
+        held |= engagementAt(id) != nullptr;
     }
     {
         Incident& inc = at(w.incidents, id);
@@ -549,7 +554,7 @@ void Simulation::incidentUpdate(Id id) {
             const Id uid = inc.units[k];
             const Unit& u = at(w.units, uid);
             if (u.status != UnitStatus::OnScene) continue;
-            bool needed = sceneNeeds(id, u) || supportNeeds(id, uid);
+            bool needed = sceneNeeds(id, u) || supportNeeds(id, uid) || engagementAt(id);
             for (size_t i = 0; i < t.needs.size(); ++i)
                 needed |= inc.work[i] > 0 && provides(at(w.vehicles, u.vehicle).kind, capabilityOf(t.needs[i])) &&
                           at(w.agencies, u.agency).can[idx(capabilityOf(t.needs[i]))];
@@ -566,7 +571,8 @@ void Simulation::incidentUpdate(Id id) {
         }
         // Crews can be hurt when an incident is violent. Equipment, training and restraint decide how that ends, and a calmer
         // scene is a safer one.
-        if (present && !t.lawful && !personal(t)) { // those between two people have their own rules, see contactStep
+        if (present && !t.lawful && !personal(t) &&
+            !engagementAt(id)) { // those between two people have their own rules, see contactStep
             const Scene* scene = sceneOf(id);
             est::Establishment(*this).contact(inc, !scene                              ? 1
                                                    : scene->approach == Approach::Hold ? 0.3

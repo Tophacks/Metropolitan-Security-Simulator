@@ -42,6 +42,8 @@ test('the picture changes between near and above, and stays near indoors', () =>
   assert.equal(a.view('tactical', 18000, false), 'tactical');
   assert.equal(a.view('tactical', 22000, false), 'encounter');
   assert.equal(a.view('tactical', 22000, true), 'encounter');
+  a.current = { id: -10000000 };
+  assert.equal(a.view('encounter', 90000, false), 'encounter'); // a large fight
 });
 
 test('the notice says what and where', () => {
