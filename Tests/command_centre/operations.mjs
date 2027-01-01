@@ -2,7 +2,7 @@
 // Operations Mode in the browser: the camera goes to a fight by itself, also when it is far away from the last place.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const home = process.env.METRO_INSTALLED_HOME;
 const serverPath = home ? join(home, 'Tools/command_centre/server.py') : fileURLToPath(new URL('../../Tools/command_centre/server.py', import.meta.url));
 const saves = await mkdtemp(join(tmpdir(), 'metro-operations-'));
+// A movement that the player has brought along (clips.py) lies beside the saved cities: 3.25 seconds with one arm held out.
+await writeFile(join(saves, 'clips.json'), JSON.stringify({ version: 1, from: {}, clips: { idle: { seconds: 3.25, loop: true, speed: 0, lift: [0, 0], bones: { upperarm_l: [0, 0, 0.6, 0.8, 0, 0, 0.6, 0.8] } } } }));
 const args = [serverPath, '--town12', '--port', '0', '--seed', '7', '--saves', saves];
 if (process.env.METROSIM) args.push('--binary', process.env.METROSIM);
 const server = spawn(home ? join(home, 'runtime/python.exe') : process.env.PYTHON || 'python3', args, { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -40,8 +42,10 @@ try {
   assert.ok(away > 1000);
   await page.waitForTimeout(1500);
   await watched();
+  const worn = await page.evaluate(() => [...observer.actors.values()].filter(a => a.act?.idle).map(a => ({ idle: a.act.idle.getClip(), walk: a.act.walk.getClip() })).map(c => [c.idle.duration, c.walk.duration, c.idle.tracks.length === c.walk.tracks.length, Math.abs(c.idle.tracks.find(t => t.name === 'upperarm_l.quaternion').values[2] - 0.6) < 1e-6]));
+  assert.ok(worn.length >= 4 && worn.every(([idle, walk, all, arm]) => idle === 3.25 && walk < 2 && all && arm), JSON.stringify(worn.slice(0, 3)));
   assert.deepEqual(errors, []);
-  console.log('ok: the camera finds a fight in Operations Mode, and finds it again from far away');
+  console.log('ok: the camera finds a fight in Operations Mode, and finds it again from far away; people wear the movement that the player brought along');
 } finally {
   await browser?.close();
   server.kill();

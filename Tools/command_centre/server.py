@@ -221,6 +221,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/mode":  # for the main menu
             world = json.loads(city.map)
             return self.send({"operations": city.operations, "name": world["name"], "possible": world.get("map") == "town12"})
+        if url.path == "/clips.json":  # movements that the player has brought along (clips.py); usually there are none
+            own = self.saves / "clips.json"
+            return self.send(own.read_bytes() if own.is_file() else b"null", "application/json")
         path = unquote(url.path)
         pack = re.fullmatch(r"/packs/([a-z0-9]{1,20})/(.+)", path)
         if pack and pack[1] not in PACKS:

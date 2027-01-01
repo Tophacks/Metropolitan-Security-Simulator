@@ -9,10 +9,10 @@ export const LONG = new Set(['patrol_rifle', 'tactical_carbine', 'precision_rifl
 const FINGER = /^(index|middle|ring|pinky|thumb)_/, UP = new T.Vector3(0, 1, 0), RAD = Math.PI / 180;
 /** What keeps the right hand busy, so that a long weapon hangs on the back and a pistol stays in the holster. */
 const BUSY = new Set(['strike', 'shove', 'work', 'treat', 'radio', 'fall', 'lie', 'hurt', 'sit', 'dodge', 'stagger', 'rise_front', 'rise_back', 'talk', 'shield']);
-const BUSY_WITH = new Set(['escort', 'treat', 'carry', 'operate', 'handcuff', 'struggle', 'work', 'examine', 'record', 'direct', 'radio', 'talk', 'held', 'surrender', 'lie', 'sit', 'hurt', 'strike', 'shove', 'stagger']);
+const BUSY_WITH = new Set(['escort', 'treat', 'carry', 'drag', 'operate', 'handcuff', 'struggle', 'work', 'examine', 'record', 'direct', 'radio', 'talk', 'held', 'surrender', 'lie', 'sit', 'hurt', 'strike', 'shove', 'stagger']);
 
 /** Hands that hold a wound, a patient or somebody else do not hold a weapon ready. */
-const DOWN = new Set(['lie', 'sit', 'hurt', 'held', 'surrender', 'treat', 'carry', 'operate', 'handcuff', 'struggle']);
+const DOWN = new Set(['lie', 'sit', 'hurt', 'held', 'surrender', 'treat', 'carry', 'drag', 'operate', 'handcuff', 'struggle']);
 
 /**
  * Where the grip is, from the middle of the shoulders (long weapons, whose stock lies at the shoulder, from the right one): forward, up and

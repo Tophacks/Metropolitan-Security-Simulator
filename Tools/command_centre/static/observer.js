@@ -32,6 +32,7 @@ import { casts, lifted, weathers, weld } from './coats.js';
 import { rain, soiled, soilOf } from './surfaces.js';
 import { compact, outfit, share, dressed, express, giveHead, headOf, stature } from './people.js';
 import { SPEED, carry, course, plant } from './gait.js';
+import { Clips } from './clips.js';
 import { CarLights, lampPlaces } from './carlights.js';
 import { Trail } from './trail.js';
 import { Litters } from './litter.js';
@@ -73,10 +74,10 @@ const city = new T.Group(), live = new T.Group();
 scene.add(city, live);
 
 // --- models ---------------------------------------------------------------------------------------------------------------------------
-const loader = new T.GLTFLoader(), models = new Map();
+const loader = new T.GLTFLoader(), models = new Map(), clips = new Clips(SPEED);
 const model = (id, lod) => {
   const k = id + lod;
-  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`).then(g => { g.scene.traverse(softHair); if (category[id] === 'character') compact(g.scene); else if (category[id] === 'vehicle') { g.scene.traverse(varnish); weld(g.scene); g.scene.traverse(weathers); } else if (category[id] === 'aircraft') g.scene.traverse(varnish); else if (category[id] === 'equipment') { g.scene.updateMatrixWorld(true); weld(g.scene, true); if (/^armour/.test(id)) g.scene.traverse(o => { if (o.isMesh) o.material = lifted(o.material.clone()); }); } return g; }, e => { if (lod >= 2) throw e; return model(id, lod + 1); })); // a missing file costs detail, not the person
+  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`).then(g => { g.scene.traverse(softHair); if (category[id] === 'character') compact(g.scene); else if (category[id] === 'vehicle') { g.scene.traverse(varnish); weld(g.scene); g.scene.traverse(weathers); } else if (category[id] === 'aircraft') g.scene.traverse(varnish); else if (category[id] === 'equipment') { g.scene.updateMatrixWorld(true); weld(g.scene, true); if (/^armour/.test(id)) g.scene.traverse(o => { if (o.isMesh) o.material = lifted(o.material.clone()); }); } return category[id] === 'character' ? clips.wear(g) : g; }, e => { if (lod >= 2) throw e; return model(id, lod + 1); })); // a missing file costs detail, not the person
   return models.get(k);
 };
 /** Locks of hair carry the shading of the whole head, so their back must not be lit with a reversed normal. */
@@ -360,7 +361,7 @@ function play(a, name) {
 }
 
 /** What the simulation says two people are doing with each other, as clips. Those with several differ from person to person. */
-const DOING = { talk: ['talk'], listen: ['idle'], argue: ['talk'], square: ['ready'], stand: ['idle'], attend: ['idle', 'talk', 'idle'], march: ['idle'], strike: ['strike'], stagger: ['stagger'], shove: ['shove'], work: ['work'], held: ['idle'], escort: ['idle'], lie: ['lie'], sit: ['crouch'], treat: ['treat'], carry: ['work'], shelter: ['crouch'], cover: ['aim'], overwatch: ['aim'], guard: ['guard'], ready: ['ready'], survey: ['guard', 'idle'], examine: ['work', 'crouch'], record: ['idle'], direct: ['idle'], defend: ['aim'], radio: ['radio'], approach: ['idle'], surrender: ['idle'], kneel: ['idle'], threaten: ['idle'], hold: ['idle'], hurt: ['hurt'], place: ['work'], hose: ['ready'], lead: ['shield'], column: ['ready'], operate: ['idle'] };
+const DOING = { talk: ['talk'], listen: ['idle'], argue: ['talk'], square: ['ready'], stand: ['idle'], attend: ['idle', 'talk', 'idle'], march: ['idle'], strike: ['strike'], stagger: ['stagger'], shove: ['shove'], work: ['work'], held: ['idle'], escort: ['idle'], lie: ['lie'], sit: ['crouch'], treat: ['treat'], carry: ['work'], drag: ['ready'], shelter: ['crouch'], cover: ['aim'], overwatch: ['aim'], guard: ['guard'], ready: ['ready'], survey: ['guard', 'idle'], examine: ['work', 'crouch'], record: ['idle'], direct: ['idle'], defend: ['aim'], radio: ['radio'], approach: ['idle'], surrender: ['idle'], kneel: ['idle'], threaten: ['idle'], hold: ['idle'], hurt: ['hurt'], place: ['work'], hose: ['ready'], lead: ['shield'], column: ['ready'], operate: ['idle'] };
 /** Turn a bone so that its child lies in a direction: forward, up and to the right of the body. */
 const aim = { p: new T.Vector3(), c: new T.Vector3(), d: new T.Vector3(), q: new T.Quaternion(), w: new T.Quaternion() };
 function point(a, bone, child, x, y, z) {
@@ -380,7 +381,7 @@ function limbs(a, p) {
   if (!board && a.board) { a.object.remove(a.board); a.board = null; }
   const book = !(a.v > 0.25) && (p.doing === 'record' || p.doing === 'operate' || (p.officer && p.doing === 'listen'));
   if (!book && a.book) { a.object.remove(a.book); a.book = null; }
-  if (!board && !book && !['held', 'escort', 'surrender', 'kneel', 'threaten', 'hold', 'direct', 'lead', 'column', 'hose', 'carry'].includes(p.doing)) return;
+  if (!board && !book && !['held', 'escort', 'surrender', 'kneel', 'threaten', 'hold', 'direct', 'lead', 'column', 'hose', 'carry', 'drag'].includes(p.doing)) return;
   if (!a.bones) { a.bones = {}; a.object.traverse(o => { if (o.isBone) a.bones[o.name] = o; }); }
   if (p.doing === 'held') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, -0.5, -1, side * 0.22); point(a, 'lowerarm_' + s, 'hand_' + s, -0.35, -0.6, side * -0.85); }
   if (p.doing === 'escort') { point(a, 'upperarm_l', 'lowerarm_l', 0.3, -1, -0.3); point(a, 'lowerarm_l', 'hand_l', 0.6, -0.1, -0.8); }
@@ -399,6 +400,7 @@ function limbs(a, p) {
   }
   if (p.doing === 'carry' && a.bears) for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, 0.15 * a.bears, -1, side * 0.1); point(a, 'lowerarm_' + s, 'hand_' + s, 0.35 * a.bears, -1, 0); } // the ends of a stretcher
   else if (p.doing === 'carry') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, 0.25, -1, side * 0.15); point(a, 'lowerarm_' + s, 'hand_' + s, 0.75, -0.55, side * 0.05); }
+  if (p.doing === 'drag') for (const [s, side] of [['l', -1], ['r', 1]]) { point(a, 'upperarm_' + s, 'lowerarm_' + s, 0.55, -1, side * 0.18); point(a, 'lowerarm_' + s, 'hand_' + s, 0.6, -1, side * -0.12); } // both hands under the shoulders of whoever lies there
   if (a.inHand === 'long') return; // both hands are on it
   if (p.doing === 'threaten') { point(a, 'upperarm_r', 'lowerarm_r', 0.95, 0.1, 0.3); point(a, 'lowerarm_r', 'hand_r', 1, 0.15, -0.1); }
   if (p.doing === 'hold') { point(a, 'upperarm_r', 'lowerarm_r', 0.2, -1, 0.25); point(a, 'lowerarm_r', 'hand_r', 0.9, -0.3, -0.1); }
@@ -428,7 +430,7 @@ function limbs(a, p) {
 }
 /** Whoever is wounded and has a hand free holds the place. */
 function hurting(a, p) {
-  if (!a.hurtAt || !wounded(p) || p.drawn || p.holds || p.doing === 'held' || p.doing === 'surrender' || p.doing === 'carry') return;
+  if (!a.hurtAt || !wounded(p) || p.drawn || p.holds || p.doing === 'held' || p.doing === 'surrender' || p.doing === 'carry' || p.doing === 'drag') return;
   const [s, high, low] = clutching(a.hurtAt); point(a, 'upperarm_' + s, 'lowerarm_' + s, ...high); point(a, 'lowerarm_' + s, 'hand_' + s, ...low);
 }
 /** How low somebody goes with a weapon in the hand: thighs forward, shins back (left, then right), the body forward, in radians. */
@@ -868,7 +870,7 @@ async function nextPerson() {
     if (d.commander_person >= 0) track(d.commander_person); else $('target').textContent = `${d.name} has no commander`;
   }
 }
-const MEETS = { talk: 'talking with somebody', listen: 'taking a statement', treat: 'giving first aid', escort: 'leading somebody away', shove: 'struggling with somebody', work: 'handcuffing somebody', carry: 'carrying a patient', approach: 'closing in', defend: 'facing a threat', cover: 'in cover', overwatch: 'covering a colleague', shelter: 'sheltering', lead: 'leading a team', column: 'moving with a team' };
+const MEETS = { talk: 'talking with somebody', listen: 'taking a statement', treat: 'giving first aid', drag: 'pulling somebody out of the line of fire', escort: 'leading somebody away', shove: 'struggling with somebody', work: 'handcuffing somebody', carry: 'carrying a patient', approach: 'closing in', defend: 'facing a threat', cover: 'in cover', overwatch: 'covering a colleague', shelter: 'sheltering', lead: 'leading a team', column: 'moving with a team' };
 const TASKS = { ...MEETS, survey: 'looking around', examine: 'examining the scene', record: 'writing a report', radio: 'on the radio', direct: 'directing traffic', place: 'closing off the scene', operate: 'operating a drone or a robot', hose: 'fighting the fire', guard: 'keeping watch', ready: 'on guard' };
 /** In words, what the officers near the camera are doing. */
 function nearby() {
