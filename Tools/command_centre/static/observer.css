@@ -58,3 +58,4 @@ body.hud-hidden > :not(#view, #tip, script) { display: none; } body.hud-hidden.s
 @media (prefers-reduced-motion: reduce) { #tip { transition: none; } }
 #bottom:has(#more):not(.all) > :is(#cameras, label:has(#avatar), label:has(#blood), a:not(#menu)) { display: none; } #cameras { flex-wrap: wrap; }
 body:has(#more) #picked { bottom: calc(var(--bar, 60px) + 24px); max-height: calc(100vh - var(--bar, 60px) - 110px); }
+body:has(#more) #lens { max-height: calc(100vh - var(--bar, 60px) - 46px); box-sizing: border-box; } body:has(#lens:not([hidden])) #picked { right: auto; left: 14px; } /* both can be read at once, and neither covers the bar */

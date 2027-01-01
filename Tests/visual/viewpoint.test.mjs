@@ -42,6 +42,12 @@ test('collision is a choice: slides along a house, and leaves one it is in', () 
   assert.ok(run(make(false), 3, { ahead: 1 }).eye.x > 12); const v = make(true); let into = false; for (let i = 0; i < 90; i++) { v.step(1 / 60, { ahead: 1 }); into ||= house(v.eye.x, v.eye.y, v.eye.z); } assert.ok(!into && v.eye.x > 9 && v.eye.z > 1.5);
   const w = make(true); w.eye = { x: 15, y: 2, z: 0 }; run(w, 3, { ahead: 1 }); assert.ok(w.eye.x > 20 || w.eye.z > 5);
 });
+test('a view around a place does not stay in a house', () => {
+  const house = (x, y, z) => Math.abs(x - 20) < 12 && Math.abs(z) < 30 && y < 40, at = { x: 0, y: 0, z: 0 }, look = (at, collide) => { const v = new Viewpoint({ solid: house, set: { collide } }); v.take('tactical', { x: 20, y: 15, z: 0 }, { x: -0.8, y: -0.6, z: 0 }); v.at = { ...at }; v.yaw = v.want.yaw = Math.PI; v.pitch = v.want.pitch = -0.6435; v.dist = v.want.dist = 25; return run(v, 1); };
+  assert.ok(house(...Object.values(look(at, false).eye))); const v = look(at, true); assert.ok(!house(v.eye.x, v.eye.y, v.eye.z) && v.near < 1); assert.ok(Math.hypot(v.eye.x, v.eye.y, v.eye.z) > 5);
+  const w = look({ x: 10, y: 0, z: 0 }, true); assert.ok(!house(w.eye.x, w.eye.y, w.eye.z) && w.near > 1, 'farther away when the place itself is in the house');
+  let last = null, leap = 0; const m = look({ x: 0, y: 0, z: 45 }, true); for (let i = 0; i < 300; i++) { m.at.z -= 0.15; m.step(1 / 60); if (last) leap = Math.max(leap, Math.hypot(m.eye.x - last.x, m.eye.y - last.y, m.eye.z - last.z)); last = { ...m.eye }; } assert.ok(leap < 3, `no jump on the way in: ${leap}`);
+});
 test('bookmarks bring back the same picture, and damaged ones are refused', () => {
   const v = new Viewpoint().take('tactical', { x: 7, y: 30, z: 9 }, down); v.set.flat = true; run(v, 0.3, { right: 1 }); const b = JSON.parse(JSON.stringify(v.save())), w = new Viewpoint(); assert.ok(w.load(b)); near(w.eye.x, v.eye.x, 0.01); near(w.eye.y, v.eye.y, 0.01); assert.equal(w.set.flat, true);
   for (const bad of [null, {}, { ...b, mode: 'x' }, { ...b, eye: [1, 2] }, { ...b, yaw: 'north' }, { ...b, at: [1, null, 2] }]) assert.equal(w.load(bad), false);

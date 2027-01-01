@@ -582,7 +582,7 @@ def lie_hurt(t):
     """On the side with the knees drawn up and an arm across the body, breathing hard."""
     b, slow = math.sin(4 * math.pi * t), math.sin(2 * math.pi * t)
     p = {"pelvis": (-82, 0, 0), "spine_01": (0, 14 + 1.5 * b, 0), "spine_02": (0, 12 + 2 * b, 0), "spine_03": (0, 8, 0), "head": (6, 12 + 3 * slow, 0),
-         "thigh_l": (0, -58 - 4 * slow, 0), "calf_l": (0, 76 + 5 * slow, 0), "foot_l": (0, 20, 0), "thigh_r": (0, -34 + 5 * slow, 0), "calf_r": (0, 58 - 6 * slow, 0), "foot_r": (0, 24, 0)}
+         "thigh_l": (-4, -58 - 4 * slow, 0), "calf_l": (0, 76 + 5 * slow, 0), "foot_l": (0, 20, 0), "thigh_r": (0, -34 + 5 * slow, 0), "calf_r": (0, 58 - 6 * slow, 0), "foot_r": (0, 24, 0)}
     arms(p, -34, -30, 92, 80, REST_ARM + 2)
     hand_pose("relaxed", pose=p)
     return p
@@ -745,6 +745,7 @@ def supports(sk, mats, whole_body):
             low.append((mats[bone] @ np.array((*sk.head[bone], 1)))[2] - r * k)
         low += [(mats["head"] @ np.array((x * k, 0, z * sk.tail["head"][2], 1)))[2] - 0.02 * k for x, z in ((-0.09, 0.95), (0.08, 0.93), (0, 1.0))]
         low += [(mats["pelvis"] @ np.array((-0.105 * k, y * k, sk.head["pelvis"][2] - 0.10 * k, 1)))[2] for y in (-0.09, 0.09)]  # seat
+        low += [(mats[f"{b}_{s}"] @ np.array((x * k, sk.head[f"foot_{s}"][1] + y * k, 0.012 * k, 1)))[2] for s in "lr" for b, x in (("foot", -0.05), ("ball", 0.12)) for y in (-0.046, 0.046)]  # sides of the shoes, for whoever lies on one
         low += [(mats[f"middle_03_{s}"] @ np.array((*sk.tail[f"middle_03_{s}"], 1)))[2] for s in "lr"]
     return low
 

@@ -53,9 +53,9 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
 | `civilian_a` | Civilian, casual |  | 0.33 × 1.28 × 1.78 | 60458 / 15210 / 3794 |  | `eceff1301b125e03` |
-| `civilian_b` | Civilian, coat |  | 0.35 × 1.17 × 1.67 | 77734 / 19156 / 4382 |  | `704983f496fc89b4` |
-| `civilian_c` | Civilian, older adult |  | 0.38 × 1.22 × 1.7 | 65474 / 17064 / 3994 |  | `dc2237121c451384` |
-| `civilian_d` | Civilian, headscarf |  | 0.36 × 1.15 × 1.64 | 62514 / 16722 / 4202 |  | `dd32e29434680ee5` |
+| `civilian_b` | Civilian, coat |  | 0.35 × 1.17 × 1.67 | 77766 / 19156 / 4382 |  | `64c0e10e272b2663` |
+| `civilian_c` | Civilian, older adult |  | 0.38 × 1.22 × 1.7 | 65490 / 17064 / 3994 |  | `5a00bb2ce2ace35d` |
+| `civilian_d` | Civilian, headscarf |  | 0.36 × 1.15 × 1.64 | 62546 / 16722 / 4202 |  | `55cd32cd692c2b6c` |
 | `civilian_e` | Civilian, student |  | 0.34 × 1.3 × 1.83 | 78074 / 18374 / 4110 |  | `03d04fc4d913ea08` |
 | `civilian_f` | Civilian, summer clothes |  | 0.34 × 1.2 × 1.71 | 58694 / 15212 / 3830 |  | `40fc684c0d86a51a` |
 | `civilian_g` | Civilian, older woman |  | 0.34 × 1.13 × 1.59 | 76678 / 18664 / 4498 |  | `07d785de381dc3ea` |
@@ -64,11 +64,11 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 | `municipal_officer` | Metropolitan Police officer | metropolitan_police | 0.36 × 1.3 × 1.83 | 78258 / 27414 / 5646 | uniform:patrol | `058261a1ed9ec0e9` |
 | `provincial_officer` | Provincial Police officer | provincial_police | 0.37 × 1.22 × 1.75 | 84730 / 28318 / 5828 |  | `8b20e20374560c28` |
 | `federal_guard` | Federal Guard officer | federal_guard | 0.36 × 1.34 × 1.87 | 68254 / 21716 / 4262 |  | `5a3fafa202ff4169` |
-| `investigative_agent` | Federal investigative agent | investigative_bureau | 0.35 × 1.2 × 1.71 | 68710 / 18258 / 4060 | uniform:plain | `996275685bd4e5ef` |
+| `investigative_agent` | Federal investigative agent | investigative_bureau | 0.35 × 1.2 × 1.71 | 68730 / 18258 / 4060 | uniform:plain | `2855fbca91b37aae` |
 | `paramedic` | Paramedic | fire_ems | 0.48 × 1.19 × 1.69 | 76670 / 25072 / 5706 |  | `20421cf1fc9f9e9a` |
 | `firefighter` | Firefighter | fire_ems | 0.55 × 1.32 × 1.88 | 66394 / 20626 / 5314 |  | `56b365a207cb6dbf` |
 | `construction_worker` | Construction worker | public_works | 0.39 × 1.28 × 1.81 | 82316 / 22534 / 5466 | prop:construction_worker | `5a97a19bb1f89093` |
-| `government_official` | Government official |  | 0.36 × 1.28 × 1.76 | 65890 / 17458 / 3994 |  | `7ad7eff6a87971f6` |
+| `government_official` | Government official |  | 0.36 × 1.28 × 1.76 | 65906 / 17458 / 3994 |  | `36495a5dbf263f37` |
 | `traffic_officer` | Traffic officer | metropolitan_police | 0.35 × 1.23 × 1.77 | 80774 / 24714 / 5640 | uniform:traffic | `7feabfcd8b2e6b14` |
 | `tactical_medic` | Tactical medic | metropolitan_police | 0.52 × 1.23 × 1.75 | 84126 / 29262 / 5654 | uniform:medic | `651631dd2ef39efc` |
 | `technical_officer` | Technical support officer | metropolitan_police | 0.36 × 1.27 × 1.79 | 81334 / 26630 / 5538 | uniform:technical | `3374dd5c703119b6` |
@@ -79,7 +79,7 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 | `marine_officer` | Marine officer | metropolitan_police | 0.41 × 1.28 × 1.79 | 76442 / 21466 / 5178 | uniform:marine | `201f88d30070d580` |
 | `hazard_officer` | Hazard disposal technician | metropolitan_police | 0.39 × 1.31 × 1.8 | 64654 / 18536 / 4582 | uniform:hazard | `6a8a8dc6b00e61b6` |
 | `rescue_officer` | Search and rescue specialist | fire_ems | 0.37 × 1.27 × 1.79 | 69758 / 21198 / 5058 | uniform:rescue | `71f5be9a80e683cd` |
-| `forensic_officer` | Forensic examiner | metropolitan_police | 0.36 × 1.19 × 1.68 | 67902 / 18338 / 4220 | uniform:forensic | `90cd31a757ea7781` |
+| `forensic_officer` | Forensic examiner | metropolitan_police | 0.36 × 1.19 × 1.68 | 67926 / 18338 / 4220 | uniform:forensic | `22b5cd0ea9b4d4ef` |
 | `metropolitan_administrative` | Metropolitan Police, administrative uniform | metropolitan_police | 0.33 × 1.25 × 1.74 | 65326 / 19854 / 3886 |  | `29f11f2ebeff99b1` |
 | `metropolitan_formal` | Metropolitan Police, formal uniform | metropolitan_police | 0.35 × 1.2 × 1.73 | 69210 / 22186 / 4608 |  | `60de5f2c8de9f790` |
 | `metropolitan_response` | Metropolitan Police, emergency response clothing | metropolitan_police | 0.39 × 1.29 × 1.81 | 83294 / 28038 / 5240 |  | `2cd4c9895fdb1b47` |
@@ -89,7 +89,7 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 | `guard_administrative` | Federal Guard, administrative uniform | federal_guard | 0.36 × 1.34 × 1.85 | 85674 / 23142 / 3886 |  | `752db174022921a8` |
 | `guard_formal` | Federal Guard, formal uniform | federal_guard | 0.34 × 1.18 × 1.71 | 69106 / 22182 / 4608 |  | `025215918f90d32c` |
 | `guard_response` | Federal Guard, emergency response clothing | federal_guard | 0.38 × 1.27 × 1.78 | 80302 / 27634 / 5240 |  | `d0febd443c2a53b1` |
-| `bureau_administrative` | Federal investigator, administrative uniform | investigative_bureau | 0.35 × 1.22 × 1.71 | 78702 / 20136 / 4382 |  | `e7ba4fb510df5f17` |
+| `bureau_administrative` | Federal investigator, administrative uniform | investigative_bureau | 0.35 × 1.22 × 1.71 | 78730 / 20136 / 4382 |  | `7e17a64bd9d2373e` |
 | `bureau_formal` | Federal investigator, formal uniform | investigative_bureau | 0.35 × 1.29 × 1.82 | 69278 / 21954 / 4542 |  | `7d1249130b285d0c` |
 | `bureau_response` | Federal investigator, emergency response clothing | investigative_bureau | 0.4 × 1.15 × 1.64 | 81254 / 26982 / 5580 |  | `e00c4b2e47c9fcd5` |
 | `marine_patrol` | Marine Police, patrol uniform | marine_police | 0.38 × 1.31 × 1.84 | 76730 / 24410 / 5510 |  | `8241880516326794` |
@@ -104,7 +104,7 @@ Licence: generator code is Apache-2.0; original generated models and renders are
 | `transit_administrative` | Transit Police, administrative uniform | transit_police | 0.34 × 1.17 × 1.67 | 79930 / 21368 / 4674 |  | `0615f9a7131899e3` |
 | `transit_formal` | Transit Police, formal uniform | transit_police | 0.35 × 1.26 × 1.77 | 69518 / 21986 / 4542 |  | `444c9a78c827875e` |
 | `transit_response` | Transit Police, emergency response clothing | transit_police | 0.39 × 1.21 × 1.72 | 83210 / 28282 / 5306 |  | `408435dcd4e54e59` |
-| `protective_patrol` | Protective Services, patrol uniform | protective_services | 0.35 × 1.28 × 1.78 | 73382 / 19536 / 3994 |  | `10e192af436392d9` |
+| `protective_patrol` | Protective Services, patrol uniform | protective_services | 0.35 × 1.28 × 1.78 | 73410 / 19536 / 3994 |  | `2ef457fe81856c6d` |
 | `protective_administrative` | Protective Services, administrative uniform | protective_services | 0.36 × 1.23 × 1.75 | 69426 / 19022 / 4352 |  | `5d982f3357030c52` |
 | `protective_formal` | Protective Services, formal uniform | protective_services | 0.35 × 1.31 × 1.84 | 69286 / 21954 / 4542 |  | `0ea40138d8f6148c` |
 | `protective_response` | Protective Services, emergency response clothing | protective_services | 0.37 × 1.16 × 1.66 | 83162 / 28278 / 5306 |  | `9c0464ccb50c0109` |

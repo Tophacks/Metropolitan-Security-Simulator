@@ -243,7 +243,7 @@ class Outfit:
         if self.lod == 2:
             return
         n, w = (26, 15)[self.lod], (6, 4)[self.lod]
-        rowsback = min(22 if self.lod == 0 else 12, rows)
+        rowsback = min(30 if self.lod == 0 else 12, rows)
         for y in (1, -1):
             a = np.concatenate((np.linspace(0.05, 0.60, n // 2), np.linspace(0.63, math.pi, n - n // 2)))
             size = np.interp(a, (0.05, 0.16, 0.56, 0.60, 0.64, 0.80, 1.3, math.pi), (0.004, 0.040, 0.086, 0.080, 0.050, 0.056, 0.048, 0.046)) * k * wide

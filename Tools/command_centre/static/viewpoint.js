@@ -10,7 +10,7 @@ export const REACH = { // nearest and farthest distance, steepest and flattest a
   follow: { near: 2, far: 140, low: -1.45, high: 0.35, start: 12, tilt: -0.28 },
 };
 export const EYE = 1.75;
-export const DEFAULTS = { speed: 1, smooth: 1, fov: 55, sense: 1, collide: false, track: true, flat: false };
+export const DEFAULTS = { speed: 1, smooth: 1, fov: 55, sense: 1, collide: true, track: true, flat: false };
 export const LIMITS = { speed: [0.1, 12], smooth: [0, 3], fov: [15, 100], sense: [0.2, 3] };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), turned = a => Math.atan2(Math.sin(a), Math.cos(a));
 /** Share of the way that is gone after dt when `tau` seconds bring it to 63 %. The same at every frame rate. */
@@ -28,7 +28,7 @@ export class Viewpoint {
   constructor({ ground = () => 0, solid = () => false, set = {} } = {}) {
     this.ground = ground; this.solid = solid; this.set = settings(set); this.mode = 'free';
     this.eye = { x: 0, y: 10, z: 0 }; this.at = { x: 0, y: 0, z: 0 }; this.yaw = 0; this.pitch = -0.4; this.dist = 40;
-    this.v = { x: 0, y: 0, z: 0 }; this.want = { yaw: 0, pitch: -0.4, dist: 40 }; this.tracking = false; this.held = false;
+    this.v = { x: 0, y: 0, z: 0 }; this.want = { yaw: 0, pitch: -0.4, dist: 40 }; this.tracking = false; this.held = false; this.near = 1;
   }
   get orbits() { return this.mode in REACH; }
   get way() { const c = Math.cos(this.pitch); return { x: Math.cos(this.yaw) * c, y: Math.sin(this.pitch), z: Math.sin(this.yaw) * c }; }
@@ -90,7 +90,7 @@ export class Viewpoint {
       if (this.mode === 'follow') this.chase(dt, target, 0.07); else if (this.tracking && target) this.chase(dt, target, 0.5);
       else { this.at.x += move('x'); this.at.z += move('z'); const g = this.ground(this.at.x, this.at.z); this.at.y += (g - this.at.y) * share(dt, 0.25 * s); }
     } else this.fly(move('x'), move('y'), move('z'), dt);
-    this.place();
+    this.place(share(dt, 0.1));
   }
   chase(dt, target, tau) {
     if (!target) return;
@@ -107,11 +107,13 @@ export class Viewpoint {
     if (wall(e.x, e.y + dy, e.z)) this.v.y = dy = 0; e.y += dy;
     const least = this.ground(e.x, e.z, e.y) + 0.4; if (e.y < least) { e.y = least; this.v.y = Math.max(0, this.v.y); }
   }
-  /** Where the eye of a view around a place is. It never goes below the ground, and with `collide` it comes closer rather than stand in a house. */
-  place() {
+  /** Where the eye of a view around a place is. It never goes below the ground, and with `collide` it moves softly out of a house. */
+  place(soft = 1) {
     if (!this.orbits) return;
-    const w = this.way; let d = this.dist; this.near = 1;
-    if (this.set.collide && this.mode !== 'strategic') for (let i = 0; i < 12 && this.solid(this.at.x - w.x * d, this.at.y - w.y * d, this.at.z - w.z * d) && d > 2.5; i++) d *= 0.85, this.near *= 0.85;
+    const w = this.way, free = k => { const d = this.dist * k; return !this.solid(this.at.x - w.x * d, this.at.y - w.y * d, this.at.z - w.z * d); };
+    let to = 1; // closer, or farther when the place itself lies in a house
+    if (this.set.collide && this.mode !== 'strategic' && !free(1)) { const closer = !this.solid(this.at.x, this.at.y + 1, this.at.z); for (let i = 0; i < 14; i++) { to *= closer ? 0.85 : 1.15; if (to * this.dist < 2.5) break; if (free(to)) break; } if (!free(to)) to = 1; }
+    this.near += (to - this.near) * soft; const d = this.dist * this.near;
     this.eye = { x: this.at.x - w.x * d, y: this.at.y - w.y * d, z: this.at.z - w.z * d };
     this.eye.y = Math.max(this.eye.y, this.ground(this.eye.x, this.eye.z, this.eye.y) + 0.6);
   }

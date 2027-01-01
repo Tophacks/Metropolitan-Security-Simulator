@@ -774,7 +774,7 @@ function goBack() {
   if (!pinned && !fight && !ops && !E?.encounters?.length) { const i = incidents()[0]; if (!i) { hud.say('Nothing is chosen, and there is no incident'); return; } pinned = chosen = { incident: i.id }; $('target').textContent = words(i.type); }
   if (mode === 'follow' && item) { depart(); return; } if (mode !== 'tactical' && mode !== 'strategic' || within()) setMode('tactical'); else depart();
   if (!fight && !pinned) chooseFight(); const t = target(); if (!t) { hud.say('Nothing is chosen, and no incident is being followed'); pass = null; return; }
-  Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); rig.tracking = rig.set.track || !!item; if (mode === 'tactical') rig.want.dist = Math.min(rig.want.dist, 60); rig.place(); $('mission').dataset.for = '';
+  Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); rig.tracking = rig.set.track || !!item; if (mode === 'tactical') { rig.want.dist = Math.min(rig.want.dist, 60); rig.turned = false; aside(t, true); } rig.place(); $('mission').dataset.for = '';
 }
 function followNow() { if (!spectator.picked.first) nearestOne(0); setMode('follow'); }
 /** Somebody to follow when nobody was chosen: whoever is on duty near the middle of the picture comes first. */
@@ -970,7 +970,7 @@ const held = (...k) => +k.some(c => keys.has(c));
 const wishes = () => ({ ahead: held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'), right: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), up: rig.orbits ? 0 : held('KeyE') - held('KeyQ'), turn: rig.orbits ? held('KeyE') - held('KeyQ') : 0, fast: keys.has('ShiftLeft') || keys.has('ShiftRight'), slow: keys.has('AltLeft') });
 function steer(dt) {
   if (mode === 'foot') { walk?.update(dt); return; }
-  if (RIGS.has(mode) && !within()) { const t = target(), w = wishes(); if (w.turn) rig.turned = true; if (mode === 'tactical' && rig.tracking && t && fight) aside(t); rig.step(dt, w, t); camera.position.copy(rig.eye); const g = rig.goal; look(g.x, g.y, g.z); return; }
+  if (RIGS.has(mode) && !within()) { const t = target(), w = wishes(); if (w.turn) rig.turned = true; if (mode === 'tactical' && rig.tracking && t && (fight || pinned?.incident !== undefined)) aside(t); rig.step(dt, w, t); camera.position.copy(rig.eye); const g = rig.goal; look(g.x, g.y, g.z); return; }
   if (mode === 'inside') { indoor.steer(camera, yaw, pitch); return; }
   if (mode === 'aerial') {
     if (!dragging) spin += dt * 0.02;
