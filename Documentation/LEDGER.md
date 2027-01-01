@@ -299,3 +299,17 @@ What exists and how it behaves is in [EMERGENCY.md](EMERGENCY.md). All of it run
 | Rescue at sea | **Not done** | | Town12 has no water |
 | Helicopters | **Not done** | | The simulation has no flight |
 | Windows, Unreal | **Not run** in this work | The source list is checked by `test_unreal_sources.py` | A build with MSVC and one in the engine |
+
+## The training yard's bodies in the city and in Operations Mode
+
+What is shared and how is in [PHYSICAL.md](PHYSICAL.md#in-the-city-and-in-operations-mode). The core decides everything that lasts; the observer shows it with the yard's parts.
+
+| Area | State | Verified by | Missing |
+|---|---|---|---|
+| Falling, lying, getting up | Done outdoors and inside houses | `bodies.test.mjs`, `Tests/command_centre/bodies.mjs` in the city and in an operation | Getting up in the city is only tested without a browser. Above the limit for each level of detail the recorded clips play |
+| Keeping figures out of walls and vehicles | Done | `bodies.test.mjs` | Half a metre at most; fallen bodies are not solid |
+| Springs, steering, wheels | Done | `chassis.test.mjs`, also against `Fleet.h`; recording of a drive | The core still decides the path; there is no second simulation |
+| Crews in their seats | Done | `emergency.occupants`, `Tests/command_centre/bodies.mjs` | Not in the licensed patrol car (painted windows) or in the back of ambulances and buses |
+| Injuries and dents caused on foot | Done, in the save and in the replay | `emergency.on_foot`, `Tests/command_centre/bodies.mjs` | Your own injuries and cars are not saved. The small default city has no care for residents, so it refuses injuries |
+| Even motion | Done: the picture's clock no longer runs fast and slow once a second | `beat.test.mjs` | |
+| Rendering speed | Measured in software only | [Benchmarks](../Benchmarks/README.md#the-four-places-side-by-side) | Nobody has measured a graphics card |
