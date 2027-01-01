@@ -108,7 +108,7 @@ export class Bodies {
     const r = this.rigs.get(id); if (r) return r.rest ? r : null;
     this.rigs.set(id, {}); this.o.model(id, 2).then(g => this.rigs.set(id, this.tools.prepare(g.scene, this.tools.library))).catch(() => {}); return null;
   }
-  /** Whoever may fall soon: everything for it is fetched before it is needed. */
+  /** Somebody close by, who may fall: what their model needs for it is fetched, once, before it is needed. */
   expect(a) { if (this.tools && this.o.limit() > 0) this.rig(a.id); }
   /**
    * Call it before the last frame's additions are taken off the bones, and `drive` afterwards. A fall begins from the pose that is on the screen,

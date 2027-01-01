@@ -492,7 +492,7 @@ function move(a, p, dt, away) {
   if (!low && !now) a.lies = null;
   a.low = low;
   const reload = a.once?.why === 'reload'; // the hands do that, the body keeps its stance
-  hold(a, p, now); if (p.drawn || p.side !== undefined || low) bodies.expect(a);
+  hold(a, p, now); if (away < 60) bodies.expect(a); // once per model
   play(a, now && !reload ? basis(a, now) : low ? act : a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : basis(a, reload ? 'ready' : act || (me >= 0 ? gear.stance(officers[me], officers, me) : 'idle')));
   bodies.take(a); undress(a);
   if (bodies.drive(a, low || (!!now && a.once?.why === 'fall'), dt * (speed ? 1 : 0))) { fights.marks.bleed(p.key, a, p, speed ? dt : 0); detail(a, away); gear.fit(a, away); return; } // the yard's limbs have them

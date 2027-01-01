@@ -122,7 +122,7 @@ export class InteriorView {
       const stands = !sits && !lies && !on && !a.fell && !fallen, aside = this.bodies?.clear(a, x, 0, z, dt, stands && !walks) || NOWHERE; // through a doorway they know their way
       a.object.position.set(x + aside.x, lies ? 0.6 : sits ? 0.03 : a.floor, z + aside.z); a.object.rotation.y = a.fell?.face ?? a.yaw; a.gx = (x - (a.x ?? x)) / (dt || 1); a.gz = (z - (a.z ?? z)) / (dt || 1); a.x = x; a.z = z; a.p = p;
       this.tools.dress?.(a, q); const now = once(a, dt * (speed ? 1 : 0)), time = dt * (speed ? 1 : 0);
-      if (p.drawn || p.act === 'threaten') this.bodies?.expect(a);
+      this.bodies?.expect(a);
       this.tools.play(a, now || (lies ? 'lie' : fallen && a.act[a.lies] ? a.lies : sits ? 'sit' : walks ? a.v > 2.6 ? 'run' : 'walk' : CLIP[p.act] === 'walk' || p.act === 'lie' && !fallen ? 'idle' : CLIP[p.act] || 'idle'));
       this.bodies?.take(a); if (this.tools.undress) this.tools.undress(a); else { release(a); recover(a); a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null; }
       if (this.bodies?.drive(a, fallen || (!!now && a.once?.why === 'fall'), time)) { a.low = fallen; this.fights.marks.bleed(p.key, a, p, speed ? dt : 0); this.tools.detail?.(a, this.eye ? Math.hypot(x - this.eye.x, this.eye.y, z - this.eye.z) : 99); continue; }

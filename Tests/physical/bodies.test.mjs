@@ -76,9 +76,10 @@ test('seats: driver in front on the left, others behind and beside, and only wha
   const d = [0.2, 0.52, -0.36], s = [0, 1, 2, 3].map(i => seatAt(i, d, 4.7, false));
   assert.ok(s[0][2] < 0 && s[1][2] > 0 && s[2][0] < s[0][0] && s[3][2] > 0); assert.ok(visibleSeat(3, false) && !visibleSeat(4, false) && !visibleSeat(2, true));
   const { b } = await make(), dropped = [], o = new Occupants({ bodies: b, modelOf: () => 'm', drop: a => dropped.push(a), limit: () => 3, figure: async id => ({ id, object: model() }) });
-  const car = { object: new T.Group(), heavy: false, long: 4.7, chassis: { steer: 0.3 }, p: { vehicle: 'patrol_car', aboard: [0, 1].map(i => ({ seat: i, key: 4 * i + 2, id: i, agency: 0 })) } };
+  const glass = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ name: 'M_car_glass' })), painted = { object: new T.Group(), p: { aboard: [{ seat: 0, key: 1 }] } }; o.frame([[5, 1, painted]], 0.1); assert.equal(o.count, 0);
+  const car = { object: new T.Group().add(glass), heavy: false, long: 4.7, chassis: { steer: 0.3 }, p: { vehicle: 'patrol_car', aboard: [0, 1].map(i => ({ seat: i, key: 4 * i + 2, id: i, agency: 0 })) } };
   for (let i = 0; i < 4; i++) { o.frame([[5, 9, car]], 0.1); await new Promise(r => setTimeout(r)); }
-  assert.equal(car.object.children.length, 2); const h = car.object.children[0]; car.object.updateMatrixWorld(true); const y = h.getObjectByName('head').getWorldPosition(new T.Vector3()).y; assert.ok(y > 0.9 && y < 1.4, `head at ${y}`);
-  car.p.aboard.pop(); o.frame([[5, 9, car]], 0.1); assert.equal(car.object.children.length, 1); o.frame([], 0.1); assert.equal(car.object.children.length, 0); assert.equal(dropped.length, 2);
+  assert.equal(car.object.children.length, 3); const h = car.object.children[1]; car.object.updateMatrixWorld(true); const y = h.getObjectByName('head').getWorldPosition(new T.Vector3()).y; assert.ok(y > 0.9 && y < 1.4, `head at ${y}`);
+  car.p.aboard.pop(); o.frame([[5, 9, car]], 0.1); assert.equal(car.object.children.length, 2); o.frame([], 0.1); assert.equal(car.object.children.length, 1); assert.equal(dropped.length, 2);
   car.p.aboard = [0, 1, 2, 3].map(i => ({ seat: i, key: i })); o.frame([[5, 9, car]], 0.1); assert.equal(o.count, 0, 'a vehicle is shown with everybody in it or with nobody');
 });

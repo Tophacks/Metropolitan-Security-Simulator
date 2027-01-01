@@ -21,6 +21,7 @@ export class Occupants {
   frame(list, dt) {
     const t = this.o.bodies.tools, most = this.o.limit(), seen = new Set(); this.count = 0;
     if (t) for (const [away, key, a] of list) {
+      a.clear ??= glazed(a.object); if (!a.clear) continue;
       const all = (a.p?.aboard || []).filter(p => visibleSeat(p.seat, a.heavy)); if (!all.length || this.count + all.length > most) continue;
       seen.add(key); let c = this.cars.get(key); if (c && c.car !== a) { this.empty(key); c = null; } if (!c) this.cars.set(key, c = { car: a, people: new Map() });
       a.driverAt ??= socket(a.object);
@@ -47,4 +48,6 @@ export class Occupants {
   empty(key) { const c = this.cars.get(key); if (!c) return; for (const [k, f] of [...c.people]) this.leave(c, k, f); this.cars.delete(key); }
   clear() { for (const k of [...this.cars.keys()]) this.empty(k); }
 }
+/** Whether one can look into it at all: a licensed model has windows that are painted on. */
+function glazed(object) { let clear = false; object.traverse(o => { if (o.isMesh && [].concat(o.material).some(m => /car_glass/.test(m.name))) clear = true; }); return clear; }
 function socket(object) { const o = object.getObjectByName('SOCKET_driver'); if (!o) return null; object.updateMatrixWorld(true); return object.worldToLocal(o.getWorldPosition(new T.Vector3())).toArray(); }
