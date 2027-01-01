@@ -35,6 +35,11 @@ try {
     await rest(); if (name === 'Strategic') assert.ok(await page.evaluate(() => observer.camera.position.y - observer.ground(observer.camera.position.x, observer.camera.position.z) > 300)); if (name === 'Street') await page.waitForFunction(() => { const c = observer.camera.position; return Math.abs(c.y - observer.ground(c.x, c.z, c.y) - 1.75) < 0.5; });
   }
   await hold('w', 2); assert.equal(await mode(), 'free', 'moving takes the camera from the director');
+  // On a slow computer a flight takes fewer pictures, not more time
+  await page.keyboard.press('1'); await rest(); const pictures = await page.evaluate(async () => {
+    const real = window.requestAnimationFrame; let n = 0; window.requestAnimationFrame = f => setTimeout(() => { n++; f(performance.now()); }, 700); await new Promise(done => setTimeout(done, 1500));
+    observer.setMode('tactical'); n = 0; while (observer.travelling() || !n) await new Promise(done => setTimeout(done, 50)); window.requestAnimationFrame = real; return n; });
+  assert.ok(pictures <= 5, `the flight took ${pictures} pictures`);
   await page.keyboard.press('2'); await rest(); await hold('d', 3); await hold('e', 1); await page.getByRole('button', { name: 'Free', exact: true }).click(); await rest(); await hold('e', 4); assert.deepEqual(await state(), before, 'looking around does not change the city');
   // The wheel, the field of view and dragging
   await page.keyboard.press('2'); await rest(); const d0 = await page.evaluate(() => observer.rig.dist); await page.mouse.move(320, 150); await page.mouse.wheel(0, 600); await page.waitForFunction(d => observer.rig.dist > d * 1.3, d0);

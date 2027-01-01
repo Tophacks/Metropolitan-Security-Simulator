@@ -1170,13 +1170,14 @@ function pause() { if (replay) { $('play').click(); return; } if (speed > 0) { r
 let lastPace = null;
 function quicker(step) { const all = [0, 1, 60, 300, 1200, 6000], i = all.findIndex(v => v >= speed); const v = all[Math.max(0, Math.min(all.length - 1, (i < 0 ? all.length - 1 : i) + step))]; setSpeed(v); hud.say(v ? v === 1 ? 'Real time' : `${v / 60}×` : 'Paused'); }
 const MOVES = /^(Key[WASDQE]|Arrow(Up|Down|Left|Right))$/;
+let pressed = 0; // when the first of the keys that are down was pressed
 addEventListener('keydown', e => {
   if (/SELECT|TEXTAREA/.test(e.target.tagName) || e.target.tagName === 'INPUT' && !/checkbox|button/.test(e.target.type) || e.ctrlKey || e.metaKey) return;
   if (e.code === 'KeyH' && !e.repeat) return hud.next();
   if (mode === 'foot') { if (e.code === 'KeyV') setMode('street'); return; }
   if (/^Arrow|^Space$/.test(e.code) || e.altKey) e.preventDefault();
   if (MOVES.test(e.code) && (!RIGS.has(mode) || within())) setMode('free'); // nobody has to stay with an incident
-  keys.add(e.code); if (e.repeat) { if (e.code === 'BracketLeft' || e.code === 'BracketRight') rig.faster(e.code === 'BracketLeft' ? 0.9 : 1.1), keepCamera(); return; }
+  if (!keys.size) pressed = performance.now(); keys.add(e.code); if (e.repeat) { if (e.code === 'BracketLeft' || e.code === 'BracketRight') rig.faster(e.code === 'BracketLeft' ? 0.9 : 1.1), keepCamera(); return; }
   const n = /^Digit([1-9])$/.exec(e.code)?.[1];
   if (n && e.shiftKey) { const b = bookmarks().all[n - 1]; if (b) loadView(b.view); else hud.say(`No view is saved as ${n}`); } else if (n && n <= 6) take(Object.keys(VIEWS)[n - 1]);
   const does = {
@@ -1209,14 +1210,16 @@ function sharpness() { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.ratio
 function settle() { const q = qualityName(); air.set(q); lamps.set(q); finish.set(q); indoor.scene.environment = Q.lod < 2 ? indoorImage(renderer) : null; indoor.lights.set(Q.lod < 2 ? 5 : 0); const shadow = shadowSize(); sharpness(); renderer.shadowMap.enabled = renderer.shadowMap.needsUpdate = shadow > 0; sun.castShadow = shadow > 0; if (shadow) { sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.mapSize.set(shadow, shadow); const c = sun.shadow.camera; c.near = 100; c.far = 1300; c.updateProjectionMatrix(); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; sun.shadow.radius = 1.6; } }
 $('quality').onchange = async e => { Q = QUALITY[e.target.value]; settle(); for (const a of actors.values()) drop(a); actors.clear(); for (const l of stock.values()) if (Array.isArray(l)) for (const [m] of l) parked.remove(m), m.dispose(); stock.clear(); parkedKey = ''; destruction.reset(); burntKey = ''; if (mode === 'foot') setMode('street'); adapt.set(picture.adapt); await construct(); };
 let frames = 0, since = performance.now(), before = performance.now();
-/** The camera of this picture: where the mode wants it, or on the way there from the last one. */
-function sail(dt) {
+/** The camera of this picture: where the mode wants it, or on the way there from the last one. `real` is the time since the last picture: on a slow
+ *  computer a flight or a pressed key takes as long as on a fast one, in fewer pictures. */
+function sail(real) {
   if (pass?.true) { camera.position.copy(pass.true.p); camera.quaternion.copy(pass.true.q); }
-  steer(dt); const deep = RIGS.has(mode) && rig.orbits && !within();
+  if (RIGS.has(mode) && !within()) for (let left = Math.min(real, 2, keys.size ? Math.max(0.05, (performance.now() - pressed) / 1000) : 2); left > 0; left -= 0.1) steer(Math.min(left, 0.1)); else steer(Math.min(real, 0.1));
+  const deep = RIGS.has(mode) && rig.orbits && !within();
   const near = mode === 'foot' ? 0.3 : Math.max(deep || mode === 'free' ? Math.min(12, (rig.eye.y - ground(rig.eye.x, rig.eye.z, rig.eye.y)) * 0.02) : 0, 0.3), fov = mode === 'foot' ? 55 : rig.set.fov; // farther from the eye the depth would be too coarse for lines on a road
   if (Math.abs(camera.near - near) > near * 0.05 || Math.abs(camera.fov - fov) > 0.01) { camera.near = near; camera.fov = fov; camera.updateProjectionMatrix(); }
   if (pass) {
-    pass.way ||= passage(pass.p, camera.position); if (within() || mode === 'foot' || pass.p.distanceTo(camera.position) > 3000 || (pass.t += dt) >= pass.way.time) pass = null;
+    pass.way ||= passage(pass.p, camera.position); if (within() || mode === 'foot' || pass.p.distanceTo(camera.position) > 3000 || (pass.t += Math.min(real, pass.way.time / 3)) >= pass.way.time) pass = null;
     else { const k = ease(pass.t / pass.way.time); pass.true = { p: camera.position.clone(), q: camera.quaternion.clone() }; camera.position.lerpVectors(pass.p, pass.true.p, k); camera.position.y += pass.way.rise * 4 * k * (1 - k); camera.position.y = Math.max(camera.position.y, ground(camera.position.x, camera.position.z, camera.position.y) + 0.6); camera.quaternion.slerpQuaternions(pass.q, pass.true.q, k); }
   }
   if (flat_()) { // as much as the perspective shows at the place that is looked at; the ground under the lower edge stays in the picture
@@ -1228,10 +1231,10 @@ function sail(dt) {
 function wide() { const c = camera.clone(false); c.fov = 96; c.updateProjectionMatrix(); return c; }
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.max(0, Math.min(0.25, (now - before) / 1000)); before = now;
+  const real = Math.max(0, (now - before) / 1000), dt = Math.min(0.25, real); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
-  motion(dt); contact(actors); carlights.frame(actors, camera, speed ? dt : 0, air.dark ?? 0, viewTime ?? 0); angles.frame((mode === 'tactical' || mode === 'overhead') && hud.mode === 'full', actors, dt); fights.scale = mode === 'overhead' || mode === 'tactical' ? 2.5 : 1; adapt.frame(dt * 1000); fights.frame(viewTime, dt); crews.frame(dt, speed); crews.siren(gear.audio(), speed ? [...actors.values()].filter(a => a.p?.siren) : []); gear.frame(dt); sail(Math.min(dt, 0.1)); town?.update(flat_() ? wide() : camera); renderer.info.reset(); daylight(dt); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = air.brightness; destruction.frame(dt, speed > 0); const inside = within(); indoor.dark = air.dark ?? 0; if (inside) { indoor.frame(dt, speed); renderer.toneMappingExposure = Q.lod < 2 ? 1.15 : 1.0; } renderer.shadowMap.needsUpdate ||= inside || frames % 2 === 0; finish.render(inside ? indoor.scene : scene, inside ? camera : lens(), inside ? 0 : dusk); if (inside || mode === 'foot') spectator.flat.hidden = true; else { spectator.flat.hidden = false; spectator.draw(hud.mode); } // the shadows are drawn anew in every second picture
+  motion(dt); contact(actors); carlights.frame(actors, camera, speed ? dt : 0, air.dark ?? 0, viewTime ?? 0); angles.frame((mode === 'tactical' || mode === 'overhead') && hud.mode === 'full', actors, dt); fights.scale = mode === 'overhead' || mode === 'tactical' ? 2.5 : 1; adapt.frame(dt * 1000); fights.frame(viewTime, dt); crews.frame(dt, speed); crews.siren(gear.audio(), speed ? [...actors.values()].filter(a => a.p?.siren) : []); gear.frame(dt); sail(real); town?.update(flat_() ? wide() : camera); renderer.info.reset(); daylight(dt); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = air.brightness; destruction.frame(dt, speed > 0); const inside = within(); indoor.dark = air.dark ?? 0; if (inside) { indoor.frame(dt, speed); renderer.toneMappingExposure = Q.lod < 2 ? 1.15 : 1.0; } renderer.shadowMap.needsUpdate ||= inside || frames % 2 === 0; finish.render(inside ? indoor.scene : scene, inside ? camera : lens(), inside ? 0 : dusk); if (inside || mode === 'foot') spectator.flat.hidden = true; else { spectator.flat.hidden = false; spectator.draw(hud.mode); } // the shadows are drawn anew in every second picture
   markers.visible = hud.mode !== 'hidden' && spectator.shown.incidents;
   for (const m of markers.children) m.visible = Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) > 45; // it would hide what happens there
   frames++;
