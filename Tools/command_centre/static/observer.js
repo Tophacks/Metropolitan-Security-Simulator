@@ -534,7 +534,7 @@ function distant(list, dt) {
     const gone = Math.hypot(x - s.x, z - s.z); if (dt > 0) s.v = s.v * 0.85 + (gone > 40 ? 0 : gone / dt) * 0.15; s.x = x; s.z = z;
     const walks = s.v > 0.25 && speed > 0, run = s.v > 2.6 && speed <= 60; if (walks) s.phase += Math.min(gone / (run ? 2.6 : 1.4), 0.2);
     const y = town ? ground(x, z, up) : 0.1; if (!pace.sees(x, y + 1, z, 2) || hides(s, x, y, z)) continue;
-    const does = DOING[p.doing] && DOING[p.doing][p.id % DOING[p.doing].length]; out.push({ key: k, id: modelOf(p), p, x, y, z, yaw: -h, clip: run ? 'run' : walks ? 'walk' : /^lie/.test(does) ? 'lie' : does in POSES ? does : 'idle', phase: walks ? s.phase : 0, scale: stature(p.id) });
+    const does = DOING[p.doing] && DOING[p.doing][p.id % DOING[p.doing].length]; out.push({ key: k, id: modelOf(p), p, x, y, z, yaw: -h, clip: /^lie/.test(does) ? 'lie' : run ? 'run' : walks ? 'walk' : does in POSES ? does : 'idle', phase: walks ? s.phase : 0, scale: stature(p.id) });
   }
   for (const k of strides.keys()) if (!here.has(k)) strides.delete(k);
   crowd.draw(out);

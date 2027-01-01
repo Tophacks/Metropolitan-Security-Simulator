@@ -2,6 +2,27 @@
 
 What a player notices, the newest first. Details and evidence are in [the ledger](Documentation/LEDGER.md).
 
+## People who look after each other
+
+**Added**
+
+- In a fight, somebody who is hit in the open is pulled behind shelter by a colleague and treated there. Light wounds are dressed in a quiet moment.
+- A squad that loses its leader gets another one. People close up, and what is left of a squad joins the next. The report says so.
+- **Wait near** for groups: vehicles stand ready a few streets from an incident until you send them in.
+- Recorded movements that you have a licence for, for example from Mixamo, can be worn by the people of the game. None is included. See [ANIMATION.md](Documentation/ANIMATION.md).
+
+**Changed**
+
+- People in a fight keep to what they are doing. Before, they ran to and fro, stood in each other and got stuck far more often.
+- On long ways on foot, some people turned back and forth between two corners for ever. They arrive now.
+- People who march together go round houses. Before, somebody far behind could walk through one.
+- Agencies repair small damage themselves, and vehicles with dents stay in service. After days of fighting there are still patrol cars.
+- Boats and helicopters that get no nearer are noticed, and others are sent.
+- Very large fights cost half as much again.
+- The same city number gives a different city than before. Saved games go on.
+
+See [FRONTLINE.md](Documentation/FRONTLINE.md) and [ENGINE.md](Documentation/ENGINE.md).
+
 ## Helicopters and command
 
 **Added**

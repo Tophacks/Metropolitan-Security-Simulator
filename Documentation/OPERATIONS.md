@@ -46,6 +46,8 @@ Campaigns are saved in the folder `operations` inside the folder of the saves. A
 
 They keep to one thing until it is done. Somebody who is hit in the open is pulled behind shelter by a colleague who can, and then treated. Light wounds are dressed in a quiet moment. A squad that loses its leader gets another one; one that has only a few people left joins the next. The report counts who was brought to shelter, whose wounds were dressed, which squads came together again, and which vehicles have dents, are out of service or lost. What this changed is measured in [FRONTLINE.md](FRONTLINE.md#people-who-decide).
 
+![An officer who was hit is pulled behind a vehicle by a colleague](images/pulled-to-shelter.jpg)
+
 ## Places
 
 Streets of every kind, homes, blocks of flats, shops, offices, works and warehouses come from Town12. The fields, farms and orchards at its edge serve as rural and open ground: about one in four strongholds is there, and *Open country* in the Sandbox makes it all of them. Town12 has nothing to hide behind in a field, so boulders, trunks and low walls are placed for the fight. They are part of the simulation: people walk round them, and shots do not pass.

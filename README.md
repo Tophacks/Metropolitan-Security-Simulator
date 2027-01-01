@@ -68,6 +68,8 @@ To walk around yourself, choose "On foot" in the observer. The training yard nee
 | [Documentation/VISUALS.md](Documentation/VISUALS.md) | How the city looks, what changed and what is open |
 | [Documentation/FRONTLINE.md](Documentation/FRONTLINE.md) | What was taken from the open source game Frontline, what not, and what it brought |
 | [Documentation/PHYSICAL.md](Documentation/PHYSICAL.md) | Bodies, vehicles and the player |
+| [Documentation/ENGINE.md](Documentation/ENGINE.md) | The part that another game could use |
+| [Documentation/ANIMATION.md](Documentation/ANIMATION.md) | How people move, and how to bring recorded movements, for example from Mixamo |
 | [Documentation/COMMAND.md](Documentation/COMMAND.md) | What units are given to do, groups, and what was measured |
 | [Documentation/AVIATION.md](Documentation/AVIATION.md) | Helicopters |
 | [Documentation/EMERGENCY.md](Documentation/EMERGENCY.md) | Driving, scenes, rescue and searches, with eight demonstrations |

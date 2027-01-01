@@ -25,6 +25,8 @@ Choose vehicles or officers on the screen (Shift for several), then **To group 1
 
 **Wait near** brings the vehicles to a junction 120 to 700 metres from the incident. They stay there for up to 45 minutes, are not taken for other calls, and go in when you send them. Helicopters wait on their pad. When the incident is over, they go back to their work.
 
+![Group 1 waits near an incident](images/groups-wait-near.jpg)
+
 You say where. How they get there, what they do there and whether anybody uses force stays with the people in them. In the **Living City** the minister does not command units: the core refuses these orders, and the panel is not shown.
 
 Commands: `group_member`, `group_task`, `command_together` ([World.h](../Simulation/World/World.h)). They are in the command log, so a replay repeats them.

@@ -131,11 +131,14 @@ export class Bodies {
     const f = a.fell; if (!f) return false; const t = this.tools, o = a.object.position, { anim } = f;
     f.kept ||= f.bones.map(b => [b, b.quaternion.clone(), b.position.clone()]); // as the clips left them
     if (f.phase === 'down') {
-      const at = { x: o.x, y: o.y, z: o.z, yaw: a.yaw ?? a.object.rotation.y };
+      const at = { x: o.x, y: o.y, z: o.z, yaw: a.yaw ?? a.object.rotation.y }, pulled = low && f.age > 0.9 && a.v > 0.25;
       if (f.doll) {
         f.doll.target.x = o.x; f.doll.target.z = o.z; f.doll.read(anim.out, at); f.lying = f.doll.lying(); f.yaw = at.yaw; f.age += dt;
         const v = f.doll.parts[0][1].GetLinearVelocity(); f.still = Math.hypot(v.GetX(), v.GetY(), v.GetZ()) < 0.06 ? f.still + dt : 0;
-        if (f.still > 0.5 && f.age > 1 || f.age > 6) { f.doll.free(); f.doll = null; } // it lies; from now on that is just a pose
+        if (f.still > 0.5 && f.age > 1 || f.age > 6 || pulled && f.doll.parts[1][1].GetPosition().GetY() < o.y + 0.35) { f.doll.free(); f.doll = null; } // it lies; from now on that is just a pose
+      } else if (pulled) { // head first, to whoever pulls
+        const to = Math.atan2(-a.gz, a.gx), by = wrap(to - f.lying.yaw - (f.lying.clip === 'rise_back' ? Math.PI : 0)) * Math.min(1, dt * 3);
+        f.yaw = wrap(f.yaw + by); f.lying.yaw = wrap(f.lying.yaw + by);
       }
       a.object.rotation.y = f.face = f.yaw; t.apply(f, anim.out);
       if (low || f.age < 0.9) return true;

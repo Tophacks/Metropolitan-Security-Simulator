@@ -152,6 +152,7 @@ std::map<int64_t, const char*> doings(const World& w) {
         if (k.stage != ContactStage::Approach)
             officer(k.officer, talk ? (turn ? "listen" : "talk") : fight ? "shove" : restrain ? "work" : "escort");
     }
+    std::set<int64_t> down; // in a fight nobody sits up to wait for help, and some are pulled away
     if (w.campaign.on && !w.campaign.engagements.empty() && w.campaign.engagements.back().stage != EngagementStage::Over)
         for (const auto& f : w.campaign.engagements.back().battle.fighters) {
             using enum combat::Activity;
@@ -183,6 +184,9 @@ std::map<int64_t, const char*> doings(const World& w) {
                 break;
             case Surrendered:
                 what = f.posture == combat::Posture::Kneeling ? "kneel" : "surrender";
+                break;
+            case Down:
+                if (w.campaign.engagements.back().fighting) down.insert(f.key);
                 break;
             default:
                 break;
@@ -225,6 +229,7 @@ std::map<int64_t, const char*> doings(const World& w) {
                 break;
             }
     }
+    for (const int64_t who : down) out[who] = "lie";
     return out;
 }
 

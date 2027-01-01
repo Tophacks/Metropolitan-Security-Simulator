@@ -945,7 +945,7 @@ std::string Simulation::campaignCommand(const Command& c) {
         if (!sendTeam(*e, u, c.b == 1)) return "that team cannot leave now";
     } else {
         if (c.a < 0 || c.a >= sizeOf(w.units)) return "unknown team";
-        const bool sent = std::count(e->units.begin(), e->units.end(), c.a) && at(w.units, c.a).incident == e->incident;
+        const bool sent = e->incident != kNone && at(w.units, c.a).incident == e->incident; // or has gone by itself
         if (c.b == 0 || c.b == 1) {
             if (sent) return "that team has been sent already";
             if (!teamFree(at(w.units, c.a))) return "that team is not free";
