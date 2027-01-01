@@ -194,7 +194,10 @@ std::map<int64_t, const char*> doings(const World& w) {
             officer(b.person, "cover"); // behind the vehicle, waiting for others
         const char* what = b.chore == Chore::Chat && w.now / 7 % 3 == 0 ? "listen" : names[idx(b.chore)];
         if (!b.there && b.chore == Chore::Carry) officer(b.person, "carry");
-        if (b.there && what) out.try_emplace(4 * int64_t{b.person} + 2, what);
+        // The next work on the same spot has begun, even if its first second is not over.
+        const Place& me = at(w.people, b.person).body.at;
+        const bool on = b.there || (me.kind == PlaceKind::Point && std::hypot(b.goal.x - me.x, b.goal.y - me.y) < 0.05);
+        if (on && what) out.try_emplace(4 * int64_t{b.person} + 2, what);
     }
     for (const auto& c : s.clashes) {
         if (c.stage == ClashStage::Over || c.stage == ClashStage::Gathering) continue;

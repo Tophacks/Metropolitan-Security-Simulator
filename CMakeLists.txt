@@ -136,6 +136,10 @@ set_tests_properties(emergency.driving emergency.crashes emergency.demos_a emerg
 # Cost of the city with 10 to 500 characters who are out at once (Documentation/COMMAND.md).
 add_executable(metrosim_agent_benchmark EXCLUDE_FROM_ALL Benchmarks/agents.cpp)
 target_link_libraries(metrosim_agent_benchmark PRIVATE metrosim_core)
+# Jumps, overlaps and actions that flicker, in the street (Documentation/COMMAND.md).
+add_executable(metrosim_character_audit Benchmarks/characters.cpp)
+target_link_libraries(metrosim_character_audit PRIVATE metrosim_core)
+add_test(NAME command.characters COMMAND metrosim_character_audit ${CMAKE_SOURCE_DIR}/Simulation/Data 14 2)
 
 # Helicopters (Documentation/AVIATION.md).
 add_executable(metrosim_aviation_tests Tests/simulation/aviation_tests.cpp)

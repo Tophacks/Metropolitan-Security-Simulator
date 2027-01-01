@@ -214,7 +214,8 @@ void Simulation::assemblyArrived(Id assembly, Id civilian) {
         if (m.civilian != civilian) continue;
         if (a.phase >= AssemblyPhase::March) break; // too late
         m.presence = Presence::Here;
-        at(w.civilians, civilian).body.at = standing(a, i);
+        Place& me = at(w.civilians, civilian).body.at;
+        me = freeSpot(standing(a, i), me);
         int here = 0;
         for (const auto& k : a.members) here += k.presence == Presence::Here;
         a.peak = std::max(a.peak, here);
@@ -351,8 +352,19 @@ void Simulation::crowdStep(Id id) {
 
 /// One second of walking among each other.
 void Simulation::walkCrowd(Assembly& a, std::vector<physics::Walker>& crowd, const std::vector<int>& who) {
+    // They walk around the crews, who stay where their work is.
+    const Place& first = who.empty() ? a.place : at(w.civilians, at(a.members, who[0]).civilian).body.at;
+    const auto stands = [&](const Body& b) {
+        if (b.mover != kNone || b.at.kind != PlaceKind::Point || std::hypot(b.at.x - first.x, b.at.y - first.y) > 120) return;
+        physics::Walker k;
+        k.x = b.at.x, k.y = b.at.y, k.still = true;
+        crowd.push_back(k);
+    };
+    for (const auto& p : w.people) stands(p.body);
+    for (const auto& c : w.society.contacts)
+        if (c.stage != ContactStage::Over && c.stage != ContactStage::Transport) stands(at(w.civilians, c.civilian).body);
     for (int k = 0; k < 2; ++k) physics::stepCrowd(crowd, 0.5);
-    for (size_t k = 0; k < crowd.size(); ++k) {
+    for (size_t k = 0; k < who.size(); ++k) {
         Attendee& m = at(a.members, who[k]);
         Place& p = at(w.civilians, m.civilian).body.at;
         m.vx = crowd[k].vx, m.vy = crowd[k].vy;

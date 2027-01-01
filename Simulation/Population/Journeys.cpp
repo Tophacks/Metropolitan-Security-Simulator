@@ -109,7 +109,7 @@ void Simulation::legDone(const Mover& m) {
     Body& b = bodyOf(m.kind, m.owner);
     b.mover = kNone;
     if (m.kind == MoverKind::Civilian) at(w.civilians, m.owner).mover = kNone, at(w.civilians, m.owner).node = m.target;
-    b.at = m.to;
+    b.at = freeSpot(m.to, b.at);
     if (b.leg == Leg::ToCar) {
         const Vehicle& c = at(w.vehicles, b.car);
         const bool there = c.mover == kNone && c.status == VehicleStatus::Available &&

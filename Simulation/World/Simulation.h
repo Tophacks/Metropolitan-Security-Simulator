@@ -698,6 +698,7 @@ class Simulation {
     Point2 beside(const Place& them, double angle, double reach) const; ///< the nearest clear spot next to somebody
     /// Like stepToward, but around people and cars that are in the way. Returns the distance that is left.
     double stride(Place& me, double x, double y, double metres) const;
+    Place freeSpot(Place wanted, const Place& me, double gap = 0.55) const; ///< there, or as near to it as nobody stands yet
     bool roomAt(double x, double y, const Place& me, double nearest = 0.6) const; ///< no car there and nobody else
     Id carAt(double x, double y) const;
     bool clearOfCars(double x, double y) const { return carAt(x, y) == kNone; } ///< nobody can stand where a car is parked

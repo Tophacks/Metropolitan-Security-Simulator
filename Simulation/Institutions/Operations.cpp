@@ -414,7 +414,11 @@ void Simulation::disband(Unit& u) {
     }
     if (minds())
         for (Id p : u.crew) shiftEnd(p);
-    for (Id p : u.crew) at(w.people, p).equipped = false, schedule(w.now + (5 + p % 13) * kMinute, EventType::OfficerMoves, p);
+    for (Id p : u.crew) { // they change at the station; whoever was relieved in the street sets off at once
+        const bool street = w.society.enabled && at(w.people, p).body.at.kind == PlaceKind::Point;
+        at(w.people, p).equipped = false;
+        schedule(w.now + (5 + p % 13) * (street ? 1 : kMinute), EventType::OfficerMoves, p);
+    }
     u.crew.clear();
     const Id vehicle = u.vehicle;
     const bool late = w.now > u.shiftEnds && endOfShift(w.now) - w.now < kShift; // the change itself hands out what is there

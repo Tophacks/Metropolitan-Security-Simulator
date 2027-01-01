@@ -36,6 +36,7 @@ Id Simulation::newPatient(Id civilian, double harm, Id incident) {
     if (!found && !(fights_ && fights_->at.building != kNone)) { // hurt in the street: not within a wall
         const Point2 p = freeGround(here.x, here.y);
         here.x = p.x, here.y = p.y;
+        if (!fights_) here = freeSpot(here, c.body.at, 1.3); // nor on somebody else who lies there
     }
     if (soul(civilian).errand == Errand::Assemble) assemblyLost(soul(civilian).task, civilian);
     stepOut(c, here);
@@ -356,7 +357,7 @@ void Simulation::careStep(Id id) {
                 {PlaceKind::Point, them.id, air->body.x + door.x * c_ - door.y * s_, air->body.y + door.x * s_ + door.y * c_, 0},
                 1.5);
         } else {
-            left = stride(them, vx - 3.6 * std::cos(vh), vy - 3.6 * std::sin(vh), 0.9);
+            left = walkTo(them, {PlaceKind::Point, them.id, vx - 3.6 * std::cos(vh), vy - 3.6 * std::sin(vh), vh}, 0.9);
         }
         me.x = them.x + 0.9 * std::cos(them.heading), me.y = them.y + 0.9 * std::sin(them.heading), me.heading = them.heading;
         if (other)

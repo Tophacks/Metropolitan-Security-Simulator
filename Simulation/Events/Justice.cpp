@@ -425,7 +425,7 @@ void Simulation::contactStep(Id id) {
         double x, y, h;
         vehiclePosition(v, x, y, h);
         const double gx = x + 1.5 * std::sin(h), gy = y - 1.5 * std::cos(h);
-        const double left = stride(them, gx, gy, 1.15);
+        const double left = walkTo(them, {PlaceKind::Point, nodeOf(v.place), gx, gy, h}, 1.15); // round the houses if need be
         me.x = them.x - 0.45 * std::cos(them.heading) - 0.45 * std::sin(them.heading);
         me.y = them.y - 0.45 * std::sin(them.heading) + 0.45 * std::cos(them.heading);
         me.heading = them.heading;
