@@ -735,7 +735,7 @@ function setMode(m) {
   }
   if (RIGS.has(m)) {
     const goes = m === 'tactical' && rig.set.track && (stays || !!ops || !!replay || !!pinned); rig.take(m, eye, way); rig.tracking = goes; rig.behind = m === 'follow';
-    if (goes) { const t = target(); rig.turned = false; rig.want.dist = rig.dist = t ? 38 : 160; if (t) { Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); aside(t, true); } rig.place(); } // over the trees as long as there is nothing to see
+    if (goes) { const t = target(); rig.turned = rig.zoomed = false; rig.want.dist = rig.dist = t ? 38 : 160; if (t) { Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); fit(t); rig.dist = rig.want.dist; aside(t, true); } rig.place(); } // over the trees as long as there is nothing to see
   }
   press(); next(0);
 }
@@ -746,6 +746,8 @@ function aside(t, now) {
   const up = t.y - 0.8, flat = rig.dist * Math.cos(rig.pitch), v = lookout(t.x, up, t.z, rig.want.yaw + Math.PI, Math.min(28, flat), rig.dist * -Math.sin(rig.pitch) * Math.min(1, 28 / flat)), dx = t.x - v.x, dz = t.z - v.z; if (Math.hypot(dx, dz) < 3) return; // none is free
   const d = Math.atan2(dz, dx) - rig.want.yaw; rig.want.yaw += Math.atan2(Math.sin(d), Math.cos(d)); if (now) rig.yaw = rig.want.yaw;
 }
+/** As far away as it takes to have everybody in the picture who takes part, until the player zooms. */
+function fit(t) { if (rig.zoomed || t.wide === undefined) return; const d = Math.min(95, Math.max(38, t.wide * 1.7 + 8)); if (Math.abs(d / rig.want.dist - 1) > 0.15) rig.want.dist = d; }
 const centreOn = (eye, way) => { const t = way.y < -0.05 ? Math.min(600, Math.max(0, eye.y - ground(eye.x, eye.z)) / -way.y) : 0; return [eye.x + way.x * t, eye.z + way.z * t]; };
 /** The pictures of the Cinematic camera: a dangerous encounter first, then whoever works at an incident, then somebody on the way there, then the city. */
 let shot = 0;
@@ -763,7 +765,7 @@ function target() {
   if (pinned) { const i = S.incidents.find(i => i.id === pinned.incident); if (i) return { x: i.x, y: ground(i.x, i.y) + 0.8, z: i.y }; pinned = null; }
   if (fight) {
     const all = (E.encounters || []).some(e => e.id === fight.id) ? [...actors].filter(([k, a]) => a.person && a.p && (k === 'p:' + fight.officer || k === 'p:' + fight.person || a.p.drawn || a.p.holds === 'sidearm') && Math.hypot(a.x - fight.x, a.z - fight.y) < 45).map(([, a]) => a) : [];
-    const mid = (v, o) => (Math.min(o, ...v) + Math.max(o, ...v)) / 2, x = mid(all.map(a => a.x), fight.x), z = mid(all.map(a => a.z), fight.y); return { x, y: underfoot(x, z) + 0.8, z };
+    const mid = (v, o) => (Math.min(o, ...v) + Math.max(o, ...v)) / 2, x = mid(all.map(a => a.x), fight.x), z = mid(all.map(a => a.z), fight.y); return { x, y: underfoot(x, z) + 0.8, z, wide: Math.max(0, ...all.map(a => Math.hypot(a.x - x, a.z - z))) };
   }
   const o = ops?.now || ops?.campaign?.operations.at(-1); if (!o) return null; const door = o.building >= 0 && map.buildings[o.building], x = door ? door.door_x ?? o.x : o.x, z = door ? door.door_y ?? o.y : o.y; return { x, y: ground(x, z) + 0.8, z };
 }
@@ -774,7 +776,7 @@ function goBack() {
   if (!pinned && !fight && !ops && !E?.encounters?.length) { const i = incidents()[0]; if (!i) { hud.say('Nothing is chosen, and there is no incident'); return; } pinned = chosen = { incident: i.id }; $('target').textContent = words(i.type); }
   if (mode === 'follow' && item) { depart(); return; } if (mode !== 'tactical' && mode !== 'strategic' || within()) setMode('tactical'); else depart();
   if (!fight && !pinned) chooseFight(); const t = target(); if (!t) { hud.say('Nothing is chosen, and no incident is being followed'); pass = null; return; }
-  Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); rig.tracking = rig.set.track || !!item; if (mode === 'tactical') { rig.want.dist = Math.min(rig.want.dist, 60); rig.turned = false; aside(t, true); } rig.place(); $('mission').dataset.for = '';
+  Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); rig.tracking = rig.set.track || !!item; if (mode === 'tactical') { rig.want.dist = Math.min(rig.want.dist, 60); rig.turned = rig.zoomed = false; fit(t); aside(t, true); } rig.place(); $('mission').dataset.for = '';
 }
 function followNow() { if (!spectator.picked.first) nearestOne(0); setMode('follow'); }
 /** Somebody to follow when nobody was chosen: whoever is on duty near the middle of the picture comes first. */
@@ -867,7 +869,7 @@ function next(step = 1) {
   if (mode === 'inside') { if (step && indoor.view !== 'overview' && indoor.data) { indoor.next(); return; } pick += step; const all = enterable(); visit(all[pick % all.length].id); return; }
   pick += step; let text = '';
   if (mode === 'strategic') { if (step) { const d = map.districts[pick % map.districts.length]; depart(); rig.at = { x: d.x + d.w / 2, y: ground(d.x + d.w / 2, d.y + d.h / 2), z: d.y + d.h / 2 }; rig.place(); text = d.name; } $('target').textContent = text; return; }
-  if (mode === 'follow') { if (step || !spectator.picked.first) nearestOne(step); following = spectator.picked.first?.key ?? null; $('target').textContent = spectator.picked.first ? '' : 'Nobody is there to follow'; return; }
+  if (mode === 'follow') { if (step || !spectator.picked.first) nearestOne(step); following = spectator.picked.first?.key ?? null; if (!step && spectator.picked.first?.person) rig.want.dist = Math.min(rig.want.dist, 6); $('target').textContent = spectator.picked.first ? '' : 'Nobody is there to follow'; return; }
   if (mode === 'free' || mode === 'street') { $('target').textContent = ''; return; }
   if (mode === 'tactical' && !rig.tracking && !step) { $('target').textContent = ''; return; }
   if (mode === 'tactical' && step) { if (!(E.encounters || []).length && S.incidents.length) { const i = incidents()[(pick - 1) % S.incidents.length]; chosen = { incident: i.id }; spectator.clear(); goBack(); $('target').textContent = words(i.type); return; } depart(); pinned = null; rig.tracking = rig.set.track; }
@@ -970,7 +972,7 @@ const held = (...k) => +k.some(c => keys.has(c));
 const wishes = () => ({ ahead: held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'), right: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), up: rig.orbits ? 0 : held('KeyE') - held('KeyQ'), turn: rig.orbits ? held('KeyE') - held('KeyQ') : 0, fast: keys.has('ShiftLeft') || keys.has('ShiftRight'), slow: keys.has('AltLeft') });
 function steer(dt) {
   if (mode === 'foot') { walk?.update(dt); return; }
-  if (RIGS.has(mode) && !within()) { const t = target(), w = wishes(); if (w.turn) rig.turned = true; if (mode === 'tactical' && rig.tracking && t && (fight || pinned?.incident !== undefined)) aside(t); rig.step(dt, w, t); camera.position.copy(rig.eye); const g = rig.goal; look(g.x, g.y, g.z); return; }
+  if (RIGS.has(mode) && !within()) { const t = target(), w = wishes(); if (w.turn) rig.turned = true; if (mode === 'tactical' && rig.tracking && t && (fight || pinned?.incident !== undefined)) { fit(t); aside(t); } rig.step(dt, w, t); camera.position.copy(rig.eye); const g = rig.goal; look(g.x, g.y, g.z); return; }
   if (mode === 'inside') { indoor.steer(camera, yaw, pitch); return; }
   if (mode === 'aerial') {
     if (!dragging) spin += dt * 0.02;
@@ -1132,7 +1134,7 @@ $('view').addEventListener('pointermove', e => {
 });
 $('view').addEventListener('dblclick', () => { if (mode === 'foot' || within()) return; if (chosen) goBack(); else if (spectator.picked.first) setMode('follow'); });
 $('view').addEventListener('contextmenu', e => e.preventDefault());
-$('view').addEventListener('wheel', e => { e.preventDefault(); if (mode === 'foot') return; if (RIGS.has(mode) && !within() && !e.altKey) rig.zoom(e.deltaY); else rig.lens(e.deltaY * 0.03); keepCamera(); }, { passive: false });
+$('view').addEventListener('wheel', e => { e.preventDefault(); if (mode === 'foot') return; if (RIGS.has(mode) && !within() && !e.altKey) rig.zoomed = true, rig.zoom(e.deltaY); else rig.lens(e.deltaY * 0.03); keepCamera(); }, { passive: false });
 
 const bookmarks = () => bookmarks.all ||= new Bookmarks(map?.name || 'city');
 function loadView(v) { if (mode === 'foot') return; const was = within(); if (was) outside(); depart(); if (was) pass = null; if (!rig.load(v)) return; cine = false; leave(); mode = v.mode; pinned = null; fight = null; home = null; following = null; own = mode === 'tactical'; press(); keepCamera(); panel.refresh(); $('indoors').hidden = true; $('target').textContent = ''; $('history').hidden = $('forces').hidden = !watching(); }

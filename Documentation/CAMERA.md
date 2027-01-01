@@ -17,7 +17,7 @@ The same cameras work in the Living City, Operations Mode, engagements, the sand
 
 One camera moves into the next over half a second to one and a half seconds, and rises over the roofs on a long way. Beyond 3 km it cuts. The cinematic camera also cuts between its own pictures.
 
-**Nobody has to stay.** W, A, S or D takes the free camera out of any other one. Tactical goes with the incident until you move it; then it stays where you put it, also when a new operation begins. G or "Return" goes back to what you have chosen, or else to the incident.
+**Nobody has to stay.** W, A, S or D takes the free camera out of any other one. Tactical goes with the incident, from a side without a tree or wall before it and far enough away to show everybody who takes part, until you move it; then it stays where you put it, also when a new operation begins. G or "Return" goes back to what you have chosen, or else to the incident.
 
 | Keys | |
 |---|---|
