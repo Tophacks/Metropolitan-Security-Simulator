@@ -57,7 +57,7 @@ export class Viewpoint {
   pan(dx, dy, height = 700) {
     if (!this.orbits || this.mode === 'follow') return this.turn(dx, dy);
     const m = 2 * this.dist * Math.tan(this.set.fov * Math.PI / 360) / height, c = Math.cos(this.yaw), s = Math.sin(this.yaw), f = dy * m / Math.max(0.35, Math.sin(-this.pitch));
-    this.at.x += c * f + s * dx * m; this.at.z += s * f - c * dx * m; this.tracking = false;
+    this.slide(c * f + s * dx * m, s * f - c * dx * m); this.tracking = false;
   }
   /** One notch of a wheel is about 100. Around a place the distance changes, from the eye the camera goes along its view. */
   zoom(delta) {
@@ -88,9 +88,14 @@ export class Viewpoint {
     if (this.orbits) {
       if (this.mode !== 'follow' && (ahead || right)) this.tracking = false;
       if (this.mode === 'follow') this.chase(dt, target, 0.07); else if (this.tracking && target) this.chase(dt, target, 0.5);
-      else { this.at.x += move('x'); this.at.z += move('z'); const g = this.ground(this.at.x, this.at.z); this.at.y += (g - this.at.y) * share(dt, 0.25 * s); }
+      else { this.slide(move('x'), move('z')); const g = this.ground(this.at.x, this.at.z); this.at.y += (g - this.at.y) * share(dt, 0.25 * s); }
     } else this.fly(move('x'), move('y'), move('z'), dt);
     this.place(share(dt, 0.1));
+  }
+  /** Moves the place that is looked at. It passes over houses that are lower than the eye and along those that are higher, where the view would end in a wall. */
+  slide(dx, dz) {
+    const a = this.at, high = a.y - this.way.y * this.dist, stop = (x, z) => this.set.collide && this.mode !== 'strategic' && this.solid(x, high, z) && !this.solid(a.x, high, a.z);
+    if (stop(a.x + dx, a.z)) this.v.x = dx = 0; a.x += dx; if (stop(a.x, a.z + dz)) this.v.z = dz = 0; a.z += dz;
   }
   chase(dt, target, tau) {
     if (!target) return;

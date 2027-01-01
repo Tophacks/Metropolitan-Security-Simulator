@@ -123,7 +123,7 @@ Looked at in December 2026, with the source of each. None was added: what they d
 
 - Frame rates on a graphics card have not been measured. See the note under the measurements.
 - Without perspective the picture is cut where the camera stands, so in Tactical a high house right before it is shown open. It looks down at 34° or steeper.
-- "Stop at buildings" is on at first and can be switched off. The Tactical and Follow cameras then move softly out of a house, so part of its wall can be seen for a moment. It goes by the plan and the number of floors of a house, not by its exact shape. Trees, poles and vehicles do not stop the camera.
+- "Stop at buildings" is on at first and can be switched off. The Tactical and Follow cameras then move softly out of a house, so part of its wall can be seen for a moment. The place that the Tactical camera looks at passes over houses that are lower than the camera and along higher ones. All of this goes by the plan and the number of floors of a house, not by its exact shape. Trees, poles and vehicles do not stop the camera.
 - In a building the view stays the one with the walls cut away. Moving takes the camera out above the roof.
 - People and vehicles are known within 700 m of the middle of the picture. In the Strategic camera, units and incidents are shown everywhere, but the residents only there.
 - Light people cast no shadow and show no equipment that is not part of their model. Whoever takes part in a fight stays a full figure as long as there is room.

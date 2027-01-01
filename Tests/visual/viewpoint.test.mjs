@@ -48,6 +48,11 @@ test('a view around a place does not stay in a house', () => {
   const w = look({ x: 10, y: 0, z: 0 }, true); assert.ok(!house(w.eye.x, w.eye.y, w.eye.z) && w.near > 1, 'farther away when the place itself is in the house');
   let last = null, leap = 0; const m = look({ x: 0, y: 0, z: 45 }, true); for (let i = 0; i < 300; i++) { m.at.z -= 0.15; m.step(1 / 60); if (last) leap = Math.max(leap, Math.hypot(m.eye.x - last.x, m.eye.y - last.y, m.eye.z - last.z)); last = { ...m.eye }; } assert.ok(leap < 3, `no jump on the way in: ${leap}`);
 });
+test('moving the view goes over low houses and along high ones', () => {
+  const go = (top, collide = true, steps = 240) => { const v = new Viewpoint({ solid: (x, y, z) => x > 20 && x < 60 && Math.abs(z) < 50 && y < top, set: { collide } }); v.take('tactical', { x: -20, y: 25, z: 0 }, { x: 0.6, y: -0.75, z: 0 }); v.at = { x: 0, y: 0, z: 0 }; v.yaw = v.want.yaw = 0.4; let into = false; for (let i = 0; i < steps; i++) { v.step(1 / 60, { ahead: 1 }); into ||= v.at.x > 21; } return [v, into]; };
+  assert.ok(go(8)[1], 'over a low one'); const [v, into] = go(90); assert.ok(!into && v.at.z > 20, 'along a high one'); assert.ok(go(90, false)[1], 'through it when that is switched off');
+  const [w] = go(90, true, 0); w.yaw = w.want.yaw = 0; for (let i = 0; i < 40; i++) w.pan(0, 30, 720); assert.ok(w.at.x < 21, 'by hand as well');
+});
 test('bookmarks bring back the same picture, and damaged ones are refused', () => {
   const v = new Viewpoint().take('tactical', { x: 7, y: 30, z: 9 }, down); v.set.flat = true; run(v, 0.3, { right: 1 }); const b = JSON.parse(JSON.stringify(v.save())), w = new Viewpoint(); assert.ok(w.load(b)); near(w.eye.x, v.eye.x, 0.01); near(w.eye.y, v.eye.y, 0.01); assert.equal(w.set.flat, true);
   for (const bad of [null, {}, { ...b, mode: 'x' }, { ...b, eye: [1, 2] }, { ...b, yaw: 'north' }, { ...b, at: [1, null, 2] }]) assert.equal(w.load(bad), false);
