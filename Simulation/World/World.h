@@ -1139,7 +1139,9 @@ inline void io(auto& a, CrimeNetwork& v) {
         a("joined", v.joined);
         a("left", v.left);
     }
-    if (std::remove_cvref_t<decltype(a)>::kReading || v.leader != kNone || v.dead) {
+    const CrimeNetwork fresh;
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.leader != kNone || v.dead || v.morale != fresh.morale ||
+        v.fatigue != fresh.fatigue || v.clashes || v.hurt || v.successions) {
         a("leader", v.leader);
         a("morale", v.morale);
         a("fatigue", v.fatigue);

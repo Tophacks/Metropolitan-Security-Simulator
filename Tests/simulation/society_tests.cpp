@@ -429,6 +429,14 @@ void saves() {
         std::printf("  saved during: %s\n", what.c_str());
     }
     CHECK(done.size() == 3);
+
+    // A group that has lost its leader keeps its mood, which decides how long it holds out in the next fight.
+    Simulation group = city(4), same;
+    CHECK(!group.w.regional.networks.empty());
+    CrimeNetwork& n = group.w.regional.networks.front();
+    n.leader = kNone, n.dead = 0, n.morale = 0.2, n.fatigue = 0.7;
+    CHECK(same.load(group.save()).empty());
+    CHECK(same.w.regional.networks.front().morale == 0.2 && same.w.regional.networks.front().fatigue == 0.7);
 }
 
 /// Everybody is in one place at a time, all the time.
