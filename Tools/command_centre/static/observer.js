@@ -582,7 +582,7 @@ function motion(dt) {
       a.aside = (a.aside || 0) + (off.turn - (a.aside || 0)) * sharp; a.back = off.back;
     }
     a.x = x; a.z = z; a.p = p;
-    if (a.alight && alight(a, dt)) continue;
+    if (a.alight && a.mixer && alight(a, dt)) continue; // not before the model is there
     if (a.mixer) {
       const away_ = Math.hypot(x - camera.position.x, camera.position.y - floor, z - camera.position.z), inView = pace.sees(x, floor + 1, z, 5) && !(away_ > 35 && hides(a, x, floor, z)), step = pace.step(a, inView, away_, dt, k === following);
       a.object.visible = inView; shade(a, away_); if (inView) a.rank = ++rank;
@@ -743,7 +743,9 @@ function setMode(m) {
 let sided = 0;
 function aside(t, now) {
   if (rig.turned || !town || !now && performance.now() - sided < 2500) return; sided = performance.now();
-  const up = t.y - 0.8, flat = rig.dist * Math.cos(rig.pitch), v = lookout(t.x, up, t.z, rig.want.yaw + Math.PI, Math.min(28, flat), rig.dist * -Math.sin(rig.pitch) * Math.min(1, 28 / flat)), dx = t.x - v.x, dz = t.z - v.z; if (Math.hypot(dx, dz) < 3) return; // none is free
+  const one = mode === 'follow', w = rig.want, flat = one ? w.dist * Math.cos(w.pitch) : rig.dist * Math.cos(rig.pitch), rise = one ? w.dist * -Math.sin(w.pitch) + 1.2 : rig.dist * -Math.sin(rig.pitch) * Math.min(1, 28 / flat), up = t.y - (one ? 1.2 : 0.8);
+  const v = lookout(t.x, up, t.z, w.yaw + Math.PI, Math.min(28, flat), rise), dx = t.x - v.x, dz = t.z - v.z; if (Math.hypot(dx, dz) < (one ? 1.5 : 3)) return; // none is free
+  if (one) { w.pitch = Math.atan2(t.y - v.y, Math.hypot(dx, dz)); w.dist = Math.hypot(dx, v.y - t.y, dz); }
   const d = Math.atan2(dz, dx) - rig.want.yaw; rig.want.yaw += Math.atan2(Math.sin(d), Math.cos(d)); if (now) rig.yaw = rig.want.yaw;
 }
 /** As far away as it takes to have everybody in the picture who takes part, until the player zooms. */
@@ -869,7 +871,7 @@ function next(step = 1) {
   if (mode === 'inside') { if (step && indoor.view !== 'overview' && indoor.data) { indoor.next(); return; } pick += step; const all = enterable(); visit(all[pick % all.length].id); return; }
   pick += step; let text = '';
   if (mode === 'strategic') { if (step) { const d = map.districts[pick % map.districts.length]; depart(); rig.at = { x: d.x + d.w / 2, y: ground(d.x + d.w / 2, d.y + d.h / 2), z: d.y + d.h / 2 }; rig.place(); text = d.name; } $('target').textContent = text; return; }
-  if (mode === 'follow') { if (step || !spectator.picked.first) nearestOne(step); following = spectator.picked.first?.key ?? null; if (!step && spectator.picked.first?.person) rig.want.dist = Math.min(rig.want.dist, 6); $('target').textContent = spectator.picked.first ? '' : 'Nobody is there to follow'; return; }
+  if (mode === 'follow') { if (step || !spectator.picked.first) nearestOne(step); following = spectator.picked.first?.key ?? null; if (!step) { rig.turned = rig.zoomed = false; if (spectator.picked.first?.person) { rig.want.dist = Math.min(rig.want.dist, 6); rig.want.pitch = -0.4; } } $('target').textContent = spectator.picked.first ? '' : 'Nobody is there to follow'; return; }
   if (mode === 'free' || mode === 'street') { $('target').textContent = ''; return; }
   if (mode === 'tactical' && !rig.tracking && !step) { $('target').textContent = ''; return; }
   if (mode === 'tactical' && step) { if (!(E.encounters || []).length && S.incidents.length) { const i = incidents()[(pick - 1) % S.incidents.length]; chosen = { incident: i.id }; spectator.clear(); goBack(); $('target').textContent = words(i.type); return; } depart(); pinned = null; rig.tracking = rig.set.track; }
@@ -972,7 +974,7 @@ const held = (...k) => +k.some(c => keys.has(c));
 const wishes = () => ({ ahead: held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'), right: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), up: rig.orbits ? 0 : held('KeyE') - held('KeyQ'), turn: rig.orbits ? held('KeyE') - held('KeyQ') : 0, fast: keys.has('ShiftLeft') || keys.has('ShiftRight'), slow: keys.has('AltLeft') });
 function steer(dt) {
   if (mode === 'foot') { walk?.update(dt); return; }
-  if (RIGS.has(mode) && !within()) { const t = target(), w = wishes(); if (w.turn) rig.turned = true; if (mode === 'tactical' && rig.tracking && t && (fight || pinned?.incident !== undefined)) { fit(t); aside(t); } rig.step(dt, w, t); camera.position.copy(rig.eye); const g = rig.goal; look(g.x, g.y, g.z); return; }
+  if (RIGS.has(mode) && !within()) { const t = target(), w = wishes(); if (w.turn) rig.turned = true; if (mode === 'tactical' && rig.tracking && t && (fight || pinned?.incident !== undefined)) { fit(t); aside(t); } if (mode === 'follow' && t?.person && t.yaw === undefined && !rig.zoomed) aside(t); rig.step(dt, w, t); camera.position.copy(rig.eye); const g = rig.goal; look(g.x, g.y, g.z); return; }
   if (mode === 'inside') { indoor.steer(camera, yaw, pitch); return; }
   if (mode === 'aerial') {
     if (!dragging) spin += dt * 0.02;
