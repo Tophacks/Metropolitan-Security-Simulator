@@ -94,7 +94,8 @@ export class Spectator {
     if (item.unit >= 0) { /* whoever got into a vehicle is where it is */ for (const v of actors.values()) if (!v.person && v.p?.unit === item.unit && v.x !== undefined) return { x: v.object.position.x, y: v.object.position.y, z: v.object.position.z, yaw: v.v > 0.6 ? -v.yaw : undefined }; const m = this.units.get(item.unit); if (m) { const s = this.spot(m); return { ...s, y: ground(s.x, s.z) }; } }
     return null;
   }
-  item(k, p) { return p.person ? { key: k, person: true, id: p.id, officer: !!p.officer, unit: p.unit ?? -1 } : p.unit !== undefined ? { key: k, unit: p.unit, id: p.id } : { key: k, id: p.id, unit: -1 }; }
+  /** What is chosen, with its place at that moment: the camera may be gone before the next report comes. */
+  item(k, p) { const last = { x: p.x, y: this.o.ground(p.x, p.z, p.up), z: p.z }; return p.person ? { key: k, last, person: true, id: p.id, officer: !!p.officer, unit: p.unit ?? -1 } : p.unit !== undefined ? { key: k, last, unit: p.unit, id: p.id } : { key: k, last, id: p.id, unit: -1 }; }
   /** Things on the screen that can be chosen. */
   things() {
     const out = [], { ground } = this.o, S = this.o.state();

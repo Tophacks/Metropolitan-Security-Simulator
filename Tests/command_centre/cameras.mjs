@@ -49,8 +49,8 @@ try {
   assert.ok(geometries > 0 && await page.evaluate(() => observer.renderer.info.memory.geometries) > 0.8 * geometries);
   // Bookmarks outlive the page
   await page.keyboard.press('5'); await rest(); await page.waitForTimeout(700); await page.keyboard.press('b'); const kept = await eye(); await hold('e', 15); await page.keyboard.press('Shift+Digit1'); await rest(); assert.ok(far(await eye(), kept) < 0.5, 'the saved view'); assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('metro.views.' + document.getElementById('city').textContent)).length), 1);
-  // Over a gap in the ground of the town the camera stays where it is
-  const gap = await page.evaluate(() => { for (let x = 1000; x < 2400; x += 7) for (let z = 4300; z < 5600; z += 7) if ([[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].every(([a, b]) => observer.ground(x + a, z + b, 420) === 420)) return [x, z]; return null; }); assert.ok(gap, 'a place without ground');
+  // Over a gap in the ground of the town, where nothing lies at any height, the camera stays where it is
+  const gap = await page.evaluate(() => { for (let x = 1000; x < 2400; x += 7) for (let z = 4300; z < 5600; z += 7) if (observer.ground(x, z, 420) === 420 && observer.ground(x, z) === 0) return [x, z]; return null; }); assert.ok(gap, 'a place without ground');
   const still = await page.evaluate(async ([x, z]) => { const wait = ms => new Promise(done => setTimeout(done, ms)), p = observer.camera.position.clone(); observer.view(x, 420, z, 1, -0.5); await wait(4000); const y = observer.rig.eye.y; observer.view(p.x, p.y, p.z, 0, -0.5); return y; }, gap); assert.ok(Math.abs(still - 420) < 0.01, `the camera climbed to ${still}`);
   // Three displays
   await page.keyboard.press('h'); assert.equal(await page.locator('#stats').isVisible(), false); assert.equal(await page.locator('#clock').isVisible(), true); await page.keyboard.press('h'); for (const id of ['top', 'bottom', 'marks']) assert.equal(await page.locator('#' + id).isVisible(), false, id); await page.keyboard.press('Escape'); assert.equal(await page.locator('#bottom').isVisible(), true);
@@ -72,8 +72,8 @@ try {
   }
   await page.keyboard.press('Space'); await page.waitForFunction(() => document.querySelector('#speeds [aria-pressed=true]')?.value !== '0'); await page.keyboard.press('Space'); await page.waitForFunction(() => document.querySelector('#speeds [aria-pressed=true]')?.value === '0');
   await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => observer.spectator.picked.first), null);
-  // 250 people: whoever does not get a figure of their own is shown as one of the light ones, and all of them are only pictures
-  const now = await state(); await page.evaluate(() => { const real = window.fetch, c = observer.camera.position, up = observer.ground(c.x, c.z); observer.view(c.x, up + 45, c.z, 0, -0.9); window.fetch = async (u, o) => { const r = await real(u, o); if (!String(u).startsWith('/api/entities')) return r; const e = await r.json(); e.people = Array.from({ length: 250 }, (_, i) => ({ key: 4 * (900000 + i) + 1, id: 900000 + i, x: c.x + 14 + (i % 16) * 3, y: c.z + ((i >> 4) - 8) * 3, z: up, h: i, build: i % 4, moving: false, clothes: i % 12, health: 1 })); return new Response(JSON.stringify(e)); }; });
+  // 250 people in the open, where the Tactical camera was before, since the last place followed can be among houses: whoever does not get a figure of their own is shown as one of the light ones, and all of them are only pictures
+  const now = await state(); await page.evaluate(([x, , z]) => { const real = window.fetch, c = { x, z }, up = observer.ground(c.x, c.z); observer.view(c.x, up + 45, c.z, 0, -0.9); window.fetch = async (u, o) => { const r = await real(u, o); if (!String(u).startsWith('/api/entities')) return r; const e = await r.json(); e.people = Array.from({ length: 250 }, (_, i) => ({ key: 4 * (900000 + i) + 1, id: 900000 + i, x: c.x + 14 + (i % 16) * 3, y: c.z + ((i >> 4) - 8) * 3, z: up, h: i, build: i % 4, moving: false, clothes: i % 12, health: 1 })); return new Response(JSON.stringify(e)); }; }, place);
   await page.waitForFunction(() => observer.crowd.shown > 80); assert.ok(await page.evaluate(() => [...observer.actors.values()].filter(a => a.person).length <= 14)); assert.deepEqual(await state(), now);
   }
   if (process.argv[2] !== 'city') {
