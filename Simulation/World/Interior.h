@@ -79,6 +79,7 @@ struct IndoorSpot {
     int floor = 0;
     double p = 0, q = 0, heading = 0;
     bool moving = false;
+    double climb = 0; ///< on the stairs: floors above this one, below it when negative
 };
 IndoorSpot indoorAt(const Interior& plan, const Stay& stay, SimTime now);
 

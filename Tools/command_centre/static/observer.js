@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Free-roaming 3D view of the running simulation in WebGL. It only reads state, so watching never changes what happens. "On foot" is the
-// exception: it adds a playable character (physical/city.js), whose crashes into buildings are sent to the simulation as orders.
+// exception: it adds a playable character (physical/city.js), and what that character hits or hurts is sent to the simulation as reports.
 // Simulation (x, y) in metres maps to scene (x, z). Models face +X; building fronts face +Z.
 import * as T from './vendor/three.min.js';
 import { Destruction, dent } from './destruction.js';
@@ -10,7 +10,10 @@ import { Encounters, hold, once, words as told, modelsFrom } from './encounter.j
 import { basis, grip, release, astride, stepAside } from './grip.js';
 import { blood, clutching, recoil, recover, setBlood } from './wounds.js';
 import { settle as into, arrive, Pace, KNEEL, wounded, limp } from './pose.js';
-import { EmergencyView, lean } from './emergency.js';
+import { EmergencyView } from './emergency.js';
+import { Bodies } from './bodies.js';
+import { chassis, ride } from './chassis.js';
+import { Occupants } from './occupants.js';
 import { InteriorView } from './interior.js';
 import { Devices } from './devices.js';
 import { Angles } from './tactical.js';
@@ -37,9 +40,9 @@ const get = async url => { const r = await fetch(url); if (!r.ok) throw new Erro
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const ROAD = { street: 9, arterial: 15, highway: 24, bridge: 16, tunnel: 14, water: 40 };
 const QUALITY = {
-  low: { lod: 2, people: 14, near: 1, close: 0, finest: 0, shadow: 0, ratio: 1, far: 40, crowd: 120 }, medium: { lod: 1, people: 45, near: 1, close: 14, finest: 16, shadow: 2048, ratio: 1.25, far: 55, crowd: 250 },
-  high: { lod: 0, people: 110, near: 0, close: 25, finest: 8, shadow: 4096, ratio: 1.5, far: 75, crowd: 400 }, ultra: { lod: 0, people: 160, near: 0, close: 45, finest: 20, shadow: 4096, ratio: 2, far: 110, crowd: 500 },
-}; // people: figures with a skeleton of their own at most; finest: how many of them in the finest model; far: metres from which people and moving vehicles are drawn as light models; crowd: how many of the light people
+  low: { lod: 2, people: 14, near: 1, close: 0, finest: 0, shadow: 0, ratio: 1, far: 40, crowd: 120, falls: 0, seats: 0 }, medium: { lod: 1, people: 45, near: 1, close: 14, finest: 16, shadow: 2048, ratio: 1.25, far: 55, crowd: 250, falls: 6, seats: 10 },
+  high: { lod: 0, people: 110, near: 0, close: 25, finest: 8, shadow: 4096, ratio: 1.5, far: 75, crowd: 400, falls: 12, seats: 18 }, ultra: { lod: 0, people: 160, near: 0, close: 45, finest: 20, shadow: 4096, ratio: 2, far: 110, crowd: 500, falls: 20, seats: 28 },
+}; // people: figures with a skeleton of their own at most; finest: how many of them in the finest model; far: metres from which people and moving vehicles are drawn as light models; falls: how many fall with limbs of their own at a time; seats: people shown in vehicles; crowd: how many of the light people
 const kept = (key, value) => { try { if (value === undefined) return JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify(value)); } catch { return null; } };
 const picture = { shadow: 'auto', adapt: true }; { const k = kept('metro.picture'); if (['auto', '0', '2048', '4096'].includes(k?.shadow)) picture.shadow = k.shadow; if (typeof k?.adapt === 'boolean') picture.adapt = k.adapt; }
 const shadowSize = () => picture.shadow === 'auto' ? Q.shadow : +picture.shadow;
@@ -276,9 +279,10 @@ async function car(id, p) {
   for (const w of wheels) if (/^wheel_f/.test(w.name)) w.userData.steers = true;
   object.updateMatrixWorld(true); const places = lampPlaces(lit.map(([, kind, o]) => [o, kind]), object);
   if (p.dents?.length) dent(object, p.dents);
+  const rest = wheels.map(w => { const at = object.worldToLocal(w.getWorldPosition(new T.Vector3())), size = new T.Box3().setFromObject(w).getSize(new T.Vector3()); return [at.x, at.z, w.position.y, Math.max(0.2, size.y / 2)]; });
   const near = [...object.children], light = new T.Group(); light.visible = false;
   if (!p.dents?.length) flat(id, 2).then(parts => { for (const [geo, mat] of parts) { let m = mat; if (PRIVATE.has(p.vehicle) && /M_(silver|teal|wine)/.test(m.name)) { m = m.clone(); m.color.setHex(PAINT[p.id % PAINT.length]); } if (/beacon_(blue|red)/.test(m.name)) { m = m.clone(); lights.push(m); } const o = new T.Mesh(geo, m); o.castShadow = o.receiveShadow = true; light.add(o); } object.add(light); light.userData.ready = true; }).catch(() => {});
-  return { near, light, object, wheels, lights, lit, places, beacons: new Set(lights.map(m => m.name)).size, long: shape.x, wide: Math.min(shape.z, 2.6), lampAt: shape.y > 2.2 ? 0.95 : 0.68, shape, heavy: shape.y > 2.2, dents: p.dents?.length ? JSON.stringify(p.dents) : '' };
+  return { chassis: chassis(p.vehicle, rest), rest, near, light, object, wheels, lights, lit, places, beacons: new Set(lights.map(m => m.name)).size, long: shape.x, wide: Math.min(shape.z, 2.6), lampAt: shape.y > 2.2 ? 0.95 : 0.68, shape, heavy: shape.y > 2.2, dents: p.dents?.length ? JSON.stringify(p.dents) : '' };
 }
 /** Movements that end in another place than they began: they stay in their last pose until the next one takes over. */
 const ENDS = ['collapse', 'drop_back', 'rise_front', 'rise_back'];
@@ -471,6 +475,8 @@ function shade(a, away) { const on = away < (a.shades === false ? 60 : 70); if (
 const back = kept => kept?.forEach(([b, q]) => b.quaternion.copy(q));
 const keep = (a, names) => { if (!a.bones) { a.bones = {}; a.object.traverse(o => { if (o.isBone) a.bones[o.name] = o; }); } return names.map(n => a.bones[n]).filter(Boolean).map(b => [b, b.quaternion.clone()]); };
 const LEGS = ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'], TRUNK = ['spine_01', 'neck_01'];
+/** Takes off the bones what the last frame laid on top of the clips, in the reverse order. The clips do not write bones that do not move in them. */
+function undress(a) { back(a.planted); release(a); recover(a); back(a.carried); a.planted = a.carried = null; a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null; }
 /** One step of a person's movement: what they do, what they hold, and how the one passes into the other. */
 function move(a, p, dt, away) {
   const officers = p.unit !== undefined && !p.moving ? gear.crew(p.unit) : [], me = officers.findIndex(o => o.id === p.id);
@@ -486,10 +492,10 @@ function move(a, p, dt, away) {
   if (!low && !now) a.lies = null;
   a.low = low;
   const reload = a.once?.why === 'reload'; // the hands do that, the body keeps its stance
-  hold(a, p, now);
+  hold(a, p, now); if (p.drawn || p.side !== undefined || low) bodies.expect(a);
   play(a, now && !reload ? basis(a, now) : low ? act : a.v > 2.6 ? 'run' : a.v > 0.25 ? 'walk' : basis(a, reload ? 'ready' : act || (me >= 0 ? gear.stance(officers[me], officers, me) : 'idle')));
-  back(a.planted); release(a); recover(a); back(a.carried); a.planted = a.carried = null; // what the last frame laid on top comes off in the reverse order
-  a.unbent?.forEach(([b, q]) => b.quaternion.copy(q)); a.unbent = null; // the clips do not write bones that do not move in them
+  bodies.take(a); undress(a);
+  if (bodies.drive(a, low || (!!now && a.once?.why === 'fall'), dt * (speed ? 1 : 0))) { fights.marks.bleed(p.key, a, p, speed ? dt : 0); detail(a, away); gear.fit(a, away); return; } // the yard's limbs have them
   const heldTool = a.playing === "radio" && p.doing === "radio" && !p.holds ? "tool_radio" :
     a.playing === "work" && a.id === "construction_worker" ? (p.id % 2 ? "tool_pickaxe" : "tool_sledgehammer") : null;
   equip(a, heldTool).catch(() => {});
@@ -525,7 +531,7 @@ function distant(list, dt) {
 function hides(a, x, y, z, half = 0.6, high = 1.9) { if (rig.set.flat || !sight) return a.behind = false; if ((looks + (a.nth ??= looks++)) % 10 === 0 || a.behind === undefined) a.behind = sight.hidden(camera.position, x, y + high, z, half); return a.behind; }
 const a_ = k => actors.get(k);
 /** Takes a figure or a vehicle away, with what only it had on the graphics card. */
-function drop(a) { live.remove(a.object); a.mixer?.stopAllAction(); a.mixer?.uncacheRoot(a.object); const own = new Set(); a.object.traverse(o => { if (o.isSkinnedMesh) own.add(o.skeleton); }); own.forEach(s => s.dispose()); }
+function drop(a) { bodies.drop(a); live.remove(a.object); a.mixer?.stopAllAction(); a.mixer?.uncacheRoot(a.object); const own = new Set(); a.object.traverse(o => { if (o.isSkinnedMesh) own.add(o.skeleton); }); own.forEach(s => s.dispose()); }
 function motion(dt) {
   if (snaps.length < 2) { if (!snaps.length) return; viewTime = snaps[0].now; }
   const last = snaps.at(-1), lag = Math.max(1.2, 0.7 * speed);
@@ -565,14 +571,13 @@ function motion(dt) {
     const v = dt > 0 ? gone / dt : 0; a.v = (a.v || 0) * 0.9 + v * 0.1;
     const floor = town ? ground(x, z, up) : 0.1;
     a.object.position.set(x, floor + (p.on !== undefined ? 1 : 0), z); // the simulation knows the lane, the pavement and the parking space
-    a.object.rotation.y = a.yaw; a.floor = floor;
-    if (town && !p.person) { const c = 1.6 * Math.cos(a.yaw), s = -1.6 * Math.sin(a.yaw); a.object.rotation.order = 'YZX'; a.object.rotation.z = Math.atan2(ground(x + c, z + s, up) - ground(x - c, z - s, up), 3.2); }
-    if (a.wheels) { // the body on its springs; a crash gives its own
-      a.object.rotation.order = 'YZX';
-      const along = dt > 0 && speed > 0 && speed <= 60 ? ((a.v || 0) - (a.v0 ?? a.v ?? 0)) / dt / speed : 0, across = dt > 0 && speed > 0 && speed <= 60 ? (a.v || 0) * (a.yaw - (a.yaw0 ?? a.yaw)) / dt / speed / speed : 0;
-      const [pitch, roll] = p.roll !== undefined ? [p.pitch, p.roll] : lean(along, across, a.heavy), k = Math.min(1, dt * (p.roll !== undefined ? 12 : 3));
-      a.pitch = (a.pitch || 0) + (pitch - (a.pitch || 0)) * k; a.roll = (a.roll || 0) + (roll - (a.roll || 0)) * k; a.v0 = a.v; a.yaw0 = a.yaw;
-      a.object.rotation.z = (town ? a.object.rotation.z : 0) + a.pitch; a.object.rotation.x = a.roll;
+    a.object.rotation.y = a.fell?.face ?? a.yaw; a.floor = floor;
+    if (a.person && far < 60 && mode !== 'foot') { const s = bodies.clear(a, x, floor, z, dt, !a.fell && !a.low); a.object.position.x += s.x; a.object.position.z += s.z; }
+    if (a.wheels) { // the slope of the road, and the body on its springs; a crash throws it about as the core says
+      const cos = Math.cos(a.yaw), sin = -Math.sin(a.yaw), under = (u, w) => ground(x + cos * u - sin * w, z + sin * u + cos * w, up); let slope = 0, bumps = null; a.object.rotation.order = 'YZX';
+      if (town) { slope = Math.atan2(under(1.6, 0) - under(-1.6, 0), 3.2); if (far < 40 && a.rest.length) bumps = a.rest.map(([u, w]) => Math.max(-0.12, Math.min(0.12, under(u, w) - floor - Math.tan(slope) * u))); }
+      const way = ((x - (a.x ?? x)) * cos + (z - (a.z ?? z)) * sin) * (gone > 40 ? 0 : 1), sim = dt * speed, c = ride(a.chassis, sim, sim > 0 ? way / sim : 0, a.yaw, bumps, p.roll !== undefined ? [p.pitch, p.roll] : null);
+      a.went = way; a.object.rotation.z = slope + c.pitch; a.object.rotation.x = c.roll; a.object.position.y += c.heave;
       crews.doors(a, p.doors, dt);
     }
     if (a.mixer) { // which way they go, against where they look
@@ -584,7 +589,7 @@ function motion(dt) {
     a.x = x; a.z = z; a.p = p;
     if (a.alight && a.mixer && alight(a, dt)) continue; // not before the model is there
     if (a.mixer) {
-      const away_ = Math.hypot(x - camera.position.x, camera.position.y - floor, z - camera.position.z), inView = pace.sees(x, floor + 1, z, 5) && !(away_ > 35 && hides(a, x, floor, z)), step = pace.step(a, inView, away_, dt, k === following);
+      const away_ = Math.hypot(x - camera.position.x, camera.position.y - floor, z - camera.position.z), inView = pace.sees(x, floor + 1, z, 5) && !(away_ > 35 && hides(a, x, floor, z)), step = pace.step(a, inView, away_, dt, k === following || !!a.fell?.doll);
       a.object.visible = inView; shade(a, away_); if (inView) a.rank = ++rank;
       if (!step) { if (!inView && a.once && (a.once.left -= dt * (speed ? 1 : 0)) <= 0) a.once = null; a.object.position.y -= a.sunk || 0; continue; }
       move(a, p, step, away_);
@@ -594,7 +599,7 @@ function motion(dt) {
       if (a.light.visible !== far_) { a.light.visible = far_; a.near.forEach(o => { o.visible = !far_; }); }
       a.object.visible = !(d > 35 && hides(a, x, floor, z, 2.4, 3.4));
     }
-    if (a.wheels && !a.light.visible) for (const w of a.wheels) { w.rotation.z -= Math.min(gone, 1) / 0.36; if (w.userData.steers) w.rotation.y = a.wheel || 0; }
+    if (a.wheels && !a.light.visible) a.wheels.forEach((w, i) => { w.rotation.order = 'YXZ'; w.rotation.z -= a.went / a.rest[i][3]; w.position.y = a.rest[i][2] + a.chassis.drop[i]; if (w.userData.steers) w.rotation.y = a.chassis.steer; });
     if (a.lights) { const on = p.status === 'responding' || p.status === 'on_scene'; a.lights.forEach((m, n) => { m.emissiveIntensity = on ? ((performance.now() / 180 | 0) % 2 === n % 2 ? 9 : 0.2) : 0.15; }); }
   }
   for (const [k, a] of actors) if (!seen.has(k)) {
@@ -605,7 +610,20 @@ function motion(dt) {
     drop(a); actors.delete(k);
   }
   park(still); distant(away, dt);
+  const [lx, lz] = centreOfView(), high = camera.position.y - ground(camera.position.x, camera.position.z), low_ = high < 14, at = { x: low_ ? camera.position.x : lx, z: low_ ? camera.position.z : lz };
+  bodies.frame(speed ? dt * Math.min(speed, 2) : 0, mode !== 'foot' && !within() && high < 110 && Math.hypot(at.x - camera.position.x, at.z - camera.position.z) < 130 ? at : null);
+  riders.frame(within() ? [] : [...actors].filter(([, a]) => a.wheels && a.p?.aboard && !a.light.visible && a.x !== undefined && a.object.visible).map(([k, a]) => [Math.hypot(a.x - camera.position.x, camera.position.y - a.floor, a.z - camera.position.z), k, a]).filter(r => r[0] < 32).sort((p, q) => p[0] - q[0]), speed ? dt : 0);
 }
+/** What the yard's physics may bump into here: the ground, houses and lamps of a generated city, or what stands in an imported one. */
+async function surroundings(x, z, reach) {
+  if (town) return town.solids(x, z, reach);
+  const boxes = [{ x, y: -0.9, z, hx: reach * 2, hy: 1, hz: reach * 2, tilt: 1e-9 }];
+  for (const b of map.buildings) if (Math.hypot(b.x - x, b.y - z) < reach + Math.hypot(b.w, b.d) / 2) boxes.push({ x: b.x, y: 0.1 + b.floors * 1.8, z: b.y, hx: b.w / 2, hy: b.floors * 1.8, hz: b.d / 2, yaw: -(b.h || 0) });
+  for (const [, slot, px, py] of map.props) if (map.prop_slots[slot] === 'street_light' && Math.hypot(px - x, py - z) < reach) boxes.push({ x: px, y: 2, z: py, hx: 0.12, hy: 2, hz: 0.12 });
+  return { ground: [], boxes };
+}
+const bodies = new Bodies({ model, solids: surroundings, limit: () => speed > 8 || mode === 'foot' ? 0 : Q.falls ?? 0, cars: function* () { for (const [key, a] of actors) if (a.wheels && a.x !== undefined && (a.v || 0) < 0.3 && a.p.on === undefined) yield { key, x: a.x, y: a.floor, z: a.z, yaw: a.yaw, length: a.shape.x, width: a.wide, height: a.shape.y, heavy: a.heavy, open: !!a.p.doors?.length }; } });
+const riders = new Occupants({ bodies, modelOf, drop, figure: async (id, p) => { const a = await figure(id, p); a.id = id; return a; }, limit: () => Q.seats ?? 0 });
 /** Standing vehicles that nobody looks at closely, drawn as copies of one light model per kind. */
 const parked = new T.Group(), stock = new Map(); scene.add(parked);
 let parkedKey = '';
@@ -810,7 +828,7 @@ async function enter() {
     const avatar = $('avatar').value;
     await model(avatar, Q.near); // selected character must have a real model, not a stand-in
     if (turn !== entering || mode !== 'foot') return;
-    const made = await CityWalk.create({ avatar, scene, camera, canvas: $('view'), map, load: model, actors: () => actors, detail: Q.near, extra, ground: town ? ground : null, solids: town ? (...a) => town.solids(...a) : null, start: { ...side(w + 2.2), up: q.up, road: side(w - 1.2), along: Math.atan2(-uz, ux) }, report: (a, b, x) => post('/api/command', { type: 'report_physical_damage', a, b, x }).then(poll) });
+    const made = await CityWalk.create({ avatar, scene, camera, canvas: $('view'), map, load: model, actors: () => actors, detail: Q.near, extra, ground: town ? ground : null, solids: town ? (...a) => town.solids(...a) : null, start: { ...side(w + 2.2), up: q.up, road: side(w - 1.2), along: Math.atan2(-uz, ux) }, report: async (type, a, b, x) => { const r = await post('/api/command', { type, a, b, x }); poll(); return r.ok && !(await r.json().catch(() => ({}))).error; } });
     if (turn !== entering || mode !== 'foot') { made.free(); return; }
     walk = made;
     $('target').textContent = $('avatar').selectedOptions[0].textContent;
@@ -846,7 +864,9 @@ function nearby() {
   return [...count].sort(([a], [b]) => (b in MEETS) - (a in MEETS)).map(([k, n]) => `${n} on duty ${TASKS[k]}`).join(', ');
 }
 // --- inside ---------------------------------------------------------------------------------------------------------------------------
-const indoor = new InteriorView({ figure, detail: (a, away) => { detail(a, away); if (a.near?.shown) express(a, a.p, performance.now() / 1000); }, modelOf, play: (a, name) => play(a, basis(a, a.once?.why === 'reload' ? 'ready' : name)), pose: (a, p, dt) => { hold(a, p); limbs(a, p); hurting(a, p); if (p.officer && !(a.once && a.once.clip !== 'aim')) crouch(a, p, dt); else a.low5 = null, a.sunk = 0; recoil(a, dt * (speed ? 1 : 0)); const way = grip(a, p, dt * (speed ? 1 : 0), a.once?.clip, ducks(p)); into(a, [a.playing, p.doing, a.inHand, way].join(), dt, p.doing); arrive(a, dt); }, dress: (a, p) => { const o = p.unit !== undefined && gear.crew(p.unit).find(o => o.id === p.id); if (o) gear.dress(a, o, a.id); }, onWords: () => history(), sound: (...v) => gear.sound(...v) });
+const indoor = new InteriorView({ bodies: solids => new Bodies({ model, solids, cars: () => [], limit: () => speed > 8 ? 0 : Q.falls ?? 0 }), undress, drop, speed: SPEED,
+  feet: (a, p, dt, ground) => { a.carried = keep(a, TRUNK); carry(a, dt); return () => { a.planted = keep(a, LEGS); plant(a, dt, ground); }; },
+  figure, detail: (a, away) => { detail(a, away); if (a.near?.shown) express(a, a.p, performance.now() / 1000); }, modelOf, play: (a, name) => play(a, basis(a, a.once?.why === 'reload' ? 'ready' : name)), pose: (a, p, dt) => { hold(a, p); limbs(a, p); hurting(a, p); if (p.officer && !(a.once && a.once.clip !== 'aim')) crouch(a, p, dt); else a.low5 = null, a.sunk = 0; recoil(a, dt * (speed ? 1 : 0)); const way = grip(a, p, dt * (speed ? 1 : 0), a.once?.clip, ducks(p)); into(a, [a.playing, p.doing, a.inHand, way].join(), dt, p.doing); arrive(a, dt); }, dress: (a, p) => { const o = p.unit !== undefined && gear.crew(p.unit).find(o => o.id === p.id); if (o) gear.dress(a, o, a.id); }, onWords: () => history(), sound: (...v) => gear.sound(...v) });
 let home = null; // the building in which the encounter goes on that the camera follows
 let nearest = null, house = -1;
 /** Stations and other public buildings come first, the nearest of them at the top. Homes can be asked for by number only. */
@@ -1360,7 +1380,7 @@ async function start() {
   if (S.campaign) { action.on = true; setMode(camera_ in MODES || camera_ in VIEWS ? camera_ : 'tactical'); await post('/api/pace', { on: true }); }
   else if (r.watch || new URLSearchParams(location.search).get('action') === '1') $('action').click();
   setInterval(poll, 400); requestAnimationFrame(loop);
-  window.observer = { preset: more => { Object.assign(Q, more); }, pace, devices, crews, indoor, fights, fight: () => fight, action, notices, time: () => viewTime, visit, walk: () => walk, setMode, next, actors, gear, track, chooseReplay, replay: () => replay, camera, destruction, renderer, air, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); pass = null; const c = Math.cos(b); rig.take('free', { x, y, z }, { x: Math.cos(a) * c, y: Math.sin(b), z: Math.sin(a) * c }); camera.position.copy(rig.eye); look(rig.goal.x, rig.goal.y, rig.goal.z); }, rig, spectator, crowd, adapt, hud, lens, mode: () => cine ? 'cinematic' : mode, shot: () => mode, goBack, loadView, attached, travelling: () => !!pass }; // for tests and screenshots
+  window.observer = { preset: more => { Object.assign(Q, more); }, pace, devices, crews, indoor, fights, bodies, riders, fight: () => fight, action, notices, time: () => viewTime, visit, walk: () => walk, setMode, next, actors, gear, track, chooseReplay, replay: () => replay, camera, destruction, renderer, air, town: () => town, ground, state: () => S, view: (x, y, z, a, b) => { setMode('free'); pass = null; const c = Math.cos(b); rig.take('free', { x, y, z }, { x: Math.cos(a) * c, y: Math.sin(b), z: Math.sin(a) * c }); camera.position.copy(rig.eye); look(rig.goal.x, rig.goal.y, rig.goal.z); }, rig, spectator, crowd, adapt, hud, lens, mode: () => cine ? 'cinematic' : mode, shot: () => mode, goBack, loadView, attached, travelling: () => !!pass }; // for tests and screenshots
 }
 $('quality').value = Object.keys(QUALITY).find(k => QUALITY[k] === Q);
 start().catch(e => { $('message').textContent = 'The city could not be loaded: ' + e.message; });

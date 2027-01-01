@@ -2,6 +2,7 @@
 // The only file that knows which physics library is in use (Jolt, compiled to WebAssembly). Units are metres, seconds and kilograms; Y is up.
 // Jolt objects live outside the JavaScript heap, so short-lived values reuse the scratch objects below instead of being created per call.
 import load from '../vendor/jolt-physics.js';
+import { DAMPING, TRAVEL } from '../chassis.js';
 
 export const TICK = 1 / 60, GRAVITY = 9.81;
 const STATIC = 0, DYNAMIC = 1, WALKER = 2, PERSON = 3, LIMB = 4, LAYERS = 5; // WALKER is the query of a moving character, PERSON the body others bump into
@@ -177,7 +178,7 @@ class Wheels extends Rigid {
     spec.wheels.forEach(([wx, wz], i) => {
       const w = new J.WheelSettingsWV(), front = i < 2;
       p.v.Set(wx, spec.radius + 0.3, wz); w.mPosition = p.v; p.v.Set(1, 0, 0); w.mWheelForward = p.v;
-      w.mSuspensionMinLength = 0.12; w.mSuspensionMaxLength = 0.36; w.mSuspensionSpring.mFrequency = 1.7; w.mSuspensionSpring.mDamping = 0.6; w.mRadius = spec.radius; w.mWidth = 0.22;
+      w.mSuspensionMinLength = 0.24 - TRAVEL; w.mSuspensionMaxLength = 0.24 + TRAVEL; w.mSuspensionSpring.mFrequency = 1.7; w.mSuspensionSpring.mDamping = DAMPING; w.mRadius = spec.radius; w.mWidth = 0.22;
       w.mMaxSteerAngle = front ? 0.56 : 0; w.mMaxHandBrakeTorque = front ? 0 : 5000; w.mMaxBrakeTorque = 2200; vs.mWheels.push_back(w);
     });
     const cs = new J.WheeledVehicleControllerSettings(); cs.mEngine.mMaxTorque = spec.torque; cs.mTransmission.mClutchStrength = 10; vs.mController = cs; cs.mDifferentials.clear();

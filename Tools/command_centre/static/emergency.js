@@ -14,8 +14,6 @@ export function hosePath(x, z, toX, toZ, count = 14) {
     return [x + dx * t - dz / long * away, z + dz * t + dx / long * away];
   });
 }
-/** How a body leans on its springs: forward when it brakes, outward in a bend. Metres per second squared in, radians out. */
-export const lean = (along, across, heavy) => [Math.max(-0.045, Math.min(0.045, -along * 0.006)) * (heavy ? 1.3 : 1), Math.max(-0.06, Math.min(0.06, across * 0.009)) * (heavy ? 1.4 : 1)];
 
 export class EmergencyView {
   /** `ground(x, z)` gives the height; `flat(id, lod)` the parts of a model. */

@@ -445,6 +445,7 @@ std::string interiorJson(const Simulation& sim, Id building, bool whole) {
             o.num("q", s.spot.q, 2);
             o.num("h", s.spot.heading, 3);
             if (s.spot.moving) o.integer("moving", 1);
+            if (s.spot.climb != 0) o.num("climb", s.spot.climb, 2);
             o.str("act", s.act);
             o.str("pose", s.spot.moving ? "stand" : s.pose);
             o.integer("build", look.build);
