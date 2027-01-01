@@ -2,6 +2,29 @@
 
 What a player notices, the newest first. Details and evidence are in [the ledger](Documentation/LEDGER.md).
 
+## Cameras for every scale
+
+**Added**
+
+- Six cameras with one key each: Strategic, Tactical, Street, Follow, Free and Cinematic, in the city, in Operations Mode and in replays. The training yard has four of them.
+- The camera moves softly, at its own speed, also while the city is paused. Field of view, softness, speed and stopping at buildings can be set, and there is a view without perspective.
+- Click to choose people, vehicles, units and incidents. A panel says who they are and what they do. G brings you back to them.
+- Markers, saved views, and three displays: full, minimal and hidden for recordings.
+- For debugging: the road network and the last steps of everybody near.
+- Shadows can be set apart from the detail, and the picture gets coarser by itself when the computer is too slow.
+
+**Changed**
+
+- Operations Mode begins with the Tactical camera. It goes along with the operation until you move it, and no new operation takes it from you.
+- The older named cameras are behind "More". The keys 1 to 6 now choose the six new ones.
+- Up to 250 people can be in the picture in medium detail; it was 45. Whoever is far away is drawn more cheaply.
+
+**Fixed**
+
+- The view filled the memory of the graphics card slowly, because people who left the picture did not give back what they had there.
+
+The keys, the measurements and the limits are in [CAMERA.md](Documentation/CAMERA.md).
+
 ## Operations Mode: fights, command and sandbox
 
 **Added**

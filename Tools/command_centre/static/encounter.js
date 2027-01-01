@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Encounters between officers and residents as the core records them, second by second. Every movement, effect and line of text made here
-// answers one recorded moment; without a moment nothing happens. The effects are stylised light and dust.
+// answers one recorded moment; without a moment nothing happens. Marks and wounds are in wounds.js.
 import * as T from './vendor/three.min.js';
 import { words } from './encounter-words.js';
 import { stow } from './grip.js';
+import { Aftermath, fallOf, pierces, placeOf, struck } from './wounds.js';
+import { shotOf } from './sounds.js';
 export { words };
 
 /** Clips for the one who acts and for the other, [clip, seconds]. `hit` and `miss` tell whether it reached them. */
@@ -32,7 +34,7 @@ export const ACTS = {
 /** Which entry of ACTS a moment belongs to. */
 export function actOf(m) {
   if (m.kind === 'attack') return 'attack_' + (m.tool === 'distant' ? 'distant' : 'near');
-  if (m.kind === 'force') return 'force_' + (/(pistol|rifle|carbine|shotgun)/.test(m.tool) ? 'distant' : /(device|spray)/.test(m.tool) ? 'device' : 'near');
+  if (m.kind === 'force') return 'force_' + (/(pistol|rifle|carbine|shotgun|launcher)/.test(m.tool) ? 'distant' : /(device|spray)/.test(m.tool) ? 'device' : 'near');
   return m.kind;
 }
 let round = null;
@@ -49,13 +51,14 @@ const idOf = m => [m.t, m.contact, m.kind, m.who, m.target].join(':');
 
 export class Encounters {
   /** `sound(tool, at)` makes a noise, `ground(x, z)` gives the height, `actors` holds the figures by "p:" + key. */
-  constructor({ scene, actors, ground, sound = () => {}, onWords = () => {}, surface = () => 'ground' }) {
-    Object.assign(this, { scene, actors, ground, sound, onWords, surface, waiting: [], done: new Set(), played: [], effects: [], now: null, scale: 1 /* effects are drawn larger for a camera far above */ });
+  constructor({ scene, actors, ground, sound = () => {}, onWords = () => {}, surface = () => 'ground', solids, inside = false }) {
+    Object.assign(this, { scene, actors, ground, sound, onWords, surface, inside, waiting: [], done: new Set(), played: [], effects: [], now: null, scale: 1 /* effects are drawn larger for a camera far above */ });
+    this.marks = new Aftermath({ scene, ground, solids, sound: (tool, at) => this.sound(tool, at, inside) });
     this.flashLight = new T.PointLight(0xffd9a0, 0, 14); scene.add(this.flashLight);
   }
   /** Moments of a new reading. Each is played once, when the picture reaches its second. */
   receive(list, now) {
-    if (this.now !== null && now < this.now) { this.waiting = []; this.done.clear(); this.played = []; } // another save
+    if (this.now !== null && now < this.now) { this.waiting = []; this.done.clear(); this.played = []; this.marks.clear(); } // another save
     const first = this.now === null; this.now = now;
     for (const m of list || []) {
       const id = idOf(m);
@@ -68,27 +71,55 @@ export class Encounters {
   }
   tell(m) { this.played.push(m); if (this.played.length > 60) this.played.shift(); this.onWords(m, words(m)); }
   figure(key) { return this.actors.get('p:' + key); }
-  act(key, clip, why) { const a = clip && this.figure(key); if (a?.act?.[clip[0]]) a.once = { clip: clip[0], left: clip[1], fresh: true, why }; }
+  act(key, clip, why) { const a = clip && this.figure(key); if (a?.act?.[clip[0]] && !a.down && !(a.toppled && a.once)) a.once = { clip: clip[0], left: clip[1], fresh: true, why }; }
   play(m) {
     const act = ACTS[actOf(m)];
     if (act) { this.act(m.who, act.who, m.kind); this.act(m.target, m.effect ? act.hit : act.miss); }
-    const kind = actOf(m), a = this.figure(m.who)?.object.position, b = this.figure(m.target)?.object.position;
+    const kind = actOf(m), shooter = this.figure(m.who), victim = this.figure(m.target), a = shooter?.object.position, b = victim?.object.position;
     const from = new T.Vector3(a?.x ?? m.x, (a?.y ?? this.ground(m.x, m.y)) + 1.4, a?.z ?? m.y), to = new T.Vector3(b?.x ?? m.tx, (b?.y ?? this.ground(m.tx, m.ty)) + 1.2, b?.z ?? m.ty);
     if (kind.endsWith('_distant') || kind === 'force_device') {
       const way = to.clone().sub(from).normalize(); from.addScaledVector(way, 0.6);
       if (!m.effect) { to.set(m.tx, this.ground(m.tx, m.ty) + 0.9, m.ty); if (from.distanceTo(to) < 1) to.addScaledVector(way, 4); } // where the core says that it ended: a vehicle, a wall, the ground far behind
-      const device = kind === 'force_device', colour = device ? 0x9fd0ff : 0xfff0c0;
-      this.streak(from, to, colour, device ? 0.7 : 0.22, device);
+      way.copy(to).sub(from).normalize();
+      const device = kind === 'force_device', shot = shotOf(m.tool) || 'service_pistol', colour = device ? 0x9fd0ff : 0xfff0c0;
+      this.streak(from, to, colour, device ? 0.7 : 0.09, device);
       this.puff(from, colour, 0.12 * this.scale, device ? 2 : 6, 0.18);
       if (!device) this.puff(from, 0xb9b6ae, 0.09 * this.scale, 5, 0.9, 0.4); // what hangs in the air afterwards
-      if (!device) { this.flashLight.position.copy(from); this.flashLight.intensity = 60 * this.scale; }
-      if (m.effect || device) this.puff(to, 0xe8e4da, 0.12, 5, 0.6, 0.5); else this.strike(to, way);
-      this.sound(device ? 'conducted_energy_device' : 'service_pistol', from);
-    } else if (act?.hit && kind !== 'grapple') { this.puff(to, 0xe8e4da, 0.1, 3, 0.35); this.sound('baton', to); }
-    if (kind === 'reload') this.sound('reload', from); else if (kind === 'draw' || kind === 'holster') this.sound('holster', from);
-    if (m.kind === 'fall') { const g = a || new T.Vector3(m.x, this.ground(m.x, m.y), m.y); this.puff(new T.Vector3(g.x, g.y + 0.1, g.z), 0xb8a98c, 0.3, 3, 0.9, 0.2); }
+      if (!device) { this.flashLight.position.copy(from); this.flashLight.intensity = 60 * this.scale; this.marks.eject(from.clone().addScaledVector(way, -0.35), way, m.t + m.who); }
+      if (m.effect && victim) this.hit(m, victim, way, pierces(m), to);
+      if (m.effect || device) this.puff(to, 0xe8e4da, 0.08, 4, 0.45, 0.3); else this.strike(to, way);
+      this.sound(device ? /spray/.test(m.tool) ? 'irritant_spray' : 'conducted_energy_device' : shot, from, this.inside);
+    } else if (act?.hit && kind !== 'grapple') { this.puff(to, 0xe8e4da, 0.1, 3, 0.35); this.sound('baton', to, this.inside); if (m.effect && victim) this.hit(m, victim, to.clone().sub(from).normalize(), false, to); }
+    if (kind === 'reload') this.sound('reload', from, this.inside); else if (kind === 'draw' || kind === 'holster') this.sound('holster', from, this.inside);
+    if (m.kind === 'fall') {
+      if (shooter && !shooter.down) this.topple(shooter, m.who, m.t);
+      const g = a || new T.Vector3(m.x, this.ground(m.x, m.y), m.y); this.puff(new T.Vector3(g.x, g.y + 0.1, g.z), 0xb8a98c, 0.3, 3, 0.9, 0.2); setTimeout(() => this.sound('body', g, this.inside), 800);
+    }
     if (m.kind === 'board') { const p = this.figure(m.who); if (p) p.boarding = { x: m.tx, z: m.ty }; }
     this.tell(m);
+  }
+  /** Somebody goes down. */
+  topple(a, who, t) {
+    const [clip, long, lies] = fallOf(a.lastHit && Math.abs(t - a.lastHit.when) < 20 ? a.lastHit : null, a.object.rotation.y, who);
+    a.lies = lies; a.toppled = true; a.until = t + long + 4; a.once = { clip: a.act?.[clip] ? clip : 'fall', left: long, fresh: true, why: 'fall' };
+  }
+  /**
+   * Whether somebody of whom the core says that they lie is shown lying. The state comes with a reading, the fall with its own second: until that second
+   * they stand. Whoever is found lying without a recorded fall goes down first, unless they lay there when they came into view.
+   * After a fall they stay down for a moment, whatever the reading says; the one that says that they lie may be on its way.
+   */
+  lying(who, a, lies) {
+    if (!lies && a.toppled && this.view < a.until && !(a.v > 0.25)) return true;
+    if (!lies) { a.down = false; a.upright = true; return false; }
+    if (a.down) return true;
+    if (this.waiting.some(m => m.kind === 'fall' && m.who === who && m.t - this.view < 5)) return false;
+    if (a.upright && !a.toppled) this.topple(a, who, this.view ?? 0);
+    return a.down = true;
+  }
+  /** Somebody is reached: the body gives way, and a projectile leaves a wound. */
+  hit(m, a, way, hard, at) {
+    const p = a.p, vest = !!(p?.officer || p?.uniform), place = placeOf(m, vest); struck(a, way, place, hard); a.lastHit = { x: way.x, z: way.z, hard, when: m.t };
+    if (hard) { this.marks.wound(a, m, way, place, a.object.position); this.sound('flesh', at, this.inside); }
   }
   mesh(geo, colour, opacity) { const o = new T.Mesh(geo, new T.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false })); this.scene.add(o); return o; }
   puff(at, colour, size, grow, life, rise = 0) {
@@ -98,6 +129,8 @@ export class Encounters {
   /** What a miss does to what stands there: sparks from metal, dust and chips from a wall, soil or a grey puff from the ground. */
   strike(at, way) {
     const what = this.surface(at.x, at.z), metal = what === 'metal', wall = what === 'wall', n = metal ? 7 : wall ? 6 : 4;
+    if (!metal) { const h = this.marks.hole(at.clone().addScaledVector(way, -2.5), way, 6); if (h) { at = h.point; way = h.normal.clone().negate(); } }
+    this.sound(metal ? 'metal' : wall ? 'wall' : 'ground', at, this.inside);
     this.puff(at, metal ? 0xffd9a0 : wall ? 0xc9bfae : 0x8f8674, metal ? 0.07 : 0.13, metal ? 3 : 6, metal ? 0.18 : 1.1, metal ? 0 : 0.45);
     for (let i = 0; i < n; i++) { // thrown back toward where it came from, and down
       const o = this.mesh(CHIP, metal ? 0xffc46a : wall ? 0xa99c88 : 0x6f6656, 0.95), turn = i * 2.4;
@@ -119,9 +152,10 @@ export class Encounters {
   /** `view` is the simulated second the picture shows. */
   frame(view, dt) {
     if (view !== null) {
-      this.waiting.sort((a, b) => a.t - b.t);
+      this.view = view; this.waiting.sort((a, b) => a.t - b.t);
       while (this.waiting.length && this.waiting[0].t <= view) { const m = this.waiting.shift(); view - m.t < 20 ? this.play(m) : this.tell(m); }
     }
+    this.marks.frame(dt);
     this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 600);
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const f = this.effects[i]; f.t += dt; const u = f.t / f.life;

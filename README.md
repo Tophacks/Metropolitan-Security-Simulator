@@ -16,7 +16,7 @@ This is an early prototype. The integrated regional alpha candidate is described
 | Establishment: recruitment, divisions, equipment, procurement, oversight | Works. See [how it behaves and what was measured](Documentation/ESTABLISHMENT.md) |
 | Operations Mode (browser, Town12) | Works. Generated fights between groups and the services one after the other, to watch, to command or to set up in a sandbox, automatic cameras and pace, replays, persistent campaigns with their own saves. See [OPERATIONS.md](Documentation/OPERATIONS.md) |
 | Command centre (browser) | Works. Policy, leadership searches, officers, budgets, agency files, map, incidents, repairs, history, saves |
-| 3D observer (browser, WebGL) | Works. Eleven cameras, animated people in their issued equipment, vehicles, broken windows and walls, debris, fire, smoke and worksites |
+| 3D observer (browser, WebGL) | Works. Six spectator cameras and the named ones, animated people in their issued equipment, vehicles, broken windows and walls, debris, fire, smoke and worksites |
 | [Physical layer](Documentation/PHYSICAL.md) (browser) | Works. Walk, drive and interact on foot, in the city or a training yard. Frame rate not yet measured on a graphics card |
 | Asset library | 148 original assets at 3 levels of detail; [CARLA Town12](CityAssets/Town12/LICENSE.md) streets, buildings, plants and street furniture (CC BY 4.0). The patrol car is CARLA's [police car](Documentation/CARLA_ASSETS.md); all other vehicles and the people are original |
 | Unreal Engine 5.8 project | **Written, but never compiled or run in Unreal.** Its engine-free half is built and tested |
@@ -64,6 +64,8 @@ To walk around yourself, choose "On foot" in the observer. The training yard nee
 | | |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the parts fit together |
+| [Documentation/CAMERA.md](Documentation/CAMERA.md) | Cameras, spectator, drawing and its measurements |
+| [Documentation/VISUALS.md](Documentation/VISUALS.md) | How the city looks, what changed and what is open |
 | [Documentation/PHYSICAL.md](Documentation/PHYSICAL.md) | Bodies, vehicles and the player |
 | [Documentation/EMERGENCY.md](Documentation/EMERGENCY.md) | Driving, scenes, rescue and searches, with eight demonstrations |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to make a change |

@@ -137,7 +137,7 @@ export class EmergencyView {
     const open = new Set((places || []).map(([seat]) => seat));
     for (const [seat, x, z] of places || []) if (!a.leaf.has(seat)) {
       const rear = Math.abs(x) > a.shape.x / 2, high = Math.min(1.7, a.shape.y * 0.55), low = 0.35 + (a.shape.y > 2.2 ? 0.25 : 0), g = new T.Group(), side = Math.sign(z) || 1;
-      let colour = 0xb9bcc0; a.object.traverse(o => { if (o.isMesh && /M_(white|graphite|navy|deep_red|silver|teal|wine|black)/.test(o.material.name) && !a.tint) { a.tint = true; colour = o.material.color.getHex(); } });
+      let colour = 0xb9bcc0; a.object.traverse(o => { if (o.userData.paint !== undefined && !a.tint) { a.tint = true; colour = o.userData.paint; } if (o.isMesh && /M_(white|graphite|navy|deep_red|silver|teal|wine|black)/.test(o.material.name) && !a.tint) { a.tint = true; colour = o.material.color.getHex(); } });
       const m = a.coat ||= paint(colour, { roughness: 0.4 }), wide = rear ? a.shape.z * 0.45 : 1.02;
       const panel = new T.Mesh(new T.BoxGeometry(wide, high * 0.6, 0.06), m), glass = new T.Mesh(new T.BoxGeometry(wide * 0.8, high * 0.34, 0.03), this.dark);
       panel.position.set(-wide / 2, low + high * 0.3, 0); glass.position.set(-wide / 2, low + high * 0.77, 0); panel.castShadow = true; g.add(panel, glass);

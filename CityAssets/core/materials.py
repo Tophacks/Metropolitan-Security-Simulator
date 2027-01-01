@@ -24,6 +24,7 @@ FINISHES = {
     "lime": dict(color=(0.48, 0.72, 0.03), rough=0.45),
     "sky": dict(color=(0.22, 0.46, 0.66), rough=0.35, coat=0.4),
     "glass": dict(color=(0.018, 0.026, 0.032), metal=0.0, rough=0.06, spec=0.9),
+    "car_glass": dict(color=(0.012, 0.018, 0.020), rough=0.05, spec=0.9, alpha=0.55),
     "glass_facade": dict(color=(0.05, 0.085, 0.11), metal=0.35, rough=0.10),
     "glass_lit": dict(color=(0.9, 0.62, 0.32), rough=0.3, emit=(1.0, 0.72, 0.40), power=0.9),
     "rubber": dict(color=(0.014, 0.014, 0.015), rough=0.85),
@@ -98,6 +99,7 @@ FINISHES = {
     "leather_brown": dict(color=(0.095, 0.042, 0.020), rough=0.45, tile="leather"),
     "webbing": dict(color=(0.014, 0.014, 0.015), rough=0.82, tile="webbing"),
     "webbing_olive": dict(color=(0.065, 0.072, 0.036), rough=0.84, tile="webbing"),
+    "polymer_navy": dict(color=(0.010, 0.017, 0.045), rough=0.46, tile="moulded"),
     "polymer": dict(color=(0.020, 0.020, 0.022), rough=0.48, tile="moulded"),
     "visor": dict(color=(0.020, 0.026, 0.030), rough=0.05, spec=0.8, coat=0.6),
     "brass": dict(color=(0.640, 0.420, 0.130), metal=1.0, rough=0.26),
@@ -130,7 +132,7 @@ DEFAULTS = {
     "skin": "skin_1", "skin_ear": "skin_1", "hair": "hair_dark", "scalp": "hair_dark", "top": "cloth_blue", "legs": "denim", "shoes": "leather", "hat": "cloth_navy", "vest": "webbing", "vest_band": "reflective", "belt": "leather",
     "shirt": "cloth_white", "glove": "leather", "sole": "rubber", "hat_band": "cloth_black", "peak": "leather_polished", "tie": "cloth_wine", "lanyard": "metro_blue", "bag": "orange",
     "face": "skin_face", "hand": "skin_hand", "face_lips": "skin_lips", "face_wet": "skin_wet", "eye": "eyeball", "mouth_dark": "mouth_inside", "tongue": "tongue", "teeth": "tooth", "lash": "eyelash", "nail": "nail",
-    "button": "button", "buckle": "nickel", "polymer": "polymer", "patch": "patch", "lettering": "lettering", "rank": "silver_braid", "piping": "cloth_white", "laces": "webbing", "strap": "webbing", "lens": "visor", "tank": "works_yellow", "cord": "gold_braid",
+    "button": "button", "buckle": "nickel", "polymer": "polymer", "patch": "patch", "lettering": "lettering", "rank": "silver_braid", "piping": "cloth_white", "laces": "webbing", "strap": "webbing", "gaiter": "knit_navy", "lens": "visor", "tank": "works_yellow", "cord": "gold_braid",
 }
 #: roles that fall back to another role instead of a finish
 INHERITS = {"stripe": "paint", "roof_paint": "paint", "door_paint": "paint", "skin_ear": "skin", "scalp": "hair", "collar": "top", "cuff": "top", "placket": "top", "pouch": "belt", "hair_cloth": "hair", "trouser_stripe": "legs", "yoke": "top", "epaulette": "top", "pocket": "top", "sweater": "top"}
