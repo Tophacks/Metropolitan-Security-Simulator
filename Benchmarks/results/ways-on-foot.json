@@ -1,0 +1,118 @@
+{
+ "squares": [
+  5920,
+  7890
+ ],
+ "gates": 1397418,
+ "links": 10892694,
+ "megabytes": 552,
+ "seconds_squares": 2.3,
+ "seconds_levels": 6.3,
+ "journeys": [
+  {
+   "metres": [
+    10,
+    40
+   ],
+   "asked": 300,
+   "game": {
+    "arrived": 300,
+    "jumps": 0,
+    "inside_walls": 0,
+    "length_median": 0.955,
+    "length_95": 1.009,
+    "first_us": 180.6,
+    "first_us_95": 912.2,
+    "second_us": 40.8,
+    "second_us_95": 146.6
+   },
+   "two_levels": {
+    "arrived": 300,
+    "length_median": 1.043,
+    "length_95": 1.176,
+    "us": 330.0,
+    "us_95": 454.6
+   },
+   "all_squares_us": 33.0
+  },
+  {
+   "metres": [
+    40,
+    110
+   ],
+   "asked": 300,
+   "game": {
+    "arrived": 300,
+    "jumps": 0,
+    "inside_walls": 0,
+    "length_median": 0.95,
+    "length_95": 0.992,
+    "first_us": 343.0,
+    "first_us_95": 1805.7,
+    "second_us": 44.5,
+    "second_us_95": 137.3
+   },
+   "two_levels": {
+    "arrived": 300,
+    "length_median": 1.036,
+    "length_95": 1.103,
+    "us": 377.8,
+    "us_95": 580.8
+   },
+   "all_squares_us": 132.5
+  },
+  {
+   "metres": [
+    110,
+    300
+   ],
+   "asked": 300,
+   "game": {
+    "arrived": 299,
+    "jumps": 0,
+    "inside_walls": 0,
+    "length_median": 0.957,
+    "length_95": 1.005,
+    "first_us": 907.5,
+    "first_us_95": 5204.1,
+    "second_us": 48.7,
+    "second_us_95": 178.2
+   },
+   "two_levels": {
+    "arrived": 300,
+    "length_median": 1.027,
+    "length_95": 1.054,
+    "us": 855.9,
+    "us_95": 1077.7
+   },
+   "all_squares_us": 617.0
+  },
+  {
+   "metres": [
+    300,
+    700
+   ],
+   "asked": 300,
+   "game": {
+    "arrived": 299,
+    "jumps": 0,
+    "inside_walls": 0,
+    "length_median": 1.002,
+    "length_95": 1.346,
+    "first_us": 240.5,
+    "first_us_95": 3292.4,
+    "second_us": 48.5,
+    "second_us_95": 192.0
+   },
+   "two_levels": {
+    "arrived": 300,
+    "length_median": 1.02,
+    "length_95": 1.036,
+    "us": 1137.3,
+    "us_95": 1542.4
+   },
+   "all_squares_us": 3019.7
+  }
+ ],
+ "note": "metrosim_ways_on_foot, 300 journeys of each length, one core of a shared 4-core cloud machine"
+}

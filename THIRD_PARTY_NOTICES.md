@@ -60,6 +60,12 @@ NVIDIA, DLSS and RTX are trademarks of NVIDIA Corporation, and Unreal Engine is 
 | Dust and spray that depend on the ground below the wheels (`scripts/game/fx/vehicle_fx.gd`) | `Tools/command_centre/static/trail.js` |
 | Work is spread over pictures with a budget for each (`docs/SIMULATION_SCALING.md`) | `meadow.js`, `town.js` |
 | Assignments with a state and a reason, and orders that outlast an interruption (`scripts/game/soldiers/soldier_task.gd`, `soldier_orders.gd`, `squad_order.gd`) | `Simulation/Command` |
+| People in a fight stay with one task; squads close up, regroup and replace their leader (`soldier_task.gd`, `squad_order.gd`, `squad_brain.gd`) | `Duty`, `Squad::with` in `Simulation/Combat/Engine` |
+| The hurt are brought to shelter and seen to (`soldier_shelter.gd`, `soldier_wounds.gd`) | `Activity::Dragging`, `Duty::Dress` in `Simulation/Combat/Engine` |
+| Recordings are turned onto another skeleton by way of both poses at rest (`mocap_retarget.gd`), with a table of files (`mixamo_clips.gd`) | `Tools/command_centre/clips.py` |
+| A search for ways in two levels (`hnav.gd`), only as something to compare with | `Benchmarks/ways_on_foot.cpp` |
+
+**Recorded movements.** None is included, from Mixamo, MoCap Online or anybody else. `Tools/command_centre/clips.py` turns files that a player has a licence for into `clips.json` on their own computer. That file stays under the terms of its provider and is listed in `.gitignore`.
 
 **Left out on purpose:** `assets/infantry/infantry.zip` (excluded from the MIT licence), all music and sound, pictures made by image generators (`assets/vehicles/cockpits`, `assets/scans`, `assets/clutter`, `assets/rooms`, the painted ones in `assets/town`), and Frontline's vehicle designs. What was looked at and why it was taken or not is in [Documentation/FRONTLINE.md](Documentation/FRONTLINE.md).
 
