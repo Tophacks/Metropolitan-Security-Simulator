@@ -34,7 +34,7 @@ AUTOSAVE = "Autosave"
 PROFILES = ("realism", "action", "high_intensity")
 #: what can be chosen for a campaign, in the order of the simulation (CampaignSetting in Simulation/World/Campaign.h)
 SETTINGS = ("control", "intensity", "size", "difficulty", "arms", "kind", "ground", "hour", "sky", "faction")
-TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml", ".json": "application/json", ".webp": "image/webp",
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml", ".json": "application/json", ".webp": "image/webp", ".png": "image/png",
          ".gz": "application/octet-stream"}
 
 

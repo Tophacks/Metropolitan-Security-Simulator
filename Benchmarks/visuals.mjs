@@ -47,7 +47,7 @@ try {
       const place = () => { const base = o.ground(c[0], c[1], s.found?.z), eye = (s.above ? o.ground(x, z) : base) + s.up; o.view(x, eye, z, Math.atan2(c[1] - z, c[0] - x), Math.atan2(base + (s.look ?? 1) - eye, s.away)); };
       if (s.fov) { o.camera.fov = s.fov; o.camera.updateProjectionMatrix(); }
       place(); const t0 = performance.now(); let quiet = 0;
-      while (performance.now() - t0 < 180000 && quiet < 3) { await wait(1000); place(); const t = o.town(); quiet = (!t || (t.settled() && ![...t.cells.values()].some(c => c.state === 'loading'))) && ![...o.actors.values()].some(a => a.near && !a.near.parts.length) && performance.now() - t0 > (s.wait || 9) * 1000 ? quiet + 1 : 0; }
+      while (performance.now() - t0 < 180000 && quiet < 3) { await wait(1000); place(); const t = o.town(); quiet = (!t || (t.settled() && ![...t.cells.values()].some(c => c.state === 'loading'))) && ![...o.actors.values()].some(a => a.near?.parts && !a.near.parts.length) && performance.now() - t0 > (s.wait || 9) * 1000 ? quiet + 1 : 0; }
       const r = o.renderer.info.render; return { found: s.found && (s.found.key ?? s.found.id), calls: r.calls, triangles: r.triangles, seconds: Math.round((performance.now() - t0) / 1000) };
     }, s);
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));

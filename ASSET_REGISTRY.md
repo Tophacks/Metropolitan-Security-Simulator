@@ -6,47 +6,49 @@ Every asset in this registry is made by this repository's generators. The bodies
 
 Licence: generator code is Apache-2.0; original generated models and renders are CC BY 4.0 (see `Licenses/ASSETS.md`).
 
-176 assets, 3 levels of detail each.
+178 assets, 3 levels of detail each.
 
 ## Vehicle
 
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
-| `sedan` | Family sedan |  | 4.9 × 2.21 × 1.46 | 10840 / 5196 / 1364 | vehicle:sedan, mover:civilian, mover:officer | `474a0b4b8c46cc2f` |
-| `hatchback` | Compact hatchback |  | 4.13 × 2.13 × 1.5 | 10300 / 4824 / 1176 | vehicle:hatchback | `f73dc53f3a20de5a` |
-| `suv` | Civilian SUV |  | 4.97 × 2.33 × 1.85 | 10980 / 5068 / 1316 | vehicle:private_suv | `20079711ff6e4611` |
-| `delivery_van` | Delivery van |  | 5.9 × 2.38 × 2.52 | 10952 / 5200 / 1340 | vehicle:delivery_van, mover:delivery | `d00d22513fcb79c1` |
-| `patrol_car` | Metropolitan Police patrol car | metropolitan_police | 5.01 × 2.21 × 2.01 | 11920 / 5488 / 1532 | vehicle:patrol_car | `bb34d039786a7f97` |
-| `patrol_suv` | Provincial Police patrol SUV | provincial_police | 5.08 × 2.33 × 2.33 | 11620 / 5120 / 1384 | vehicle:suv | `d8bb6f725c3706ce` |
-| `unmarked_car` | Federal Investigative Bureau sedan | investigative_bureau | 4.9 × 2.21 × 2.01 | 10860 / 5196 / 1364 | vehicle:unmarked_car | `fa189c5676af3873` |
-| `federal_guard_suv` | Federal Guard SUV | federal_guard | 4.97 × 2.33 × 2.33 | 11516 / 4952 / 1384 |  | `8bb83535b997ca90` |
-| `armoured_response` | Armoured emergency response vehicle | metropolitan_police | 6.46 × 2.54 × 2.85 | 4936 / 2168 / 800 | vehicle:armoured_response | `1540703f8e87c533` |
-| `ambulance` | Ambulance | fire_ems | 6.71 × 2.57 × 2.72 | 11076 / 4832 / 1404 | vehicle:ambulance | `db9365de8a6f3d54` |
-| `fire_engine` | Fire engine | fire_ems | 9.07 × 3.05 × 2.98 | 11684 / 4880 / 1336 | vehicle:fire_engine | `aee163056cea8e25` |
-| `rescue_truck` | Rescue truck | fire_ems | 8.27 × 3.05 × 3.41 | 11424 / 4720 / 1480 | vehicle:rescue_truck | `9cb5097f4ae891e7` |
-| `command_vehicle` | Incident command vehicle | metropolitan_police | 6.71 × 2.57 × 3.2 | 11168 / 4832 / 1472 | vehicle:command_vehicle | `81561e2b7d08c743` |
-| `support_van` | Specialist support van | metropolitan_police | 7.49 × 2.74 × 3.63 | 5168 / 2256 / 780 | vehicle:support_van | `ecb7eddf9c862a4a` |
-| `armoured_rescue` | Armoured rescue vehicle | metropolitan_police | 7.26 × 2.94 × 3.23 | 5140 / 2324 / 908 | vehicle:armoured_rescue | `62406542477fd315` |
-| `forensic_van` | Forensic investigation van | metropolitan_police | 5.9 × 2.38 × 3.07 | 11336 / 5324 / 1408 | vehicle:forensic_van | `df0b6886be8ec110` |
-| `city_bus` | City bus |  | 12.57 × 2.85 × 3.3 | 4640 / 2112 / 688 | vehicle:city_bus, mover:bus | `cee6fa5ddfc0bf9b` |
-| `dump_truck` | Dump truck | public_works | 8.34 × 2.96 × 3.1 | 11868 / 5448 / 1516 | prop:dump_truck | `50ec1e57bc54e958` |
-| `tow_truck` | Recovery truck | public_works | 8.12 × 2.82 × 2.58 | 9736 / 4544 / 1352 | vehicle:recovery_truck, mover:works, prop:tow_truck | `41d4d0192ac9298d` |
-| `repair_van` | Utility repair truck | public_works | 6.54 × 2.73 × 2.84 | 9576 / 4352 / 1228 | prop:repair_van | `9423711732d64be5` |
+| `sedan` | Family sedan |  | 4.9 × 2.21 × 1.46 | 10988 / 5052 / 1364 | vehicle:sedan, mover:civilian, mover:officer | `032f531e70bc5a91` |
+| `hatchback` | Compact hatchback |  | 4.13 × 2.13 × 1.5 | 10448 / 4680 / 1176 | vehicle:hatchback | `9e9f9fc58e3b7bca` |
+| `suv` | Civilian SUV |  | 4.97 × 2.33 × 1.85 | 11152 / 4924 / 1316 | vehicle:private_suv | `6f81131597f1a075` |
+| `pickup` | Pickup truck |  | 5.24 × 2.32 × 1.84 | 11212 / 5104 / 1472 |  | `62d18c85428ac7e1` |
+| `box_truck` | Logistics box truck |  | 6.55 × 2.48 × 3.06 | 10600 / 4496 / 1252 |  | `c803b77c2a5aa92d` |
+| `delivery_van` | Delivery van |  | 5.9 × 2.38 × 2.52 | 11124 / 5056 / 1340 | vehicle:delivery_van, mover:delivery | `af893771b49e21f6` |
+| `patrol_car` | Metropolitan Police patrol car | metropolitan_police | 5.01 × 2.21 × 2.01 | 11968 / 5344 / 1532 | vehicle:patrol_car | `55faa140430f1fd0` |
+| `patrol_suv` | Provincial Police patrol SUV | provincial_police | 5.08 × 2.33 × 2.33 | 11692 / 4976 / 1384 | vehicle:suv | `4862fdcf44cc11fa` |
+| `unmarked_car` | Federal Investigative Bureau sedan | investigative_bureau | 4.9 × 2.21 × 2.01 | 11008 / 5052 / 1364 | vehicle:unmarked_car | `35c20af69b5a2d11` |
+| `federal_guard_suv` | Federal Guard SUV | federal_guard | 4.97 × 2.33 × 2.33 | 11332 / 4808 / 1384 |  | `d554733f907e9a4f` |
+| `armoured_response` | Armoured emergency response vehicle | metropolitan_police | 6.79 × 2.98 × 3.44 | 6596 / 2040 / 800 | vehicle:armoured_response | `bc0bd99c9ffaec16` |
+| `ambulance` | Ambulance | fire_ems | 6.71 × 2.57 × 2.72 | 10812 / 4712 / 1404 | vehicle:ambulance | `8c2c5e7e7b2f6744` |
+| `fire_engine` | Fire engine | fire_ems | 9.07 × 3.05 × 2.98 | 11484 / 4736 / 1336 | vehicle:fire_engine | `511739f8dcbd7468` |
+| `rescue_truck` | Rescue truck | fire_ems | 8.27 × 3.05 × 3.41 | 11224 / 4576 / 1480 | vehicle:rescue_truck | `839149da23453020` |
+| `command_vehicle` | Incident command vehicle | metropolitan_police | 6.71 × 2.57 × 3.2 | 10904 / 4712 / 1472 | vehicle:command_vehicle | `a76b387a78a13d60` |
+| `support_van` | Specialist support van | metropolitan_police | 7.49 × 2.74 × 3.63 | 4612 / 2128 / 780 | vehicle:support_van | `623a84c2065a73c9` |
+| `armoured_rescue` | Armoured rescue vehicle | metropolitan_police | 7.59 × 3.08 × 3.58 | 6800 / 2196 / 908 | vehicle:armoured_rescue | `e16e73fa3867df68` |
+| `forensic_van` | Forensic investigation van | metropolitan_police | 5.9 × 2.38 × 3.07 | 11364 / 5180 / 1408 | vehicle:forensic_van | `818f3a1f7aeb3529` |
+| `city_bus` | City bus |  | 12.57 × 2.85 × 3.3 | 6131 / 2711 / 866 | vehicle:city_bus, mover:bus | `62578ace443b7365` |
+| `dump_truck` | Dump truck | public_works | 8.34 × 2.96 × 3.1 | 11724 / 5264 / 1516 | prop:dump_truck | `e1cd57ae2887d3fc` |
+| `tow_truck` | Recovery truck | public_works | 8.12 × 2.82 × 2.58 | 9804 / 4424 / 1352 | vehicle:recovery_truck, mover:works, prop:tow_truck | `61aa11f47f52eaac` |
+| `repair_van` | Utility repair truck | public_works | 6.54 × 2.73 × 2.84 | 9644 / 4232 / 1228 | prop:repair_van | `d62a4d0ba57e5300` |
 | `excavator` | Tracked excavator | public_works | 7 × 2.66 × 4.24 | 1120 / 800 / 296 | prop:excavator | `28642b3e7551da65` |
 
 ## Vessel
 
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
-| `patrol_boat` | Marine Police patrol boat | marine_police | 10.13 × 3.1 × 5.39 | 2288 / 1088 / 424 | vehicle:patrol_boat | `aa0584227248968d` |
-| `cutter_vessel` | Coast Guard cutter | coast_guard | 38.38 × 7.6 × 10.61 | 2424 / 1256 / 592 | vehicle:cutter_vessel, vehicle:cargo_vessel, mover:vessel | `d7c95121bef96d88` |
+| `patrol_boat` | Marine Police patrol boat | marine_police | 10.37 × 3.2 × 6 | 5702 / 1790 / 669 | vehicle:patrol_boat | `e09549e5f41a7bb9` |
+| `cutter_vessel` | Coast Guard cutter | coast_guard | 38.4 × 7.7 × 11.09 | 5692 / 2028 / 730 | vehicle:cutter_vessel, vehicle:cargo_vessel, mover:vessel | `9f49cecf45d270ed` |
 
 ## Aircraft
 
 | Id | Name | Agency | Size (m) | Triangles LOD0 / 1 / 2 | Used by the simulation as | Digest |
 |---|---|---|---|---|---|---|
-| `police_helicopter` | Provincial Police helicopter | provincial_police | 13.07 × 10.01 × 3.15 | 1820 / 884 / 668 |  | `455d2a7adba22b79` |
-| `rescue_helicopter` | Coast Guard rescue helicopter | coast_guard | 15.82 × 12.3 × 3.71 | 1820 / 884 / 668 |  | `f1c71618a713f18b` |
+| `police_helicopter` | Provincial Police helicopter | provincial_police | 13.07 × 10.01 × 3.15 | 5140 / 1768 / 812 |  | `157e89702a2659a4` |
+| `rescue_helicopter` | Coast Guard rescue helicopter | coast_guard | 15.83 × 12.31 × 3.71 | 5216 / 1844 / 812 |  | `82666c01d03a463e` |
 
 ## Character
 

@@ -22,7 +22,8 @@ import { BATTLE, fights as takesPart, focusOf, kitOf, lowness } from './battle.j
 import { Town } from './town.js';
 import { Atmosphere, Finish, Lamps, indoorImage } from './atmosphere.js';
 import { getIn, getOut, seatOf } from './seats.js';
-import { casts, lifted, weld } from './coats.js';
+import { casts, lifted, weathers, weld } from './coats.js';
+import { rain, soiled, soilOf } from './surfaces.js';
 import { compact, outfit, share, dressed, express, giveHead, headOf, stature } from './people.js';
 import { SPEED, carry, course, plant } from './gait.js';
 import { CarLights, lampPlaces } from './carlights.js';
@@ -66,7 +67,7 @@ scene.add(city, live);
 const loader = new T.GLTFLoader(), models = new Map();
 const model = (id, lod) => {
   const k = id + lod;
-  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`).then(g => { g.scene.traverse(softHair); if (category[id] === 'character') compact(g.scene); else if (category[id] === 'vehicle') { g.scene.traverse(varnish); weld(g.scene); } else if (category[id] === 'equipment') { g.scene.updateMatrixWorld(true); weld(g.scene, true); if (/^armour/.test(id)) g.scene.traverse(o => { if (o.isMesh) o.material = lifted(o.material.clone()); }); } return g; }, e => { if (lod >= 2) throw e; return model(id, lod + 1); })); // a missing file costs detail, not the person
+  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`).then(g => { g.scene.traverse(softHair); if (category[id] === 'character') compact(g.scene); else if (category[id] === 'vehicle') { g.scene.traverse(varnish); weld(g.scene); g.scene.traverse(weathers); } else if (category[id] === 'equipment') { g.scene.updateMatrixWorld(true); weld(g.scene, true); if (/^armour/.test(id)) g.scene.traverse(o => { if (o.isMesh) o.material = lifted(o.material.clone()); }); } return g; }, e => { if (lod >= 2) throw e; return model(id, lod + 1); })); // a missing file costs detail, not the person
   return models.get(k);
 };
 /** Locks of hair carry the shading of the whole head, so their back must not be lit with a reversed normal. */
@@ -247,7 +248,8 @@ const actors = new Map(); // key -> { object, mixer, heading, ... }
 let pending = new Set();
 
 const folk = p => { const l = FOLK[p.build] || FOLK[0]; return l[(p.id * 7 >> 2) & 1]; };
-const modelOf = p => !p.person ? VEHICLE[p.vehicle] || 'sedan' : !p.uniform ? folk(p) : category[UNIFORM[p.uniform]] ? UNIFORM[p.uniform] : CREW[p.vehicle] || 'municipal_officer';
+const BUILD = { private_suv: 'pickup', delivery_van: 'box_truck' }; // every third of these has the other body; which one it is stays with the vehicle
+const modelOf = p => !p.person ? (p.id % 3 === 0 && BUILD[p.vehicle]) || VEHICLE[p.vehicle] || 'sedan' : !p.uniform ? folk(p) : category[UNIFORM[p.uniform]] ? UNIFORM[p.uniform] : CREW[p.vehicle] || 'municipal_officer';
 async function make(k, p) {
   const id = modelOf(p), a = p.person ? await figure(id, p) : await car(id, p);
   a.person = !!p.person; a.id = id; a.p = p;
@@ -262,12 +264,12 @@ function alight(a, dt) {
   a.object.visible = true; a.object.position.set(o.x, a.floor + o.y, o.z); a.object.rotation.y = o.yaw; play(a, o.clip); a.mixer.update(dt); if (o.done) a.alight = null; return true;
 }
 async function car(id, p) {
-  const g = await model(id, Q.near), object = g.scene.clone(), wheels = [], lights = [], lit = [];
+  const g = await model(id, Q.near), object = g.scene.clone(), wheels = [], lights = [], lit = [], soil = soiled(object, p);
   object.traverse(o => {
     if (/^wheel_/.test(o.name) && !o.isMesh || (o.isMesh && /^wheel_/.test(o.name) && !/^wheel_/.test(o.parent.name))) wheels.push(o);
     if (o.isMesh) {
       o.castShadow = o.receiveShadow = true;
-      if (PRIVATE.has(p.vehicle) && /M_(silver|teal|wine)/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.setHex(PAINT[p.id % PAINT.length]); }
+      if (PRIVATE.has(p.vehicle) && /M_(silver|teal|wine)/.test(o.material.name)) o.material.color.setHex(PAINT[p.id % PAINT.length]);
       if (/beacon_(blue|red)/.test(o.material.name)) { o.material = o.material.clone(); lights.push(o.material); }
       if (/M_(taillamp|headlamp)/.test(o.material.name)) { o.material = o.material.clone(); lit.push([o.material, /tail/.test(o.material.name) ? 'tail' : 'head', o]); }
     }
@@ -278,7 +280,7 @@ async function car(id, p) {
   if (p.dents?.length) dent(object, p.dents);
   const near = [...object.children], light = new T.Group(); light.visible = false;
   if (!p.dents?.length) flat(id, 2).then(parts => { for (const [geo, mat] of parts) { let m = mat; if (PRIVATE.has(p.vehicle) && /M_(silver|teal|wine)/.test(m.name)) { m = m.clone(); m.color.setHex(PAINT[p.id % PAINT.length]); } if (/beacon_(blue|red)/.test(m.name)) { m = m.clone(); lights.push(m); } const o = new T.Mesh(geo, m); o.castShadow = o.receiveShadow = true; light.add(o); } object.add(light); light.userData.ready = true; }).catch(() => {});
-  return { near, light, object, wheels, lights, lit, places, beacons: new Set(lights.map(m => m.name)).size, long: shape.x, wide: Math.min(shape.z, 2.6), lampAt: shape.y > 2.2 ? 0.95 : 0.68, shape, heavy: shape.y > 2.2, dents: p.dents?.length ? JSON.stringify(p.dents) : '' };
+  return { soil, near, light, object, wheels, lights, lit, places, beacons: new Set(lights.map(m => m.name)).size, long: shape.x, wide: Math.min(shape.z, 2.6), lampAt: shape.y > 2.2 ? 0.95 : 0.68, shape, heavy: shape.y > 2.2, dents: p.dents?.length ? JSON.stringify(p.dents) : '' };
 }
 /** Movements that end in another place than they began: they stay in their last pose until the next one takes over. */
 const ENDS = ['collapse', 'drop_back', 'rise_front', 'rise_back'];
@@ -573,7 +575,7 @@ function motion(dt) {
       const [pitch, roll] = p.roll !== undefined ? [p.pitch, p.roll] : lean(along, across, a.heavy), k = Math.min(1, dt * (p.roll !== undefined ? 12 : 3));
       a.pitch = (a.pitch || 0) + (pitch - (a.pitch || 0)) * k; a.roll = (a.roll || 0) + (roll - (a.roll || 0)) * k; a.v0 = a.v; a.yaw0 = a.yaw;
       a.object.rotation.z = (town ? a.object.rotation.z : 0) + a.pitch; a.object.rotation.x = a.roll;
-      crews.doors(a, p.doors, dt);
+      crews.doors(a, p.doors, dt); a.soil.set(...soilOf(p));
     }
     if (a.mixer) { // which way they go, against where they look
       const sharp = Math.min(1, dt * 6), dx = dt > 0 ? (x - (a.x ?? x)) / dt : 0, dz = dt > 0 ? (z - (a.z ?? z)) / dt : 0;
@@ -675,7 +677,7 @@ function daylight(dt = 0) {
   // From the ground the shadows belong around the viewer, from the air around what is looked at.
   const aerial = high > 40, sx = aerial ? cx : camera.position.x, sz = aerial ? cz : camera.position.z;
   air.update({ hour, weather: S.weather, where: new T.Vector3(sx, town ? ground(sx, sz) : 0, sz), high: aerial, camera, dt });
-  town?.night(dusk); town?.wet(air.wet); air.dark = dusk; lamps.update(camera, dusk, nearLamps, carlights.wash);
+  town?.night(dusk); town?.wet(air.wet); rain.value = air.wet; air.dark = dusk; lamps.update(camera, dusk, nearLamps, carlights.wash);
 }
 
 // --- cameras --------------------------------------------------------------------------------------------------------------------------
