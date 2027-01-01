@@ -26,6 +26,10 @@ test('the report names what occurred and leaves out what did not', () => {
   const hard = results(op(0, 'over', { crews: 3, specialists: 1, services: 2, danger: 180, shots: 2, hits: 1, detained: 1, surrendered: 1, officers_hurt: 1, deaths: 1 }));
   assert.ok(hard.includes('3 minutes of danger') && hard.includes('2 shots, 1 hit') && hard.includes('1 person detained, 1 of them without force') && hard.includes('1 officer hurt') && hard.includes('1 death'));
 });
+test('the report tells how people looked after each other and what became of the vehicles', () => {
+  const r = results(op(0, 'over', { crews: 3, sheltered: 2, dressed: 1, regrouped: 1, vehicles_dented: 2, vehicles_lost: 1 }));
+  for (const line of ['2 people pulled out of the line of fire', '1 light wound seen to on the spot', '1 team joined another after losses', 'Vehicles: 2 dented and still in service, 1 written off']) assert.ok(r.includes(line), line);
+});
 test('the state of the services says who is worn', () => {
   const c = condition({ services: [{ name: 'A', fit: 9, hurt: 1, lost: 0, vehicles: 4, in_repair: 1, teams: 0 }, { name: 'B', fit: 0, hurt: 0, lost: 0, vehicles: 0, in_repair: 0, teams: 0 }], groups: [{ members: 5, at_large: 4, arms: 1, clashes: 0, hurt: 0, dead: 0 }] });
   assert.equal(c.services.length, 1); assert.equal(c.services[0].worn, 2);

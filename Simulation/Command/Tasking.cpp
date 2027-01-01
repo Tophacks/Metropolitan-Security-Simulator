@@ -16,6 +16,8 @@ constexpr SimTime kNoNearer = 12 * kMinute;   ///< on the way to something witho
 constexpr double kNearer = 25;                ///< metres that count as getting nearer
 constexpr SimTime kOrderLasts = 45 * kMinute; ///< for those of a group who cannot come at once
 constexpr int kNewRoutes = 2;
+constexpr SimTime kNoNearerAloft = 5 * kMinute; ///< a helicopter is anywhere in the city within that
+constexpr double kStagingLeast = 120, kStagingBest = 250, kStagingMost = 700; ///< metres from the incident
 constexpr double kTopsUp = 0.8, kPumpPrice = 1.7; ///< share below which a tank is filled at the station; price
 
 AssignmentKind kindFor(UnitStatus s) {
@@ -173,7 +175,8 @@ void Simulation::checkTask(Id unit) {
         if (incident != kNone && !at(w.incidents, incident).closed) dispatch(at(w.incidents, incident));
         return;
     }
-    if (isAircraft(v.kind) || isVessel(v.kind) || u.mover == kNone || a->node == kNone) return;
+    if (isAircraft(v.kind)) return checkFlight(unit, *a);
+    if (u.mover == kNone || a->node == kNone) return;
     double x, y, h;
     vehiclePosition(v, x, y, h);
     const Node& to = at(w.nodes, a->node);
@@ -184,6 +187,27 @@ void Simulation::checkTask(Id unit) {
     const Id incident = a->incident;
     a->reason = TaskReason::Stuck;
     if (a->kind == AssignmentKind::Return) return; // it will come home some time
+    taskEnds(unit, TaskResult::Failed, TaskReason::Stuck);
+    leaveTask(unit);
+    if (incident != kNone && !at(w.incidents, incident).closed) dispatch(at(w.incidents, incident));
+}
+
+/// The same for a helicopter that is going somewhere: first higher and, if it was to land, to another place close by.
+void Simulation::checkFlight(Id unit, Assignment& a) {
+    Aircraft* air = aircraftOf(at(w.units, unit).vehicle);
+    const bool going = air && (air->phase == FlightPhase::Climbing || air->phase == FlightPhase::Cruising ||
+                               air->phase == FlightPhase::Approaching);
+    if (!going) {
+        a.progress = {}; // on the ground, or circling where it was to go
+        return;
+    }
+    const double away = std::hypot(air->body.x - air->tx, air->body.y - air->ty);
+    const double left = air->phase == FlightPhase::Approaching ? std::hypot(away, air->body.z - air->floor) : away;
+    if (!a.progress.none(left, w.now, kNearer, kNoNearerAloft)) return;
+    ++w.tasking.stats.recoveries;
+    if (++a.recoveries <= kNewRoutes) return otherCourse(*air);
+    if (a.kind == AssignmentKind::Transport || a.kind == AssignmentKind::Return || engaged(unit)) return;
+    const Id incident = a.incident;
     taskEnds(unit, TaskResult::Failed, TaskReason::Stuck);
     leaveTask(unit);
     if (incident != kNone && !at(w.incidents, incident).closed) dispatch(at(w.incidents, incident));
@@ -225,6 +249,31 @@ std::string Simulation::cannotGo(Id vehicle, bool& later, bool recalled) const {
     return {};
 }
 
+/// A junction near an incident where vehicles can wait without being in the way.
+Id Simulation::stagingPlace(Id incident, bool boat) const {
+    const Node& there = at(w.nodes, at(w.incidents, incident).node);
+    Id best = kNone;
+    double least = 1e18;
+    for (Id i = 0; i < sizeOf(w.nodes); ++i) {
+        const Node& n = at(w.nodes, i);
+        const double d = std::hypot(n.x - there.x, n.y - there.y);
+        if (!boat && (d < kStagingLeast || d > kStagingMost)) continue;
+        if (!std::any_of(n.edges.begin(), n.edges.end(), [&](Id e) { return (at(w.edges, e).kind == RoadKind::Water) == boat; }))
+            continue;
+        if (const double off = std::abs(d - kStagingBest); off < least) least = off, best = i;
+    }
+    return best;
+}
+
+bool Simulation::heldBack(const Unit& u, Id incident) const {
+    if (!w.campaign.on || u.vehicle == kNone) return false;
+    for (const UnitGroup& g : w.tasking.groups)
+        if (g.order == GroupOrder::Stage && g.target != incident && w.now - g.since < kOrderLasts &&
+            !at(w.incidents, g.target).closed && std::count(g.vehicles.begin(), g.vehicles.end(), u.vehicle))
+            return true;
+    return false;
+}
+
 /// Gives the order of the group to one of its vehicles.
 bool Simulation::directUnit(const UnitGroup& g, Id vehicle) {
     Unit& u = at(w.units, at(w.vehicles, vehicle).unit);
@@ -244,6 +293,20 @@ bool Simulation::directUnit(const UnitGroup& g, Id vehicle) {
             done = campaignCommand(c).empty();
         } else {
             commit(inc, u.id);
+        }
+    } else if (g.order == GroupOrder::Stage) {
+        const VehicleKind kind = at(w.vehicles, vehicle).kind;
+        const Id place = stagingPlace(g.target, isVessel(kind));
+        if (u.incident != kNone) leaveTask(u.id);
+        if (isAircraft(kind)) { // ready on its pad, a few minutes from everywhere
+            if (u.status == UnitStatus::Patrolling) sendUnit(u.id, homeNode(at(w.vehicles, vehicle)), UnitStatus::Returning);
+        } else if (place == kNone) {
+            done = false;
+        } else {
+            if (minds())
+                for (Id p : u.crew) ++mind(p).chain, enter(p, DutyMode::Field, Activity::Patrol);
+            setDuty(u, Duty::Patrol);
+            sendUnit(u.id, place, UnitStatus::Patrolling);
         }
     } else if (g.order == GroupOrder::Patrol) {
         if (u.incident != kNone) leaveTask(u.id);
@@ -303,7 +366,7 @@ std::string Simulation::groupCommand(const Command& c) {
     if (c.b <= 0 || c.b >= static_cast<Id>(GroupOrder::Count)) return "unknown order";
     const auto order = static_cast<GroupOrder>(c.b);
     double x = 0, y = 0;
-    if (order == GroupOrder::Respond) {
+    if (order == GroupOrder::Respond || order == GroupOrder::Stage) {
         if (c.c < 0 || c.c >= sizeOf(w.incidents)) return "unknown incident";
         const Incident& inc = at(w.incidents, c.c);
         if (inc.closed || inc.lead == kNone || inc.status == IncidentStatus::Undetected) return "nobody can be sent there";
@@ -336,7 +399,8 @@ std::string Simulation::groupCommand(const Command& c) {
 
 /// Those who had to finish something first.
 void Simulation::remindGroup(UnitGroup& g) {
-    const bool stale = w.now - g.since > kOrderLasts || (g.order == GroupOrder::Respond && at(w.incidents, g.target).closed);
+    const bool stale = w.now - g.since > kOrderLasts ||
+                       ((g.order == GroupOrder::Respond || g.order == GroupOrder::Stage) && at(w.incidents, g.target).closed);
     if (stale) return g.waiting.clear();
     for (const Id v : std::vector<Id>(g.waiting)) {
         bool later = false;

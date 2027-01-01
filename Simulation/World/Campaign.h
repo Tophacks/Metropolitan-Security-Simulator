@@ -35,6 +35,8 @@ struct Mission {
     Id engagement = kNone;
     double cost = 0;
     int detained = 0, surrendered = 0, officersHurt = 0, othersHurt = 0, treated = 0, deaths = 0;
+    int sheltered = 0, dressed = 0,
+        regrouped = 0; ///< pulled out of the line of fire; light wounds seen to; squads that joined up
 };
 inline void io(auto& a, Mission& v) {
     a("id", v.id), a("k", v.kind), a("st", v.stage);
@@ -46,7 +48,8 @@ inline void io(auto& a, Mission& v) {
     a("shots", v.shots), a("hits", v.hits), a("seen", v.seen), a("dan", v.danger);
     a("cr", v.crews), a("sp", v.specialists), a("sv", v.services);
     a("det", v.detained), a("sur", v.surrendered), a("oh", v.officersHurt), a("rh", v.othersHurt), a("tr", v.treated),
-        a("dead", v.deaths), a("fall", v.fallen), a("eng", v.engagement), a("cost", v.cost);
+        a("dead", v.deaths), a("fall", v.fallen), a("eng", v.engagement), a("cost", v.cost), a("pull", v.sheltered),
+        a("drs", v.dressed), a("reg", v.regrouped);
 }
 
 /// What the player may set. -1 leaves it to the campaign. The numbers are those of `OperationsSetting`.

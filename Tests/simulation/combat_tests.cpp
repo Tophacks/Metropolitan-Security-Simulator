@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The shared combat core by itself: open fields with boxes, sides without a city, police or law behind them. If this file ever
 // needs anything else than Combat/Engine.h, the core has lost what makes it fit for another game.
+#include "Benchmarks/behaviour.h"
 #include "Combat/Engine.h"
 #include "Core/Json.h"
 
@@ -160,12 +161,124 @@ void command() {
                 gained[2] / 6);
     CHECK(gained[0] > gained[1] + 6 && gained[1] > gained[2]);
 }
+
+/// A grid of boxes answers every question as going through all of them does.
+void sameAnswers() {
+    Rng r{77};
+    long yes = 0, asked = 0;
+    for (int n = 0; n < 12; ++n) {
+        Field plain;
+        for (int i = 0; i < 20 + 25 * n; ++i) {
+            Box k;
+            k.x = r.range(-140, 140), k.y = r.range(-140, 140), k.w = r.range(0.5, 20), k.d = r.range(0.5, 20);
+            k.high = r.chance(0.5);
+            plain.boxes.push_back(k);
+        }
+        Field sorted = plain;
+        sorted.arrange();
+        for (int i = 0; i < 1500; ++i) {
+            Spot a, b;
+            a.x = r.range(-170, 170), a.y = r.range(-170, 170), b.x = r.range(-170, 170), b.y = r.range(-170, 170);
+            const bool saw = plain.sees(a, b), stood = plain.free(a);
+            bool same = saw == sorted.sees(a, b) && stood == sorted.free(a) && plain.shelter(a, b) == sorted.shelter(a, b);
+            std::vector<Spot> one, two;
+            plain.shelters(a, b, 20, one), sorted.shelters(a, b, 20, two);
+            same &= one.size() == two.size();
+            for (size_t k = 0; same && k < one.size(); ++k) same = one[k].x == two[k].x && one[k].y == two[k].y;
+            Spot c = a, d = a;
+            same &= plain.move(1, c, b, 5) == sorted.move(1, d, b, 5) && c.x == d.x && c.y == d.y;
+            CHECK(same);
+            yes += saw + stood, ++asked;
+        }
+    }
+    CHECK(yes > asked / 4 && yes < 2 * asked);
+}
+
+/// People look after each other: the hurt are pulled behind something and treated, light wounds are seen to, whoever is left of a
+/// squad goes with another, somebody else leads when the leader falls, and nobody stays where they cannot get on.
+void lookAfterEachOther() {
+    long drags = 0, dressed = 0, joined = 0, aided = 0, moved = 0, strangers = 0, leaderless = 0, seconds = 0;
+    audit::Count all;
+    for (uint64_t seed = 1; seed <= 16; ++seed) {
+        Game g = expedition(seed + 100, 20 + 5 * static_cast<int>(seed % 3));
+        g.field.arrange();
+        audit::Watch watch;
+        std::map<int, Spot> lay;
+        for (bool on = true; on;) {
+            on = g.second();
+            watch.second(g.b, g.now);
+            for (const Event& v : g.events) {
+                drags += v.kind == EventKind::Drag, dressed += v.kind == EventKind::Dressed, aided += v.kind == EventKind::Aid;
+                if (v.kind == EventKind::Drag) {
+                    lay[v.target] = at(g.b.fighters, v.target).at;
+                    strangers += at(g.b.fighters, v.target).side != at(g.b.fighters, v.who).side;
+                }
+                if (v.kind == EventKind::Join) {
+                    ++joined;
+                    CHECK(v.who != v.target && at(g.b.squads, v.who).with == v.target);
+                    CHECK(at(g.b.squads, v.who).side == at(g.b.squads, v.target).side);
+                }
+            }
+            for (const Combatant& f : g.b.fighters) {
+                if (f.activity != Activity::Dragging) continue;
+                CHECK(f.duty == Duty::Aid && f.patient >= 0 && at(g.b.fighters, f.patient).activity == Activity::Down);
+            }
+            for (const Squad& q : g.b.squads) {
+                const int i = static_cast<int>(&q - g.b.squads.data());
+                if (!ableIn(g.b, i)) continue;
+                ++seconds;
+                leaderless += q.leader < 0 || !at(g.b.fighters, q.leader).able();
+            }
+        }
+        for (const auto& [who, from] : lay)
+            moved += std::hypot(at(g.b.fighters, who).at.x - from.x, at(g.b.fighters, who).at.y - from.y) > 1;
+        all.add(watch.sum);
+    }
+    std::printf(
+        "together: %ld pulled to shelter (%ld moved), %ld helped, %ld light wounds seen to, %ld squads joined, %ld of %ld "
+        "seconds without a leader\n  {",
+        drags, moved, aided, dressed, joined, leaderless, seconds);
+    all.print();
+    std::printf("}\n");
+    CHECK(drags > 10 && moved > drags / 3 && dressed > 5 && joined > 3 && strangers == 0);
+    CHECK(50 * leaderless < seconds && all.jumps == 0);
+    CHECK(3 * all.helped > all.fell);
+    CHECK(50 * all.hindered < all.able && 100 * all.overlap < all.able && 50 * all.flicker < all.able);
+}
+
+/// A fight that an older version wrote down knows nothing of duties, and still goes on.
+void olderFights() {
+    Game g = expedition(9, 15);
+    for (int n = 0; n < 60; ++n) g.second();
+    Json root;
+    std::string error;
+    CHECK(parseJson(written(g.b), root, error));
+    size_t dropped = 0;
+    for (JsonMember& m : root.members) {
+        if (m.first != "who" && m.first != "squads") continue;
+        for (Json& row : m.second.items)
+            for (const char* key : {"du", "ch", "wy", "zx", "zy", "zt", "zn", "dr", "pd", "j"})
+                dropped += std::erase_if(row.members, [&](const JsonMember& k) { return k.first == key; });
+    }
+    CHECK(dropped > 9 * g.b.fighters.size());
+    JsonReader reader(root);
+    Battle old;
+    reader.read(root, old);
+    CHECK(reader.ok() && old.fighters.size() == g.b.fighters.size() && old.squads[0].with == -1);
+    g.b = old;
+    while (g.second()) {
+    }
+    CHECK(g.b.over() && !g.b.outcome.empty());
+}
 } // namespace
 
 int main() {
     goesItsWay();
     savesAndRepeats();
     command();
+    sameAnswers();
+    lookAfterEachOther();
+    olderFights();
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

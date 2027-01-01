@@ -206,10 +206,10 @@ void BattleGround::shelters(const combat::Spot& me, const combat::Spot& threat, 
             for (const double u : {-1.0, 1.0}) offer(c.x + u * (c.half + 0.6) * c.c, c.y + u * (c.half + 0.6) * c.s);
         }
         std::set<Id> near;
-        s_.buildingsAround(me.x, me.y, reach, near);
+        s_.ways().around(me.x, me.y, reach, near);
         for (const Id b : near)
             for (int k = 0; k < 4; ++k)
-                if (Point2 p; s_.cornerOf(4 * int64_t{b} + k, p)) offer(p.x, p.y);
+                if (nav::Spot p; s_.ways().corner(4 * int64_t{b} + k, p)) offer(p.x, p.y);
     } else {
         const Interior& plan = s_.interior(me.building);
         double p, q, x, y, tp, tq;

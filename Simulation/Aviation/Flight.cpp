@@ -552,6 +552,25 @@ void Simulation::flightStep(Id vehicle, Id what) {
     if (a.phase != FlightPhase::Parked && searching(a.task) && v.unit != kNone) watching(vehicle);
 }
 
+/// For one that gets no nearer: over whatever it is, and down somewhere else close by if it was to land.
+void Simulation::otherCourse(Aircraft& a) {
+    if (a.phase == FlightPhase::Cruising || a.phase == FlightPhase::Climbing) a.height += 40;
+    if (a.site != kNone && a.site != a.pad) {
+        const LandingSite& was = at(w.aviation.sites, a.site);
+        Id other = kNone;
+        double least = 400;
+        for (Id i = 0; i < sizeOf(w.aviation.sites); ++i) {
+            const LandingSite& s = at(w.aviation.sites, i);
+            if (const double d = apart(s.x, s.y, was.x, was.y); i != a.site && d < least && siteFree(i, a.vehicle))
+                least = d, other = i;
+        }
+        if (other != kNone)
+            a.site = other, a.tx = at(w.aviation.sites, other).x, a.ty = at(w.aviation.sites, other).y,
+            ++w.aviation.stats.diverted;
+    }
+    a.phase = FlightPhase::Climbing, a.since = w.now;
+}
+
 /// What a crew sees from above, and when it has seen enough.
 void Simulation::watching(Id vehicle) {
     Aircraft& a = *aircraftOf(vehicle);

@@ -395,10 +395,16 @@ void Simulation::march(Assembly& a) {
         ++rank;
         Id node = kNone;
         const RoadSpot q = routeSpot(a, a.head - 1.5 * row, -wide + 2 * wide * column / (abreast - 1), &node);
-        const double dx = q.x - p.x, dy = q.y - p.y, away = std::hypot(dx, dy), speed = std::min(1.6, 0.9 * away);
+        double dx = q.x - p.x, dy = q.y - p.y;
+        const double away = std::hypot(dx, dy), speed = std::min(1.6, 0.9 * away);
         physics::Walker k;
         k.x = p.x, k.y = p.y, k.vx = m.vx, k.vy = m.vy;
-        if (away > 0.05) k.wantX = dx / away * speed, k.wantY = dy / away * speed;
+        if (away > 3 && !inSight(p.x, p.y, q.x, q.y)) { // catching up after something held them: round the houses
+            Place ahead = p;
+            walkTo(ahead, {PlaceKind::Point, node, q.x, q.y}, 1);
+            dx = ahead.x - p.x, dy = ahead.y - p.y;
+        }
+        if (const double far = std::hypot(dx, dy); far > 0.05) k.wantX = dx / far * speed, k.wantY = dy / far * speed;
         if (row < 3) behind = std::max(behind, away);
         crowd.push_back(k);
         who.push_back(i);

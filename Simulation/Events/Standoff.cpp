@@ -11,130 +11,62 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace metro {
 
 namespace {
-constexpr double kSquare = 60;      ///< side of a square in the index of buildings
 constexpr SimTime kRadioDelay = 12; ///< until a request has been passed on and somebody is sent
 constexpr size_t kDecisionsKept = 600, kMomentsKept = 4000;
 constexpr double kSafeDistance = 36;
-constexpr double kRoundHouses = 250; ///< up to this distance people find the way between the houses, beyond it by the streets
-constexpr double kBehindCover = 60;  ///< from there on somebody in cover need not come closer
-constexpr double kNear = 45;         ///< whoever is further away than this comes closer before anything else
+constexpr double kBetweenStops = 25;
+constexpr double kBehindCover = 60; ///< from there on somebody in cover need not come closer
+constexpr double kNear = 45;        ///< whoever is further away than this comes closer before anything else
 
-int64_t squareAt(double x, double y) {
-    const auto side = [](double v) { return static_cast<int64_t>(std::floor(v / kSquare)) + 100000; };
-    return side(x) * 1000000 + side(y);
-}
-/// Whether the segment passes through the building.
-bool crosses(const Building& b, double ax, double ay, double bx, double by) {
-    const double c = std::cos(b.heading), s = std::sin(b.heading);
-    const double px = (ax - b.x) * c + (ay - b.y) * s, py = -(ax - b.x) * s + (ay - b.y) * c;
-    const double qx = (bx - b.x) * c + (by - b.y) * s, qy = -(bx - b.x) * s + (by - b.y) * c;
-    double from = 0, to = 1;
-    const auto cut = [&](double p, double q, double half) {
-        const double d = q - p;
-        if (std::abs(d) < 1e-9) return std::abs(p) < half;
-        const double u = (-half - p) / d, v = (half - p) / d;
-        from = std::max(from, std::min(u, v)), to = std::min(to, std::max(u, v));
-        return from < to;
-    };
-    return cut(px, qx, b.width / 2 - 0.3) && cut(py, qy, b.depth / 2 - 0.3);
-}
 double daylight(SimTime now) {
     const int hour = static_cast<int>(now % kDay / kHour);
     return hour >= 7 && hour < 20 ? 1 : 0.55;
 }
 } // namespace
 
-void Simulation::indexWalls() const {
-    if (walled_ != w.buildings.size()) {
-        walls_.clear(), corners_.clear();
-        for (const auto& b : w.buildings) {
-            const double reach = 0.5 * std::hypot(b.width, b.depth);
-            for (double x = b.x - reach; x < b.x + reach + kSquare; x += kSquare)
-                for (double y = b.y - reach; y < b.y + reach + kSquare; y += kSquare) {
-                    auto& list = walls_[squareAt(std::min(x, b.x + reach), std::min(y, b.y + reach))];
-                    if (list.empty() || list.back() != b.id) list.push_back(b.id);
-                }
+/// The houses and streets of this city, as the finder of ways wants them. Done anew when houses have been added.
+const nav::OnFoot& Simulation::ways() const {
+    if (walled_ && ways_.boxes() == w.buildings.size()) return ways_;
+    walled_ = true;
+    std::vector<nav::Box> houses;
+    for (const auto& b : w.buildings) houses.push_back({b.x, b.y, b.heading, b.width, b.depth});
+    ways_.setBoxes(std::move(houses));
+    std::vector<nav::Spot> junctions;
+    for (const auto& n : w.nodes) junctions.push_back({n.x, n.y});
+    std::vector<nav::Street> streets; // a closed one is open to people on foot, so they never change
+    for (Id e = 0; e < sizeOf(w.edges); ++e) {
+        const Edge& k = at(w.edges, e);
+        if (k.kind == RoadKind::Water) continue;
+        nav::Street s{k.from, k.to, {}};
+        const int parts = std::max(2, static_cast<int>(k.length / kBetweenStops));
+        for (int i = 1; i < parts; ++i) {
+            const RoadSpot p = streetSpot(e, k.length * i / parts, 0);
+            s.between.push_back({p.x, p.y});
         }
-        walled_ = w.buildings.size();
+        streets.push_back(std::move(s));
     }
+    ways_.setStreets(std::move(junctions), std::move(streets));
+    return ways_;
 }
-void Simulation::buildingsAround(double x, double y, double reach, std::set<Id>& out) const {
-    indexWalls();
-    for (double a = x - reach; a < x + reach + kSquare; a += kSquare)
-        for (double b = y - reach; b < y + reach + kSquare; b += kSquare)
-            if (const auto found = walls_.find(squareAt(std::min(a, x + reach), std::min(b, y + reach))); found != walls_.end())
-                out.insert(found->second.begin(), found->second.end());
-}
-bool Simulation::inSight(double ax, double ay, double bx, double by) const {
-    indexWalls();
-    const double length = std::hypot(bx - ax, by - ay);
-    const int steps = 1 + static_cast<int>(length / (kSquare / 4));
-    int64_t last = -1;
-    for (int i = 0; i <= steps; ++i) {
-        const double u = static_cast<double>(i) / steps;
-        const int64_t square = squareAt(lerp(ax, bx, u), lerp(ay, by, u));
-        if (square == last) continue;
-        last = square;
-        const auto found = walls_.find(square);
-        if (found == walls_.end()) continue;
-        for (Id b : found->second)
-            if (crosses(at(w.buildings, b), ax, ay, bx, by)) return false;
-    }
-    return true;
+bool Simulation::inSight(double ax, double ay, double bx, double by) const { return ways().sight(ax, ay, bx, by); }
+Point2 Simulation::freeGround(double x, double y) const {
+    const nav::Spot p = ways().freeGround(x, y);
+    return {p.x, p.y};
 }
 
-/// Straight on where the way is clear, and along the streets to the furthest corner in view where it is not.
+/// One step on the way there on foot.
 double Simulation::walkTo(Place& me, const Place& goal, double metres) const {
     const double left = std::hypot(goal.x - me.x, goal.y - me.y);
-    if (left < 3 || inSight(me.x, me.y, goal.x, goal.y)) return stride(me, goal.x, goal.y, metres);
-    if (left < kRoundHouses && outside(me.x, me.y)) {
-        Point2 first;
-        const Point2 to = freeGround(goal.x, goal.y);
-        if (inSight(me.x, me.y, to.x, to.y)) return stride(me, to.x, to.y, metres), std::hypot(goal.x - me.x, goal.y - me.y);
-        if (footpath(me, to.x, to.y, first)) return stride(me, first.x, first.y, metres), left;
-    }
-    const auto nearest = [&](double x, double y) {
-        Id best = goal.id;
-        double least = 1e18;
-        for (Id n = 0; n < sizeOf(w.nodes); ++n)
-            if (const double d = std::hypot(at(w.nodes, n).x - x, at(w.nodes, n).y - y);
-                d < least && !at(w.nodes, n).edges.empty())
-                least = d, best = n;
-        return best;
-    };
-    // From the goal backwards: the first corner in view is the furthest one on the way.
-    const Id from = nearest(me.x, me.y), to = nearest(goal.x, goal.y);
-    std::vector<Point2> way;
-    for (Id e : at(w.nodes, to).edges)
-        if (at(w.edges, e).kind != RoadKind::Water) {
-            const RoadFoot f = roadFoot(w, at(w.edges, e), goal.x, goal.y);
-            const RoadSpot p = streetSpot(e, f.along, 0);
-            if (f.away < 60) way.push_back({p.x, p.y});
-        }
-    const std::vector<Id> path = from == to ? std::vector<Id>{} : findPath(from, to, false, true);
-    way.push_back({at(w.nodes, to).x, at(w.nodes, to).y});
-    Id here = to;
-    for (auto e = path.rbegin(); e != path.rend(); ++e) {
-        const Edge& k = at(w.edges, *e);
-        const bool ends = k.to == here; // the road leads towards `here`
-        for (const double part : {0.75, 0.5, 0.25}) {
-            const RoadSpot p = streetSpot(*e, (ends ? part : 1 - part) * k.length, 0);
-            way.push_back({p.x, p.y});
-        }
-        here = ends ? k.from : k.to;
-        way.push_back({at(w.nodes, here).x, at(w.nodes, here).y});
-    }
-    way.push_back({at(w.nodes, from).x, at(w.nodes, from).y});
-    for (const auto& p : way)
-        if (std::hypot(p.x - me.x, p.y - me.y) > 1.5 && inSight(me.x, me.y, p.x, p.y)) {
-            stride(me, p.x, p.y, metres);
-            return left;
-        }
-    return stride(me, goal.x, goal.y, metres); // in a yard without a way out: better than standing there for ever
+    const nav::Next next = ways().next({me.x, me.y}, {goal.x, goal.y});
+    const double rest = stride(me, next.to.x, next.to.y, metres);
+    return next.kind == nav::Next::Kind::Goal     ? rest
+           : next.kind == nav::Next::Kind::Beside ? std::hypot(goal.x - me.x, goal.y - me.y)
+                                                  : left;
 }
 
 threat::Observer Simulation::observerOf(Id person) const {
@@ -689,7 +621,11 @@ void Simulation::standoffStep(PoliceContact& k) {
 
     // Everybody does what they decided. Nobody walks through walls.
     int away = 0;
-    for (size_t n = 0; n < fit.size(); ++n) {
+    std::vector<size_t> turns(fit.size());
+    std::iota(turns.begin(), turns.end(), size_t{0});
+    // The leader first: the others go to where the leader is now, not to where they were a second ago.
+    std::stable_partition(turns.begin(), turns.end(), [&](size_t n) { return k.views[fit[n]].officer == k.coordinator; });
+    for (const size_t n : turns) {
         Impression& v = k.views[fit[n]];
         const Unit& u = at(w.units, v.unit);
         Place& me = at(w.people, v.officer).body.at;

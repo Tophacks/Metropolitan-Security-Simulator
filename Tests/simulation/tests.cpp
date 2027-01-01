@@ -705,6 +705,56 @@ void reconstruction() {
     CHECK(at(idle.w.edges, 14).blocked > 0 && siteView(idle, 2).pieces.size() > 0);
 }
 
+/// A dented vehicle stays in service until its agency's own workshop has time for it; what is badly damaged waits for a
+/// contractor; and the repair is paid once.
+void workshop() {
+    Simulation s;
+    CHECK(s.create(quiet(), 9).empty());
+    for (auto& c : s.w.contractors) c.crews = c.baseCrews = 0; // whatever is mended now, the agencies mend themselves
+    std::vector<Id> cars;
+    for (const auto& v : s.w.vehicles)
+        if (v.agency == 0 && v.status == VehicleStatus::Available && v.unit == kNone && !isAircraft(v.kind)) cars.push_back(v.id);
+    CHECK(cars.size() >= 4);
+    const Id dented = cars[0], twice = cars[1], wreck = cars[2], scrap = cars[3];
+    const auto strike = [&](Id v, double severity) { return s.apply(hit(TargetKind::Vehicle, v, severity, 1)).empty(); };
+    const auto status = [&](Id v) { return at(s.w.vehicles, v).status; };
+    CHECK(strike(dented, 0.15) && status(dented) == VehicleStatus::Available && s.roadworthy(at(s.w.vehicles, dented)));
+    CHECK(strike(twice, 0.2) && status(twice) == VehicleStatus::Available);
+    CHECK(strike(twice, 0.2) && status(twice) == VehicleStatus::AwaitingRepair); // 0.36 together
+    CHECK(!s.roadworthy(at(s.w.vehicles, twice)));
+    CHECK(strike(wreck, 0.7) && status(wreck) == VehicleStatus::AwaitingRepair);
+    CHECK(strike(scrap, 0.95) && status(scrap) == VehicleStatus::WrittenOff);
+    const double before = s.w.agencies[0].spentFleet;
+    const auto stage = [&](size_t d) { return s.w.damages[d].stage; };
+    Simulation opened;
+    bool used = false;
+    for (int hour = 0; hour < 10 * 24; ++hour) {
+        s.advance(kHour);
+        used |= status(dented) == VehicleStatus::InUse;
+        if (stage(0) == RecoveryStage::Inspection && opened.w.vehicles.empty()) CHECK(opened.load(s.save()).empty());
+    }
+    CHECK(used);
+    CHECK(stage(0) == RecoveryStage::Reopened && stage(1) == RecoveryStage::Reopened);
+    CHECK(status(twice) <= VehicleStatus::InUse && at(s.w.vehicles, twice).condition > 0.8);
+    CHECK(stage(2) < RecoveryStage::Reconstructing && status(wreck) == VehicleStatus::AwaitingRepair);
+    CHECK(s.w.damages[0].reached[idx(RecoveryStage::Reopened)] - s.w.damages[0].reached[0] < 7 * kDay);
+    for (size_t d = 0; d < 2; ++d) CHECK(std::abs(s.w.damages[d].paid - s.w.damages[d].cost) < 0.2 * s.w.damages[d].cost);
+    CHECK(s.w.agencies[0].spentFleet - before >= s.w.damages[0].paid + s.w.damages[1].paid - 1e-6);
+    CHECK(!opened.w.vehicles.empty()); // and a save made while it stood in the workshop goes on the same way
+    opened.advanceTo(s.w.now);
+    CHECK(opened.stateHash() == s.stateHash());
+
+    // Without money nothing is mended, and nobody else's car is the agencies' business.
+    Simulation poor;
+    CHECK(poor.create(quiet(), 9).empty());
+    poor.w.agencies[0].balance = -1e9;
+    CHECK(poor.apply(hit(TargetKind::Vehicle, dented, 0.15, 1)).empty());
+    for (const auto& v : poor.w.vehicles)
+        if (v.agency == kNone) CHECK(!poor.roadworthy(v));
+    poor.advance(10 * kDay);
+    CHECK(poor.w.damages[0].stage < RecoveryStage::Inspection && poor.w.damages[0].paid == 0);
+}
+
 void persistence() {
     // Saving at every stage changes nothing: same future, same cracks, same rubble.
     Simulation a;
@@ -1747,6 +1797,7 @@ int main(int argc, char** argv) {
                                                                     {"recovery", recovery},
                                                                     {"damage", damage},
                                                                     {"reconstruction", reconstruction},
+                                                                    {"workshop", workshop},
                                                                     {"persistence", persistence},
                                                                     {"population", population},
                                                                     {"determinism", determinism},

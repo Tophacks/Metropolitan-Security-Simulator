@@ -10,7 +10,8 @@ Each has a kind (respond, patrol, watch, transport, return), an origin (the crew
 |---|---|
 | Something more important comes | the old assignment is *interrupted*, the new one begins |
 | The crew can no longer go | *failed*, and others are sent at the same moment |
-| No nearer to the destination for 12 minutes | a new route, twice; then *failed*, and others are sent |
+| No nearer to the destination for 12 minutes, by road or water | a new route, twice; then *failed*, and others are sent |
+| A helicopter gets no nearer for 5 minutes | higher, and to another landing place close by, twice; then home, and others are sent. With a patient on board it goes on trying |
 | Less than a fifth of the tank left | the unit goes to its station first |
 | The shift ends, the vehicle breaks down, the call is over | the assignment ends with that reason |
 
@@ -20,7 +21,9 @@ Every ten seconds one sixth of the units is looked at, so each is looked at once
 
 ![The panel of a group of two patrol cars in Operations Mode](images/groups.jpg)
 
-Choose vehicles or officers on the screen (Shift for several), then **To group 1** to **4**. A group can be sent to an incident, on patrol in a district, or called back. Each member says what it is doing, or why it cannot come. A member that cannot come at all is replaced by a free unit of the same kind and service; one that is busy comes when it is finished. A crew that is called back leaves a scene at once, unless somebody is in its care or custody.
+Choose vehicles or officers on the screen (Shift for several), then **To group 1** to **4**. A group can be sent to an incident, told to **wait near** one, sent on patrol in a district, or called back. Each member says what it is doing, or why it cannot come. A member that cannot come at all is replaced by a free unit of the same kind and service; one that is busy comes when it is finished. A crew that is called back leaves a scene at once, unless somebody is in its care or custody.
+
+**Wait near** brings the vehicles to a junction 120 to 700 metres from the incident. They stay there for up to 45 minutes, are not taken for other calls, and go in when you send them. Helicopters wait on their pad. When the incident is over, they go back to their work.
 
 You say where. How they get there, what they do there and whether anybody uses force stays with the people in them. In the **Living City** the minister does not command units: the core refuses these orders, and the panel is not shown.
 
@@ -28,7 +31,7 @@ Commands: `group_member`, `group_task`, `command_together` ([World.h](../Simulat
 
 ## The life of a vehicle
 
-Ordered (`establishment`), delivered, given to a division, crewed at the start of a shift, boarded through its doors, sent, driven, parked, refuelled, worn and damaged, serviced or repaired, and back in use. All of it is one `Vehicle` with one `status`, for cars, boats and helicopters alike. New here is **fuel for road vehicles and boats**: a tank follows from the metres driven since it was filled, and is filled at the station below 80%.
+Ordered (`establishment`), delivered, given to a division, crewed at the start of a shift, boarded through its doors, sent, driven, parked, refuelled, worn and damaged, serviced or repaired, and back in use. Each agency repairs small damage in a workshop of its own (two vehicles a day and one more for every ten it has); what is badly broken, or has been in a crash, goes to a contractor or waits. A vehicle with dents stays in service. All of it is one `Vehicle` with one `status`, for cars, boats and helicopters alike. New here is **fuel for road vehicles and boats**: a tank follows from the metres driven since it was filled, and is filled at the station below 80%.
 
 ## Characters in the street
 
@@ -76,5 +79,4 @@ At real time even 500 fighters take a third of one percent of the time there is.
 
 - A player cannot command single officers, on purpose. Choosing one means their vehicle and crew.
 - Groups hold vehicles; officers on foot without one cannot be put into a group.
-- Boats and aircraft are not watched for lack of progress.
 - The Unreal view shows no groups.

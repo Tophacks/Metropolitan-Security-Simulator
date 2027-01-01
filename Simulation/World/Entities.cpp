@@ -178,6 +178,9 @@ std::map<int64_t, const char*> doings(const World& w) {
             case Treating:
                 what = "treat";
                 break;
+            case Dragging:
+                what = "drag";
+                break;
             case Surrendered:
                 what = f.posture == combat::Posture::Kneeling ? "kneel" : "surrender";
                 break;

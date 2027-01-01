@@ -2,6 +2,7 @@
 // The simulation: advances World by processing events in (time, sequence) order. Each group of methods is implemented in the
 // folder of its subsystem. Nothing here depends on rendering, wall-clock time or Unreal Engine.
 #pragma once
+#include "Navigation/OnFoot.h"
 #include "Physics/Fracture.h"
 #include "World/Interior.h"
 #include "World/Street.h"
@@ -109,6 +110,7 @@ class Simulation {
     const Operation* operationInside(Id unit) const;
     Id parkedIn(Id space) const { return at(taken_, space); } ///< vehicle standing in a space or turning into it, or kNone
     bool atBase(const Vehicle& v) const;                      ///< stands on the premises of its home building
+    bool roadworthy(const Vehicle& v) const; ///< dented at most: it stays in service until the workshop has time for it
 
     // --- Command/ -----------------------------------------------------------------------------------------------------------
     const Assignment* assignmentOf(Id unit) const;                              ///< what it is doing, or null
@@ -329,6 +331,9 @@ class Simulation {
     void taskAbandoned(const Unit& u);
     void commandStep(Id share);
     void checkTask(Id unit);
+    void checkFlight(Id unit, Assignment& a);
+    Id stagingPlace(Id incident, bool boat) const;
+    bool heldBack(const Unit& u, Id incident = kNone) const; ///< waits with its group for another incident
     void leaveTask(Id unit);
     bool directUnit(const UnitGroup& g, Id vehicle);
     Id substituteFor(Id vehicle, const UnitGroup& g, double x, double y) const;
@@ -352,6 +357,7 @@ class Simulation {
     bool patrolFlight(const Unit& u);
     void fly(Id unit, Id node, UnitStatus status, SimTime delay);
     void nextFlightStep(Aircraft& a, SimTime t);
+    void otherCourse(Aircraft& a);
     void flightStep(Id vehicle, Id what);
     void watching(Id vehicle);
     void aircraftStranded(Id vehicle);
@@ -621,12 +627,8 @@ class Simulation {
     void contactStep(Id contact);
     // Possible danger (Events/Standoff.cpp)
     void openDoors();
-    void indexWalls() const;
-    void buildingsAround(double x, double y, double reach, std::set<Id>& out) const;
-    bool cornerOf(int64_t corner, Point2& at_) const;
-    std::vector<std::pair<int64_t, double>> cornersFrom(double x, double y) const;
-    Point2 freeGround(double x, double y) const; ///< the place itself, or the nearest one outside the walls
-    bool footpath(const Place& me, double x, double y, Point2& first) const;
+    const nav::OnFoot& ways() const;
+    Point2 freeGround(double x, double y) const;                      ///< the place itself, or the nearest one outside the walls
     double walkTo(Place& me, const Place& goal, double metres) const; ///< on foot, around buildings; returns what is left
     threat::Observer observerOf(Id person) const;
     double expectation(Id person, Id district) const;
@@ -874,6 +876,7 @@ class Simulation {
     void estimate(Damage& d);
     void undoWork(const Damage& fresh);
     double openShare(TargetKind kind, Id target, Id except = kNone) const;
+    void workshop(const std::vector<std::pair<double, Id>>& queue);
     void refreshTarget(TargetKind kind, Id target);
     void recoveryStep(Id damage, int visit);
     void recoveryDay();
@@ -894,9 +897,8 @@ class Simulation {
     std::vector<std::array<int, 2>> stationaryLanes_; ///< derived directional occupancy, indexed by edge
     Call call_;                                       ///< only while createIncident runs
     mutable std::unordered_map<Id, Interior> plans_;
-    mutable std::unordered_map<int64_t, std::vector<Id>> walls_; ///< buildings by 60 m square, for lines of sight
-    mutable size_t walled_ = 0;
-    mutable std::unordered_map<int64_t, std::vector<std::pair<int64_t, double>>> corners_; ///< what each corner of a house sees
+    mutable nav::OnFoot ways_; ///< for lines of sight and ways on foot, see ways()
+    mutable bool walled_ = false;
     Id goal_ = kNone;    ///< building that a crew is sent to, only while sendUnit runs
     Id sector_ = kNone;  ///< the same for a street to search
     double along_ = 0.5; ///< and where in it, as a share of its length

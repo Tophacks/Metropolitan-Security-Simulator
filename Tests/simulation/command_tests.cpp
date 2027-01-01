@@ -186,6 +186,137 @@ void stuck() {
     CHECK(tried == 4 && moved == tried && arrived == tried);
 }
 
+/// The same for boats and helicopters. One is held where it is by hand, again and again; nobody tells the crew.
+void aloft() {
+    int boats = 0, noticed = 0, came = 0;
+    for (uint64_t seed = 1; seed <= 12 && boats < 3; ++seed) {
+        Scenario coast;
+        CHECK(loadScenario(slurp("metropolitan_region.json"), slurp("incident_types.json"), coast).empty());
+        Simulation s;
+        CHECK(s.create(coast, seed).empty() && s.apply(order(CommandType::CommandTogether)).empty());
+        s.advance(8 * kHour);
+        for (int k = 0; k < 1500 && boats < 3; ++k) {
+            s.advance(20);
+            const auto far = [&](const Unit& q) {
+                double x, y, h;
+                s.vehiclePosition(at(s.w.vehicles, q.vehicle), x, y, h);
+                const Id node = s.assignmentOf(q.id)->node;
+                return node != kNone && std::hypot(x - at(s.w.nodes, node).x, y - at(s.w.nodes, node).y) > 400;
+            };
+            const auto u = std::find_if(s.w.units.begin(), s.w.units.end(), [&](const Unit& q) {
+                return q.mover != kNone && q.vehicle != kNone && isVessel(at(s.w.vehicles, q.vehicle).kind) &&
+                       s.assignmentOf(q.id) && far(q);
+            });
+            if (u == s.w.units.end()) continue;
+            const Id unit = u->id, task = s.assignmentOf(unit)->id;
+            ++at(s.w.movers, u->mover).generation; // its next step never comes
+            const int before = s.w.tasking.stats.recoveries;
+            ++boats;
+            s.advance(18 * kMinute);
+            noticed += s.w.tasking.stats.recoveries > before;
+            s.advance(40 * kMinute);
+            for (const auto& q : s.w.tasking.log)
+                if (q.id == task) came += q.arrived > 0 || q.result != TaskResult::Open;
+            break;
+        }
+    }
+    std::printf("  %d boats stopped for no reason, %d were noticed, %d came to an end\n", boats, noticed, came);
+    CHECK(boats >= 1 && noticed == boats && came == boats);
+
+    int flights = 0, seen = 0, home = 0;
+    for (uint64_t seed = 1; seed <= 6 && flights < 3; ++seed) {
+        Simulation s = city(seed, 2);
+        for (Id a = 0; a < sizeOf(s.w.agencies); ++a)
+            if (at(s.w.agencies, a).key == "metropolitan_police")
+                CHECK(s.apply(order(CommandType::EstablishAirService, a, 1)).empty());
+        size_t held = s.w.aviation.fleet.size();
+        for (int k = 0; k < 3 * 1440 && held == s.w.aviation.fleet.size(); ++k) {
+            s.advance(kMinute);
+            for (size_t i = 0; i < s.w.aviation.fleet.size(); ++i) {
+                const Aircraft& a = s.w.aviation.fleet[i];
+                const Id u = at(s.w.vehicles, a.vehicle).unit;
+                if (a.phase == FlightPhase::Cruising && u != kNone && s.assignmentOf(u) &&
+                    std::hypot(a.body.x - a.tx, a.body.y - a.ty) > 800)
+                    held = i;
+            }
+        }
+        if (held == s.w.aviation.fleet.size()) continue;
+        const physics::FlightBody where = s.w.aviation.fleet[held].body;
+        const double height = s.w.aviation.fleet[held].height;
+        const int before = s.w.tasking.stats.recoveries;
+        ++flights;
+        for (int t = 0; t < 8 * kMinute; ++t) {
+            s.advance(1);
+            s.w.aviation.fleet[held].body.x = where.x, s.w.aviation.fleet[held].body.y = where.y;
+        }
+        seen += s.w.tasking.stats.recoveries > before && s.w.aviation.fleet[held].height > height;
+        for (int t = 0; t < 3 * kHour && s.w.aviation.fleet[held].phase != FlightPhase::Parked; t += 60) s.advance(60);
+        home += s.w.aviation.fleet[held].phase == FlightPhase::Parked;
+    }
+    std::printf("  %d helicopters held in the air, %d were noticed, %d landed afterwards\n", flights, seen, home);
+    CHECK(flights >= 2 && seen == flights && home == flights);
+}
+
+/// A group waits near an incident until it is sent in: close, not in the way, and not taken for anything else.
+void staging() {
+    Simulation s = city(3);
+    s.advance(9 * kHour);
+    CHECK(s.apply(order(CommandType::BeginCampaign)).empty());
+    std::vector<Id> cars;
+    for (int k = 0; k < 3 * 1440 && cars.size() < 3; ++k) {
+        s.advance(kMinute), cars.clear();
+        for (const auto& v : s.w.vehicles)
+            if (bool later; cars.size() < 3 && v.kind == VehicleKind::PatrolCar && v.agency == 0 && v.unit != kNone &&
+                            s.cannotGo(v.id, later).empty() && at(s.w.units, v.unit).incident == kNone &&
+                            at(s.w.units, v.unit).shiftEnds - s.w.now > 3 * kHour)
+                cars.push_back(v.id);
+    }
+    CHECK(cars.size() == 3);
+    if (cars.size() != 3) return;
+    for (Id v : cars) CHECK(s.apply(order(CommandType::GroupMember, 0, v)).empty());
+    CHECK(!s.apply(order(CommandType::GroupTask, 0, static_cast<Id>(GroupOrder::Stage), 99999)).empty());
+    Id type = kNone;
+    for (Id i = 0; i < sizeOf(s.w.scenario.incidentTypes); ++i)
+        if (at(s.w.scenario.incidentTypes, i).key == "violent_crime") type = i;
+    const Id incident = sizeOf(s.w.incidents);
+    CHECK(s.apply(order(CommandType::TriggerIncident, type, 0, kNone, 0.9)).empty());
+    for (int k = 0; k < 60 && at(s.w.incidents, incident).lead == kNone; ++k) s.advance(10);
+    CHECK(s.apply(order(CommandType::GroupTask, 0, static_cast<Id>(GroupOrder::Stage), incident)).empty());
+    Simulation copy;
+    CHECK(copy.load(s.save()).empty());
+    int waited = 0, elsewhere = 0, moved = 0;
+    std::map<Id, std::pair<double, double>> stands;
+    for (int k = 0; k < 40 && !at(s.w.incidents, incident).closed; ++k) {
+        s.advance(kMinute);
+        for (Id v : cars) {
+            const Id unit = at(s.w.vehicles, v).unit;
+            if (unit == kNone) continue;
+            const Unit& u = at(s.w.units, unit);
+            elsewhere += u.incident != kNone && u.incident != incident;
+            if (u.status != UnitStatus::Patrolling || u.mover != kNone) continue;
+            double x, y, h;
+            s.vehiclePosition(at(s.w.vehicles, v), x, y, h);
+            const Node& there = at(s.w.nodes, at(s.w.incidents, incident).node);
+            const double d = std::hypot(x - there.x, y - there.y);
+            ++waited;
+            CHECK(d > 60 && d < 760);
+            const auto [was, fresh] = stands.try_emplace(v, x, y);
+            moved += !fresh && std::hypot(was->second.first - x, was->second.second - y) > 1;
+        }
+    }
+    std::printf("  three cars waited %d minutes near it, moved on %d times, were taken for something else %d times\n", waited,
+                moved, elsewhere);
+    CHECK(waited >= 15 && moved == 0 && elsewhere == 0);
+    copy.advanceTo(s.w.now);
+    CHECK(copy.stateHash() == s.stateHash());
+    if (at(s.w.incidents, incident).closed) return;
+    CHECK(s.apply(order(CommandType::GroupTask, 0, static_cast<Id>(GroupOrder::Respond), incident)).empty());
+    int going = 0;
+    for (Id v : cars)
+        if (const Id u = at(s.w.vehicles, v).unit; u != kNone) going += at(s.w.units, u).incident == incident;
+    CHECK(going >= 1);
+}
+
 /// Direct command belongs to Operations Mode alone.
 void groups() {
     Simulation minister = city(3);
@@ -334,8 +465,9 @@ int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
     const std::string group = argv[2];
-    const std::map<std::string, void (*)()> groups_{
-        {"ledger", ledger}, {"unavailable", unavailable}, {"stuck", stuck}, {"groups", groups}, {"saved", saved}};
+    const std::map<std::string, void (*)()> groups_{{"ledger", ledger}, {"unavailable", unavailable}, {"stuck", stuck},
+                                                    {"aloft", aloft},   {"staging", staging},         {"groups", groups},
+                                                    {"saved", saved}};
     const auto found = groups_.find(group);
     if (found == groups_.end()) return 2;
     found->second();

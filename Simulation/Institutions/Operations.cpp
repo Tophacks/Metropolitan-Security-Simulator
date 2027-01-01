@@ -545,6 +545,7 @@ void Simulation::patrolNext(Id unit, int chain) {
         for (Id p : u.crew) officerMoves(p);
         return planPatrol(unit, 3, 6);
     }
+    if (heldBack(u) && u.shiftEnds - w.now > 30 * kMinute) return planPatrol(unit, 2, 4);
     if (dutyDone(u)) nextDuty(u);
 }
 

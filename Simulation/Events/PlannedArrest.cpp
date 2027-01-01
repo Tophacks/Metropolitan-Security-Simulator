@@ -213,7 +213,7 @@ void Simulation::operationBriefing(Operation& op) {
         if (u.agency != op.agency || u.status == UnitStatus::OffDuty || u.crew.empty()) continue;
         if (!provides(at(w.vehicles, u.vehicle).kind, Capability::Patrol)) continue;
         ++onDuty, late += u.shiftEnds - w.now < 2 * kHour;
-        if (u.incident != kNone || u.ending || u.shiftEnds - w.now < 2 * kHour || engaged(u.id) ||
+        if (u.incident != kNone || u.ending || u.shiftEnds - w.now < 2 * kHour || engaged(u.id) || heldBack(u) ||
             (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning))
             continue;
         double skill = 0;

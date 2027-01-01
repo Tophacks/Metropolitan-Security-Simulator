@@ -6,6 +6,7 @@
 // of a game and describe no real product; behaviour is a set of abstract game rules. Enumerations are stored in saves: append
 // only.
 #include "Core/Rng.h"
+#include "Physics/Motion.h"
 #include "World/Basics.h"
 
 #include <string>
@@ -29,10 +30,15 @@ enum class Activity : int {
     Surrendered,
     Down,
     Gone,
+    Dragging, ///< pulls somebody who is hurt out of the line of fire
     Count
 };
 constexpr const char* kActivityNames[] = {"wait",   "walk",  "run",       "aim",       "fire", "reload", "shelter",
-                                          "pinned", "treat", "fall_back", "surrender", "down", "gone"};
+                                          "pinned", "treat", "fall_back", "surrender", "down", "gone",   "drag"};
+/// What somebody has made up their mind to do, apart from what their hands are doing this second. They stay with it until it is
+/// done, cannot be done, or something matters clearly more.
+enum class Duty : int { Fight, Aid, Regroup, Dress, Count };
+constexpr const char* kDutyNames[] = {"fight", "aid", "regroup", "dress"};
 enum class Order : int { Hold, Advance, Flank, Support, Regroup, Withdraw, Reserve, Count };
 constexpr const char* kOrderNames[] = {"hold", "advance", "flank", "support", "regroup", "withdraw", "reserve"};
 enum class Objective : int { Hold, Take, Leave, Count };
@@ -105,7 +111,14 @@ struct Combatant {
     SimTime settled = 0; ///< when they last took a step
     int shots = 0, hits = 0, downed = 0;
     double walked = 0;
-    bool able() const { return activity < Activity::Surrendered; }
+    Duty duty = Duty::Fight;
+    SimTime chosen = 0;    ///< when they made up their mind
+    physics::Progress way; ///< whether they get nearer to their goal
+    double shunX = 0, shunY = 0;
+    SimTime shuns = 0;                    ///< until when they do not try that place again
+    int stalls = 0;                       ///< how often they had to think of another way
+    bool dressed = false, pulled = false; ///< a light wound was seen to; was brought out of the line of fire
+    bool able() const { return activity < Activity::Surrendered || activity == Activity::Dragging; }
 };
 inline void io(auto& a, Combatant& v) {
     a("k", v.key), a("s", v.side), a("q", v.squad), a("r", v.role), a("w", v.weapon), a("at", v.at), a("go", v.goal);
@@ -114,6 +127,8 @@ inline void io(auto& a, Combatant& v) {
     a("l", v.loaded), a("sp", v.spare), a("sm", v.smoke), a("d", v.drawn), a("st", v.stable), a("c", v.sheltered);
     a("t", v.target), a("pt", v.patient), a("nx", v.next), a("th", v.think), a("si", v.since), a("se", v.settled);
     a("sh", v.shots), a("hi", v.hits), a("dn", v.downed), a("m", v.walked);
+    a("du", v.duty), a("ch", v.chosen), a("wy", v.way), a("zx", v.shunX), a("zy", v.shunY), a("zt", v.shuns), a("zn", v.stalls);
+    a("dr", v.dressed), a("pd", v.pulled);
 }
 
 struct Squad {
@@ -125,10 +140,11 @@ struct Squad {
     int came = 0, leader = -1;
     SimTime ordered = 0;
     bool reserve = false; ///< waits until it is needed or called for
+    int with = -1;        ///< the squad that what is left of this one has joined
 };
 inline void io(auto& a, Squad& v) {
     a("s", v.side), a("h", v.host), a("n", v.name), a("k", v.kind), a("o", v.order), a("st", v.start), a("c", v.came),
-        a("l", v.leader), a("t", v.ordered), a("r", v.reserve);
+        a("l", v.leader), a("t", v.ordered), a("r", v.reserve), a("j", v.with);
 }
 
 struct Side {
@@ -196,6 +212,9 @@ enum class EventKind : int {
     Left,
     Order,
     Over,
+    Drag,    ///< begins to pull somebody to shelter
+    Dressed, ///< a light wound was seen to
+    Join,    ///< the rest of a squad goes with another one; both are squads
     Count
 };
 struct Event {
@@ -232,6 +251,15 @@ class Field : public Environment {
     bool free(const Spot& at) const override;
     double shelter(const Spot& me, const Spot& from) const override;
     void shelters(const Spot& me, const Spot& threat, double reach, std::vector<Spot>& out) const override;
+    /// Sorts the boxes into a grid, for a large field. To be called again whenever `boxes` has changed; without it every question
+    /// goes through all of them, with the same answers.
+    void arrange();
+
+  private:
+    template <class F> bool any(double x0, double y0, double x1, double y1, F&& f) const;
+    double x0_ = 0, y0_ = 0;
+    int nx_ = 0, ny_ = 0;
+    std::vector<std::vector<int>> cells_;
 };
 
 } // namespace metro::combat

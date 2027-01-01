@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Residents as characters in Town12: offences that somebody commits and perhaps nobody notices, police contact, custody,
 // casualties and assemblies. Everything is watched second by second, as a camera would see it: nobody may appear out of nowhere.
+#include "Events/BattleGround.h"
 #include "Events/Forces.h"
 #include "Institutions/Fleet.h"
 #include "Intelligence/Threat.h"
@@ -543,6 +544,7 @@ void standoff() {
         std::set<Response> chosen;
         std::set<Formation> formed;
         std::map<Id, Seen> leaders;
+        std::map<Id, SimTime> ordered;
         int slots = 0, near = 0;
         double quick = 0;
         int kept = 0;
@@ -581,7 +583,10 @@ void standoff() {
                 if (k.order == LeaderOrder::MoveUp && k.coordinator != kNone) { // whoever says so goes as well
                     const Place& me = at(w.people, k.coordinator).body.at;
                     Seen& was = leaders[k.coordinator];
-                    if (!was.t || w.now - was.t > 40 || std::hypot(me.x - was.x, me.y - was.y) > 1) was = {me.x, me.y, w.now};
+                    SimTime& said = ordered[k.coordinator]; // time under other orders in between is no standing still
+                    const bool still = w.now - said <= 1;
+                    said = w.now;
+                    if (!was.t || !still || std::hypot(me.x - was.x, me.y - was.y) > 1) was = {me.x, me.y, w.now};
                     CHECK(w.now - was.t < 25);
                 }
                 CHECK(k.coordinator != kNone || k.order == LeaderOrder::None); // nobody gives orders without a leader
@@ -1984,6 +1989,40 @@ void firearms() {
     CHECK(rounds > 20 && byOthers > 5 && rounds > byOthers && wide > 5 && reloads > 0 && away > 5 && reviewed > 5 && saved);
 }
 
+/// People on foot get where they want to go, through yards and along streets, and never turn round on the way.
+void onfoot() {
+    const Simulation s = city(3);
+    Rng r{616};
+    int asked = 0, arrived = 0, far = 0;
+    double most = 0;
+    for (int tries = 0; asked < 160 && tries < 4000; ++tries) {
+        const Building& b = at(s.w.buildings, r.index(sizeOf(s.w.buildings)));
+        combat::Spot me, to;
+        me.x = b.x + r.range(-50, 50), me.y = b.y + r.range(-50, 50);
+        const double way = r.range(0, 6.2831853), away = r.range(30, 650);
+        to.x = me.x + away * std::cos(way), to.y = me.y + away * std::sin(way);
+        bool town = false; // a goal beside a house, not out in the fields
+        for (const auto& k : s.w.buildings) town |= std::hypot(k.x - to.x, k.y - to.y) < 60;
+        if (!town || !s.outside(me.x, me.y) || !s.outside(to.x, to.y) || s.inSight(me.x, me.y, to.x, to.y)) continue;
+        ++asked, far += away > 300;
+        BattleGround ground(s, me.x, me.y, 1);
+        double walked = 0;
+        bool there = false;
+        for (int n = 0; !there && n < 1500; ++n) {
+            const combat::Spot was = me;
+            ground.move(0, me, to, 1.5);
+            const double went = std::hypot(me.x - was.x, me.y - was.y);
+            CHECK(went < 1.6 && s.outside(me.x, me.y));
+            walked += went;
+            there = std::hypot(me.x - to.x, me.y - to.y) < 1;
+        }
+        arrived += there;
+        if (there) most = std::max(most, walked / away);
+    }
+    std::printf("onfoot: %d of %d arrived, %d from far away, at most %.1f times the distance\n", arrived, asked, far, most);
+    CHECK(asked == 160 && far > 40 && 100 * arrived >= 98 * asked);
+}
+
 /// What is recorded for looking at again: it does not touch the city, holds what happened, and never grows beyond its limit.
 void replay() {
     std::atomic<int> shown = 0, kept = 0;
@@ -2046,6 +2085,8 @@ void factions() {
         std::vector<Id> homes;
         for (const auto& c : w.civilians) homes.push_back(c.home);
         SimTime stirred = kDay;
+        std::array<std::ptrdiff_t, 24> quietest; // by hour: the fewest on their way while no fight was on, the first day included
+        quietest.fill(1000000);
         while (w.now < 9 * kDay) {
             if (seed % 2 && w.now >= stirred) { // in every other town the groups are out for a fight, day after day
                 stirred += kDay;
@@ -2066,7 +2107,12 @@ void factions() {
                         if (s.fights(f)) able.insert(4 * int64_t{f.civilian} + 1);
             const Id id = on ? on->id : kNone;
             s.advance(close ? 1 : on ? 10 : 60);
-            if (!close) continue;
+            const auto moving = std::count_if(w.movers.begin(), w.movers.end(), [](const Mover& m) { return m.active; });
+            const auto hour = static_cast<size_t>(w.now % kDay / kHour);
+            if (!close) {
+                quietest[hour] = std::min(quietest[hour], moving);
+                continue;
+            }
             const Clash& c = w.society.clashes[static_cast<size_t>(id)];
             for (const auto& m : w.society.moments)
                 if (m.t > was && m.contact == clashKey(id) && m.kind == MomentKind::Attack) {
@@ -2078,9 +2124,9 @@ void factions() {
                     CHECK(fit(m.who) && fit(m.target)); // neither those who lie there nor those who left
                     ++moment;
                 }
-            int moving = 0;
-            for (const auto& m : w.movers) moving += m.active;
-            CHECK(moving > 20); // everybody else has other things to do
+            // Everybody else has other things to do. By day that is a crowd; at night it is as many as at that hour without a
+            // fight.
+            CHECK(moving > 20 || ((hour < 7 || hour >= 20) && 2 * moving >= quietest[hour]));
             if (c.stage == ClashStage::Open && !saved.exchange(true)) {
                 Simulation t, u;
                 const std::string half = s.save();
@@ -2794,6 +2840,7 @@ int main(int argc, char** argv) {
                                                    {"natural", natural},
                                                    {"operations", operations},
                                                    {"engagements", engagements},
+                                                   {"onfoot", onfoot},
                                                    {"replay", replay},
                                                    {"law", law},
                                                    {"emergency", emergency},

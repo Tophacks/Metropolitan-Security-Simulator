@@ -45,8 +45,9 @@ void io(auto& a, Assignment& v) {
     a("p", v.progress);
 }
 
-enum class GroupOrder : int { None, Respond, Patrol, Recall, Count };
-constexpr const char* kGroupOrderNames[] = {"none", "respond", "patrol", "recall"};
+enum class GroupOrder : int { None, Respond, Patrol, Recall, Stage, Count };
+/// Stage: wait near an incident, out of the way, and do nothing else until the group is sent in.
+constexpr const char* kGroupOrderNames[] = {"none", "respond", "patrol", "recall", "stage"};
 
 /// Vehicles that a player commands together. They, and not their crews, are the members: crews change with every shift.
 struct UnitGroup {

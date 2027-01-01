@@ -337,7 +337,7 @@ bool Simulation::sendToScene(ControlledScene& s, Capability cap) {
     for (const auto& u : w.units) {
         if (u.incident != kNone || u.crew.empty() || u.ending || !does(u, cap) || u.shiftEnds - w.now < 40 * kMinute ||
             (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning) ||
-            (u.status == UnitStatus::Station && !crewTogether(u)) || engaged(u.id))
+            (u.status == UnitStatus::Station && !crewTogether(u)) || engaged(u.id) || heldBack(u, s.incident))
             continue;
         double x, y, h;
         vehiclePosition(at(w.vehicles, u.vehicle), x, y, h);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Groups of vehicles that a player commands directly, in Operations Mode only. The simulation keeps the groups, decides who can go, sends
 // somebody else for those who cannot, and says why not; this shows what it says.
-export const ORDERS = { respond: 1, patrol: 2, recall: 3 };
+export const ORDERS = { respond: 1, patrol: 2, recall: 3, stage: 4 };
 const words = s => String(s || '').replaceAll('_', ' ');
 
 /** The vehicles among what is chosen on the screen: the vehicle itself, or that of the crew of a chosen officer. */
@@ -36,9 +36,10 @@ export class Groups {
     for (const g of list) {
       const ul = element('ul'); for (const v of g.vehicles) { const li = element('li'); li.append(element('span', `${v.callsign}, ${words(v.kind)}: ${doing(v, S.units)}`), button('Remove', () => this.order('group_member', { a: g.n, b: v.id, c: 1 }))); ul.append(li); }
       const where = element('select'); where.setAttribute('aria-label', `Incident for group ${g.n + 1}`); where.append(element('option', 'Send to…', { value: '' }), ...S.incidents.map(i => element('option', i.label, { value: i.id }))); where.onchange = () => { const c = +where.value; where.blur(); if (where.value !== '') this.order('group_task', { a: g.n, b: ORDERS.respond, c }); };
+      const near = element('select'); near.setAttribute('aria-label', `Incident for group ${g.n + 1} to wait near`); near.append(element('option', 'Wait near…', { value: '' }), ...S.incidents.map(i => element('option', i.label, { value: i.id }))); near.onchange = () => { const c = +near.value, chosen = near.value !== ''; near.blur(); if (chosen) this.order('group_task', { a: g.n, b: ORDERS.stage, c }); };
       const area = element('select'); area.setAttribute('aria-label', `District for group ${g.n + 1}`); area.append(element('option', 'Patrol in…', { value: '' }), ...S.districts.map(d => element('option', d.name, { value: d.id }))); area.onchange = () => { const c = +area.value; area.blur(); if (area.value !== '') this.order('group_task', { a: g.n, b: ORDERS.patrol, c }); };
-      const does = element('div', '', { className: 'does' }); does.append(where, area, button('Call back', () => this.order('group_task', { a: g.n, b: ORDERS.recall })), button('Dissolve', () => this.order('group_member', { a: g.n })));
-      body.push(element('h3', `Group ${g.n + 1}${g.order !== 'none' ? `: ${({ respond: 'sent to an incident', patrol: 'on patrol', recall: 'called back' })[g.order]}` : ''}`), ul, does);
+      const does = element('div', '', { className: 'does' }); does.append(where, near, area, button('Call back', () => this.order('group_task', { a: g.n, b: ORDERS.recall })), button('Dissolve', () => this.order('group_member', { a: g.n })));
+      body.push(element('h3', `Group ${g.n + 1}${g.order !== 'none' ? `: ${({ respond: 'sent to an incident', patrol: 'on patrol', recall: 'called back', stage: 'waiting near an incident' })[g.order]}` : ''}`), ul, does);
     }
     if (this.said) body.push(element('p', this.said, { className: 'bad' })); this.box.replaceChildren(...body);
   }

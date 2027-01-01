@@ -77,7 +77,7 @@ Id Simulation::missionStreet(double room, bool country, int ground) {
             if (!inSight(a.x, a.y, b.x, b.y)) continue;
             if (ground >= 0 && !lined((a.x + b.x) / 2, (a.y + b.y) / 2, ground)) continue;
             std::set<Id> houses;
-            if (country) buildingsAround((a.x + b.x) / 2, (a.y + b.y) / 2, 80, houses);
+            if (country) ways().around((a.x + b.x) / 2, (a.y + b.y) / 2, 80, houses);
             if (houses.size() < 2) streets.push_back(e);
         }
         if (!streets.empty()) break;

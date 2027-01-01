@@ -10,6 +10,8 @@
 namespace metro {
 
 namespace {
+constexpr double kRoadworthy = 0.3;   ///< an agency keeps a vehicle on the road with less damage than this
+constexpr double kOwnWorkshop = 0.45; ///< and mends up to this much itself; more is work for a contractor
 constexpr double kDailyCrewCost = 2400;
 constexpr double kInsuredShare = 0.7; ///< part of the bill for private buildings that owners and insurers pay
 constexpr double kSlight = 0.04;      ///< anything less is not worth a record, and walls that lost less need no structural work
@@ -79,6 +81,14 @@ double Simulation::openShare(TargetKind kind, Id target, Id except) const {
     for (const auto& d : w.damages)
         if (d.kind == kind && d.target == target && d.id != except && isOpen(d)) left *= 1 - d.severity;
     return left;
+}
+
+bool Simulation::roadworthy(const Vehicle& v) const {
+    if (v.agency == kNone || isAircraft(v.kind) || openShare(TargetKind::Vehicle, v.id) < 1 - kRoadworthy) return false;
+    return std::none_of(w.damages.begin(), w.damages.end(), [&](const Damage& d) {
+        return d.kind == TargetKind::Vehicle && d.target == v.id && isOpen(d) &&
+               (d.cause == DamageCause::Failure || d.replacement);
+    });
 }
 
 /// Derives what depends on all open records of a target together, so that closing one never mends what another still describes.
@@ -301,7 +311,10 @@ void Simulation::applyDamageEffect(Damage& d, double severity) {
     } else if (d.kind == TargetKind::Vehicle) {
         Vehicle& v = at(w.vehicles, d.target);
         v.condition = std::max(0.0, v.condition * (1 - severity));
-        v.status = d.replacement ? VehicleStatus::WrittenOff : VehicleStatus::AwaitingRepair;
+        if (d.replacement)
+            v.status = VehicleStatus::WrittenOff;
+        else if (!roadworthy(v))
+            v.status = VehicleStatus::AwaitingRepair;
         v.history.push_back(note + (d.replacement ? ", written off" : ""));
     }
 }
@@ -352,8 +365,9 @@ void Simulation::recoveryStep(Id id, int visit) {
     Rng& r = rng(Stream::Recovery);
     if (d.stage == RecoveryStage::Occurred) {
         d.stage = RecoveryStage::Recorded;
-        const double days =
+        double days =
             d.kind == TargetKind::Vehicle || d.kind == TargetKind::Prop ? r.range(0.3, 1.5) : r.range(1, 4) + 8 * d.severity;
+        if (d.kind == TargetKind::Vehicle && at(w.vehicles, d.target).agency != kNone) days *= 0.3; // their own people look at it
         schedule(w.now + static_cast<SimTime>(days * kDay), EventType::RecoveryStep, id);
         if (d.closesRoad || d.severity > 0.4)
             log(LogCategory::Recovery, d.severity > 0.6 ? 2 : 1,
@@ -407,6 +421,37 @@ void Simulation::restore(Damage& d) {
             kNone, d.incident);
 }
 
+/// Agencies mend what is not badly damaged in workshops of their own, a few vehicles a day and dented ones between two shifts,
+/// so that the rest of the fleet stays on the road. Contractors get the wrecks.
+void Simulation::workshop(const std::vector<std::pair<double, Id>>& queue) {
+    std::vector<int> room;
+    for (const Agency& a : w.agencies) room.push_back(2 + sizeOf(a.vehicles) / 10);
+    for (const auto& [key, id] : queue) {
+        Damage& d = at(w.damages, id);
+        if (d.kind != TargetKind::Vehicle || d.replacement || d.stage > RecoveryStage::Authorised || d.contractor != kNone)
+            continue;
+        Vehicle& v = at(w.vehicles, d.target);
+        const bool again = v.status == VehicleStatus::InRepair && d.done > 0; // the inspection was not content
+        const bool stands = v.status == VehicleStatus::Available || v.status == VehicleStatus::AwaitingRepair;
+        if (v.agency == kNone || isAircraft(v.kind) || d.severity > kOwnWorkshop || !(stands || again) || v.unit != kNone ||
+            !atBase(v))
+            continue;
+        Agency& payer = at(w.agencies, v.agency);
+        const double bill = d.cost * (1 - d.done / std::max(1e-9, d.labour));
+        if (payer.balance + w.securityEnvelope * payer.budgetShare / 12 < bill || at(room, v.agency) < 1) continue;
+        --at(room, v.agency);
+        payer.balance -= bill, payer.spentFleet += bill, d.paid += bill;
+        v.status = VehicleStatus::InRepair;
+        for (RecoveryStage k :
+             {RecoveryStage::Authorised, RecoveryStage::Contracted, RecoveryStage::Reconstructing, RecoveryStage::Inspection})
+            d.reached[idx(k)] = w.now;
+        d.stall = StallReason::None, d.stage = RecoveryStage::Inspection;
+        schedule(w.now + static_cast<SimTime>((3 + 30 * d.severity * (1 - d.done / std::max(1e-9, d.labour))) * kHour),
+                 EventType::RecoveryStep, id, d.reworks + d.setbacks);
+        d.done = d.labour;
+    }
+}
+
 void Simulation::recoveryDay() {
     Rng& r = rng(Stream::Recovery);
     w.recoveryFunds += w.recoveryAnnual / kDaysPerYear;
@@ -424,12 +469,15 @@ void Simulation::recoveryDay() {
         queue.push_back({-u, d.id});
     }
     std::sort(queue.begin(), queue.end());
+    workshop(queue);
 
     const DamageModelDef& model = w.scenario.damageModel;
     const bool foul = w.weather == Weather::Storm || w.weather == Weather::Snow;
     for (const auto& [key, id] : queue) {
         Damage& d = at(w.damages, id);
         const bool vehicle = d.kind == TargetKind::Vehicle;
+        if (d.stage == RecoveryStage::Inspection) continue; // the workshop has just had it
+        if (vehicle && d.stage <= RecoveryStage::Authorised && roadworthy(at(w.vehicles, d.target))) continue; // it will
         // Owners and their insurers pay for vehicles that belong to no agency.
         Agency* payer =
             vehicle && at(w.vehicles, d.target).agency != kNone ? &at(w.agencies, at(w.vehicles, d.target).agency) : nullptr;

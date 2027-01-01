@@ -431,7 +431,7 @@ void Simulation::dispatch(Incident& inc) {
                 if (u.incident != kNone ||
                     (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning))
                     continue;
-                if (u.ending || (u.status == UnitStatus::Station && !crewTogether(u))) continue;
+                if (u.ending || (u.status == UnitStatus::Station && !crewTogether(u)) || heldBack(u, inc.id)) continue;
                 // In a campaign the response teams wait for operations.
                 if (w.campaign.on && cap != Capability::Tactical &&
                     at(w.vehicles, u.vehicle).kind == VehicleKind::ArmouredResponse)
