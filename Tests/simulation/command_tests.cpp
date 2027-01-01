@@ -291,6 +291,43 @@ void groups() {
     CHECK(again.stateHash() == s.stateHash());
 }
 
+/// As the command centre does it: a city with helicopters is saved, goes on for days, and is opened again in its own place.
+void saved() {
+    Simulation s = city(20);
+    for (Id a = 0; a < sizeOf(s.w.agencies); ++a)
+        if (const auto& key = at(s.w.agencies, a).key; key == "metropolitan_police" || key == "fire_ems")
+            CHECK(s.apply(order(CommandType::EstablishAirService, a, 1)).empty());
+    const auto table = [&](const char* when) {
+        std::string out = when;
+        for (const auto& row : s.w.tasking.stats.results) {
+            out += " |";
+            for (int n : row) out += " " + std::to_string(n);
+        }
+        return out + "\n";
+    };
+    s.advance(20 * kMinute);
+    for (int hour = 0; hour < 100; ++hour) s.advance(kHour);
+    const auto results = s.w.tasking.stats.results;
+    std::string story = table("when saved  ");
+    const std::string text = s.save(), before = stateJson(s);
+    const size_t place = text.find("\"results\":");
+    CHECK(place != std::string::npos);
+    story += "in the file  " + text.substr(place, 120) + "\n";
+    s.advance(67 * kHour), s.advance(40 * kMinute);
+    const std::string first = stateJson(s);
+    const uint64_t hash = s.stateHash();
+    story += table("a week later");
+    CHECK(s.load(text).empty());
+    story += table("opened again");
+    const bool whole = s.w.tasking.stats.results == results && stateJson(s) == before && s.save() == text;
+    CHECK(whole);
+    s.advance(67 * kHour), s.advance(40 * kMinute);
+    story += table("a week later");
+    const bool same = stateJson(s) == first && s.stateHash() == hash;
+    CHECK(same);
+    if (!whole || !same) std::printf("%s", story.c_str());
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -298,7 +335,7 @@ int main(int argc, char** argv) {
     dataFolder = argv[1];
     const std::string group = argv[2];
     const std::map<std::string, void (*)()> groups_{
-        {"ledger", ledger}, {"unavailable", unavailable}, {"stuck", stuck}, {"groups", groups}};
+        {"ledger", ledger}, {"unavailable", unavailable}, {"stuck", stuck}, {"groups", groups}, {"saved", saved}};
     const auto found = groups_.find(group);
     if (found == groups_.end()) return 2;
     found->second();
