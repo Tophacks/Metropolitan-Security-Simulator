@@ -757,6 +757,7 @@ function setMode(m) {
     if (goes) { const t = target(); rig.turned = rig.zoomed = false; rig.want.dist = rig.dist = t ? 38 : 160; if (t) { Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); fit(t); rig.dist = rig.want.dist; aside(t, true); } rig.place(); } // over the trees as long as there is nothing to see
   }
   press(); next(0);
+  if (m === 'follow') { const t = target(); if (t) { Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); rig.place(); } } // at once, since the next report is about the place that is looked at
 }
 /** Turns the Tactical camera to a side from which no tree, wall or house stands before the place, until the player turns it. */
 let sided = 0;
