@@ -127,11 +127,18 @@ set_tests_properties(establishment.dissent establishment.character establishment
 # Vehicles, traffic and the work of the emergency services (Documentation/EMERGENCY.md).
 add_executable(metrosim_emergency_tests Tests/simulation/emergency_tests.cpp)
 target_link_libraries(metrosim_emergency_tests PRIVATE metrosim_core Threads::Threads)
-set(METRO_EMERGENCY_GROUPS dynamics impacts driving crashes demos_a demos_b scenes search boarding upkeep occupants on_foot)
+set(METRO_EMERGENCY_GROUPS dynamics impacts driving crashes demos_a demos_b demos_air scenes search boarding upkeep occupants on_foot)
 foreach(group ${METRO_EMERGENCY_GROUPS})
   add_test(NAME emergency.${group} COMMAND metrosim_emergency_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 set_tests_properties(emergency.driving emergency.crashes emergency.demos_a emergency.demos_b emergency.scenes emergency.search emergency.boarding emergency.upkeep emergency.occupants emergency.on_foot PROPERTIES PROCESSORS 3)
+
+# Helicopters (Documentation/AVIATION.md).
+add_executable(metrosim_aviation_tests Tests/simulation/aviation_tests.cpp)
+target_link_libraries(metrosim_aviation_tests PRIVATE metrosim_core)
+foreach(group dynamics rescue week service)
+  add_test(NAME aviation.${group} COMMAND metrosim_aviation_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
+endforeach()
 
 # Independent imported-map routing fixtures. Actual Town12 graph is generated
 # out of tree by town12-audit; base simulation tests remain unchanged.

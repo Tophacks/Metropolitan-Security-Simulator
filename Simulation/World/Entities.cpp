@@ -260,7 +260,8 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
     for (const auto& v : w.vehicles) {
         const Place& at_ = v.place;
         const bool driving = v.mover != kNone && w.now >= at(w.movers, v.mover).entered;
-        if (driving ? !outside(at(w.movers, v.mover)) : at_.kind == PlaceKind::None) continue;
+        const bool flying = isAircraft(v.kind) && sim.aloft(v.id);
+        if (driving ? !outside(at(w.movers, v.mover)) : at_.kind == PlaceKind::None && !flying) continue;
         if (!driving && at_.kind == PlaceKind::Space) { // in the garage below, or behind the doors of the engine house
             const Space& s = at(sim.parking().spaces, at_.id);
             if (s.level < 0 || s.kind == SpaceKind::EngineBay) continue;
@@ -271,8 +272,9 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
         e.vehicle = v.id;
         e.agency = v.agency;
         sim.vehiclePosition(v, e.x, e.y, e.heading, &e.z);
-        if (!near(e)) continue;
-        e.moving = driving || (at_.kind == PlaceKind::Vehicle && at(w.vehicles, at_.id).mover != kNone);
+        if (!near(e) && !(flying && std::hypot(e.x - x, e.y - y) < 3 * budget.radius))
+            continue; // in the sky it is seen from far away
+        e.moving = driving || flying || (at_.kind == PlaceKind::Vehicle && at(w.vehicles, at_.id).mover != kNone);
         e.unit = v.unit;
         vehicles.push_back(e);
     }
@@ -409,6 +411,12 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
                             p.vehicle == v.id && k + 5 <= p.track.size())
                             o.num("roll", p.track[k + 3], 3), o.num("pitch", p.track[k + 4], 3);
                 }
+            if (const Aircraft* a = isAircraft(v.kind) ? sim.aircraftOf(v.id) : nullptr) {
+                o.num("rotor", a->body.rotor, 2);
+                o.num("roll", a->body.roll, 3), o.num("pitch", a->body.pitch, 3);
+                o.str("flight", nameOf(kFlightPhaseNames, a->phase));
+                if (!a->body.ground) o.integer("airborne", 1);
+            }
             std::set<int> open; // doors, by seat
             for (const auto& b : w.emergency.boardings)
                 if (b.vehicle == v.id && w.now >= b.from - 1 && w.now <= b.to) open.insert(b.seat);

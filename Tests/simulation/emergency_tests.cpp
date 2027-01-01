@@ -89,7 +89,7 @@ void dynamics() {
     std::map<VehicleKind, double> away, braking, circle;
     for (int i = 0; i < static_cast<int>(VehicleKind::Count); ++i) {
         const auto kind = static_cast<VehicleKind>(i);
-        if (isVessel(kind)) continue;
+        if (isVessel(kind) || isAircraft(kind)) continue; // not on wheels; see aviation_tests
         const VehicleSpec s = vehicleSpec(kind);
         VehicleBody b;
         VehicleControls go;
@@ -404,6 +404,7 @@ void demonstrate(const std::vector<std::string>& keys) {
 }
 void demos_a() { demonstrate({"response", "collision", "crime_scene", "missing_person"}); }
 void demos_b() { demonstrate({"fire", "medical", "recovery", "rescue"}); }
+void demos_air() { demonstrate({"air_rescue", "air_search"}); }
 
 void scenes() {
     std::atomic<int> total = 0, secured = 0, stayed = 0, over = 0, notRecorded = 0, recorded = 0, lost = 0, filed = 0,
@@ -702,10 +703,10 @@ int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
     const std::string group = argv[2];
-    const std::map<std::string, void (*)()> groups{{"dynamics", dynamics}, {"impacts", impacts},     {"driving", driving},
-                                                   {"crashes", crashes},   {"demos_a", demos_a},     {"demos_b", demos_b},
-                                                   {"scenes", scenes},     {"search", search},       {"boarding", boarding},
-                                                   {"upkeep", upkeep},     {"occupants", occupants}, {"on_foot", onFoot}};
+    const std::map<std::string, void (*)()> groups{
+        {"dynamics", dynamics}, {"impacts", impacts},     {"driving", driving}, {"crashes", crashes},   {"demos_a", demos_a},
+        {"demos_b", demos_b},   {"scenes", scenes},       {"search", search},   {"boarding", boarding}, {"demos_air", demos_air},
+        {"upkeep", upkeep},     {"occupants", occupants}, {"on_foot", onFoot}};
     const auto found = groups.find(group);
     if (found == groups.end()) return 2;
     found->second();

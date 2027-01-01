@@ -288,6 +288,9 @@ void Simulation::process(const Event& e) {
     case EventType::OfficerMoves:
         officerMoves(e.a);
         break;
+    case EventType::FlightStep:
+        flightStep(e.a, e.b);
+        break;
     case EventType::TowNext:
         towNext(e.a);
         break;
@@ -718,6 +721,10 @@ std::string Simulation::apply(Command c) {
     case CommandType::OperationsOrder:
     case CommandType::OperationsRequest:
         if (std::string problem = campaignCommand(c); !problem.empty()) return problem;
+        break;
+    case CommandType::EstablishAirService:
+        if (!agencyOk(c.a)) return "unknown agency";
+        if (std::string problem = establishAir(c.a, c.b == 1); !problem.empty()) return problem;
         break;
     case CommandType::Count:
         return "unknown command";

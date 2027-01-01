@@ -7,6 +7,7 @@
 #include "World/Society.h"
 #include "World/Basics.h"
 #include "World/Campaign.h"
+#include "Aviation/State.h"
 #include "Emergency/State.h"
 #include "Establishment/State.h"
 #include "World/Enums.h"
@@ -60,6 +61,7 @@ enum class EventType : int {
     SupportStep, ///< of a specialist team that was asked for
     MissionStep, ///< Operations Mode: the next one is found, or the present one is followed
     BattleStep,  ///< one second of a fight between sides: engagement
+    FlightStep,  ///< one second of a flight: vehicle, 1 when it is brought home by road
     Count
 };
 struct Event {
@@ -1041,13 +1043,14 @@ enum class CommandType : int {
     SetOversightFunding,
     AnswerRecommendation,
     SetProtocol,
-    SetProfile,        ///< a = Profile: how often things come to a fight; a setting of the game, not an order of the minister
-    BeginCampaign,     ///< turns this city into one of Operations Mode, for good
-    OperationsSetting, ///< a = CampaignSetting, x = value
-    OperationsDeploy,  ///< a = unit, b = 0 send, 1 send as a reserve, 2 call back, 3 use the reserve
-    OperationsOrder,   ///< a = combat::Will of the crews; 4 lets the commanders decide, 5 takes command back
-    OperationsRequest, ///< a = TeamKind: the nearest such team, b = 1 as a reserve
-    ReportInjury,      ///< a = 4 * id + 1 for a resident, + 2 for an officer; x = severity: somebody hurt by a player on foot
+    SetProfile,          ///< a = Profile: how often things come to a fight; a setting of the game, not an order of the minister
+    BeginCampaign,       ///< turns this city into one of Operations Mode, for good
+    OperationsSetting,   ///< a = CampaignSetting, x = value
+    OperationsDeploy,    ///< a = unit, b = 0 send, 1 send as a reserve, 2 call back, 3 use the reserve
+    OperationsOrder,     ///< a = combat::Will of the crews; 4 lets the commanders decide, 5 takes command back
+    OperationsRequest,   ///< a = TeamKind: the nearest such team, b = 1 as a reserve
+    ReportInjury,        ///< a = 4 * id + 1 for a resident, + 2 for an officer; x = severity: somebody hurt by a player on foot
+    EstablishAirService, ///< a = agency; b = 1: a new city that has one from the beginning
     Count
 };
 constexpr const char* kCommandNames[] = {
@@ -1056,7 +1059,8 @@ constexpr const char* kCommandNames[] = {
     "prioritise_damage",     "report_physical_damage", "advise_official",  "trigger_incident",     "report_impact",
     "enable_officers",       "focus_officer",          "advise_officer",   "set_staffing",         "set_strength",
     "set_oversight_funding", "answer_recommendation",  "set_protocol",     "set_profile",          "begin_campaign",
-    "operations_setting",    "operations_deploy",      "operations_order", "operations_request",   "report_injury"};
+    "operations_setting",    "operations_deploy",      "operations_order", "operations_request",   "report_injury",
+    "establish_air_service"};
 
 /// Every outside influence on the simulation is a command. Scenario + seed + command list reproduces a run exactly.
 struct Command {
@@ -1282,6 +1286,7 @@ struct World {
     Campaign campaign; ///< Operations Mode
     LawState law;
     EmergencyState emergency;
+    AviationState aviation;   ///< helicopters, see Aviation/
     est::State establishment; ///< officials' profiles, divisions, equipment and accountability; see Establishment/
 };
 inline void io(auto& a, World& v) {
@@ -1355,6 +1360,7 @@ inline void io(auto& a, World& v) {
     if (std::remove_cvref_t<decltype(a)>::kReading || v.society.enabled) a("society", v.society);
     if (std::remove_cvref_t<decltype(a)>::kReading || v.law.enabled) a("law", v.law);
     if (std::remove_cvref_t<decltype(a)>::kReading || v.campaign.on) a("campaign", v.campaign);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.aviation.enabled) a("aviation", v.aviation);
 }
 
 } // namespace metro

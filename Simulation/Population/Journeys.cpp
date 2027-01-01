@@ -209,7 +209,7 @@ void Simulation::alight(const Unit& u) {
     int k = 0;
     for (Id p : u.crew) {
         Body& b = at(w.people, p).body;
-        if (atBase(v)) {
+        if (atBase(v) && !isAircraft(v.kind)) {
             b.at = {PlaceKind::Building, v.home};
         } else if (!w.society.enabled || b.at.kind != PlaceKind::Point) { // whoever is out on foot already stays there
             // With parked cars beside the vehicle there is only room next to its doors.
@@ -300,6 +300,10 @@ void Simulation::settle() {
     layoutParking();
 
     for (auto& v : w.vehicles) { // so far only the agencies' own
+        if (isAircraft(v.kind)) {
+            baseAircraft(v);
+            continue;
+        }
         assignBay(v);
         if (v.status == VehicleStatus::WrittenOff && v.unit == kNone) continue;
         const Id node = homeNode(v);

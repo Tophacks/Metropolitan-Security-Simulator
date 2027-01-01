@@ -158,6 +158,8 @@ class Establishment {
     void divisionsDay();
     void commanderWeek(Division& d);
     void refresh(Division& d);
+    friend class metro::Simulation; ///< founds the air support division, see Aviation/Flight.cpp
+    void foundAirSupport(Agency& ag, bool established);
     void shareVehicles(Agency& ag);
 
     // Logistics.cpp

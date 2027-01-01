@@ -97,18 +97,32 @@ enum class VehicleKind : int {
     RescueTruck,
     SupportVan,     ///< of negotiators and of technical support
     ArmouredRescue, ///< brings people out of danger
+    PoliceHelicopter,
+    RescueHelicopter,
     Count
 };
-constexpr const char* kVehicleKindNames[] = {"patrol_car",   "suv",
-                                             "unmarked_car", "armoured_response",
-                                             "ambulance",    "fire_engine",
-                                             "patrol_boat",  "cutter_vessel",
-                                             "sedan",        "hatchback",
-                                             "private_suv",  "delivery_van",
-                                             "city_bus",     "recovery_truck",
-                                             "cargo_vessel", "command_vehicle",
-                                             "forensic_van", "rescue_truck",
-                                             "support_van",  "armoured_rescue"};
+constexpr const char* kVehicleKindNames[] = {"patrol_car",
+                                             "suv",
+                                             "unmarked_car",
+                                             "armoured_response",
+                                             "ambulance",
+                                             "fire_engine",
+                                             "patrol_boat",
+                                             "cutter_vessel",
+                                             "sedan",
+                                             "hatchback",
+                                             "private_suv",
+                                             "delivery_van",
+                                             "city_bus",
+                                             "recovery_truck",
+                                             "cargo_vessel",
+                                             "command_vehicle",
+                                             "forensic_van",
+                                             "rescue_truck",
+                                             "support_van",
+                                             "armoured_rescue",
+                                             "police_helicopter",
+                                             "rescue_helicopter"};
 
 enum class VehicleStatus : int { Available, InUse, AwaitingRepair, InRepair, WrittenOff, Servicing, Count };
 constexpr const char* kVehicleStatusNames[] = {"available", "in_use", "awaiting_repair", "in_repair", "written_off", "servicing"};

@@ -385,6 +385,7 @@ struct CityMap {
     std::vector<Road> roads;
     std::vector<House> buildings;
     std::vector<Lot> spaces;
+    std::vector<std::array<double, 4>> landing; ///< x, y, height and free radius of places for a helicopter
 };
 template <class A> void io(A& a, CityMap::Junction& v) {
     a("x", v.x);
@@ -428,6 +429,7 @@ template <class A> void io(A& a, CityMap& v) {
     a("roads", v.roads);
     a("buildings", v.buildings);
     a("spaces", v.spaces);
+    a("landing", v.landing);
 }
 
 struct Scenario {

@@ -279,6 +279,7 @@ void Establishment::join(Id division, Id person) {
 
 /// Posts with which a team that is on call can crew its vehicle in every shift, with some of its people off.
 int Establishment::roundTheClock(DivisionKind kind) const {
+    if (kind == DivisionKind::AirSupport && w.aviation.enabled) return 12;
     if (!modern() || (!standby(kind) && kind != DivisionKind::EmergencyResponse)) return 0;
     const int vehicle = vehicleFor(kind, true);
     return vehicle < 0 ? 0 : 3 * crewSize(static_cast<VehicleKind>(vehicle)) + 3;
@@ -286,7 +287,7 @@ int Establishment::roundTheClock(DivisionKind kind) const {
 
 /// Whoever joins a team that is on call takes the shift in which it has the fewest people, so that it can come at any hour.
 void Establishment::spreadShifts(const Division& d, Id person) {
-    if (!modern() || (!standby(d.kind) && d.kind != DivisionKind::EmergencyResponse)) return;
+    if (!modern() || (!s.onCall(d.kind) && d.kind != DivisionKind::EmergencyResponse)) return;
     std::array<int, 3> n{};
     for (Id p : d.members)
         if (p != person) ++at(n, at(w.people, p).shift);
@@ -374,6 +375,24 @@ void Establishment::appointCommander(Division& d, Id id) {
             shiftTrust(rival, id, -0.2);
 }
 
+/// The division that flies. Where the agency has none it is founded, and where it has one that only ever watched it grows.
+void Establishment::foundAirSupport(Agency& ag, bool established) {
+    Id own = kNo;
+    for (Id d : divisionsOf(ag.id))
+        if (at(e.divisions, d).kind == DivisionKind::AirSupport) own = d;
+    if (divisionsOf(ag.id).empty()) return; // a city without divisions: any crew flies
+    if (own == kNo) {
+        own = createDivision(ag, DivisionKind::AirSupport, established);
+        if (const Id c = commanderFor(ag, at(e.divisions, own)); c != kNo) appointCommander(at(e.divisions, own), c);
+    }
+    Division& d = at(e.divisions, own);
+    d.establishment = std::max(d.establishment, roundTheClock(d.kind));
+    draft(d, d.establishment - sizeOf(d.members));
+    for (Id p : d.members) spreadShifts(d, p);
+    if (established)
+        for (Id p : d.members) member(p).qualification = std::max(member(p).qualification, 0.6);
+}
+
 void Establishment::shareVehicles(Agency& ag) {
     e.vehicleDivision.resize(w.vehicles.size(), kNo);
     const auto own = divisionsOf(ag.id);
@@ -389,7 +408,8 @@ void Establishment::shareVehicles(Agency& ag) {
     for (int round = 0; round < 2; ++round)
         for (Id d : own) {
             Division& x = at(e.divisions, d);
-            const int kind = vehicleFor(x.kind, modern());
+            const int kind = x.kind == DivisionKind::AirSupport && w.aviation.enabled ? static_cast<int>(s.helicopterFor(ag))
+                                                                                      : vehicleFor(x.kind, modern());
             if (general(x.kind) || kind < 0 || sizeOf(x.members) < (round ? 6 : 1)) continue;
             const auto v =
                 std::find_if(free.begin(), free.end(), [&](Id i) { return static_cast<int>(at(w.vehicles, i).kind) == kind; });

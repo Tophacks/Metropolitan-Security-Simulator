@@ -86,6 +86,8 @@ int floorsFor(BuildingKind k, DistrictKind d, Rng& r) {
 /// Lays out a city from an imported map: real streets, real buildings.
 void Simulation::importMap() {
     const CityMap& map = *w.scenario.layout;
+    landing.clear();
+    for (const auto& p : map.landing) landing.push_back({p[0], p[1], p[2], p[3]});
     Rng& r = rng(Stream::World);
     const double scale = std::max(0.2, w.scenario.civilians / 500.0 / static_cast<double>(w.scenario.districts.size()));
     std::map<std::string, Id> districtOf;

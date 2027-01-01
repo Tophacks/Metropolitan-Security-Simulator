@@ -29,6 +29,9 @@ bool Simulation::atDoor(Id unit) const {
 }
 
 bool Simulation::engaged(Id unit, bool battles) const {
+    if (w.aviation.enabled) // somebody is being carried to the helicopter
+        if (const Aircraft* a = aircraftOf(at(w.units, unit).vehicle); a && a->patient != kNone && carrierOf(a->patient))
+            return true;
     if (const Engagement* e = battles ? engagementNow() : nullptr; e && e->fighting)
         for (const auto& q : e->battle.squads)
             if (q.host == unit) return true;

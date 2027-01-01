@@ -350,6 +350,7 @@ std::optional<double> sweepLane(const World& w, Id edge, Id from, VehicleKind ki
 std::vector<std::pair<Id, int>> Simulation::stationaryLanes(const Vehicle& v) const {
     const Place& p = v.place;
     std::vector<std::pair<Id, int>> result;
+    if (isAircraft(v.kind)) return result; // a pad is never in a road
     if (p.kind != PlaceKind::Point || p.id < 0 || p.id >= sizeOf(w.nodes) || isVessel(v.kind)) return result;
     for (Id id : at(w.nodes, p.id).edges) {
         const auto& e = at(w.edges, id);
@@ -538,6 +539,12 @@ Point2 Simulation::doorOf(const Building& b) const {
 
 void Simulation::vehiclePosition(const Vehicle& v, double& x, double& y, double& heading, double* z) const {
     if (v.mover != kNone) return moverPosition(at(w.movers, v.mover), x, y, heading, z);
+    if (isAircraft(v.kind))
+        if (const Aircraft* a = aircraftOf(v.id)) {
+            x = a->body.x, y = a->body.y, heading = a->body.yaw;
+            if (z) *z = a->body.z;
+            return;
+        }
     if (const Crash* c = crashing(v.id)) { // still on its way to where it comes to rest
         placePosition(v.place, x, y, heading, z);
         for (const auto& p : c->parties) {
@@ -602,6 +609,8 @@ Id Simulation::nodeOf(const Place& p) const {
         return at(parking_->spaces, p.id).node;
     case PlaceKind::Vehicle: {
         const Vehicle& v = at(w.vehicles, p.id);
+        if (isAircraft(v.kind) && v.place.kind == PlaceKind::None && aircraftOf(v.id))
+            return nodeNear(aircraftOf(v.id)->body.x, aircraftOf(v.id)->body.y);
         return v.mover != kNone ? at(w.movers, v.mover).node : nodeOf(v.place);
     }
     default:

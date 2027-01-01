@@ -219,7 +219,8 @@ void Simulation::sceneBegins(Id incident, Id unit) {
 /// Any crew that arrives joins those of its own service.
 void Simulation::sceneArrived(Id unit) {
     const Unit& u = at(w.units, unit);
-    if (!w.society.enabled || u.incident == kNone || isVessel(at(w.vehicles, u.vehicle).kind)) return;
+    const VehicleKind came = at(w.vehicles, u.vehicle).kind;
+    if (!w.society.enabled || u.incident == kNone || isVessel(came) || isAircraft(came)) return;
     sceneBegins(u.incident, unit);
     ControlledScene* s = controlled(u.incident);
     if (!s || u.crew.empty()) return;

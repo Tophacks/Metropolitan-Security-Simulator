@@ -119,7 +119,7 @@ export class Spectator {
       if (f.officer) rows.push(['Service', agency(d?.agency)], ['Rank', words(d?.rank)], ['Division', d?.division_name], ['Unit', u?.callsign]); else rows.push(['Age', d?.age], ['On the way to', d?.destination]);
       rows.push(['Doing', words(p?.doing) || (p ? 'Walking or waiting' : 'Out of sight')], ['Condition', d?.health === undefined ? '' : d.health >= 0.995 ? 'Well' : d.health > 0.7 ? 'Lightly hurt' : d.health > 0 ? 'Hurt' : 'Dead'], ['Fatigue', d?.fatigue]);
     } else {
-      const c = u && await ask('crew', u.id); title = u?.callsign || p?.callsign || words(p?.vehicle) || 'Vehicle'; rows.push(['Service', u && agency(u.agency)], ['Status', u ? STATUS[u.status] || words(u.status) : p?.moving ? 'Driving' : 'Standing'], ['Vehicle', words(u?.vehicle || p?.vehicle)], ['Readiness', c?.readiness === undefined ? '' : Math.round(c.readiness * 100) + ' %']); people = c?.officers || [];
+      const c = u && await ask('crew', u.id); title = u?.callsign || p?.callsign || words(p?.vehicle) || 'Vehicle'; rows.push(['Service', u && agency(u.agency)], ['Status', u ? STATUS[u.status] || words(u.status) : p?.airborne ? 'In the air' : p?.moving ? 'Driving' : 'Standing'], ['Vehicle', words(u?.vehicle || p?.vehicle)], ['Readiness', c?.readiness === undefined ? '' : Math.round(c.readiness * 100) + ' %']); people = c?.officers || [];
     }
     if (this.picked.first !== f) return;
     const key = JSON.stringify([title, rows, people.map(o => [o.name, o.health])]); if (key === this.told) return; this.told = key;

@@ -752,6 +752,10 @@ enum Tow { Idle, Fetching, Loading, Hauling, Unloading, GoingHome }; ///< Servic
 } // namespace
 
 bool Simulation::atBase(const Vehicle& v) const {
+    if (isAircraft(v.kind)) {
+        const Aircraft* a = aircraftOf(v.id);
+        return a && a->phase == FlightPhase::Parked && a->site == a->pad;
+    }
     if (v.place.kind == PlaceKind::Space) {
         const bool leaving = v.mover != kNone && w.now >= at(w.movers, v.mover).entered;
         return !leaving && (v.place.id == v.bay || at(parking_->spaces, v.place.id).building == v.home ||
@@ -764,6 +768,7 @@ bool Simulation::atBase(const Vehicle& v) const {
 /// Calls a recovery truck for a vehicle that cannot leave by itself.
 void Simulation::strand(Id vehicle) {
     const Vehicle& v = at(w.vehicles, vehicle);
+    if (isAircraft(v.kind)) return aircraftStranded(vehicle);
     if (isVessel(v.kind) || atBase(v) || v.place.kind == PlaceKind::None || v.place.kind == PlaceKind::Vehicle) return;
     if (std::count(w.towQueue.begin(), w.towQueue.end(), vehicle)) return;
     for (const auto& t : w.tows)

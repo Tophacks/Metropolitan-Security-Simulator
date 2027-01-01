@@ -419,7 +419,9 @@ void Simulation::dispatch(Incident& inc) {
         if (const Scene* s = i == 0 ? sceneOf(inc.id) : nullptr) missing += s->requests; // asked for by the crew on scene
         if (w.society.enabled && cap == Capability::Medical) missing = std::max(missing, std::min(3, waitingPatients(inc.id)));
         for (Id u : inc.units)
-            if (provides(at(w.vehicles, at(w.units, u).vehicle).kind, cap) && at(w.agencies, at(w.units, u).agency).can[idx(cap)])
+            if (provides(at(w.vehicles, at(w.units, u).vehicle).kind, cap) &&
+                at(w.agencies, at(w.units, u).agency).can[idx(cap)] &&
+                !isAircraft(at(w.vehicles, at(w.units, u).vehicle).kind)) // comes on top, see askAir
                 --missing;
         int help = 0;
         while (missing-- > 0) {
@@ -436,6 +438,7 @@ void Simulation::dispatch(Incident& inc) {
                     continue;
                 const Agency& ag = at(w.agencies, u.agency);
                 if (!ag.can[idx(cap)] || !provides(at(w.vehicles, u.vehicle).kind, cap)) continue;
+                if (isAircraft(at(w.vehicles, u.vehicle).kind)) continue;
                 double penalty = 0;
                 if (ag.id != lead.id) {
                     bool claimant = false;
@@ -477,6 +480,7 @@ void Simulation::dispatch(Incident& inc) {
             commit(inc, best);
         }
     }
+    askAir(inc);
 }
 
 void Simulation::incidentUpdate(Id id) {

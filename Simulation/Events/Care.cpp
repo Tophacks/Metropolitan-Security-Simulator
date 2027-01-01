@@ -331,7 +331,8 @@ void Simulation::careStep(Id id) {
         }
         p.stage = CareStage::Loading;
         p.since = w.now;
-        p.until = w.now + 6 * kMinute;
+        airliftFor(p);
+        p.until = w.now + (carrierOf(id) || isAircraft(at(w.vehicles, u.vehicle).kind) ? 12 : 6) * kMinute;
         if (p.in.building != kNone)
             interior(p.in.building).toPlan(them.x, them.y, p.in.p, p.in.q), p.in.at = w.now, p.in.from = p.in.floor;
         break;
@@ -343,8 +344,20 @@ void Simulation::careStep(Id id) {
             me = doorstep(house, 0.9), them = doorstep(house);
             if (other) *other = doorstep(house, -0.9);
         }
-        const double bx = vx - 3.6 * std::cos(vh), by = vy - 3.6 * std::sin(vh);
-        const double left = stride(them, bx, by, 0.9);
+        // To the back of the ambulance, or along the streets to the door of a helicopter that had to land further away.
+        const Aircraft* air = w.aviation.enabled ? carrierOf(id) : nullptr;
+        if (!air && isAircraft(at(w.vehicles, u.vehicle).kind)) air = aircraftOf(u.vehicle);
+        double left;
+        if (air) {
+            const DoorPlace door = vehicleDoor(at(w.vehicles, air->vehicle).kind, 3);
+            const double c_ = std::cos(air->body.yaw), s_ = std::sin(air->body.yaw);
+            left = walkTo(
+                them,
+                {PlaceKind::Point, them.id, air->body.x + door.x * c_ - door.y * s_, air->body.y + door.x * s_ + door.y * c_, 0},
+                1.5);
+        } else {
+            left = stride(them, vx - 3.6 * std::cos(vh), vy - 3.6 * std::sin(vh), 0.9);
+        }
         me.x = them.x + 0.9 * std::cos(them.heading), me.y = them.y + 0.9 * std::sin(them.heading), me.heading = them.heading;
         if (other)
             other->x = them.x - 0.9 * std::cos(them.heading), other->y = them.y - 0.9 * std::sin(them.heading),
@@ -352,12 +365,19 @@ void Simulation::careStep(Id id) {
         if (left > 0.2 && w.now < p.until) break;
         const Id hospital = nearestHospital(them.id);
         if (hospital == kNone) return admit(p);
-        them = {PlaceKind::Vehicle, u.vehicle};
+        const Id vehicle = air ? air->vehicle : u.vehicle, before = p.unit;
+        them = {PlaceKind::Vehicle, vehicle};
         const int64_t who = c ? 4 * int64_t{p.civilian} + 1 : 4 * int64_t{p.officer} + 2;
-        throughDoor(who, u.vehicle, seatOf(u.vehicle, who), false);
+        throughDoor(who, vehicle, seatOf(vehicle, who), false);
         p.stage = CareStage::Riding;
         p.since = w.now;
+        p.unit = at(w.vehicles, vehicle).unit;
+        if (air) ++w.aviation.stats.airlifts;
         carryAway(p.unit, hospital);
+        if (before != at(s.patients, id).unit) { // the ambulance crew is free again
+            if (at(w.units, before).incident != kNone) careFor(before);
+            if (!engaged(before)) crewFree(before);
+        }
         return;
     }
     default:

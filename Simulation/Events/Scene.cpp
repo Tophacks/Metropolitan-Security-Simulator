@@ -515,7 +515,7 @@ SimTime Simulation::walkBack(Id unit) {
     SimTime slow = 0;
     for (Id p : u.crew) {
         const Place here = at(w.people, p).body.at;
-        if (here.kind != PlaceKind::Point || atBase(v)) continue;
+        if (here.kind != PlaceKind::Point || (atBase(v) && !isAircraft(v.kind))) continue;
         const double away = std::hypot(here.x - x, here.y - y);
         if (away < 2 || away > 600) continue;
         if (!outside(here.x, here.y))

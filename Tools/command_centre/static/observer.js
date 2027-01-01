@@ -22,6 +22,7 @@ import { ActionWatch, forceLines, headline } from './action.js';
 import { KIND, Operations, condition, results } from './operations.js';
 import { Command, money } from './command.js';
 import { Terrain } from './terrain.js';
+import { FLIES, Rotors, pose, rig as rotors } from './aircraft.js';
 import { BATTLE, fights as takesPart, focusOf, kitOf, lowness } from './battle.js';
 import { Town } from './town.js';
 import { Atmosphere, Finish, Lamps, indoorImage } from './atmosphere.js';
@@ -52,9 +53,9 @@ const picture = { shadow: 'auto', adapt: true }; { const k = kept('metro.picture
 const shadowSize = () => picture.shadow === 'auto' ? Q.shadow : +picture.shadow;
 const PAINT = [0x9a9da1, 0xd9dadb, 0x26292d, 0x5e1a26, 0x1f3b63, 0x2d6a68, 0x8c5a22];
 const FOLK = [['civilian_a', 'civilian_e'], ['civilian_b', 'civilian_f'], ['civilian_c', 'civilian_h'], ['civilian_d', 'civilian_g']]; // by the build that a person keeps for life; which of the two follows from who they are
-const VEHICLE = { patrol_car: 'patrol_car', suv: 'patrol_suv', unmarked_car: 'unmarked_car', armoured_response: 'armoured_response', ambulance: 'ambulance', fire_engine: 'fire_engine', patrol_boat: 'patrol_boat', cutter_vessel: 'cutter_vessel', sedan: 'sedan', hatchback: 'hatchback', private_suv: 'suv', delivery_van: 'delivery_van', city_bus: 'city_bus', recovery_truck: 'tow_truck', cargo_vessel: 'cutter_vessel', command_vehicle: 'command_vehicle', forensic_van: 'forensic_van', rescue_truck: 'rescue_truck', support_van: 'support_van', armoured_rescue: 'armoured_rescue' };
+const VEHICLE = { patrol_car: 'patrol_car', suv: 'patrol_suv', unmarked_car: 'unmarked_car', armoured_response: 'armoured_response', ambulance: 'ambulance', fire_engine: 'fire_engine', patrol_boat: 'patrol_boat', cutter_vessel: 'cutter_vessel', sedan: 'sedan', hatchback: 'hatchback', private_suv: 'suv', delivery_van: 'delivery_van', city_bus: 'city_bus', recovery_truck: 'tow_truck', cargo_vessel: 'cutter_vessel', command_vehicle: 'command_vehicle', forensic_van: 'forensic_van', rescue_truck: 'rescue_truck', support_van: 'support_van', armoured_rescue: 'armoured_rescue', police_helicopter: 'police_helicopter', rescue_helicopter: 'rescue_helicopter' };
 const PRIVATE = new Set(['sedan', 'hatchback', 'private_suv']);
-const CREW = { ambulance: 'paramedic', fire_engine: 'firefighter', unmarked_car: 'investigative_agent', suv: 'provincial_officer', patrol_car: 'municipal_officer', armoured_response: 'response_officer', rescue_truck: 'firefighter', forensic_van: 'forensic_officer', command_vehicle: 'municipal_officer', support_van: 'municipal_officer', armoured_rescue: 'response_officer' };
+const CREW = { ambulance: 'paramedic', fire_engine: 'firefighter', unmarked_car: 'investigative_agent', suv: 'provincial_officer', patrol_car: 'municipal_officer', armoured_response: 'response_officer', rescue_truck: 'firefighter', forensic_van: 'forensic_officer', command_vehicle: 'municipal_officer', support_van: 'municipal_officer', armoured_rescue: 'response_officer', police_helicopter: 'flight_officer', rescue_helicopter: 'flight_officer' };
 const HEAVY = new Set(['fire_engine', 'ambulance', 'armoured_response', 'rescue_truck', 'command_vehicle', 'support_van', 'armoured_rescue']);
 
 let map, S, E = null, category = {}, Q = QUALITY[new URLSearchParams(location.search).get('detail')] || QUALITY.medium;
@@ -73,7 +74,7 @@ scene.add(city, live);
 const loader = new T.GLTFLoader(), models = new Map();
 const model = (id, lod) => {
   const k = id + lod;
-  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`).then(g => { g.scene.traverse(softHair); if (category[id] === 'character') compact(g.scene); else if (category[id] === 'vehicle') { g.scene.traverse(varnish); weld(g.scene); g.scene.traverse(weathers); } else if (category[id] === 'equipment') { g.scene.updateMatrixWorld(true); weld(g.scene, true); if (/^armour/.test(id)) g.scene.traverse(o => { if (o.isMesh) o.material = lifted(o.material.clone()); }); } return g; }, e => { if (lod >= 2) throw e; return model(id, lod + 1); })); // a missing file costs detail, not the person
+  if (!models.has(k)) models.set(k, loader.loadAsync(`/assets/${category[id]}/${id}_LOD${lod}.glb`).then(g => { g.scene.traverse(softHair); if (category[id] === 'character') compact(g.scene); else if (category[id] === 'vehicle') { g.scene.traverse(varnish); weld(g.scene); g.scene.traverse(weathers); } else if (category[id] === 'aircraft') g.scene.traverse(varnish); else if (category[id] === 'equipment') { g.scene.updateMatrixWorld(true); weld(g.scene, true); if (/^armour/.test(id)) g.scene.traverse(o => { if (o.isMesh) o.material = lifted(o.material.clone()); }); } return g; }, e => { if (lod >= 2) throw e; return model(id, lod + 1); })); // a missing file costs detail, not the person
   return models.get(k);
 };
 /** Locks of hair carry the shading of the whole head, so their back must not be lit with a reversed normal. */
@@ -287,6 +288,7 @@ async function car(id, p) {
   const rest = wheels.map(w => { const at = object.worldToLocal(w.getWorldPosition(new T.Vector3())), size = new T.Box3().setFromObject(w).getSize(new T.Vector3()); return [at.x, at.z, w.position.y, Math.max(0.2, size.y / 2)]; });
   const near = [...object.children], light = new T.Group(); light.visible = false;
   if (!p.dents?.length) flat(id, 2).then(parts => { for (const [geo, mat] of parts) { let m = mat; if (PRIVATE.has(p.vehicle) && /M_(silver|teal|wine)/.test(m.name)) { m = m.clone(); m.color.setHex(PAINT[p.id % PAINT.length]); } if (/beacon_(blue|red)/.test(m.name)) { m = m.clone(); lights.push(m); } const o = new T.Mesh(geo, m); o.castShadow = o.receiveShadow = true; light.add(o); } object.add(light); light.userData.ready = true; }).catch(() => {});
+  if (FLIES.has(p.vehicle)) return { soil, flight: rotors(object), object, lights, lit: [], places, beacons: new Set(lights.map(m => m.name)).size, long: shape.x, wide: 2.4, dents: '' };
   return { soil, chassis: chassis(p.vehicle, rest), rest, near, light, object, wheels, lights, lit, places, beacons: new Set(lights.map(m => m.name)).size, long: shape.x, wide: Math.min(shape.z, 2.6), lampAt: shape.y > 2.2 ? 0.95 : 0.68, shape, heavy: shape.y > 2.2, dents: p.dents?.length ? JSON.stringify(p.dents) : '' };
 }
 /** Movements that end in another place than they began: they stay in their last pose until the next one takes over. */
@@ -460,7 +462,7 @@ const patchSize = new T.Vector3(), patchAt = new T.Vector3(), patchTurn = new T.
 function contact(all) {
   let n = 0;
   for (const a of all.values()) {
-    if (n >= 598 || a.x === undefined || a.p?.on !== undefined || Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > 90) continue;
+    if (n >= 598 || a.x === undefined || a.p?.on !== undefined || a.p?.airborne || Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > 90) continue;
     const lies = a.person && a.low, big = !a.person && HEAVY.has(a.p?.vehicle);
     patchSize.set(...(a.person ? lies ? [2.1, 1, 1.1] : [0.95, 1, 0.95] : big ? [8.6, 1, 3.5] : [5.9, 1, 2.7]));
     patchTilt.set(0, a.yaw, a.person ? 0 : a.object.rotation.z);
@@ -473,7 +475,7 @@ function contact(all) {
   }
   patches.count = n; patches.instanceMatrix.needsUpdate = true;
 }
-const pace = new Pace();
+const pace = new Pace(), hum = new Rotors();
 let terrain = null; // what an engagement adds to the ground
 /** Shadows of people are drawn where they can be told apart. */
 function shade(a, away) { const on = away < (a.shades === false ? 60 : 70); if (a.shades === on || (a.shades === undefined && on)) return; a.shades = on; a.object.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
@@ -554,18 +556,18 @@ function motion(dt) {
     const a = A.m.get(k) || b, o = i ? snaps[i - 1].m.get(k) : null, n = snaps[i + 2]?.m.get(k), way = f => course(o && { v: o[f], t: snaps[i - 1].now }, { v: a[f], t: A.now }, { v: b[f], t: B.now }, n && { v: n[f], t: snaps[i + 2].now }, t), x = way('x'), z = way('z');
     const turn = ((b.h - a.h + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
     const first = b.drawn || b.holds ? 0.1 : 1; // in a crowd those are drawn before the bystanders
-    wanted.push([Math.hypot(x - camera.position.x, z - camera.position.z) * first, k, b, x, z, a.h + turn * t, town ? a.up + (b.up - a.up) * t : 0]);
+    wanted.push([Math.hypot(x - camera.position.x, z - camera.position.z) * first, k, b, x, z, a.h + turn * t, town || b.airborne ? a.up + (b.up - a.up) * t : 0, a]);
   }
   wanted.sort((p, q) => p[0] - q[0]);
   let people = 0, rank = 0;
   const seen = new Set(), still = [], away = []; pace.begin(lens()); looks++;
-  for (const [far, k, p, x, z, h, up] of wanted) {
+  for (const [far, k, p, x, z, h, up, was] of wanted) {
     if (p.person && k !== following && !spectator?.picked.has(k)) { // whoever fights or carries something stays a whole figure as long as there is room
       const plain = !p.drawn && !p.holds && p.side === undefined, d = Math.hypot(x - camera.position.x, z - camera.position.z, camera.position.y - up);
       if (++people > Q.people || plain && !a_(k)?.boarding && d > Q.far + (actors.has(k) ? 8 : 0) && crowd.ready(modelOf(p))) { if (away.length < Q.crowd) away.push([k, p, x, z, h, up]); continue; }
     }
     // Far away a standing vehicle is one of many copies; it becomes a model of its own when it moves or comes close.
-    if (!p.person && !p.moving && !p.dents && k !== following && Math.hypot(far, camera.position.y - up) > (p.status === 'responding' || p.status === 'on_scene' || p.doors?.length ? 110 : Math.max(30, Q.close * 2.4)) + (actors.has(k) ? 12 : 0)) { still.push([p, x, z, h, up]); continue; }
+    if (!p.person && !p.moving && !p.dents && !(p.rotor > 0) && k !== following && Math.hypot(far, camera.position.y - up) > (p.status === 'responding' || p.status === 'on_scene' || p.doors?.length ? 110 : Math.max(30, Q.close * 2.4)) + (actors.has(k) ? 12 : 0)) { still.push([p, x, z, h, up]); continue; }
     seen.add(k);
     const a = actors.get(k);
     if (!a) { if (!p.person) still.push([p, x, z, h, up]); if (!pending.has(k)) { pending.add(k); make(k, p).then(v => actors.set(k, v)).catch(() => {}).finally(() => pending.delete(k)); } continue; }
@@ -578,6 +580,7 @@ function motion(dt) {
     a.object.position.set(x, floor + (p.on !== undefined ? 1 : 0), z); // the simulation knows the lane, the pavement and the parking space
     a.object.rotation.y = a.fell?.face ?? a.yaw; a.floor = floor;
     if (a.person && far < 60 && mode !== 'foot') { const s = bodies.clear(a, x, floor, z, dt, !a.fell && !a.low); a.object.position.x += s.x; a.object.position.z += s.z; }
+    if (a.flight) { if (p.airborne || a.p?.airborne) a.object.position.y = a.floor = up; pose(a, p, was, t, speed ? shown : 0); } // in the air the height is its own
     if (a.wheels) { // the slope of the road, and the body on its springs; a crash throws it about as the core says
       const cos = Math.cos(a.yaw), sin = -Math.sin(a.yaw), under = (u, w) => ground(x + cos * u - sin * w, z + sin * u + cos * w, up); let slope = 0, bumps = null; a.object.rotation.order = 'YZX';
       if (town) { slope = Math.atan2(under(1.6, 0) - under(-1.6, 0), 3.2); if (far < 40 && a.rest.length) bumps = a.rest.map(([u, w]) => Math.max(-0.12, Math.min(0.12, under(u, w) - floor - Math.tan(slope) * u))); }
@@ -1238,7 +1241,7 @@ function loop(now) {
   const real = Math.max(0, (now - before) / 1000), dt = Math.min(0.25, real); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
-  motion(dt); contact(actors); carlights.frame(actors, camera, speed ? dt : 0, air.dark ?? 0, viewTime ?? 0); angles.frame((mode === 'tactical' || mode === 'overhead') && hud.mode === 'full', actors, dt); fights.scale = mode === 'overhead' || mode === 'tactical' ? 2.5 : 1; adapt.frame(dt * 1000); fights.frame(viewTime, dt); crews.frame(dt, speed); crews.siren(gear.audio(), speed ? [...actors.values()].filter(a => a.p?.siren) : []); gear.frame(dt); sail(real); town?.update(flat_() ? wide() : camera, flat_()); renderer.info.reset(); daylight(dt); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = air.brightness; destruction.frame(dt, speed > 0); if (town && !within()) { const p = camera.position; meadow.frame(camera, speed ? dt : 0, { ground: (x, z) => { const y = ground(x, z, p.y), kind = town.surface(x, z, y); return [kind, y, town.tint(kind)]; }, low: p.y - ground(p.x, p.z, p.y), ready: town.settled(), weather: S.weather }); } trail.frame(actors, camera, speed ? dt : 0, { wet: air.wet, bright: air.brightness, ground: (x, z, y) => town?.surface(x, z, y), tall: renderer.domElement.height, pace: speed || 1 }); const inside = within(); indoor.dark = air.dark ?? 0; if (inside) { indoor.frame(dt, speed); renderer.toneMappingExposure = Q.lod < 2 ? 1.15 : 1.0; } renderer.shadowMap.needsUpdate ||= inside || frames % 2 === 0; finish.render(inside ? indoor.scene : scene, inside ? camera : lens(), inside ? 0 : dusk); if (inside || mode === 'foot') spectator.flat.hidden = true; else { spectator.flat.hidden = false; spectator.draw(hud.mode); } // the shadows are drawn anew in every second picture
+  motion(dt); contact(actors); carlights.frame(actors, camera, speed ? dt : 0, air.dark ?? 0, viewTime ?? 0); angles.frame((mode === 'tactical' || mode === 'overhead') && hud.mode === 'full', actors, dt); fights.scale = mode === 'overhead' || mode === 'tactical' ? 2.5 : 1; adapt.frame(dt * 1000); fights.frame(viewTime, dt); crews.frame(dt, speed); crews.siren(gear.audio(), speed ? [...actors.values()].filter(a => a.p?.siren) : []); gear.frame(dt); hum.frame(gear.audio(), [...actors.values()].filter(a => a.flight), camera.position, speed > 0 && speed <= 10); sail(real); town?.update(flat_() ? wide() : camera, flat_()); renderer.info.reset(); daylight(dt); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = air.brightness; destruction.frame(dt, speed > 0); if (town && !within()) { const p = camera.position; meadow.frame(camera, speed ? dt : 0, { ground: (x, z) => { const y = ground(x, z, p.y), kind = town.surface(x, z, y); return [kind, y, town.tint(kind)]; }, low: p.y - ground(p.x, p.z, p.y), ready: town.settled(), weather: S.weather }); } trail.frame(actors, camera, speed ? dt : 0, { wet: air.wet, bright: air.brightness, ground: (x, z, y) => town?.surface(x, z, y), tall: renderer.domElement.height, pace: speed || 1 }); const inside = within(); indoor.dark = air.dark ?? 0; if (inside) { indoor.frame(dt, speed); renderer.toneMappingExposure = Q.lod < 2 ? 1.15 : 1.0; } renderer.shadowMap.needsUpdate ||= inside || frames % 2 === 0; finish.render(inside ? indoor.scene : scene, inside ? camera : lens(), inside ? 0 : dusk); if (inside || mode === 'foot') spectator.flat.hidden = true; else { spectator.flat.hidden = false; spectator.draw(hud.mode); } // the shadows are drawn anew in every second picture
   markers.visible = hud.mode !== 'hidden' && spectator.shown.incidents;
   for (const m of markers.children) m.visible = Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) > 45; // it would hide what happens there
   frames++;

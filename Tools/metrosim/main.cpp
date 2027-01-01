@@ -424,11 +424,26 @@ std::string ministerAuthority(const World& w, const Command& c) {
         case CommandType::OperationsOrder:
         case CommandType::OperationsRequest:
             return {};
+        case CommandType::EstablishAirService: // paid for by the ministry, whoever flies; a new city has it set up beforehand
+            return c.b == 1 ? "a helicopter has to be ordered" : "";
         default:
             break;
         }
     }
     return "outside the security minister's authority";
+}
+
+/// In a game, the city has its helicopters from the first day: one of the police and one for the injured. Everything else that
+/// runs the simulation, such as a test or a study, gets the city of the scenario alone.
+void startAir(Simulation& sim) {
+    if (sim.w.now > 0 || !sim.w.society.enabled) return;
+    for (const char* key : {"metropolitan_police", "fire_ems"})
+        for (Id a = 0; a < sizeOf(sim.w.agencies); ++a)
+            if (at(sim.w.agencies, a).key == key) {
+                Command c;
+                c.type = CommandType::EstablishAirService, c.a = a, c.b = 1;
+                sim.apply(c); // refused where nothing can land, and the city goes without
+            }
 }
 
 int serve(Simulation& sim, const std::string& demo, const std::string& scenarioPath) {
@@ -502,6 +517,7 @@ int serve(Simulation& sim, const std::string& demo, const std::string& scenarioP
             // then does the old city go.
             std::string bad = findMap(folder, s);
             if (bad.empty()) bad = sim.create(s, static_cast<uint64_t>(std::max(1.0, number("seed", 1))));
+            if (bad.empty() && number("air", 1) > 0) startAir(sim);
             if (bad.empty() && number("operations", 0) > 0) bad = openCampaign(sim);
             recorder.clear();
             if (bad.empty())

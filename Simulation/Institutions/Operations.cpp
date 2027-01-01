@@ -53,8 +53,10 @@ void Simulation::serviceFleet(Agency& ag) {
         Vehicle& v = at(w.vehicles, id);
         if (inWorkshop >= bays || ag.balance <= 0) return;
         if (v.status != VehicleStatus::Available || !atBase(v)) continue;
-        if (v.metres - v.servicedAt < kServiceMetres && w.now - v.lastService < kServiceInterval) continue;
-        if (!r.chance(0.1 + 0.6 * care)) continue; // put off until another day
+        const bool flown = isAircraft(v.kind) && aircraftDue(v);
+        if (!flown && v.metres - v.servicedAt < kServiceMetres && w.now - v.lastService < kServiceInterval) continue;
+        if (!flown && !r.chance(0.1 + 0.6 * care)) continue; // put off until another day, which nobody does with a helicopter
+        if (isAircraft(v.kind)) aircraftOf(id)->servicedAt = aircraftOf(id)->hours;
         const double gain = 0.02 + 0.03 * care, cost = 0.6 * gain * vehiclePrice(v.kind);
         v.status = VehicleStatus::Servicing;
         v.condition = std::min(1.0, v.condition + gain);
@@ -135,9 +137,10 @@ void Simulation::shiftChange() {
             // Members of the smaller teams take their own vehicle, and nobody else does.
             const auto keepsTo = [&](Id p, const Vehicle& own) {
                 const est::State& e = w.establishment;
+                const auto standby = [&](Id d) { return onCall(at(e.divisions, d).kind); };
                 const Id mine = p < sizeOf(e.members) ? at(e.members, p).division : kNone, its = reservedFor(own);
-                if (mine != kNone && mine == its && est::standby(at(e.divisions, mine).kind)) return 1;
-                return (mine != kNone && est::standby(at(e.divisions, mine).kind)) || its != kNone ? -1 : 0;
+                if (mine != kNone && mine == its && standby(mine)) return 1;
+                return (mine != kNone && standby(mine)) || its != kNone ? -1 : 0;
             };
             for (size_t i = 0; i < crew.size(); ++i) {
                 if (!suits(crew[i], k, true) && !suits(crew[i], k, false)) continue;
@@ -215,12 +218,17 @@ void Simulation::shiftChange() {
     }
 }
 
+/// Teams that wait for a call with a vehicle of their own. Air support is one of them as soon as the city has a helicopter.
+bool Simulation::onCall(est::DivisionKind k) const {
+    return est::standby(k) || (k == est::DivisionKind::AirSupport && w.aviation.enabled);
+}
+
 /// The small division that alone uses this vehicle, if there is one.
 Id Simulation::reservedFor(const Vehicle& v) const {
     const est::State& e = w.establishment;
     if (!w.law.enabled || v.id >= sizeOf(e.vehicleDivision)) return kNone;
     const Id d = at(e.vehicleDivision, v.id);
-    if (d == kNone || !est::standby(at(e.divisions, d).kind)) return kNone;
+    if (d == kNone || !onCall(at(e.divisions, d).kind)) return kNone;
     return v.kind == VehicleKind::Ambulance || v.kind >= VehicleKind::SupportVan ? d : kNone;
 }
 
@@ -371,8 +379,9 @@ void Simulation::standDown(Id unit) {
     }
     bool driver = false;
     for (Id p : u.crew) driver |= at(w.people, p).status == PersonStatus::Active;
-    if (driver && v.status == VehicleStatus::InUse) {
-        const bool way = u.status == UnitStatus::Returning && u.mover != kNone;
+    const bool flying = isAircraft(v.kind) && aloft(v.id); // whatever has happened, it has to come down where it belongs
+    if (flying || (driver && v.status == VehicleStatus::InUse)) {
+        const bool way = u.status == UnitStatus::Returning && (u.mover != kNone || flying);
         u.ending = true;
         if (!way) sendUnit(unit, homeNode(v), UnitStatus::Returning);
         return;
@@ -488,6 +497,7 @@ void Simulation::sendUnit(Id unit, Id node, UnitStatus status) {
         delay = static_cast<SimTime>(rng(Stream::Dispatch).range(60, moving ? 120 : 240) *
                                      (1.3 - 0.6 * effectOf(ag, Policy::Preparedness)) * (1.35 - 0.65 * ag.dispatchQuality));
     }
+    if (isAircraft(v.kind)) return fly(unit, node, status, delay);
     Place to{PlaceKind::Node, node};
     if (status == UnitStatus::Returning && !isVessel(v.kind))
         if (const Id s = findSpace(v, v.home, homeNode(v), true); s != kNone) to = {PlaceKind::Space, s};
@@ -524,7 +534,7 @@ void Simulation::patrolNext(Id unit, int chain) {
     Unit& u = at(w.units, unit);
     if (u.chain != chain) return;
     if (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling) return;
-    if (u.mover != kNone || u.incident != kNone) return;
+    if (u.mover != kNone || u.incident != kNone || aloft(u.vehicle)) return;
     if (u.status == UnitStatus::Station && !crewTogether(u)) { // waiting for somebody who is still on the way
         for (Id p : u.crew) officerMoves(p);
         return planPatrol(unit, 3, 6);
@@ -604,7 +614,8 @@ void Simulation::nextDuty(Unit& u) {
     if (minds() && home && mind(u.crew[0]).mode == DutyMode::Aftercare && mind(u.crew[0]).activity != Activity::Return)
         enter(u.crew[0], DutyMode::Station, Activity::Desk);
     if (!u.hadBreak && w.now - u.shiftStart >= 3 * kHour + u.id % 4 * 30 * kMinute) return stay(Duty::Break, 30, 30); // staggered
-    const bool visit = !isVessel(kind) && r.chance(0.2 * effectOf(ag, Policy::CommunityEngagement));
+    if (isAircraft(kind) && patrolFlight(u)) return;
+    const bool visit = !isVessel(kind) && !isAircraft(kind) && r.chance(0.2 * effectOf(ag, Policy::CommunityEngagement));
     if (minds()) {
         const bool detectives = kind == VehicleKind::UnmarkedCar && home && mind(u.crew[0]).mode == DutyMode::Station;
         if (detectives && r.chance(0.35 + 0.6 * effectOf(ag, Policy::InvestigationFocus))) return stay(Duty::Casework, 45, 90);
@@ -681,6 +692,8 @@ void Simulation::unitArrived(Id unit) {
     }
     if (u.status == UnitStatus::Returning) {
         u.status = UnitStatus::Station;
+        if (isAircraft(at(w.vehicles, u.vehicle).kind)) // over to the station on foot
+            for (Id p : u.crew) schedule(w.now + 5, EventType::OfficerMoves, p);
         if (minds()) {
             if (mind(u.crew[0]).mode == DutyMode::Field)
                 finishActivity(u.crew[0]), enter(u.crew[0], DutyMode::Station, Activity::Desk);

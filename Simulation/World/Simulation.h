@@ -110,6 +110,14 @@ class Simulation {
     Id parkedIn(Id space) const { return at(taken_, space); } ///< vehicle standing in a space or turning into it, or kNone
     bool atBase(const Vehicle& v) const;                      ///< stands on the premises of its home building
 
+    // --- Aviation/ ----------------------------------------------------------------------------------------------------------
+    std::vector<LandingSite> landing; ///< of the map this city was built from; not saved, see findSites
+    const Aircraft* aircraftOf(Id vehicle) const;
+    bool aloft(Id vehicle) const; ///< a helicopter that is not simply standing there
+    bool flyable() const;         ///< weather in which crews take off for a new call
+    physics::Wind windNow() const;
+    VehicleKind helicopterFor(const Agency& ag) const; ///< or Count
+
     // --- Institutions/ ------------------------------------------------------------------------------------------------------
     /// Ranks the agencies competent for an incident, best first. Scores within 0.5 of each other mean contested jurisdiction.
     struct Claim {
@@ -304,6 +312,30 @@ class Simulation {
     void trafficDay();
     void haltVehicle(Id vehicle);
     void scrap(Id vehicle);
+    // Aviation/Flight.cpp
+    Aircraft* aircraftOf(Id vehicle);
+    double clearOver(double ax, double ay, double bx, double by, double half) const;
+    void findSites();
+    bool siteFree(Id site, Id vehicle) const;
+    Id siteNear(double x, double y, double reach, Id vehicle) const;
+    Id nodeNear(double x, double y) const;
+    void baseAircraft(Vehicle& v);
+    std::string establishAir(Id agency, bool ready);
+    void turnround(Aircraft& a);
+    bool aircraftDue(const Vehicle& v) const;
+    double fuelHome(const Aircraft& a, double x, double y) const;
+    bool airReady(const Unit& u, const Aircraft& a) const;
+    void askAir(Incident& inc);
+    void watchFrom(Aircraft& a, FlightTask task, double x, double y, Id incident, SimTime length);
+    bool patrolFlight(const Unit& u);
+    void fly(Id unit, Id node, UnitStatus status, SimTime delay);
+    void nextFlightStep(Aircraft& a, SimTime t);
+    void flightStep(Id vehicle, Id what);
+    void watching(Id vehicle);
+    void aircraftStranded(Id vehicle);
+    Id airliftFor(const Patient& p);
+    const Aircraft* carrierOf(Id patient) const;
+    bool onCall(est::DivisionKind k) const;
     void layoutParking();
     void importedParking(std::shared_ptr<Parking> made);
     void indexVehicles();
