@@ -79,7 +79,33 @@ The camera has its own clock. It moves at the same pace when the city is paused 
 
 None of this reaches the simulation. It runs in a process of its own, and whoever is not drawn goes on living there. The browser test compares the state of the paused city before and after all of the above, and the C++ core was not touched.
 
-@@BENCH@@
+## Measurements
+
+The same saved city (Town12, day 2, noon), the same street and the same camera, in High detail. The people are placed in front of the camera by the test, so that every run shows the same ones; the rest is the real city. Each number is the mean of two runs, and the versions took turns.
+
+| People | | Work of the page per picture | Draw calls | Triangles | Textures | Memory of the page |
+|---|---|---|---|---|---|---|
+| 10 | before | 8 ms | 595 | 2.7 M | 306 | 430 MiB |
+| | after | 7 ms | 582 | 2.7 M | 217 | 420 MiB |
+| 25 | before | 10 ms | 666 | 2.7 M | 468 | 530 MiB |
+| | after | 8 ms | 645 | 2.9 M | 283 | 540 MiB |
+| 50 | before | 16 ms | 904 | 3.2 M | 762 | 863 MiB |
+| | after | 11 ms | 816 | 3.2 M | 403 | 792 MiB |
+| 100 | before | 28 ms | 1,400 | 4.8 M | 1,258 | 986 MiB |
+| | after | 17 ms | 1,103 | 3.9 M | 589 | 1,049 MiB |
+| 250 | before (only 110 shown) | 36 ms | 1,758 | 6.2 M | 2,180 | 1,159 MiB |
+| | after | 30 ms | 1,631 | 4.7 M | 764 | 1,145 MiB |
+
+- **With 100 people** the page does 40% less work per picture and sends 19% fewer triangles. With 250 it shows all of them, where it stopped at 110 before, with 24% fewer triangles. With 10 to 50 people little changes: there the town itself is most of the picture.
+- **Simulation**: one simulated hour took 102 and 110 ms before and 102 and 98 ms after; an answer about the people near took about 4 ms in all runs. It is the same program.
+- **Camera**: the picture after a key is pressed already shows the movement, before and after.
+- **These are not frame rates of a graphics card.** The build computer has none, and its software renderer needs one to three seconds for such a picture (2.9/2.6 s before and 2.2/2.2 s after with 250 people; with 10 people it varied from 0.6 to 1.8 s without a pattern). The work of the page, the draw calls and the triangles do not depend on that. How many pictures a second a real card reaches has still to be measured:
+
+```bash
+node Benchmarks/spectator.mjs --name my-machine --gpu --detail high
+```
+
+The raw results are in `Benchmarks/results/spectator-cloud-swiftshader.json`.
 
 ## Libraries that were looked at
 

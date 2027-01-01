@@ -735,9 +735,16 @@ function setMode(m) {
   }
   if (RIGS.has(m)) {
     const goes = m === 'tactical' && rig.set.track && (stays || !!ops || !!replay || !!pinned); rig.take(m, eye, way); rig.tracking = goes; rig.behind = m === 'follow';
-    if (goes) { rig.want.dist = rig.dist = 38; const t = target(); if (t) Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); rig.place(); }
+    if (goes) { const t = target(); rig.turned = false; rig.want.dist = rig.dist = t ? 38 : 160; if (t) { Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); aside(t, true); } rig.place(); } // over the trees as long as there is nothing to see
   }
   press(); next(0);
+}
+/** Turns the Tactical camera to a side from which no tree, wall or house stands before the place, until the player turns it. */
+let sided = 0;
+function aside(t, now) {
+  if (rig.turned || !town || !now && performance.now() - sided < 2500) return; sided = performance.now();
+  const up = t.y - 0.8, flat = rig.dist * Math.cos(rig.pitch), v = lookout(t.x, up, t.z, rig.want.yaw + Math.PI, Math.min(28, flat), rig.dist * -Math.sin(rig.pitch) * Math.min(1, 28 / flat)), dx = t.x - v.x, dz = t.z - v.z; if (Math.hypot(dx, dz) < 3) return; // none is free
+  const d = Math.atan2(dz, dx) - rig.want.yaw; rig.want.yaw += Math.atan2(Math.sin(d), Math.cos(d)); if (now) rig.yaw = rig.want.yaw;
 }
 const centreOn = (eye, way) => { const t = way.y < -0.05 ? Math.min(600, Math.max(0, eye.y - ground(eye.x, eye.z)) / -way.y) : 0; return [eye.x + way.x * t, eye.z + way.z * t]; };
 /** The pictures of the Cinematic camera: a dangerous encounter first, then whoever works at an incident, then somebody on the way there, then the city. */
@@ -963,7 +970,7 @@ const held = (...k) => +k.some(c => keys.has(c));
 const wishes = () => ({ ahead: held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'), right: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), up: rig.orbits ? 0 : held('KeyE') - held('KeyQ'), turn: rig.orbits ? held('KeyE') - held('KeyQ') : 0, fast: keys.has('ShiftLeft') || keys.has('ShiftRight'), slow: keys.has('AltLeft') });
 function steer(dt) {
   if (mode === 'foot') { walk?.update(dt); return; }
-  if (RIGS.has(mode) && !within()) { rig.step(dt, wishes(), target()); camera.position.copy(rig.eye); const g = rig.goal; look(g.x, g.y, g.z); return; }
+  if (RIGS.has(mode) && !within()) { const t = target(), w = wishes(); if (w.turn) rig.turned = true; if (mode === 'tactical' && rig.tracking && t && fight) aside(t); rig.step(dt, w, t); camera.position.copy(rig.eye); const g = rig.goal; look(g.x, g.y, g.z); return; }
   if (mode === 'inside') { indoor.steer(camera, yaw, pitch); return; }
   if (mode === 'aerial') {
     if (!dragging) spin += dt * 0.02;
@@ -1120,7 +1127,7 @@ $('view').addEventListener('pointerup', e => {
 });
 $('view').addEventListener('pointermove', e => {
   if (!dragging) return; down.far += Math.abs(e.movementX) + Math.abs(e.movementY); if (down.far <= 5) return; const pan = down.pan;
-  if (RIGS.has(mode) && !within()) { if (pan && rig.orbits && mode !== 'follow') rig.pan(e.movementX, e.movementY, innerHeight); else { rig.behind = false; rig.turn(e.movementX, e.movementY); } return; }
+  if (RIGS.has(mode) && !within()) { if (pan && rig.orbits && mode !== 'follow') rig.pan(e.movementX, e.movementY, innerHeight); else { rig.behind = false; rig.turned = true; rig.turn(e.movementX, e.movementY); } return; }
   yaw += e.movementX * 0.005; pitch = Math.max(-1.45, Math.min(1, pitch + e.movementY * 0.004));
 });
 $('view').addEventListener('dblclick', () => { if (mode === 'foot' || within()) return; if (chosen) goBack(); else if (spectator.picked.first) setMode('follow'); });
@@ -1196,7 +1203,7 @@ function sail(dt) {
 function wide() { const c = camera.clone(false); c.fov = 96; c.updateProjectionMatrix(); return c; }
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.25, (now - before) / 1000); before = now;
+  const dt = Math.max(0, Math.min(0.25, (now - before) / 1000)); before = now;
   const w = innerWidth, hh = innerHeight;
   if (camera.aspect !== w / hh || renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
   motion(dt); contact(actors); carlights.frame(actors, camera, speed ? dt : 0, air.dark ?? 0, viewTime ?? 0); angles.frame((mode === 'tactical' || mode === 'overhead') && hud.mode === 'full', actors, dt); fights.scale = mode === 'overhead' || mode === 'tactical' ? 2.5 : 1; adapt.frame(dt * 1000); fights.frame(viewTime, dt); crews.frame(dt, speed); crews.siren(gear.audio(), speed ? [...actors.values()].filter(a => a.p?.siren) : []); gear.frame(dt); sail(Math.min(dt, 0.1)); town?.update(flat_() ? wide() : camera); renderer.info.reset(); daylight(dt); destruction.uniforms.height.value = renderer.domElement.height; destruction.uniforms.light.value = air.brightness; destruction.frame(dt, speed > 0); const inside = within(); indoor.dark = air.dark ?? 0; if (inside) { indoor.frame(dt, speed); renderer.toneMappingExposure = Q.lod < 2 ? 1.15 : 1.0; } renderer.shadowMap.needsUpdate ||= inside || frames % 2 === 0; finish.render(inside ? indoor.scene : scene, inside ? camera : lens(), inside ? 0 : dusk); if (inside || mode === 'foot') spectator.flat.hidden = true; else { spectator.flat.hidden = false; spectator.draw(hud.mode); } // the shadows are drawn anew in every second picture

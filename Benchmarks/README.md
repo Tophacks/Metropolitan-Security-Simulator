@@ -160,3 +160,7 @@ migration and the independently rebuilt index; the second checks actual
 breakdown and recovery. The live measurements are repeated simulation
 observations, not a calibration or a collision/avoidance benchmark.
 See [the recorded results](results/obstruction-v9.json).
+
+## Spectator view
+
+`Benchmarks/spectator.mjs` measures the 3D view with 10 to 250 people in front of one camera, and can compare two checkouts with `--root`. The comparison of before and after the spectator cameras is in [CAMERA.md](../Documentation/CAMERA.md#measurements).
