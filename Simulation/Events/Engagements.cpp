@@ -821,7 +821,8 @@ void Simulation::engagementSecured(Engagement& e) {
             e.held.push_back(f.key), goHome(who);
             continue;
         }
-        if (at(w.civilians, who).state == CivilianState::AwaitingCare) { // wounded as well: the ambulance takes them, not the police
+        if (at(w.civilians, who).state ==
+            CivilianState::AwaitingCare) { // wounded as well: the ambulance takes them, not the police
             e.held.push_back(f.key);
             continue;
         }
