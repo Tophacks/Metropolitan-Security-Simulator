@@ -216,6 +216,42 @@ std::map<int64_t, const char*> doings(const World& w) {
     return out;
 }
 
+/// Who sits in which vehicle, by seat. Whoever is on the way through a door is drawn outside.
+struct Seated {
+    int seat = 0;
+    Id id = kNone;
+    bool officer = false;
+};
+std::map<Id, std::vector<Seated>> seated(const Simulation& sim) {
+    const World& w = sim.w;
+    std::set<int64_t> doors;
+    for (const auto& b : w.emergency.boardings)
+        if (w.now < b.to && (!b.out || w.now >= b.from)) doors.insert(b.who);
+    std::map<Id, std::vector<Seated>> out;
+    const auto one = [&](const Body& b, Id id, bool officer) {
+        const int64_t key = 4 * int64_t{id} + (officer ? 2 : 1);
+        if (b.at.kind != PlaceKind::Vehicle || doors.count(key)) return;
+        if (b.mover != kNone && at(w.movers, b.mover).vehicle != b.at.id) return;
+        auto& there = out[b.at.id];
+        if (there.empty()) there.reserve(6);
+        there.push_back({0, id, officer});
+    };
+    for (const auto& c : w.civilians) one(c.body, c.id, false);
+    for (const auto& p : w.people) one(p.body, p.id, true);
+    for (auto& [vehicle, all] : out) { // the same order as Simulation::seatOf, without its search for every person
+        const Vehicle& v = at(w.vehicles, vehicle);
+        int next = 0;
+        const std::vector<Id>* crew = v.unit != kNone ? &at(w.units, v.unit).crew : nullptr;
+        if (crew) next = std::max(crewSize(v.kind), sizeOf(*crew));
+        for (auto& q : all) {
+            const auto k = crew && q.officer ? std::find(crew->begin(), crew->end(), q.id) : std::vector<Id>::const_iterator{};
+            q.seat = crew && q.officer && k != crew->end() ? static_cast<int>(k - crew->begin()) : next++;
+        }
+        std::sort(all.begin(), all.end(), [](const Seated& p, const Seated& q) { return p.seat < q.seat; });
+    }
+    return out;
+}
+
 std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double y, const EntityBudget& budget) {
     const World& w = sim.w;
     std::vector<EntityView> vehicles, people;
@@ -342,6 +378,7 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
     std::map<Id, const Damage*> hurt;
     for (const auto& d : w.damages)
         if (d.kind == TargetKind::Vehicle && d.stage != RecoveryStage::Reopened) hurt[d.target] = &d;
+    const auto aboard = seated(sim);
     std::string out;
     {
         Obj j(out);
@@ -380,6 +417,21 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
                     const DoorPlace d = vehicleDoor(v.kind, seat);
                     out += '[' + std::to_string(seat) + ',', appendNumber(out, d.x), out += ',', appendNumber(out, d.y),
                         out += ']';
+                });
+            if (const auto in = aboard.find(v.id); in != aboard.end())
+                list(o.key("aboard"), in->second, [&](const Seated& q) {
+                    const Body& b = q.officer ? at(w.people, q.id).body : at(w.civilians, q.id).body;
+                    const Identity who = identityOf(b.look);
+                    Obj p(out);
+                    p.integer("seat", q.seat);
+                    p.integer("key", 4 * int64_t{q.id} + (q.officer ? 2 : 1));
+                    p.integer("id", q.id);
+                    p.integer("build", who.build);
+                    p.integer("clothes", who.clothes);
+                    if (b.health < 1) p.num("health", b.health, 2);
+                    if (!q.officer) return;
+                    p.integer("agency", at(w.people, q.id).agency);
+                    if (at(w.people, q.id).equipped) p.str("uniform", est::uniformOf(sim, q.id));
                 });
             if (e.moving && v.mover != kNone && at(w.movers, v.mover).priority) o.integer("siren", 1);
             if (v.unit != kNone) {

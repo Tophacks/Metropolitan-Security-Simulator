@@ -5,6 +5,7 @@
 import { Physics, TICK, LIMB } from './physics.js';
 import { mul, turn } from './pose.js';
 
+const SLACK = 40; // ticks after which the joints no longer resist, so that no arm stays up in the air
 const DEG = Math.PI / 180, ELBOW = [Math.cos(52 * DEG), Math.sin(52 * DEG)]; // the elbow's axis is square to an arm built 52 degrees below horizontal
 /** bone, radius, end of the capsule as [bone, tail?], joint: a hinge (about the character's side axis unless given) or a cone with twist, in degrees. */
 const PARTS = [
@@ -26,7 +27,7 @@ export class LocalPhysics {
 export class Ragdoll {
   /** @param body a solved Body @param at {x, y, z, yaw} of the character @param velocity of the whole person */
   constructor(local, body, at, velocity) {
-    this.local = local; this.body = body; this.yaw = at.yaw; this.q0 = about(at.yaw); this.target = { x: at.x, z: at.z }; this.parts = []; this.joints = [];
+    this.local = local; this.body = body; this.yaw = at.yaw; this.q0 = about(at.yaw); this.target = { x: at.x, z: at.z }; this.parts = []; this.joints = []; this.slack = []; this.age = 0;
     const w = local.world, { J } = w, { lib, head, tail, scale } = body, byName = {};
     for (const [name, r0, to, joint] of PARTS) {
       const i = lib.at[name], a = head[i], b = to ? head[lib.at[to]] : tail[i], r = r0 * scale, d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = Math.hypot(...d), g = times(this.q0, body.g.slice(i * 4, i * 4 + 4)), p = turn(this.q0, 0, ...body.point(i));
@@ -43,12 +44,12 @@ export class Ragdoll {
           const flat = Math.hypot(axis[0], axis[1]), plane = [axis[1] / flat, -axis[0] / flat, 0]; s = new J.SwingTwistConstraintSettings(); s.mPosition1 = w.r; s.mPosition2 = w.r; s.mTwistAxis1 = set(dir(parent.g, axis)); s.mTwistAxis2 = set(dir(g, axis)); s.mPlaneAxis1 = set(dir(parent.g, plane)); s.mPlaneAxis2 = set(dir(g, plane));
           s.mNormalHalfConeAngle = s.mPlaneHalfConeAngle = joint.cone * DEG; s.mTwistMinAngle = -joint.twist * DEG; s.mTwistMaxAngle = joint.twist * DEG; s.mMaxFrictionTorque = 6;
         }
-        const c = s.Create(parent.body, made); c.AddRef(); J.destroy(s); w.system.AddConstraint(c); this.joints.push(c);
+        const c = s.Create(parent.body, made); c.AddRef(); J.destroy(s); w.system.AddConstraint(c); this.joints.push(c); this.slack.push(J.castObject(c, joint.hinge ? J.HingeConstraint : J.SwingTwistConstraint));
       }
     }
   }
   /** Limbs are free, but the person as a whole stays with the authoritative position. */
-  hold() { const w = this.local.world, b = this.parts[0][1], p = b.GetPosition(), dx = this.target.x - p.GetX(), dz = this.target.z - p.GetZ(), d = Math.hypot(dx, dz); if (d < 0.18) return; const v = b.GetLinearVelocity(), k = Math.min(1, (d - 0.18) * 2.5); w.v.Set(v.GetX() * (1 - 0.1 * k) + dx / d * k * 0.9, v.GetY(), v.GetZ() * (1 - 0.1 * k) + dz / d * k * 0.9); w.bodies.SetLinearVelocity(b.GetID(), w.v); }
+  hold() { if (++this.age === SLACK) for (const c of this.slack) c.SetMaxFrictionTorque(0.4); const w = this.local.world, b = this.parts[0][1], p = b.GetPosition(), dx = this.target.x - p.GetX(), dz = this.target.z - p.GetZ(), d = Math.hypot(dx, dz); if (d < 0.18) return; const v = b.GetLinearVelocity(), k = Math.min(1, (d - 0.18) * 2.5); w.v.Set(v.GetX() * (1 - 0.1 * k) + dx / d * k * 0.9, v.GetY(), v.GetZ() * (1 - 0.1 * k) + dz / d * k * 0.9); w.bodies.SetLinearVelocity(b.GetID(), w.v); }
   /** Write the limbs into a pose for a character standing at `at`. Bones without a limb of their own share the bend of their neighbours. */
   read(pose, at) {
     const { body } = this, { lib } = body, inv = conj(about(at.yaw)), g = {}, n = lib.count * 4;

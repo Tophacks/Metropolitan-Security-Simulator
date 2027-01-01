@@ -29,6 +29,7 @@ A blow breaks the component that it hits and, weaker, those nearby. Windows give
 |---|---|---|---|---|
 | `report_impact` | kind: 0 road, 1 building, 2 vehicle, 3 street furniture | which one | component, or -1 | impulse |
 | `report_physical_damage` | same | same | same | severity 0 to 1 |
+| `report_injury` | key of a person | | | severity 0 to 1 |
 
 `report_impact` lets the target's material decide what breaks, and refuses a blow too weak to leave a mark. Both are recorded, so a replay needs no physics engine. Fires, storms, collisions and failing infrastructure create the same records from inside the simulation.
 

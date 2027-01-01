@@ -113,6 +113,36 @@ Then in headless Chromium at 1280 × 720, with built models at medium detail. **
 
 `backends.mjs` compares physics libraries; its result led to decision 10.
 
+## The four places side by side
+
+```bash
+node Benchmarks/modes.mjs --name my-machine --out Benchmarks/results/modes-my-machine.json
+```
+
+```bash
+node Benchmarks/bodies.mjs
+```
+
+The first visits the training yard, the Living City, an operation and the generated region in a browser. Measured on a cloud computer with 4 Xeon cores, medium detail, 640 x 360, on 1 January 2027. The last column was drawn by **SwiftShader, which is software**. It says nothing about a graphics card, and nobody has measured one. "Work of the page" is timed with drawing switched off.
+
+| Place | Core or yard: 1 simulated second | Core memory | People, vehicles near | Work of the page per frame, before | after | Page memory | Draw calls | Triangles | Whole picture, software |
+|---|---|---|---|---|---|---|---|---|---|
+| Training yard, 40 people | 42 ms | none | 40, 3 | 19.6 ms | 19 ms | 55 MB | 1443 | 1.5 M | 0.42 s |
+| Living City (Town12) | 0.02 ms | 204 MB | 4, 5 | 8 ms | 8.6 ms | 176 MB | 480 | 5.2 M | 1.53 s |
+| Operations Mode (Town12) | 0.16 ms | 206 MB | 12, 2 | 11.1 ms | 11.1 ms | 301 MB | 585 | 4.7 M | 0.99 s |
+| Generated region | 0.01 ms | 118 MB | 2, 11 | 7.6 ms | 7.4 ms | 139 MB | 286 | 7.0 M | 0.69 s |
+
+Few people were outside at the places that were measured, and nobody fell or was seated close by at that moment. So the table shows that the new parts cost next to nothing while they are idle, and the differences between before and after are within the noise. What they cost when they have work to do is measured by the second command, without a browser:
+
+| Work in one frame | Median | 95th percentile |
+|---|---|---|
+| 1 person falling with their own limbs | 0.4 ms | 3.2 ms |
+| 6 (limit at medium) | 1.0 ms | 5.6 ms |
+| 12 (limit at high) | 1.8 ms | 3.9 ms |
+| 20 (limit at ultra) | 3.2 ms | 6.8 ms |
+| Keeping 160 figures out of 500 walls and 60 vehicles | 0.1 ms | 0.4 ms |
+| 200 vehicles on springs | 0.2 ms | 0.3 ms |
+
 ## Unreal Engine
 
 Not measured. The project has not been run in Unreal.

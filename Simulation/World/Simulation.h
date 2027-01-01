@@ -722,6 +722,8 @@ class Simulation {
 
     // Casualties (Events/Care.cpp)
     Id newPatient(Id civilian, double harm, Id incident);
+    /// Somebody in the open was hurt by a player on foot. Returns why it cannot be so, or nothing.
+    std::string hurtInStreet(int64_t who, double harm);
     // Entry.cpp: crews inside a building.
     Stay* stayOf(int64_t who);
     void walkInside(int64_t who, Id building, int room, int spot, SimTime from);

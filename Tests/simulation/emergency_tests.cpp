@@ -592,15 +592,120 @@ void upkeep() {
     CHECK(breakdowns > 0 && old == 0);
 }
 
+// --- What a player on foot sees of the city and leaves behind in it -----------------------------------------------------------
+
+/// Everybody whom a camera can see is in one place: in a seat of their own or outside, never both.
+void occupants() {
+    int drivers = 0, officers = 0, several = 0;
+    each({3, 11, 29}, [&](uint64_t seed) {
+        Simulation s = city(seed);
+        s.advance(7 * kHour + 40 * kMinute);
+        EntityBudget all;
+        all.radius = 1e6, all.maxPeople = all.maxVehicles = 100000;
+        for (int k = 0; k < 20; ++k) {
+            s.advance(7 * kMinute + 13);
+            Json root;
+            std::string error;
+            CHECK(parseJson(entitiesJson(s, 0, 0, all), root, error));
+            std::set<int64_t> seen;
+            for (const auto& p : root.find("people")->items) CHECK(seen.insert(p.find("key")->asInt()).second);
+            for (const auto& v : root.find("vehicles")->items) {
+                const Json* in = v.find("aboard");
+                if (!in) continue;
+                std::set<int64_t> seats;
+                several += in->items.size() > 1;
+                for (const auto& p : in->items) {
+                    const int64_t key = p.find("key")->asInt();
+                    CHECK(seen.insert(key).second);
+                    CHECK(seats.insert(p.find("seat")->asInt()).second);
+                    const Id vehicle = static_cast<Id>(v.find("id")->asInt());
+                    CHECK(s.seatOf(vehicle, key) == p.find("seat")->asInt());
+                    key % 4 == 2 ? ++officers : ++drivers;
+                }
+            }
+        }
+    });
+    std::printf("  seen in their seats: %d residents, %d officers; %d times more than one in a vehicle\n", drivers, officers,
+                several);
+    CHECK(drivers > 50 && officers > 50 && several > 20);
+}
+
+/// Somebody hurt by a player on foot is hurt in the city as well: an ambulance comes, a save keeps it, a replay repeats it.
+void onFoot() {
+    Simulation s = city(5);
+    s.advance(9 * kHour);
+    const auto report = [](int64_t who, double x) { return order(CommandType::ReportInjury, static_cast<Id>(who), kNone, x); };
+    Id resident = kNone, officer = kNone, driver = kNone;
+    for (int k = 0; k < 600 && (resident == kNone || officer == kNone || driver == kNone); ++k) {
+        s.advance(kMinute);
+        for (const auto& c : s.w.civilians) {
+            if (c.body.mover == kNone) continue;
+            const Mover& m = at(s.w.movers, c.body.mover);
+            if (m.mode == TravelMode::Walk && s.w.now >= m.entered && resident == kNone) resident = c.id;
+            if (m.mode == TravelMode::Drive && s.w.now >= m.entered) driver = c.id;
+        }
+        for (const auto& p : s.w.people)
+            if (p.status == PersonStatus::Active && p.body.at.kind == PlaceKind::Point && p.body.mover == kNone) officer = p.id;
+        if (resident != kNone) break;
+    }
+    CHECK(resident != kNone);
+    if (resident == kNone) return;
+    const uint64_t before = s.stateHash();
+    const double nan = std::nan("");
+    for (const auto& [who, x] : std::vector<std::pair<int64_t, double>>{{4 * int64_t{resident} + 1, nan},
+                                                                        {4 * int64_t{resident} + 1, 1.5},
+                                                                        {4 * int64_t{resident} + 1, 0.05},
+                                                                        {4 * int64_t{resident}, 0.5},
+                                                                        {4 * int64_t{resident} + 3, 0.5},
+                                                                        {-3, 0.5},
+                                                                        {4 * int64_t{sizeOf(s.w.civilians)} + 1, 0.5},
+                                                                        {4 * int64_t{sizeOf(s.w.people)} + 2, 0.5}})
+        CHECK(!s.apply(report(who, x)).empty());
+    CHECK(driver == kNone || !s.apply(report(4 * int64_t{driver} + 1, 0.5)).empty()); // at the wheel
+    CHECK(s.stateHash() == before);                                                   // whatever is refused changes nothing
+
+    const size_t patients = s.w.society.patients.size();
+    CHECK(s.apply(report(4 * int64_t{resident} + 1, 0.5)).empty());
+    CHECK(s.w.society.patients.size() == patients + 1 && s.w.society.patients.back().civilian == resident);
+    CHECK(at(s.w.civilians, resident).body.health <= 0.5 && at(s.w.civilians, resident).state == CivilianState::AwaitingCare);
+    CHECK(!s.apply(report(4 * int64_t{resident} + 1, 0.5)).empty()); // is being cared for
+    Simulation again, replayed;
+    CHECK(again.load(s.save()).empty() && same(s, again));
+    CHECK(at(again.w.civilians, resident).body.health == at(s.w.civilians, resident).body.health);
+    s.advance(6 * kHour), again.advance(6 * kHour);
+    CHECK(same(s, again));
+    CHECK(at(s.w.society.patients, static_cast<Id>(patients)).stage != CareStage::Waiting); // somebody came
+    CHECK(at(s.w.civilians, resident).injuries > 0);
+
+    Id out = kNone; // the same for an officer, whose protection counts
+    for (int k = 0; k < 600 && out == kNone; ++k) {
+        s.advance(kMinute);
+        for (const auto& p : s.w.people)
+            if (out == kNone && p.status == PersonStatus::Active && s.apply(report(4 * int64_t{p.id} + 2, 0.9)).empty())
+                out = p.id;
+    }
+    CHECK(out != kNone);
+    CHECK(out == kNone || at(s.w.establishment.members, out).health < 1);
+
+    replayed = city(5); // scenario, seed and the list of commands are the whole run
+    for (const auto& c : s.w.commands) {
+        replayed.advance(c.t - replayed.w.now);
+        CHECK(replayed.apply(c).empty());
+    }
+    replayed.advance(s.w.now - replayed.w.now);
+    CHECK(same(s, replayed));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
     const std::string group = argv[2];
-    const std::map<std::string, void (*)()> groups{
-        {"dynamics", dynamics}, {"impacts", impacts}, {"driving", driving}, {"crashes", crashes},   {"demos_a", demos_a},
-        {"demos_b", demos_b},   {"scenes", scenes},   {"search", search},   {"boarding", boarding}, {"upkeep", upkeep}};
+    const std::map<std::string, void (*)()> groups{{"dynamics", dynamics}, {"impacts", impacts},     {"driving", driving},
+                                                   {"crashes", crashes},   {"demos_a", demos_a},     {"demos_b", demos_b},
+                                                   {"scenes", scenes},     {"search", search},       {"boarding", boarding},
+                                                   {"upkeep", upkeep},     {"occupants", occupants}, {"on_foot", onFoot}};
     const auto found = groups.find(group);
     if (found == groups.end()) return 2;
     found->second();

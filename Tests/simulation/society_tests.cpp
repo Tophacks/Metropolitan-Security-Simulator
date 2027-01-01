@@ -1567,6 +1567,10 @@ void engagements() {
                 for (int n = 0; n < 40; ++n) t.advance(15);
                 u.advance(600);
                 CHECK(t.stateHash() == u.stateHash());
+                const uint64_t untouched = s.stateHash(); // a player on foot cannot decide it by running people over
+                for (const auto& f : e->battle.fighters)
+                    CHECK(!say(CommandType::ReportInjury, static_cast<Id>(f.key), kNone, 0.9).empty());
+                CHECK(s.stateHash() == untouched);
                 const auto forces = forcesIn(s, battleKey(id));
                 CHECK(forces.size() >= 2);
                 Json page;

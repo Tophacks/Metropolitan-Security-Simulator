@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The injured and the ill: they wait where it happened, a crew treats them there, and an ambulance takes them to hospital in it.
 // Waiting costs health, and some of what is lost does not come back.
+#include "Establishment/Establishment.h"
 #include "Institutions/Fleet.h"
 #include "World/Identity.h"
 #include "World/Simulation.h"
@@ -110,6 +111,47 @@ void Simulation::officerDown(Id officer, double harm, Id incident) {
 }
 
 /// Lying in the street, on the way to hospital, or a patient there.
+std::string Simulation::hurtInStreet(int64_t who, double harm) {
+    if (!w.society.enabled) return "residents of this city have no care of their own";
+    const Id id = static_cast<Id>(who / 4);
+    const bool officer = who % 4 == 2;
+    if (who < 0 || (!officer && who % 4 != 1) || id >= (officer ? sizeOf(w.people) : sizeOf(w.civilians)))
+        return "unknown person";
+    if (harm <= 0.12) return "too slight to record";
+    const Body& b = officer ? at(w.people, id).body : at(w.civilians, id).body;
+    const bool walks =
+        b.mover != kNone && at(w.movers, b.mover).mode == TravelMode::Walk && w.now >= at(w.movers, b.mover).entered;
+    if (!walks && (b.mover != kNone || b.at.kind != PlaceKind::Point)) return "they are not out in the open";
+    // What becomes of the people in an encounter is decided there and nowhere else.
+    if (combatant(who)) return "they are taking part in an engagement";
+    for (const auto& k : w.society.contacts)
+        if (k.stage != ContactStage::Over &&
+            ((!officer && k.civilian == id) ||
+             (officer && std::any_of(k.views.begin(), k.views.end(), [&](const Impression& v) { return v.officer == id; }))))
+            return "they are taking part in an encounter";
+    for (const auto& k : w.society.clashes)
+        if (k.stage != ClashStage::Over && !officer &&
+            std::any_of(k.fighters.begin(), k.fighters.end(), [&](const auto& f) { return f.civilian == id; }))
+            return "they are taking part in an encounter";
+    if (!officer) {
+        const Civilian& c = at(w.civilians, id);
+        if (!atLarge(c)) return "they are being looked after already";
+        const std::string name = identityOf(c.body.look).name;
+        if (newPatient(id, harm, kNone) == kNone) return "they are being looked after already";
+        log(LogCategory::Incident, 1, name + " has been hurt in the street by somebody on foot or at the wheel.");
+        return {};
+    }
+    if (at(w.people, id).status != PersonStatus::Active || inCare(id)) return "they are being looked after already";
+    est::Establishment e(*this);
+    Command blow; // the same report that other physics engines make, so that what they wear counts
+    blow.type = static_cast<CommandType>(static_cast<int>(est::Directive::ReportImpact));
+    blow.a = id, blow.b = 1, blow.x = harm;
+    if (std::string problem = e.apply(blow); !problem.empty()) return problem;
+    const double left = w.establishment.encounters.back().harm; // what protection let through
+    if (at(w.people, id).status != PersonStatus::Active) officerDown(id, left, kNone);
+    return {};
+}
+
 bool Simulation::inCare(Id officer) const {
     return std::any_of(w.society.patients.rbegin(), w.society.patients.rend(),
                        [&](const Patient& p) { return p.officer == officer && (p.stage != CareStage::Over || p.until > w.now); });

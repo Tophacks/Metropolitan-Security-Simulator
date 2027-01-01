@@ -284,7 +284,10 @@ IndoorSpot indoorAt(const Interior& plan, const Stay& s, SimTime now) {
         if (left < length) {
             const double part = length > 0 ? left / length : 1;
             const int floor = part < 0.5 ? way[i - 1].floor : way[i].floor;
-            return {floor, way[i - 1].p + part * dp, way[i - 1].q + part * dq, std::atan2(dq, dp), true};
+            const double climbed = part * (way[i].floor - way[i - 1].floor); // floors since the foot of the stairs
+            const double climb = part < 0.5 ? climbed : climbed - (way[i].floor - way[i - 1].floor);
+            return {floor, way[i - 1].p + part * dp,    way[i - 1].q + part * dq, std::atan2(dq, dp),
+                    true,  std::clamp(climb, -0.5, 0.5)};
         }
         left -= length;
     }
