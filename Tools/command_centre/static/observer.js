@@ -37,9 +37,9 @@ const get = async url => { const r = await fetch(url); if (!r.ok) throw new Erro
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const ROAD = { street: 9, arterial: 15, highway: 24, bridge: 16, tunnel: 14, water: 40 };
 const QUALITY = {
-  low: { lod: 2, people: 14, near: 1, close: 0, shadow: 0, ratio: 1, far: 40, crowd: 120 }, medium: { lod: 1, people: 45, near: 1, close: 14, shadow: 2048, ratio: 1.25, far: 55, crowd: 250 },
-  high: { lod: 0, people: 110, near: 0, close: 25, shadow: 4096, ratio: 1.5, far: 75, crowd: 400 }, ultra: { lod: 0, people: 160, near: 0, close: 45, shadow: 4096, ratio: 2, far: 110, crowd: 500 },
-}; // people: figures with a skeleton of their own at most; far: metres from which people and moving vehicles are drawn as light models; crowd: how many of the light people
+  low: { lod: 2, people: 14, near: 1, close: 0, finest: 0, shadow: 0, ratio: 1, far: 40, crowd: 120 }, medium: { lod: 1, people: 45, near: 1, close: 14, finest: 16, shadow: 2048, ratio: 1.25, far: 55, crowd: 250 },
+  high: { lod: 0, people: 110, near: 0, close: 25, finest: 8, shadow: 4096, ratio: 1.5, far: 75, crowd: 400 }, ultra: { lod: 0, people: 160, near: 0, close: 45, finest: 20, shadow: 4096, ratio: 2, far: 110, crowd: 500 },
+}; // people: figures with a skeleton of their own at most; finest: how many of them in the finest model; far: metres from which people and moving vehicles are drawn as light models; crowd: how many of the light people
 const kept = (key, value) => { try { if (value === undefined) return JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify(value)); } catch { return null; } };
 const picture = { shadow: 'auto', adapt: true }; { const k = kept('metro.picture'); if (['auto', '0', '2048', '4096'].includes(k?.shadow)) picture.shadow = k.shadow; if (typeof k?.adapt === 'boolean') picture.adapt = k.adapt; }
 const shadowSize = () => picture.shadow === 'auto' ? Q.shadow : +picture.shadow;
@@ -300,13 +300,17 @@ const bonesIn = root => { const m = new Map(); root.traverse(o => { if (o.isBone
 function wear(a, root) { if (a.wear) root.traverse(o => { if (o.isMesh && o.material.name === 'M_clothes') o.material = a.wear; }); }
 /** People close to the camera wear the detailed model, moved by the same bones as the light one. */
 function detail(a, distance) {
-  const near = distance < Q.close * (a.near?.shown ? 1.2 : 1);
-  if (near && !a.near) {
-    a.near = { shown: false, parts: [] };
+  let near = distance < Q.close * (a.near?.shown ? 1.2 : 1);
+  // In a crowd only the nearest get the finest model; those behind them the middle one, or stay light where the middle one is already the finest.
+  const fine = (a.rank || 0) <= Q.finest * (a.near?.shown && a.near.lod === Q.near ? 1.3 : 1), lod = fine || Q.near ? Q.near : 1; if (!fine && Q.near) near = false;
+  if (near && a.near && a.near.lod !== lod && a.near.parts.length) { // the other set takes over once it is there
+    const other = a.sets[lod]; if (other?.parts.length) { for (const o of a.near.parts) o.visible = false; a.near.shown = false; a.near = other; a.near.shown = false; a.faces = null; } }
+  if (near && !a.sets?.[lod]) {
+    const set = { shown: false, parts: [], lod }; (a.sets ||= {})[lod] = set; a.near ||= set;
     const light = [], bones = new Map(); let rig;
     a.object.traverse(o => { if (o.isBone) { bones.set(o.name, o); if (!o.parent.isBone) rig = o.parent; } });
-    light.push(...rig.children.filter(o => !o.isBone));
-    Promise.all([model(a.id, Q.near), a.face !== a.id ? model(a.face, Q.near).catch(() => null) : null]).then(([g, head]) => {
+    const made = new Set(Object.values(a.sets).flatMap(s => s.parts)); light.push(...rig.children.filter(o => !o.isBone && !made.has(o)));
+    Promise.all([model(a.id, lod), a.face !== a.id ? model(a.face, lod).catch(() => null) : null]).then(([g, head]) => {
       const copy = T.cloneSkinned(g.scene), parts = [], small = []; let from;
       if (head) giveHead(copy, head.scene, bonesIn(copy));
       copy.traverse(o => {
@@ -316,7 +320,7 @@ function detail(a, distance) {
       });
       for (const o of [...from.children]) if (!o.isBone) { o.visible = false; rig.add(o); parts.push(o); }
       parts.forEach(o => wear(a, o)); share(a.object);
-      a.near = { shown: false, parts, light, small };
+      Object.assign(set, { parts, light, small });
     }).catch(() => {});
   }
   if (a.near?.small) { const see = distance < 5; if (a.near.see !== see) { a.near.see = see; for (const o of a.near.small) o.visible = see; } } // what is inside a mouth, and the nails
@@ -542,7 +546,7 @@ function motion(dt) {
     wanted.push([Math.hypot(x - camera.position.x, z - camera.position.z) * first, k, b, x, z, a.h + turn * t, town ? a.up + (b.up - a.up) * t : 0]);
   }
   wanted.sort((p, q) => p[0] - q[0]);
-  let people = 0;
+  let people = 0, rank = 0;
   const seen = new Set(), still = [], away = []; pace.begin(lens()); looks++;
   for (const [far, k, p, x, z, h, up] of wanted) {
     if (p.person && k !== following && !spectator?.picked.has(k)) { // whoever fights or carries something stays a whole figure as long as there is room
@@ -581,7 +585,7 @@ function motion(dt) {
     if (a.alight && alight(a, dt)) continue;
     if (a.mixer) {
       const away_ = Math.hypot(x - camera.position.x, camera.position.y - floor, z - camera.position.z), inView = pace.sees(x, floor + 1, z, 5) && !(away_ > 35 && hides(a, x, floor, z)), step = pace.step(a, inView, away_, dt, k === following);
-      a.object.visible = inView; shade(a, away_);
+      a.object.visible = inView; shade(a, away_); if (inView) a.rank = ++rank;
       if (!step) { if (!inView && a.once && (a.once.left -= dt * (speed ? 1 : 0)) <= 0) a.once = null; a.object.position.y -= a.sunk || 0; continue; }
       move(a, p, step, away_);
     }
@@ -760,6 +764,7 @@ const above = (w, y) => w && { ...w, y: w.y + y };
 /** Back to what was chosen, or else to the encounter or the operation that goes on. */
 function goBack() {
   if (mode === 'foot') return; const item = spectator.picked.first; pinned = item ? { item } : chosen;
+  if (!pinned && !fight && !ops && !E?.encounters?.length) { const i = incidents()[0]; if (!i) { hud.say('Nothing is chosen, and there is no incident'); return; } pinned = chosen = { incident: i.id }; $('target').textContent = words(i.type); }
   if (mode === 'follow' && item) { depart(); return; } if (mode !== 'tactical' && mode !== 'strategic' || within()) setMode('tactical'); else depart();
   if (!fight && !pinned) chooseFight(); const t = target(); if (!t) { hud.say('Nothing is chosen, and no incident is being followed'); pass = null; return; }
   Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); rig.tracking = rig.set.track || !!item; if (mode === 'tactical') rig.want.dist = Math.min(rig.want.dist, 60); rig.place(); $('mission').dataset.for = '';
@@ -1176,7 +1181,7 @@ let frames = 0, since = performance.now(), before = performance.now();
 function sail(dt) {
   if (pass?.true) { camera.position.copy(pass.true.p); camera.quaternion.copy(pass.true.q); }
   steer(dt); const deep = RIGS.has(mode) && rig.orbits && !within();
-  const near = mode === 'foot' ? camera.near : Math.max(deep || mode === 'free' ? Math.min(12, (rig.eye.y - ground(rig.eye.x, rig.eye.z, rig.eye.y)) * 0.02) : 0, 0.3), fov = mode === 'foot' ? 55 : rig.set.fov; // farther from the eye the depth would be too coarse for lines on a road
+  const near = mode === 'foot' ? 0.3 : Math.max(deep || mode === 'free' ? Math.min(12, (rig.eye.y - ground(rig.eye.x, rig.eye.z, rig.eye.y)) * 0.02) : 0, 0.3), fov = mode === 'foot' ? 55 : rig.set.fov; // farther from the eye the depth would be too coarse for lines on a road
   if (Math.abs(camera.near - near) > near * 0.05 || Math.abs(camera.fov - fov) > 0.01) { camera.near = near; camera.fov = fov; camera.updateProjectionMatrix(); }
   if (pass) {
     pass.way ||= passage(pass.p, camera.position); if (within() || mode === 'foot' || pass.p.distanceTo(camera.position) > 3000 || (pass.t += dt) >= pass.way.time) pass = null;

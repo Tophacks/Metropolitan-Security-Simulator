@@ -19,7 +19,7 @@ let browser;
 try {
   const url = await new Promise((ok, no) => { let t = ''; server.stdout.on('data', d => { t += d; const m = t.match(/Command centre: (http:\S+)/); if (m) ok(m[1]); }); server.once('exit', c => no(new Error('server stopped ' + c))); });
   browser = await chromium.launch(opt.gpu ? { args: ['--enable-precise-memory-info'] } : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] });
-  const page = await browser.newPage({ viewport: opt.gpu ? { width: 1920, height: 1080 } : { width: 640, height: 360 } }); page.setDefaultTimeout(300000);
+  const page = await browser.newPage({ viewport: opt.gpu ? { width: 1920, height: 1080 } : { width: 320, height: 180 } }); page.setDefaultTimeout(300000);
   await page.addInitScript(() => {
     localStorage.setItem('metro.picture', JSON.stringify({ adapt: false })); window.load = null; const real = window.fetch;
     window.fetch = async (u, o) => {
@@ -44,7 +44,7 @@ try {
   const rows = [];
   for (const n of counts) {
     await page.evaluate(l => { window.load = l; }, { n, ...eye }); await page.waitForTimeout(opt.gpu ? 4000 : 7000);
-    const script = await measure(false, 100), drawn = await measure(true, opt.gpu ? 240 : 6);
+    const script = await measure(false, 240), drawn = await measure(true, opt.gpu ? 240 : 6);
     rows.push({ people: n, ...(await page.evaluate(() => { const f = [...observer.actors.values()].filter(a => a.person), i = observer.renderer.info.memory; return { figures: f.length, far: observer.crowd?.shown ?? 0, heap_mib: Math.round((performance.memory?.usedJSHeapSize || 0) / 2 ** 20), geometries: i.geometries, textures: i.textures }; })), script_ms: script.median, script_p95_ms: script.p95, frame_ms: drawn.frame, draws: drawn.calls, triangles: drawn.triangles });
     if (opt.shot) await page.screenshot({ path: `${opt.shot}-${n}.png` });
   }

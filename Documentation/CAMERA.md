@@ -62,6 +62,7 @@ The camera has its own clock. It moves at the same pace when the city is paused 
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
 | People with a skeleton of their own, at most | 14 | 45 | 110 | 160 |
+| Of these in the finest model, at most | none | 16 | 8, others near by in the middle one | 20, others near by in the middle one |
 | Light people beyond that, at most | 120 | 250 | 400 | 500 |
 | Light people and light moving vehicles from | 40 m | 55 m | 75 m | 110 m |
 | Shadow map | off | 2048 | 4096 | 4096 |

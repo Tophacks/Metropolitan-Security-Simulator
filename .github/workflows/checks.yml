@@ -1,7 +1,7 @@
 name: Checks
 on:
   push:
-    branches: [main, desktop-preview]
+    branches: [main, desktop-preview, claude/serene-clarke-6xv63z]
   pull_request:
 permissions:
   contents: read
