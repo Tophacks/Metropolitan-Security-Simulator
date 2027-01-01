@@ -142,6 +142,50 @@ void unavailable() {
     CHECK(tried >= 5 && replaced >= tried - 1);
 }
 
+/// A crew that stops on its way for no reason that anybody knows: it is noticed, sent another way, and gets there.
+void stuck() {
+    physics::Progress p;
+    CHECK(!p.none(500, 0, 25, 60) && !p.none(490, 50, 25, 60)); // a little nearer is not enough
+    CHECK(p.none(480, 60, 25, 60) && !p.none(300, 110, 25, 60) && !p.none(320, 160, 25, 60) && p.none(310, 170, 25, 60));
+    for (const double wanted : {0.3, 3.0, -2.5, 6.0}) { // arrives by the shorter way, and not too far
+        physics::Slew m{1, 0};
+        const double way = std::remainder(wanted - 1, 6.283185307179586);
+        double turned = 0;
+        for (int k = 0; k < 400; ++k) {
+            const physics::Slew n = physics::slew(m, wanted, 0.5, 0.5, 0.05);
+            CHECK(std::abs(n.rate) <= 0.5 + 1e-9 && (n.rate == 0 || std::abs(n.rate - m.rate) <= 0.025 + 1e-9));
+            turned += std::remainder(n.angle - m.angle, 6.283185307179586), m = n;
+            CHECK(std::abs(turned) < std::abs(way) + 0.02);
+        }
+        CHECK(std::abs(std::remainder(m.angle - wanted, 6.283185307179586)) < 1e-3);
+    }
+    int tried = 0, arrived = 0, moved = 0;
+    for (uint64_t seed = 1; seed <= 4; ++seed) {
+        Simulation s = city(seed, 2);
+        s.advance(8 * kHour);
+        for (int k = 0; k < 3000 && tried < static_cast<int>(seed); ++k) {
+            s.advance(20);
+            for (const auto& u : s.w.units) {
+                if (u.status != UnitStatus::Responding || u.mover == kNone || isAircraft(at(s.w.vehicles, u.vehicle).kind) ||
+                    isVessel(at(s.w.vehicles, u.vehicle).kind) || remaining(s, u) < 400)
+                    continue;
+                const Id unit = u.id, task = s.assignmentOf(unit)->id, incident = u.incident;
+                ++at(s.w.movers, u.mover).generation; // its next step never comes
+                const int before = s.w.tasking.stats.recoveries;
+                ++tried;
+                s.advance(18 * kMinute); // to the end of the street, then twelve without getting nearer
+                moved += s.w.tasking.stats.recoveries > before || at(s.w.units, unit).incident != incident;
+                s.advance(30 * kMinute);
+                for (const auto& q : s.w.tasking.log)
+                    if (q.id == task) arrived += q.arrived > 0 || q.result != TaskResult::Open;
+                break;
+            }
+        }
+    }
+    std::printf("  %d crews stopped for no reason, %d were noticed, %d came to an end\n", tried, moved, arrived);
+    CHECK(tried == 4 && moved == tried && arrived == tried);
+}
+
 /// Direct command belongs to Operations Mode alone.
 void groups() {
     Simulation minister = city(3);
@@ -223,7 +267,8 @@ int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
     const std::string group = argv[2];
-    const std::map<std::string, void (*)()> groups_{{"ledger", ledger}, {"unavailable", unavailable}, {"groups", groups}};
+    const std::map<std::string, void (*)()> groups_{
+        {"ledger", ledger}, {"unavailable", unavailable}, {"stuck", stuck}, {"groups", groups}};
     const auto found = groups_.find(group);
     if (found == groups_.end()) return 2;
     found->second();

@@ -12,8 +12,9 @@ namespace metro {
 namespace {
 constexpr SimTime kCommandStep = 10; ///< a sixth of the units is looked at each time
 constexpr Id kShares = 6;
-constexpr SimTime kStandsStill = 12 * kMinute; ///< standing still on the way to something
-constexpr SimTime kOrderLasts = 45 * kMinute;  ///< for those of a group who cannot come at once
+constexpr SimTime kNoNearer = 12 * kMinute;   ///< on the way to something without getting there
+constexpr double kNearer = 25;                ///< metres that count as getting nearer
+constexpr SimTime kOrderLasts = 45 * kMinute; ///< for those of a group who cannot come at once
 constexpr int kNewRoutes = 2;
 constexpr double kTopsUp = 0.8, kPumpPrice = 1.7; ///< share below which a tank is filled at the station; price
 
@@ -89,17 +90,15 @@ void Simulation::taskBegins(const Unit& u, Id node, UnitStatus status) {
         if (a->kind == kind && a->incident == incident && !a->arrived && a->node == node) return; // the same again on a new route
         if (a->kind == AssignmentKind::Respond && kind == AssignmentKind::Respond &&
             a->incident == incident) { // elsewhere at the same scene
-            a->node = node, a->movedAt = w.now;
+            a->node = node, a->progress = {};
             return;
         }
         finishTask(u, kind == AssignmentKind::Return ? TaskReason::CalledOff : TaskReason::Reassigned);
     }
     Assignment a;
     a.id = k.next++, a.unit = u.id, a.agency = u.agency, a.vehicle = u.vehicle, a.incident = incident, a.node = node;
-    a.kind = kind, a.began = a.movedAt = w.now;
+    a.kind = kind, a.began = w.now;
     a.origin = directing_ ? TaskOrigin::Player : incident != kNone ? TaskOrigin::Dispatch : TaskOrigin::Crew;
-    double h;
-    vehiclePosition(at(w.vehicles, u.vehicle), a.x, a.y, h);
     ++k.stats.results[idx(kind)][idx(TaskResult::Open)];
     k.stats.directed += directing_;
     k.log.push_back(a);
@@ -107,7 +106,8 @@ void Simulation::taskBegins(const Unit& u, Id node, UnitStatus status) {
     at(k.open, u.id) = a.id;
     // Forget the oldest ones. One that is still open holds the others back, but not for ever: a shift ends.
     size_t old = 0;
-    while (k.log.size() - old > kAssignmentsKept && k.log[old].result != TaskResult::Open) ++old;
+    while (k.log.size() - old > kAssignmentsKept && k.log[old].result != TaskResult::Open && k.log[old].ended < w.now - kHour)
+        ++old;
     if (old > 50 || (old && k.log.size() > 2 * kAssignmentsKept))
         k.log.erase(k.log.begin(), k.log.begin() + static_cast<std::ptrdiff_t>(old));
 }
@@ -157,10 +157,10 @@ void Simulation::commandStep(Id share) {
         if (!at(k.groups, g).waiting.empty()) remindGroup(at(k.groups, g));
 }
 
-/// Whoever stands still for a long time on the way gets a new route, and if that does not help, somebody else gets the task.
+/// Whoever gets no nearer for a long time gets a new route, and if that does not help, somebody else gets the task.
 void Simulation::checkTask(Id unit) {
     Assignment* a = openTask(unit);
-    if (!a || a->arrived) return;
+    if (!a) return;
     const Unit& u = at(w.units, unit);
     if (u.vehicle == kNone) return taskEnds(unit, TaskResult::Failed, TaskReason::Vehicle);
     const Vehicle& v = at(w.vehicles, u.vehicle);
@@ -173,15 +173,12 @@ void Simulation::checkTask(Id unit) {
         if (incident != kNone && !at(w.incidents, incident).closed) dispatch(at(w.incidents, incident));
         return;
     }
+    if (isAircraft(v.kind) || isVessel(v.kind) || u.mover == kNone || a->node == kNone) return;
     double x, y, h;
     vehiclePosition(v, x, y, h);
-    if (std::hypot(x - a->x, y - a->y) > 3) {
-        a->x = x, a->y = y, a->movedAt = w.now;
-        return;
-    }
-    if (w.now - a->movedAt < kStandsStill || isAircraft(v.kind) || isVessel(v.kind) || u.mover == kNone) return;
+    const Node& to = at(w.nodes, a->node);
+    if (!a->progress.none(std::hypot(x - to.x, y - to.y), w.now, kNearer, kNoNearer)) return;
     if (a->kind == AssignmentKind::Transport || engaged(unit)) return; // somebody is in the vehicle with them
-    a->movedAt = w.now;
     ++w.tasking.stats.recoveries;
     if (++a->recoveries <= kNewRoutes) return sendUnit(unit, a->node, u.status);
     const Id incident = a->incident;

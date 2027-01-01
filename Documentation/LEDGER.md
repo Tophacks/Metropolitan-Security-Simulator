@@ -297,7 +297,7 @@ What exists and how it behaves is in [EMERGENCY.md](EMERGENCY.md). All of it run
 | Searches | Done | `emergency.search`: some are suspended without a result | The child is a plain figure |
 | Command vehicle, forensic van, rescue truck | Done | asset checks, `emergency.scenes` | |
 | Rescue at sea | **Not done** | | Town12 has no water |
-| Helicopters | **Not done** | | The simulation has no flight |
+| Helicopters | Done later | `aviation.*` | See [AVIATION.md](AVIATION.md). No winch and no pilots to be seen |
 | Windows, Unreal | **Not run** in this work | The source list is checked by `test_unreal_sources.py` | A build with MSVC and one in the engine |
 
 ## The training yard's bodies in the city and in Operations Mode

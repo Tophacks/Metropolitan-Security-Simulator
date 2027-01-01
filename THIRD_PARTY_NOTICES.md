@@ -8,7 +8,7 @@
 | three.js, with GLTFLoader and SkeletonUtils | 0.188.0 | MIT | `Tools/command_centre/static/vendor/three.min.js`, text in `three.LICENSE` next to it |
 | Jolt Physics, compiled to WebAssembly (JoltPhysics.js) | 1.1.2 | MIT | `Tools/command_centre/static/vendor/jolt-physics.js`, text in `jolt-physics.LICENSE` next to it |
 | Six scanned materials of ambientCG, packed into one picture | see below | CC0 1.0 | `Tools/command_centre/static/surfaces/surfaces.png`, sources and checksums in `sources.json` next to it |
-| Ideas of Frontline, no code | commit `c75463b9` | MIT | text in `Licenses/Frontline-MIT.txt`, details below |
+| Code and ideas of Frontline | commit `c75463b9` | MIT | text in `Licenses/Frontline-MIT.txt`, details below |
 
 ## Used by tools, not included
 
@@ -44,7 +44,14 @@ NVIDIA, DLSS and RTX are trademarks of NVIDIA Corporation, and Unreal Engine is 
 | DiamondPlate009 | https://ambientcg.com/a/DiamondPlate009 | steps and load floors |
 | Metal053B | https://ambientcg.com/a/Metal053B | rust |
 
-**Ideas (MIT).** No file or passage of Frontline's code is in this repository. These files follow an idea of it and were written for Metropolitan:
+**Code (MIT).** Translated from GDScript to C++ and changed. The file names the changes and keeps the copyright notice and licence:
+
+| From Frontline | Here | Used for |
+|---|---|---|
+| `VehicleMotion.slew` in `scripts/game/vehicles/vehicle_motion.gd` | `slew` in `Physics/Motion.h` | helicopters turning to a heading |
+| `VehicleDriver.no_progress` in `scripts/game/vehicles/vehicle_driver.gd` | `Progress` in `Physics/Motion.h` | noticing units that get no nearer to where they are sent |
+
+**Ideas (MIT).** These files follow an idea of Frontline and were written for Metropolitan:
 
 | Idea, and where Frontline has it | Here |
 |---|---|
@@ -52,6 +59,7 @@ NVIDIA, DLSS and RTX are trademarks of NVIDIA Corporation, and Unreal Engine is 
 | One library of packed surfaces for all vehicles, rust from missing metalness (`vehicle_materials.gd`) | `Tools/surfaces/pack.py`, `Tools/command_centre/static/surfaces.js` |
 | Dust and spray that depend on the ground below the wheels (`scripts/game/fx/vehicle_fx.gd`) | `Tools/command_centre/static/trail.js` |
 | Work is spread over pictures with a budget for each (`docs/SIMULATION_SCALING.md`) | `meadow.js`, `town.js` |
+| Assignments with a state and a reason, and orders that outlast an interruption (`scripts/game/soldiers/soldier_task.gd`, `soldier_orders.gd`, `squad_order.gd`) | `Simulation/Command` |
 
 **Left out on purpose:** `assets/infantry/infantry.zip` (excluded from the MIT licence), all music and sound, pictures made by image generators (`assets/vehicles/cockpits`, `assets/scans`, `assets/clutter`, `assets/rooms`, the painted ones in `assets/town`), and Frontline's vehicle designs. What was looked at and why it was taken or not is in [Documentation/FRONTLINE.md](Documentation/FRONTLINE.md).
 

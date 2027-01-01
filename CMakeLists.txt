@@ -151,7 +151,7 @@ endforeach()
 # The common command of all units (Documentation/COMMAND.md).
 add_executable(metrosim_command_tests Tests/simulation/command_tests.cpp)
 target_link_libraries(metrosim_command_tests PRIVATE metrosim_core)
-foreach(group ledger unavailable groups)
+foreach(group ledger unavailable stuck groups)
   add_test(NAME command.${group} COMMAND metrosim_command_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 

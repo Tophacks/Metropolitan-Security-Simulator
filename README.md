@@ -68,6 +68,8 @@ To walk around yourself, choose "On foot" in the observer. The training yard nee
 | [Documentation/VISUALS.md](Documentation/VISUALS.md) | How the city looks, what changed and what is open |
 | [Documentation/FRONTLINE.md](Documentation/FRONTLINE.md) | What was taken from the open source game Frontline, what not, and what it brought |
 | [Documentation/PHYSICAL.md](Documentation/PHYSICAL.md) | Bodies, vehicles and the player |
+| [Documentation/COMMAND.md](Documentation/COMMAND.md) | What units are given to do, groups, and what was measured |
+| [Documentation/AVIATION.md](Documentation/AVIATION.md) | Helicopters |
 | [Documentation/EMERGENCY.md](Documentation/EMERGENCY.md) | Driving, scenes, rescue and searches, with eight demonstrations |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to make a change |
 | [Documentation/ONBOARDING.md](Documentation/ONBOARDING.md) | Your first day |

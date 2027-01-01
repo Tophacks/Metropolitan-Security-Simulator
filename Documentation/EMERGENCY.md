@@ -78,7 +78,7 @@ The view never tells where a missing person is, how many are trapped but not fou
 ## Limits
 
 - **At sea**: Town12 has no water, so marine rescue is not demonstrated there. Marine units keep their earlier behaviour in the generated region. There are no marine rescues in this work.
-- **Helicopters**: models exist, the simulation has no flight, and nothing pretends otherwise.
+- **Helicopters** fly since the command and aviation update, without a winch. See [AVIATION.md](AVIATION.md).
 - **Child figure**: plain shapes; the character pack has adults only.
 - **Hoses** run along the ground from the engine round the nearest corner to the crew; they do not collide with anything.
 - **Walking to a task** goes round parked cars where the street is known; somebody may still cut across the corner of a vehicle.

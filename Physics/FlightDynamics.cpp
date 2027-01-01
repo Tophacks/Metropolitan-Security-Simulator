@@ -2,6 +2,7 @@
 #include "Physics/FlightDynamics.h"
 
 #include "Physics/Angle.h"
+#include "Physics/Motion.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,12 +11,12 @@ namespace metro::physics {
 
 namespace {
 constexpr double kFall = 9.81;
-constexpr double kTurn = 6.283185307179586;
-constexpr double kFlies = 0.9;     ///< rotor speed below which the machine stays on the ground
-constexpr double kResponse = 1.5;  ///< seconds in which an error of the speed is corrected
-constexpr double kAttitude = 0.55; ///< greatest change of the attitude, rad/s
-constexpr double kDownwash = 0.06; ///< additional lift close to the ground
-constexpr double kBraking = 0.16;  ///< share of gravity with which a crew slows down
+constexpr double kYawAcceleration = 0.5; ///< rad/s², also when it ends a turn
+constexpr double kFlies = 0.9;           ///< rotor speed below which the machine stays on the ground
+constexpr double kResponse = 1.5;        ///< seconds in which an error of the speed is corrected
+constexpr double kAttitude = 0.55;       ///< greatest change of the attitude, rad/s
+constexpr double kDownwash = 0.06;       ///< additional lift close to the ground
+constexpr double kBraking = 0.16;        ///< share of gravity with which a crew slows down
 /// Arc tangent of something below 1, good to half a hundredth and the same with every compiler.
 constexpr double lean(double v) { return v / (1 + 0.28125 * v * v); }
 } // namespace
@@ -72,10 +73,8 @@ double stepFlight(const RotorSpec& s, FlightBody& b, const FlightControls& c, co
     b.vy += (push * sy + side * cy + dragY) * dt;
     b.vz += (lift * up - kFall) * dt;
 
-    const double turn = std::remainder(c.yaw - b.yaw, kTurn);
-    const double rate = std::clamp(0.9 * turn, -s.turn, s.turn);
-    b.yawRate += std::clamp(rate - b.yawRate, -0.8 * dt, 0.8 * dt);
-    b.yaw = std::remainder(b.yaw + b.yawRate * dt, kTurn);
+    const Slew nextYaw = slew({b.yaw, b.yawRate}, c.yaw, s.turn, kYawAcceleration, dt);
+    b.yaw = nextYaw.angle, b.yawRate = nextYaw.rate;
 
     b.x += b.vx * dt, b.y += b.vy * dt, b.z += b.vz * dt;
     b.ground = false;

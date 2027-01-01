@@ -1,6 +1,6 @@
 # What came from Frontline
 
-[Frontline](https://github.com/Dynasty9/Frontline) is an open source game by Alexander Dines, written for the Godot engine (MIT). It was reviewed at commit `c75463b970bfa0bd80838715ea5080b1567bb784` for what could make Metropolitan better. Metropolitan keeps its own simulation in C++, its viewer, its city and its people; nothing of Godot is used and there is no second vehicle, navigation or drawing system. **No code of Frontline is in this repository.** Six scanned CC0 materials came by way of it, and several ideas. Sources, checksums and the licence are in [the notices](../THIRD_PARTY_NOTICES.md#frontline).
+[Frontline](https://github.com/Dynasty9/Frontline) is an open source game by Alexander Dines, written for the Godot engine (MIT). It was reviewed at commit `c75463b970bfa0bd80838715ea5080b1567bb784` for what could make Metropolitan better. Metropolitan keeps its own simulation in C++, its viewer, its city and its people; nothing of Godot is used and there is no second vehicle, navigation or drawing system. Two small functions were translated to C++ ([`Physics/Motion.h`](../Physics/Motion.h), MIT, with the notice). Six scanned CC0 materials came by way of it, and several ideas. Sources, checksums and the licence are in [the notices](../THIRD_PARTY_NOTICES.md#frontline).
 
 ![Above before, below after: SUV, ambulance, armoured rescue vehicle, bus, patrol boat and rescue helicopter](images/vehicles_before_after.jpg)
 
@@ -13,7 +13,12 @@
 | Dust and spray (`vehicle_fx.gd`) | idea taken | `trail.js`; the ground below the wheels and the weather decide |
 | Budgets for each picture, work in the background (`docs/SIMULATION_SCALING.md`) | idea taken | grass and the cores of buildings are worked out a little in each picture |
 | Hierarchical search for ways (`hnav.gd`) | **not taken** | see below |
-| Movement of tanks, aircraft and boats | not taken | military handling; Metropolitan's vehicles have a physical layer of their own |
+| Motor that brakes before its bearing (`vehicle_motion.gd`, `slew`) | **code taken** | helicopters stop a turn at the right heading instead of creeping towards it |
+| Noticing who gets no nearer (`vehicle_driver.gd`, `no_progress`) | **code taken** | a unit that goes round in circles moves all the time; watching for standstill misses it |
+| Tasks and orders (`soldier_task.gd`, `soldier_orders.gd`, `squad_order.gd`) | idea taken | [assignments and groups](COMMAND.md) |
+| Squad behaviour tree and morale (`squad_brain.gd`) | not taken | military drills; the [combat core](COMBAT_ENGINE.md) has orders, nerve and retreat of its own |
+| Shelter and wounds (`soldier_shelter.gd`, `soldier_wounds.gd`) | not taken | they move people in and out of the world at once; here they go through doors and are carried |
+| Movement of tanks, aircraft and boats, handling tables | not taken | tuned for a small battlefield; Metropolitan's vehicles have a physical layer of their own |
 | Landscape and sky pictures of Poly Haven (CC0) | not taken | Town12 has surfaces of its own that fit its streets; 11 more pictures would mainly make the download larger |
 | `assets/infantry/infantry.zip`, music, sound, pictures made by image generators, vehicle designs | excluded | licence, unclear origin, or Metropolitan's own identity |
 

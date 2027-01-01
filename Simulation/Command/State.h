@@ -2,6 +2,7 @@
 #pragma once
 // What every unit has been given to do, by whom, and what became of it. One record for patrol cars, specialist teams, ambulances,
 // fire engines, boats and helicopters alike. See Documentation/COMMAND.md.
+#include "Physics/Motion.h"
 #include "World/Basics.h"
 
 #include <array>
@@ -34,15 +35,14 @@ struct Assignment {
     TaskResult result = TaskResult::Open;
     TaskReason reason = TaskReason::None;
     SimTime began = 0, arrived = 0, ended = 0;
-    int recoveries = 0;  ///< new routes after standing still
-    double x = 0, y = 0; ///< where the vehicle was last seen to move
-    SimTime movedAt = 0;
+    int recoveries = 0;         ///< new routes after getting no nearer
+    physics::Progress progress; ///< towards `node`
 };
 void io(auto& a, Assignment& v) {
     a("id", v.id), a("u", v.unit), a("ag", v.agency), a("v", v.vehicle), a("i", v.incident), a("n", v.node);
     a("k", v.kind), a("o", v.origin), a("r", v.result), a("y", v.reason);
     a("t0", v.began), a("ta", v.arrived), a("t1", v.ended), a("re", v.recoveries);
-    a("px", v.x), a("py", v.y), a("pt", v.movedAt);
+    a("p", v.progress);
 }
 
 enum class GroupOrder : int { None, Respond, Patrol, Recall, Count };

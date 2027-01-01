@@ -2,6 +2,26 @@
 
 What a player notices, the newest first. Details and evidence are in [the ledger](Documentation/LEDGER.md).
 
+## Helicopters and command
+
+**Added**
+
+- Helicopters fly. They start, climb over the roofs, lean into their turns, hover, look for a place to land and go home by themselves. The rescue helicopter fetches badly hurt people and those far from a road; the police helicopter patrols by day, searches for missing people and circles above armed incidents.
+- They need crews, fuel, service, money and weather that allows it. The minister can order one for an agency.
+- **Groups** in Operations Mode: choose vehicles, put them into a group, send it to an incident or a district, or call it back. Whoever cannot come says why, and somebody else goes.
+- Cars, trucks and boats need fuel and fill up at their station.
+
+**Changed**
+
+- A crew that cannot go on is replaced at once, and one that gets no nearer takes another way.
+- People no longer stand in one another when they talk, protest or work at a scene.
+- Stretchers and people under arrest are brought round the houses to the vehicle. Before, some jumped there when the time was up.
+- Officers relieved in the street go home at once instead of standing there for up to 17 minutes.
+- Very large fights cost half as much.
+- The same city number gives a slightly different city than before.
+
+See [COMMAND.md](Documentation/COMMAND.md) and [AVIATION.md](Documentation/AVIATION.md).
+
 ## Vehicles, streets and grass
 
 **Added**
