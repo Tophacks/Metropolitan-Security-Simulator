@@ -6,8 +6,9 @@
 // surface. Everything that stands on it is drawn as instances, with the level of detail chosen by size and distance; distant trees are pictures.
 import * as T from './vendor/three.min.js';
 import { NOISE } from './atmosphere.js';
+import { Horizon, cores } from './horizon.js';
 
-const RANGE = { low: 350, medium: 600, high: 900, ultra: 1200 }, DETAIL = { low: 0.55, medium: 1, high: 1.6, ultra: 2.2 }, TREES = 140, TILE = 10, MASK = 64;
+const RANGE = { low: 350, medium: 600, high: 900, ultra: 1200 }, DETAIL = { low: 0.55, medium: 1, high: 1.6, ultra: 2.2 }, TREES = 140, TILE = 10, MASK = 64, STEP = 4, COVER = 500, ABOVE = 30; // metres after which the copies are chosen again; how far away a building still covers others; from higher up none does
 const unpack = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 const padded = n => n + 3 & ~3;
 const cellKey = (i, j) => i + '_' + j;
@@ -372,15 +373,43 @@ export class Town {
   /** True when everything around (x, z) that belongs there has arrived. */
   settled() { return this.loading === 0 && this.last !== null; }
 
-  /** Called once per frame. Copies are chosen again only when the camera has moved or turned enough to matter. */
-  update(camera) {
-    const p = camera.position, d = camera.getWorldDirection(new T.Vector3()), l = this.last;
+  /** What the horizon needs of every copy, once: the middle, the half width and the top of its box, and whether it stands upright. */
+  bounds(rows) {
+    if (rows.bounds) return rows.bounds; const b = rows.bounds = new Float32Array(rows.n * 5);
+    for (let i = 0; i < rows.n; i++) {
+      const [lo, hi] = this.box(rows.model[i]), m = rows.place, o = i * 16; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, top = -Infinity;
+      for (let k = 0; k < 8; k++) { V.set(k & 1 ? hi[0] : lo[0], k & 2 ? hi[1] : lo[1], k & 4 ? hi[2] : lo[2]).applyMatrix4(M.fromArray(m, o)); x0 = Math.min(x0, V.x); x1 = Math.max(x1, V.x); z0 = Math.min(z0, V.z); z1 = Math.max(z1, V.z); top = Math.max(top, V.y); }
+      const k = Math.hypot(m[o], m[o + 2]), up = Math.max(Math.abs(m[o + 1]), Math.abs(m[o + 4]), Math.abs(m[o + 6]), Math.abs(m[o + 9]), Math.abs(m[o + 8] + m[o + 2]), Math.abs(m[o + 10] - m[o]), Math.abs(m[o + 5] - k)) < 1e-3 * k;
+      b.set([(x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2, top, up ? k : 0], i * 5);
+    }
+    return b;
+  }
+  /** The solid parts of one more kind of building in every picture after the city opens: all at once would be a visible pause. */
+  prepare() { this.uncut ||= this.pack.models.map((m, i) => i).filter(i => this.building(i)); if (!this.uncut.length) return; this.cores(this.uncut.pop()); if (!this.uncut.length) this.last = null; }
+  cores(model) { const m = this.pack.models[model]; if (!m.cores) { const l = m.lods[0], a = arrays(this.models, l, false), p = new Float32Array(l.n * 3), s = l.size / 65535; for (let i = 0; i < l.n; i++) for (let d = 0; d < 3; d++) p[i * 3 + d] = l.min[d] + a.position[i * 4 + d] * s; m.cores = cores(p, a.index, ...this.box(model)); } return m.cores; }
+  /** Draws the buildings of a view from the nearest to the farthest, without those behind others. What still throws a shadow into the picture stays, coarse. */
+  behind(list, p) {
+    const h = this.horizon ||= new Horizon(); h.from(p.x, p.y, p.z, STEP + 0.5);
+    for (const e of list) { const b = this.bounds(e.rows), o = e.i * 5, d = Math.hypot(b[o] - p.x, b[o + 1] - p.z); e.from = d - b[o + 2]; e.to = d + b[o + 2]; }
+    const front = list.filter(e => e.to < COVER).sort((a, b) => a.to - b.to); list.sort((a, b) => a.from - b.from); let n = 0;
+    for (const e of list) {
+      for (; n < front.length && front[n].to <= e.from; n++) {
+        if (front[n].hidden) continue; const { rows, i } = front[n], k = this.bounds(rows)[i * 5 + 4], m = rows.place, o = i * 16; if (!k) continue;
+        for (const [x0, z0, x1, z1, top] of this.pack.models[rows.model[i]].cores || []) h.cover(m[o + 12], m[o + 14], m[o] / k, m[o + 2] / k, x0 * k, z0 * k, x1 * k, z1 * k, m[o + 13] + top * k);
+      }
+      const b = this.bounds(e.rows), o = e.i * 5, hidden = e.hidden = h.hides(b[o], b[o + 1], b[o + 2], b[o + 3]); if (hidden) { this.covered++; if (!e.near) continue; }
+      this.place(e.rows, e.i, e.model, hidden ? Math.max(3, e.level) : e.level, e.near);
+    }
+  }
+  /** Called once per frame. Copies are chosen again only when the camera has moved or turned enough to matter. @param flat the picture is without perspective */
+  update(camera, flat = false) {
+    this.prepare(); const p = camera.position, d = camera.getWorldDirection(new T.Vector3()), l = this.last;
     if (!this.streamed || performance.now() - this.streamed > 250) { this.streamed = performance.now(); const low = Math.max(0, p.y - this.height(p.x, p.z)), t = d.y < -0.1 ? Math.min(400, low / -d.y) : 0; this.stream(p.x + d.x * t, p.z + d.z * t); }
-    if (l && l.p.distanceTo(p) < 6 && l.d.dot(d) > 0.985 && l.aspect === camera.aspect && Math.abs(l.fov - camera.fov) < 2 && l.hidden === this.hidden) return;
-    this.last = { p: p.clone(), d, aspect: camera.aspect, fov: camera.fov, hidden: this.hidden };
+    if (l && l.p.distanceTo(p) < STEP && l.flat === flat && l.occlude === this.occlude && l.d.dot(d) > 0.985 && l.aspect === camera.aspect && Math.abs(l.fov - camera.fov) < 2 && l.hidden === this.hidden) return;
+    this.last = { p: p.clone(), d, aspect: camera.aspect, fov: camera.fov, hidden: this.hidden, flat, occlude: this.occlude };
     this.eye.value.copy(p);
     const wide = camera.clone(false); wide.fov = Math.min(120, camera.fov + 24); wide.far = 5000; wide.updateProjectionMatrix(); wide.updateMatrixWorld();
-    const view = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse)), ball = new T.Sphere(), s = this.pack.cell, k = DETAIL[this.o.quality], models = this.pack.models;
+    const view = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse)), ball = new T.Sphere(), s = this.pack.cell, k = DETAIL[this.o.quality], models = this.pack.models, later = flat || this.occlude === false || p.y - this.height(p.x, p.z) > ABOVE ? null : []; this.covered = 0;
     for (const o of this.pools.values()) o.n = 0;
     const visit = (c, rows) => {
       ball.center.set((c.x + 0.5) * s, rows.place[13], (c.z + 0.5) * s); ball.radius = s * 0.75 + 160;
@@ -393,11 +422,13 @@ export class Town {
         else if (this.building(model)) { level = far < Math.max(35, 1.6 * size) * k ? 0 : far < Math.max(90, 5 * size) * k ? 1 : far < Math.max(200, 9 * size) * k ? 2 : far < Math.max(450, 16 * size) * k ? 3 : 4; }
         else { if (far > 150 * size * k) continue; level = far < Math.max(18, 12 * size) * k ? 0 : far < 40 * size * k ? 1 : 2; }
         if (far > size + 40) { ball.center.set(x, y + size * 0.3, z); ball.radius = size * 1.1; if (!view.intersectsSphere(ball)) continue; }
-        this.place(rows, i, model, level, far < Math.max(SHADE.least, SHADE.sizes * size) && far < SHADE.most + size);
+        const near = far < Math.max(SHADE.least, SHADE.sizes * size) && far < SHADE.most + size;
+        if (later && this.building(model)) later.push({ rows, i, model, level, near }); else this.place(rows, i, model, level, near);
       }
     };
     for (const c of this.always) visit(c, c.rows);
     for (const c of this.cells.values()) if (c.rows) visit(c, c.rows);
+    if (later) this.behind(later, p);
     for (const o of this.pools.values()) o.done();
   }
   /** The glass of a lamp is a model of its own in the same place, and goes with it. */
