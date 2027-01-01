@@ -57,6 +57,10 @@ The observer uses the yard's parts directly instead of having its own versions. 
 | *On foot:* hitting a vehicle of the city | dent in the yard's world | `report_physical_damage` for that vehicle; it goes to the workshop | `physical/city.js` |
 | *On foot:* hitting a building | none | `report_physical_damage`, as before | `physical/city.js` |
 
+![The same fall in the yard, in the Living City and in an operation](images/bodies.jpg)
+
+*Top: the yard. Middle: a resident of Town12. Bottom: an operation.*
+
 **What the core does with a report.** `report_injury` names a person and a severity from 0 to 1. The core refuses it for somebody who is indoors, who is already cared for, who takes part in an encounter (so a visitor cannot decide a fight), or when it is too slight. Otherwise it is an order like any other: it is in the replay, and its result is in the save.
 
 **What is left out on purpose.** The yard's vehicles are driven by Jolt, those of the city by the core. Running both for the same vehicle would give it two positions, so the city only borrows the springs. Figures who have fallen are not solid for others.
