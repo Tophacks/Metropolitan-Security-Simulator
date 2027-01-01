@@ -78,11 +78,14 @@ export class Spectator {
     const S = this.o.state(), t = performance.now(), here = new Set();
     for (const u of S.units) { here.add(u.id); const m = this.units.get(u.id), at = m && this.spot(m); this.units.set(u.id, { u, x0: at?.x ?? u.x, z0: at?.z ?? u.y, x: u.x, z: u.y, t }); }
     for (const id of this.units.keys()) if (!here.has(id)) this.units.delete(id);
+    for (const item of this.picked.items) this.seek(item);
     if (!this.shown.paths) { this.trails.clear(); return; }
     const latest = this.o.latest(); for (const [k, p] of latest) { const l = this.trails.get(k) || []; const e = l.at(-1); if (!e || Math.hypot(e[0] - p.x, e[1] - p.z) > 0.4) l.push([p.x, p.z, p.up]); if (l.length > 24) l.shift(); this.trails.set(k, l); }
     for (const k of this.trails.keys()) if (!latest.has(k)) this.trails.delete(k);
   }
   spot(m) { const k = Math.min(1, (performance.now() - m.t) / 450); return { x: m.x0 + (m.x - m.x0) * k, z: m.z0 + (m.z - m.z0) * k }; }
+  /** Where to look for something chosen: where it is, or else where it was last. Reports are only about what is near the camera, so it has to go there first. */
+  seek(item) { const w = this.where(item); if (w) item.last = { x: w.x, y: w.y, z: w.z }; return w || item?.last || null; }
   /** Where something chosen is now, as { x, y, z, yaw, person }, or null when the simulation no longer reports it here. */
   where(item) {
     if (!item) return null; const { actors, crowd, latest, ground } = this.o, a = actors.get(item.key);
