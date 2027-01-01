@@ -193,8 +193,8 @@ void groups() {
     CHECK(!minister.apply(order(CommandType::GroupMember, 0, 0)).empty());
 
     Simulation s = city(3);
+    s.advance(9 * kHour); // a quiet morning: in a campaign most cars are damaged before long
     CHECK(s.apply(order(CommandType::BeginCampaign)).empty());
-    s.advance(9 * kHour);
     std::vector<Id> cars, gone;
     const auto free = [&](const Vehicle& v) {
         bool later;
@@ -211,6 +211,7 @@ void groups() {
             gone.push_back(v.id);
     }
     CHECK(cars.size() == 3 && !gone.empty());
+    if (cars.size() != 3 || gone.empty()) return;
     for (Id v : cars) CHECK(s.apply(order(CommandType::GroupMember, 1, v)).empty());
     CHECK(!s.apply(order(CommandType::GroupMember, 99, cars[0])).empty());
     CHECK(!s.apply(order(CommandType::GroupMember, 1, 99999)).empty());
@@ -249,13 +250,21 @@ void groups() {
             type = i;
     CHECK(s.apply(order(CommandType::TriggerIncident, type, 0, kNone, 0.6)).empty());
     for (int k = 0; k < 60 && at(s.w.incidents, incident).lead == kNone; ++k) s.advance(30);
-    const bool spare = std::any_of(s.w.vehicles.begin(), s.w.vehicles.end(),
-                                   [&](const Vehicle& v) { return free(v) && !std::count(cars.begin(), cars.end(), v.id); });
+    // One other car for each that cannot come at all, as long as there are any.
+    const auto& members = s.w.tasking.groups[1].vehicles;
+    const auto spare = std::count_if(s.w.vehicles.begin(), s.w.vehicles.end(), [&](const Vehicle& v) {
+        return free(v) && !std::count(members.begin(), members.end(), v.id);
+    });
+    const auto missing = std::count_if(members.begin(), members.end(), [&](Id v) {
+        bool later;
+        return !s.cannotGo(v, later).empty() && !later;
+    });
+    CHECK(missing >= 1);
     CHECK(s.apply(order(CommandType::GroupTask, 1, static_cast<Id>(GroupOrder::Respond), incident)).empty());
     int going = 0;
     for (const auto& u : s.w.units) going += u.incident == incident && u.status == UnitStatus::Responding;
     CHECK(going >= 3);
-    CHECK(s.w.tasking.stats.substituted == (spare ? 1 : 0)); // whenever there is one, and only then
+    CHECK(s.w.tasking.stats.substituted == std::min(missing, spare));
     Simulation copy;
     CHECK(copy.load(s.save()).empty());
     int arrived = 0;

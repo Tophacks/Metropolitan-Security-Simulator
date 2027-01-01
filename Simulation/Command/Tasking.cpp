@@ -201,8 +201,9 @@ void Simulation::leaveTask(Id unit) {
 
 // --- Groups, for a player who commands directly -------------------------------------------------------------------------------
 
-/// Why a crew cannot be sent now; empty if it can. `later` is set when waiting is enough.
-std::string Simulation::cannotGo(Id vehicle, bool& later) const {
+/// Why a crew cannot be sent now; empty if it can. `later` is set when waiting is enough. Whoever is `recalled` leaves a scene at
+/// once, unless they are with somebody.
+std::string Simulation::cannotGo(Id vehicle, bool& later, bool recalled) const {
     later = false;
     const Vehicle& v = at(w.vehicles, vehicle);
     if (v.status == VehicleStatus::WrittenOff || v.status == VehicleStatus::AwaitingRepair || v.status == VehicleStatus::InRepair)
@@ -219,7 +220,7 @@ std::string Simulation::cannotGo(Id vehicle, bool& later) const {
         return "the weather does not allow it";
     if (u.status == UnitStatus::Transporting || (w.society.enabled && engaged(u.id)))
         return later = true, "the crew is with somebody";
-    if (u.incident != kNone && u.status == UnitStatus::OnScene) return later = true, "the crew works at a scene";
+    if (!recalled && u.incident != kNone && u.status == UnitStatus::OnScene) return later = true, "the crew works at a scene";
     if (u.status == UnitStatus::Station && !crewTogether(u)) return later = true, "the crew is not together";
     return {};
 }
@@ -318,7 +319,7 @@ std::string Simulation::groupCommand(const Command& c) {
     int going = 0;
     for (const Id v : std::vector<Id>(g.vehicles)) {
         bool later = false;
-        why = cannotGo(v, later);
+        why = cannotGo(v, later, order == GroupOrder::Recall);
         if (why.empty()) {
             going += directUnit(g, v);
         } else if (later) {
@@ -339,7 +340,7 @@ void Simulation::remindGroup(UnitGroup& g) {
     if (stale) return g.waiting.clear();
     for (const Id v : std::vector<Id>(g.waiting)) {
         bool later = false;
-        const std::string why = cannotGo(v, later);
+        const std::string why = cannotGo(v, later, g.order == GroupOrder::Recall);
         if (later) continue;
         g.waiting.erase(std::remove(g.waiting.begin(), g.waiting.end(), v), g.waiting.end());
         if (why.empty()) directUnit(g, v);

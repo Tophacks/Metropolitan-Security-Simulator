@@ -111,9 +111,9 @@ class Simulation {
     bool atBase(const Vehicle& v) const;                      ///< stands on the premises of its home building
 
     // --- Command/ -----------------------------------------------------------------------------------------------------------
-    const Assignment* assignmentOf(Id unit) const;       ///< what it is doing, or null
-    double fuelOf(Id vehicle) const;                     ///< 0 to 1
-    std::string cannotGo(Id vehicle, bool& later) const; ///< why a player cannot send it now
+    const Assignment* assignmentOf(Id unit) const;                              ///< what it is doing, or null
+    double fuelOf(Id vehicle) const;                                            ///< 0 to 1
+    std::string cannotGo(Id vehicle, bool& later, bool recalled = false) const; ///< why a player cannot send it now
 
     // --- Aviation/ ----------------------------------------------------------------------------------------------------------
     std::vector<LandingSite> landing; ///< of the map this city was built from; not saved, see findSites
