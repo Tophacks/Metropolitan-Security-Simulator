@@ -11,6 +11,7 @@ import { Horizon, cores } from './horizon.js';
 const RANGE = { low: 350, medium: 600, high: 900, ultra: 1200 }, DETAIL = { low: 0.55, medium: 1, high: 1.6, ultra: 2.2 }, TREES = 140, TILE = 10, MASK = 64, STEP = 4, COVER = 500, ABOVE = 30; // metres after which the copies are chosen again; how far away a building still covers others; from higher up none does
 const unpack = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 const padded = n => n + 3 & ~3;
+const SEAM = [[0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15], [0.5, 0.5], [-0.5, -0.5]];
 const cellKey = (i, j) => i + '_' + j;
 
 /** Half floats to floats: browsers and three.js disagree about the type to hand over. */
@@ -193,15 +194,21 @@ export class Town {
   }
   /** Height of the ground at (x, z). `about` is the height somebody there is known to have, which tells a bridge from the road below it. */
   height(x, z, about = 1e9) {
+    let y = this.probe(x, z, about); if (y !== -Infinity) return y;
+    for (const [a, b] of SEAM) if ((y = this.probe(x + a, z + b, about)) !== -Infinity) return y; // the halves of a road do not quite touch in its middle
+    return about < 1e8 ? about : 0;
+  }
+  probe(x, z, about) {
     const i = Math.floor(x / this.pack.cell), j = Math.floor(z / this.pack.cell); let best = -Infinity;
     // A triangle belongs to the cell of its middle, so near an edge the neighbours count too.
     const near = (v, k) => { const r = v / this.pack.cell - k; return r < 0.1 ? [0, -1] : r > 0.9 ? [0, 1] : [0]; };
     for (const di of near(x, i)) for (const dj of near(z, j)) { const c = this.cells.get(cellKey(i + di, j + dj)), r = c && this.relief(c); if (r) best = Math.max(best, r.at(x, z, about + 1.2)); }
-    return best === -Infinity ? (about < 1e8 ? about : 0) : best;
+    return best;
   }
 
   /** Name of the material of the ground at (x, z), for what wheels throw up. */
-  surface(x, z, about = 1e9) {
+  surface(x, z, about = 1e9) { let name = this.named(x, z, about); for (let i = 0; !name && i < SEAM.length; i++) name = this.named(x + SEAM[i][0], z + SEAM[i][1], about); return name; }
+  named(x, z, about) {
     const s = this.pack.cell, i = Math.floor(x / s), j = Math.floor(z / s); let best = -Infinity, name = '';
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
       const c = this.cells.get(cellKey(i + di, j + dj)), r = c && this.relief(c), y = r ? r.at(x, z, about + 1.2) : -Infinity; if (y <= best) continue;

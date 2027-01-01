@@ -39,6 +39,12 @@ test('the road that is drawn is the road that is driven: heights agree within fi
   assert.ok(off / n < 0.03, `${off} of ${n} points`);
 });
 
+test('the middle of every road has a height and a kind of ground, also where its two halves do not quite touch', () => {
+  const t = town([]); let n = 0, holes = 0;
+  for (const r of map.roads) for (let i = 7; i < r.course.length; i += 7) { const [x, y, z] = [0, 1, 2].map(k => (r.course[i - 7 + k] + r.course[i + k]) / 2); n++; if (Math.abs(t.height(x, y) - z) > 12 || !t.surface(x, y)) holes++; }
+  assert.ok(n > 1000); assert.ok(holes / n < 0.01, `${holes} of ${n} points`);
+});
+
 test('the coarse ground stays close to the full one', () => {
   // Thin things far above the ground, such as the edge of a bridge, are left out of the coarse one on purpose.
   const cells = pack.cells.filter(c => c.ground && c.far).filter((_, i) => i % 40 === 0), near = town(cells.map(c => c.x + '_' + c.z)), far = town([]); let n = 0, off = 0;
