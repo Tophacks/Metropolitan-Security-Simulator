@@ -210,6 +210,9 @@ export class Town {
     return name;
   }
 
+  /** Mean colour of a material of the ground. */
+  tint(name) { this.tints ||= new Map(this.pack.materials.map(m => [m.name, m.mean])); return this.tints.get(name) || undefined; }
+
   // --- what stands on it ------------------------------------------------------------------------------------------------------------------
   pool(model, level, near = true) {
     const k = (model * 5 + level) * 2 + (near ? 1 : 0);
