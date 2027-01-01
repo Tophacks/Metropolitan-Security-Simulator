@@ -80,6 +80,15 @@ class Simulation {
     double edgeSeconds(const Edge& e) const;
     void closeEdge(Id edge);
     void openEdge(Id edge);
+    struct StandingCar { ///< with the direction it points in
+        Id vehicle;
+        double x, y, c, s, half;
+        bool covers(double px, double py) const {
+            const double dx = px - x, dy = py - y;
+            return std::abs(dx * c + dy * s) < half && std::abs(dy * c - dx * s) < 1.05;
+        }
+    };
+    void carsAround(double x, double y, double reach, std::vector<StandingCar>& out) const;
     /// Physical position now, in the lane or on the pavement that the trip follows.
     /// `z`, when asked for, is the height of the ground there; it is 0 everywhere in a generated city.
     void moverPosition(const Mover& m, double& x, double& y, double& heading, double* z = nullptr) const;
@@ -636,15 +645,6 @@ class Simulation {
     /// Like stepToward, but around people and cars that are in the way. Returns the distance that is left.
     double stride(Place& me, double x, double y, double metres) const;
     bool roomAt(double x, double y, const Place& me, double nearest = 0.6) const; ///< no car there and nobody else
-    struct StandingCar {                                                          ///< with the direction it points in
-        Id vehicle;
-        double x, y, c, s, half;
-        bool covers(double px, double py) const {
-            const double dx = px - x, dy = py - y;
-            return std::abs(dx * c + dy * s) < half && std::abs(dy * c - dx * s) < 1.05;
-        }
-    };
-    void carsAround(double x, double y, double reach, std::vector<StandingCar>& out) const;
     Id carAt(double x, double y) const;
     bool clearOfCars(double x, double y) const { return carAt(x, y) == kNone; } ///< nobody can stand where a car is parked
     // Fires in buildings (Events/Evacuation.cpp)

@@ -96,7 +96,7 @@ endif()
 # A city laid out from an imported map (Documentation/MAPS.md).
 add_executable(metrosim_map_tests Tests/simulation/map_tests.cpp)
 target_link_libraries(metrosim_map_tests PRIVATE metrosim_core)
-foreach(group layout streets ground week refusals)
+foreach(group layout streets ground week room refusals)
   add_test(NAME map.${group} COMMAND metrosim_map_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
 endforeach()
 

@@ -16,6 +16,7 @@
 namespace metro {
 
 namespace {
+constexpr double kWash = 250000; ///< metres after which a private car is washed
 /// Nearest first; the number of the entity decides between equals.
 void cut(std::vector<EntityView>& list, double x, double y, int most) {
     const auto away = [&](const EntityView& e) { return std::hypot(e.x - x, e.y - y); };
@@ -24,6 +25,58 @@ void cut(std::vector<EntityView>& list, double x, double y, int most) {
         return u != v ? u < v : a.key < b.key;
     });
     if (sizeOf(list) > most) list.resize(static_cast<size_t>(most));
+}
+
+constexpr double kElbows = 0.62; ///< metres between the middles of two people who pass or walk side by side
+constexpr double kGiveWay = 1.6; ///< how far ahead of somebody else people begin to move over
+constexpr double kMostAside = 0.9;
+
+/// People on their way follow one of five tracks along the pavement, all at the same pace. Those who would walk in one another
+/// or through a parked car move over. It depends on nothing but where everybody is at this moment, so every viewer sees the same.
+void makeRoom(const Simulation& sim, std::vector<EntityView>& people) {
+    const auto square = [](double x, double y) {
+        return std::pair{static_cast<int>(std::floor(x / kGiveWay)), static_cast<int>(std::floor(y / kGiveWay))};
+    };
+    std::map<std::pair<int, int>, std::vector<size_t>> squares;
+    for (size_t i = 0; i < people.size(); ++i) squares[square(people[i].x, people[i].y)].push_back(i);
+    std::vector<std::pair<size_t, Point2>> moved;
+    const auto ease = [](double f) { return f = clamp01(f), f * f * (3 - 2 * f); };
+    std::vector<Simulation::StandingCar> cars;
+    for (size_t i = 0; i < people.size(); ++i) {
+        const EntityView& me = people[i];
+        if (!me.moving) continue;
+        const double c = std::cos(me.heading), s = std::sin(me.heading);
+        double aside = 0;
+        const auto [a, b] = square(me.x, me.y);
+        for (int p = a - 1; p <= a + 1; ++p)
+            for (int q = b - 1; q <= b + 1; ++q) {
+                const auto found = squares.find({p, q});
+                if (found == squares.end()) continue;
+                for (const size_t j : found->second) {
+                    const EntityView& o = people[j];
+                    if (j == i || std::abs(o.z - me.z) > 1.5) continue;
+                    const double dx = me.x - o.x, dy = me.y - o.y, side = dy * c - dx * s, ahead = std::abs(dx * c + dy * s);
+                    if (ahead >= kGiveWay || std::abs(side) >= kElbows) continue;
+                    // Side by side on the same spot: their numbers decide who goes left, seen from the one and from the other.
+                    const bool against = o.moving && std::cos(o.heading - me.heading) < 0;
+                    const double way = std::abs(side) > 0.02 ? (side > 0 ? 1 : -1) : against ? -1 : me.key < o.key ? 1 : -1;
+                    aside += way * (kElbows - std::abs(side)) * (o.moving ? 0.5 : 1) * ease(1.5 * (1 - ahead / kGiveWay));
+                }
+            }
+        cars.clear();
+        sim.carsAround(me.x, me.y, kGiveWay, cars);
+        for (const auto& v : cars) {
+            const double dx = me.x - v.x, dy = me.y - v.y, u = dx * v.c + dy * v.s, side = dy * v.c - dx * v.s;
+            if (std::abs(v.c * c + v.s * s) < 0.7 || std::abs(side) >= 1.35) continue; // across it: only around an end
+            const double out = (side > 0 ? 1 : -1) * (1.35 - std::abs(side)) * ease(1 + (v.half - std::abs(u)) / kGiveWay);
+            aside += v.c * c + v.s * s > 0 ? out : -out;
+        }
+        if (std::abs(aside) < 0.005) continue;
+        aside = std::clamp(aside, -kMostAside, kMostAside);
+        const Point2 to{me.x - aside * s, me.y + aside * c};
+        if (sim.outside(to.x, to.y) || !sim.outside(me.x, me.y)) moved.push_back({i, to});
+    }
+    for (const auto& [i, to] : moved) people[i].x = to.x, people[i].y = to.y;
 }
 
 } // namespace
@@ -257,6 +310,7 @@ std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double 
         person(p.body, 2, p.id);
         if (people.size() > before) people.back().agency = p.agency, people.back().unit = p.unit;
     }
+    makeRoom(sim, people);
     cut(vehicles, x, y, budget.maxVehicles);
     cut(people, x, y, budget.maxPeople);
     vehicles.insert(vehicles.end(), people.begin(), people.end());
@@ -303,6 +357,9 @@ std::string entitiesJson(const Simulation& sim, double x, double y, const Entity
             o.num("h", e.heading, 3);
             if (e.z != 0) o.num("z", e.z, 2);
             o.num("condition", v.condition, 2);
+            // Road dirt: what was driven since the workshop cleaned it, or since its owner last washed it.
+            const double since = isPrivate(v.kind) ? std::fmod(v.metres + v.id * 37000.0, kWash) : v.metres - v.servicedAt;
+            o.num("dirt", 1 - std::exp(-2.5 * std::max(0.0, since) / kWash), 2);
             if (e.moving) o.integer("moving", 1);
             if (v.agency != kNone) o.integer("agency", v.agency);
             if (v.place.kind == PlaceKind::Vehicle) o.integer("on", v.place.id);
