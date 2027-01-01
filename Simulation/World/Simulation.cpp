@@ -480,7 +480,7 @@ std::string Simulation::apply(Command c) {
         const bool boardAppointment =
             c.type == CommandType::AppointLeader && validBoard && c.a == at(w.establishment.searches, board->a).agency;
         const bool physics = c.type == CommandType::ReportPhysicalDamage || c.type == CommandType::ReportImpact ||
-                             directive == est::Directive::ReportImpact;
+                             c.type == CommandType::ReportInjury || directive == est::Directive::ReportImpact;
         const bool worldInput = physics || c.type == CommandType::TriggerIncident || c.type == CommandType::FocusOfficer;
         if (!sameBoard && !boardAppointment && !worldInput)
             return "the minister is attending an appointment board; wait until the scheduled two hours have elapsed";
@@ -607,6 +607,11 @@ std::string Simulation::apply(Command c) {
         if (record == kNone) return "too slight to record, or already out of service";
         if (kind == TargetKind::Vehicle) // an idle crew stands down with its vehicle; a crew at an incident finishes first
             if (const Id u = at(w.vehicles, c.b).unit; u != kNone && at(w.units, u).incident == kNone) standDown(u);
+        break;
+    }
+    case CommandType::ReportInjury: {
+        if (!unit()) return "severity must be between 0 and 1";
+        if (std::string problem = hurtInStreet(c.a, c.x); !problem.empty()) return problem;
         break;
     }
     case CommandType::AdviseOfficial:

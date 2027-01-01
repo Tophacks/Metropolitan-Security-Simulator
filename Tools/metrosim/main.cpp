@@ -418,6 +418,7 @@ std::string ministerAuthority(const World& w, const Command& c) {
         case CommandType::FocusOfficer:
         case CommandType::ReportPhysicalDamage:
         case CommandType::ReportImpact:
+        case CommandType::ReportInjury: // physical observations
         case CommandType::OperationsSetting: // the simulation refuses them outside of a campaign
         case CommandType::OperationsDeploy:
         case CommandType::OperationsOrder:
