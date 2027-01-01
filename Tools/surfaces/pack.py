@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Packs scanned surfaces into the two small pictures that the viewer uses.
+"""Packs scanned surfaces into the small picture that the viewer uses for vehicles.
 
     python3 Tools/surfaces/pack.py <checkout of Frontline>
 
 `surfaces.png` holds the finishes of vehicles, one square below the other: red and green are the normal (OpenGL), blue is how the roughness varies,
-or how far rust has come. `ground.jpg` holds the ground close to the camera in colour. Every source is CC0 1.0 and is checked against its SHA-256
+or how far rust has come. Every source is CC0 1.0 and is checked against its SHA-256
 before it is used; THIRD_PARTY_NOTICES.md names them. That one data picture serves all vehicles, with corrosion taken from a surface's missing
 metalness, follows Frontline's vehicle surface library (MIT); this script was written for Metropolitan.
 """
