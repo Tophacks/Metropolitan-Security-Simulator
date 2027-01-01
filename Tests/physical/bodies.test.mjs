@@ -43,7 +43,7 @@ test('somebody who is hit falls with limbs of their own, away from the blow, and
   const { b, figure } = await make(), a = figure(); const from = head(a); fall(a, { x: 0, z: 1, hard: true }); b.take(a); assert.ok(a.fell, 'no fall');
   b.drive(a, true, 1 / 60); assert.ok(head(a).distanceTo(from) < 0.12, 'the fall begins where the figure stood');
   go(b, a, 4, true); const at = head(a); assert.ok(at.y < 0.45, `head at ${at.y}`); assert.ok(at.y > 0, 'not in the ground'); assert.equal(a.object.position.x, 0); assert.equal(a.object.position.z, 0);
-  go(b, a, 4, true); assert.equal(a.fell.doll, null, 'once it lies it costs nothing'); assert.equal(b.stats.falls, 1);
+  go(b, a, 4, true); assert.equal(a.fell.doll, null, 'once it lies it costs nothing'); for (const n of ['hand_l', 'hand_r', 'foot_l', 'foot_r']) { const y = a.object.getObjectByName(n).getWorldPosition(new T.Vector3()).y; assert.ok(y < 0.35, `${n} is held up at ${y}`); } assert.equal(b.stats.falls, 1);
 });
 
 test('they get up from the way they lie, without a jump, and the clips get their bones back', async () => {
