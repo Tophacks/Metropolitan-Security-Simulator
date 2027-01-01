@@ -19,6 +19,7 @@ What a player notices, the newest first. Details and evidence are in [the ledger
 - Stretchers and people under arrest are brought round the houses to the vehicle. Before, some jumped there when the time was up.
 - Officers relieved in the street go home at once instead of standing there for up to 17 minutes.
 - At planned arrests, each arriving crew made everybody act once more: officers moved too fast, and the person was more likely to open the door the more crews came. Both are fixed. More people now stay inside, so more houses are searched.
+- Follow no longer loses somebody who was chosen just before the next report.
 - On foot, light blows add up for 20 seconds. Before, several of them more than a second apart were never recorded.
 - Very large fights cost half as much.
 - The same city number gives a slightly different city than before.
