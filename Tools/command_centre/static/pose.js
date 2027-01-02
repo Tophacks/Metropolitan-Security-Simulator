@@ -17,11 +17,12 @@ export function bonesOf(a) {
 /** Call it last, when the pose of this frame is complete. `key` names what the body does; when it changes, the way over begins. */
 export function settle(a, key, dt, kind = '') {
   const bones = a.settled ||= BONES.map(n => bonesOf(a)[n]).filter(Boolean), sunk = a.sunk || 0;
-  a.shown ||= { q: bones.map(b => b.quaternion.clone()), y: sunk, key };
+  a.shown ||= { q: bones.map(b => b.quaternion.clone()), y: sunk, key, kind };
   if (a.shown.key !== key) {
     a.over = { q: a.shown.q.map(q => q.clone()), y: a.shown.y, t: 0, long: SLOW.has(kind) || SLOW.has(a.shown.kind) ? CHANGE.slow : /reload|aim|low|one/.test(key) ? CHANGE.quick : CHANGE.usual };
-    a.shown.key = key; a.shown.kind = kind;
+    a.shown.key = key;
   }
+  a.shown.kind = kind;
   if (a.over) {
     a.over.t += dt; const u = Math.min(1, a.over.t / a.over.long), w = u * u * (3 - 2 * u);
     if (u >= 1) a.over = null;
@@ -40,9 +41,10 @@ export function carryOver(o, place) { place.attach(o); o.userData.way = 0; }
 export function arrive(a, dt) {
   for (const o of a.worn?.values() || []) {
     const d = o.userData; if (d.way === undefined) continue;
-    d.way += dt / 0.24;
+    const before = d.way; d.way += Math.max(0, dt) / 0.24;
     if (d.way >= 1) { o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1); d.way = undefined; continue; }
-    const k = Math.min(1, dt / 0.24 / Math.max(0.05, 1 - d.way + dt / 0.24)); o.position.multiplyScalar(1 - k); o.quaternion.slerp(REST, k); o.scale.lerp(ONE, k);
+    const ease = t => t * t * (3 - 2 * t), previous = ease(before);
+    const k = (ease(d.way) - previous) / (1 - previous); o.position.multiplyScalar(1 - k); o.quaternion.slerp(REST, k); o.scale.lerp(ONE, k);
   }
 }
 const REST = new T.Quaternion(), ONE = new T.Vector3(1, 1, 1);
