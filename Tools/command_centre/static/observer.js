@@ -757,6 +757,7 @@ function setMode(m) {
     if (goes) { const t = target(); rig.turned = rig.zoomed = false; rig.want.dist = rig.dist = t ? 38 : 160; if (t) { Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); fit(t); rig.dist = rig.want.dist; aside(t, true); } rig.place(); } // over the trees as long as there is nothing to see
   }
   press(); next(0);
+  if (m === 'follow') { const t = target(); if (t) { Object.assign(rig.at, { x: t.x, y: t.y, z: t.z }); rig.place(); } } // at once, since the next report is about the place that is looked at
 }
 /** Turns the Tactical camera to a side from which no tree, wall or house stands before the place, until the player turns it. */
 let sided = 0;
@@ -781,8 +782,8 @@ function film() { if (!cine || replay || ops || performance.now() - shot < (mode
 
 /** What the player's camera looks at when it is attached: { x, y, z } or null. */
 function target() {
-  if (mode === 'follow') return above(spectator.where(spectator.picked.first), 1.2);
-  if (pinned?.item) return above(spectator.where(pinned.item), 0.8);
+  if (mode === 'follow') return above(spectator.seek(spectator.picked.first), 1.2);
+  if (pinned?.item) return above(spectator.seek(pinned.item), 0.8);
   if (pinned) { const i = S.incidents.find(i => i.id === pinned.incident); if (i) return { x: i.x, y: ground(i.x, i.y) + 0.8, z: i.y }; pinned = null; }
   if (fight) {
     const all = (E.encounters || []).some(e => e.id === fight.id) ? [...actors].filter(([k, a]) => a.person && a.p && (k === 'p:' + fight.officer || k === 'p:' + fight.person || a.p.drawn || a.p.holds === 'sidearm') && Math.hypot(a.x - fight.x, a.z - fight.y) < 45).map(([, a]) => a) : [];
@@ -1145,9 +1146,9 @@ function steer(dt) {
   }
 }
 let dragging = false, down = null;
-$('view').addEventListener('pointerdown', e => { dragging = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), far: 0, pan: e.button !== 0 || e.ctrlKey }; $('view').setPointerCapture(e.pointerId); document.activeElement?.blur?.(); });
+$('view').addEventListener('pointerdown', e => { dragging = true; down = { x: e.clientX, y: e.clientY, far: 0, pan: e.button !== 0 || e.ctrlKey }; $('view').setPointerCapture(e.pointerId); document.activeElement?.blur?.(); });
 $('view').addEventListener('pointerup', e => {
-  dragging = false; const d = down; down = null; if (!d || d.pan || d.far > 5 || performance.now() - d.t > 500 || mode === 'foot' || within()) return;
+  dragging = false; const d = down; down = null; if (!d || d.pan || d.far > 5 || mode === 'foot' || within()) return;
   const hit = spectator.click(e.clientX, e.clientY, e.shiftKey); if (hit?.incident) { chosen = { incident: hit.incident.id }; $('target').textContent = `${words(hit.incident.type)}: key G goes there`; } else if (!e.shiftKey) { chosen = null; if (mode === 'follow' && hit) { depart(); following = hit.item.key; } }
 });
 $('view').addEventListener('pointermove', e => {

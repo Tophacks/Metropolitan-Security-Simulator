@@ -57,6 +57,11 @@ test('bookmarks bring back the same picture, and damaged ones are refused', () =
   const v = new Viewpoint().take('tactical', { x: 7, y: 30, z: 9 }, down); v.set.flat = true; run(v, 0.3, { right: 1 }); const b = JSON.parse(JSON.stringify(v.save())), w = new Viewpoint(); assert.ok(w.load(b)); near(w.eye.x, v.eye.x, 0.01); near(w.eye.y, v.eye.y, 0.01); assert.equal(w.set.flat, true);
   for (const bad of [null, {}, { ...b, mode: 'x' }, { ...b, eye: [1, 2] }, { ...b, yaw: 'north' }, { ...b, at: [1, null, 2] }]) assert.equal(w.load(bad), false);
 });
+test('over a gap in the ground the camera stays, and from below the ground it comes up', () => {
+  const gap = (x, z, about = 1e9) => about < 1e8 ? about : 0, under = (x, z, about = 1e9) => about > 50 ? 50 : about; // what the town answers where it has nothing, or nothing below
+  for (const mode of ['free', 'street']) { const v = new Viewpoint({ ground: gap }).take(mode, { x: 0, y: 80, z: 0 }, { x: 1, y: 0, z: 0 }), y = v.eye.y; run(v, 5); near(v.eye.y, y, 1e-9); }
+  near(run(new Viewpoint({ ground: under }).take('free', { x: 0, y: 45, z: 0 }, { x: 1, y: 0, z: 0 }), 5).eye.y, 50.4, 0.5);
+});
 test('settings from an older or damaged store fall back', () => {
   assert.deepEqual(settings({ speed: 99, fov: NaN, collide: 'yes', other: 1, flat: true }), { ...DEFAULTS, speed: 12, flat: true }); assert.deepEqual(settings(null), DEFAULTS);
 });
