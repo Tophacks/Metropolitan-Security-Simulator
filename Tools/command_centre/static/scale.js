@@ -5,19 +5,35 @@
 const CELL = 40;
 export class Sight {
   /** Every house counts as a little smaller than its plan, so that nobody vanishes who can be seen past a corner. */
-  constructor(buildings, storey = 3.1) { this.cells = new Map(); for (const b of buildings) { const w = b.w / 2 - 2.5, d = b.d / 2 - 2.5; if (!(b.floors > 0)) continue; const o = { x: b.x, z: b.y, w, d, c: Math.cos(b.h || 0), s: Math.sin(b.h || 0), foot: b.z || 0, top: (b.z || 0) + b.floors * storey * 0.85 }, r = Math.hypot(w, d) + 3.6; for (let i = Math.floor((b.x - r) / CELL); i <= Math.floor((b.x + r) / CELL); i++) for (let j = Math.floor((b.y - r) / CELL); j <= Math.floor((b.y + r) / CELL); j++) { const k = i + ',' + j; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(o); } } }
+  constructor(buildings, storey = 3.1) { this.cells = new Map(); this.query = 0; this.edgeA = {}; this.edgeB = {}; for (const b of buildings) { const w = b.w / 2 - 2.5, d = b.d / 2 - 2.5; if (!(b.floors > 0)) continue; const o = { x: b.x, z: b.y, w, d, c: Math.cos(b.h || 0), s: Math.sin(b.h || 0), foot: b.z || 0, top: (b.z || 0) + b.floors * storey * 0.85 }, r = Math.hypot(w, d) + 3.6; for (let i = Math.floor((b.x - r) / CELL); i <= Math.floor((b.x + r) / CELL); i++) for (let j = Math.floor((b.y - r) / CELL); j <= Math.floor((b.y + r) / CELL); j++) { const k = i + ',' + j; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(o); } } }
   /** Whether a place lies inside a house, or so close to its wall that the camera would look through it. */
   inside(x, y, z) { return !!this.cells.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL))?.some(o => { const dx = x - o.x, dz = z - o.z; return y < o.top / 0.85 - o.foot * (1 / 0.85 - 1) + 0.5 && y > o.foot - 3 && Math.abs(dx * o.c + dz * o.s) < o.w + 3 && Math.abs(dz * o.c - dx * o.s) < o.d + 3; }); }
   crosses(o, a, b) {
     if (o.w < 1.5 || o.d < 1.5) return false;
-    const f = p => { const x = p.x - o.x, z = p.z - o.z; return [x * o.c + z * o.s, z * o.c - x * o.s]; }, [ax, az] = f(a), [bx, bz] = f(b); let lo = 0, hi = 1;
-    for (const [p, q, h] of [[ax, bx, o.w], [az, bz, o.d]]) { const d = q - p; if (Math.abs(d) < 1e-9) { if (Math.abs(p) > h) return false; continue; } const t0 = (-h - p) / d, t1 = (h - p) / d; lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1)); if (lo >= hi) return false; }
+    const ax0 = a.x - o.x, az0 = a.z - o.z, bx0 = b.x - o.x, bz0 = b.z - o.z;
+    const ax = ax0 * o.c + az0 * o.s, az = az0 * o.c - ax0 * o.s;
+    const bx = bx0 * o.c + bz0 * o.s, bz = bz0 * o.c - bx0 * o.s;
+    let lo = 0, hi = 1;
+    // The same slab intersection without allocating arrays and a closure per building.
+    const dx = bx - ax, dz = bz - az;
+    if (Math.abs(dx) < 1e-9) { if (Math.abs(ax) > o.w) return false; }
+    else { const t0 = (-o.w - ax) / dx, t1 = (o.w - ax) / dx; lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1)); if (lo >= hi) return false; }
+    if (Math.abs(dz) < 1e-9) { if (Math.abs(az) > o.d) return false; }
+    else { const t0 = (-o.d - az) / dz, t1 = (o.d - az) / dz; lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1)); if (lo >= hi) return false; }
     return a.y + (b.y - a.y) * lo < o.top && a.y + (b.y - a.y) * hi < o.top;
   }
   /** Whether one house stands between the eye and both sides of what is there. */
   hidden(eye, x, y, z, half = 1) {
-    const dx = x - eye.x, dz = z - eye.z, n = Math.hypot(dx, dz); if (n < 30) return false; const sx = -dz / n * half, sz = dx / n * half, a = { x: x + sx, y, z: z + sz }, b = { x: x - sx, y, z: z - sz }, seen = new Set();
-    for (let t = 0; t <= n; t += CELL / 2) { const l = this.cells.get(Math.floor((eye.x + dx * t / n) / CELL) + ',' + Math.floor((eye.z + dz * t / n) / CELL)); if (l) for (const o of l) { if (seen.has(o)) continue; seen.add(o); if (this.crosses(o, eye, a) && this.crosses(o, eye, b)) return true; } }
+    const dx = x - eye.x, dz = z - eye.z, n = Math.hypot(dx, dz); if (n < 30) return false;
+    const sx = -dz / n * half, sz = dx / n * half, a = this.edgeA, b = this.edgeB, query = ++this.query;
+    a.x = x + sx; a.y = y; a.z = z + sz; b.x = x - sx; b.y = y; b.z = z - sz;
+    let lastI, lastJ;
+    for (let t = 0; t <= n; t += CELL / 2) {
+      const i = Math.floor((eye.x + dx * t / n) / CELL), j = Math.floor((eye.z + dz * t / n) / CELL);
+      if (i === lastI && j === lastJ) continue; lastI = i; lastJ = j;
+      const l = this.cells.get(i + ',' + j);
+      if (l) for (const o of l) { if (o.query === query) continue; o.query = query; if (this.crosses(o, eye, a) && this.crosses(o, eye, b)) return true; }
+    }
     return false;
   }
 }
