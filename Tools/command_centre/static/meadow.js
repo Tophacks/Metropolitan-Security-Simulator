@@ -24,7 +24,7 @@ export class Meadow {
   constructor(scene, quality) { this.scene = scene; this.u = { eye: { value: new T.Vector3() }, reach: { value: 1 }, time: { value: 0 }, wind: { value: 0.3 } }; this.set(quality); }
   set(quality) {
     if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh = null; }
-    this.kind = KINDS[quality] === undefined ? KINDS.medium : KINDS[quality]; this.blocks = new Map(); this.shown = ''; this.count = 0; if (!this.kind) return;
+    this.kind = KINDS[quality] === undefined ? KINDS.medium : KINDS[quality]; this.blocks = new Map(); this.nearby = null; this.lastWanted = null; this.shown = ''; this.count = 0; if (!this.kind) return;
     // A tuft: thin blades of one triangle each, spread over as much ground as it has to itself, so that no single tufts stand out
     const p = [], up = [], t = [], spread = 0.62 / Math.sqrt(this.kind.thick); for (let b = 0; b < 14; b++) { const a = b * 2.4, r = spread * Math.sqrt((b + 0.5) / 14), tip = a + (dice(b, 1, 1) - 0.5) * 3, lean = 0.25 + 0.5 * dice(b, 2, 2), tall = 0.6 + 0.4 * dice(b, 3, 3), w = 0.011, n = p.length / 3, x = Math.cos(a) * r, z = Math.sin(a) * r, c = Math.cos(a * 1.7), s = Math.sin(a * 1.7); p.push(x - c * w, 0, z - s * w, x + c * w, 0, z + s * w, x + Math.cos(tip) * lean * 0.2, tall, z + Math.sin(tip) * lean * 0.2); up.push(0, 0, tall); t.push(n, n + 1, n + 2); }
     const g = this.geometry = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(p.map((_, i) => +(i % 3 === 1)), 3)); g.setAttribute('up', new T.Float32BufferAttribute(up, 1)); g.setIndex(t);
@@ -43,15 +43,39 @@ export class Meadow {
   frame(camera, dt, { ground, low, ready, weather }) {
     if (!this.mesh) return; const p = camera.position, { reach, thick } = this.kind, near = low < reach * 0.6 && weather !== 'snow'; this.mesh.visible = near; if (!near) return;
     this.u.time.value += dt; this.u.eye.value.copy(p); this.u.reach.value = reach; this.u.wind.value += ((weather === 'storm' ? 1.0 : weather === 'rain' ? 0.55 : 0.3) - this.u.wind.value) * Math.min(1, dt);
-    const ci = Math.floor(p.x / BLOCK), cj = Math.floor(p.z / BLOCK), n = Math.ceil(reach / BLOCK), wanted = [];
-    for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) { const d = Math.hypot((i + 0.5) * BLOCK - p.x, (j + 0.5) * BLOCK - p.z); if (d < reach + BLOCK * 0.7) wanted.push([d, i, j]); }
-    wanted.sort((a, b) => a[0] - b[0]); let left = ready ? BUDGET : 0;
-    for (const [, i, j] of wanted) { if (left === 0) break; const k = i + ',' + j; if (!this.blocks.has(k)) { this.blocks.set(k, sow(i, j, thick, ground)); left--; } }
-    const key = ci + ',' + cj + ',' + this.blocks.size; if (key === this.shown) return; this.shown = key;
-    let at = 0; for (const [, i, j] of wanted) { const b = this.blocks.get(i + ',' + j); if (!b || at + b.length > this.data.array.length) continue; this.data.array.set(b, at); at += b.length; }
-    this.count = this.geometry.instanceCount = at / ROW; this.data.clearUpdateRanges(); this.data.addUpdateRange(0, at); this.data.needsUpdate = true;
+    const ci = Math.floor(p.x / BLOCK), cj = Math.floor(p.z / BLOCK), n = Math.ceil(reach / BLOCK);
+    // Reuse the search while the camera is stationary. Membership can change even within one block.
+    if (!this.nearby || this.nearby.x !== p.x || this.nearby.z !== p.z) {
+      const wanted = [];
+      for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) {
+        const d = Math.hypot((i + 0.5) * BLOCK - p.x, (j + 0.5) * BLOCK - p.z);
+        if (d < reach + BLOCK * 0.7) wanted.push({ d, i, j, key: i + ',' + j });
+      }
+      wanted.sort((a, b) => a.d - b.d);
+      this.nearby = { x: p.x, z: p.z, wanted };
+    }
+    const wanted = this.nearby.wanted; let left = ready ? BUDGET : 0, added = false;
+    if (left && !this.nearby.complete) {
+      let missing = false;
+      for (const { i, j, key } of wanted) if (!this.blocks.has(key)) {
+        if (!left) { missing = true; break; }
+        this.blocks.set(key, sow(i, j, thick, ground)); left--; added = true;
+      }
+      this.nearby.complete = !missing;
+    }
+    if (!added && this.lastWanted === wanted) return;
+    this.lastWanted = wanted;
+    // Pick nearest blocks first if space is scarce, but pack them in stable order. A slight
+    // camera movement should neither upload the same grass again nor leave the wrong blocks drawn.
+    let at = 0; const selected = [];
+    for (const { key } of wanted) { const b = this.blocks.get(key); if (!b?.length || at + b.length > this.data.array.length) continue; selected.push(key); at += b.length; }
+    selected.sort(); const key = selected.join(';');
     if (this.blocks.size > 1200) for (const k of this.blocks.keys()) { const [i, j] = k.split(',').map(Number); if (Math.abs(i - ci) > n + 4 || Math.abs(j - cj) > n + 4) this.blocks.delete(k); }
+    if (key === this.shown) return;
+    this.shown = key; at = 0;
+    for (const k of selected) { const b = this.blocks.get(k); this.data.array.set(b, at); at += b.length; }
+    this.count = this.geometry.instanceCount = at / ROW; this.data.clearUpdateRanges(); this.data.addUpdateRange(0, at); this.data.needsUpdate = true;
   }
   /** After repairs, broken ground or new pieces of the map. */
-  forget() { this.blocks.clear(); this.shown = ''; }
+  forget() { this.blocks.clear(); this.nearby = this.lastWanted = null; this.shown = ''; this.count = this.geometry ? (this.geometry.instanceCount = 0) : 0; }
 }

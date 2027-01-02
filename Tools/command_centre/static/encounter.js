@@ -52,13 +52,18 @@ const idOf = m => [m.t, m.contact, m.kind, m.who, m.target].join(':');
 export class Encounters {
   /** `sound(tool, at)` makes a noise, `ground(x, z)` gives the height, `actors` holds the figures by "p:" + key. */
   constructor({ scene, actors, ground, sound = () => {}, onWords = () => {}, surface = () => 'ground', solids, inside = false }) {
-    Object.assign(this, { scene, actors, ground, sound, onWords, surface, inside, waiting: [], done: new Set(), played: [], effects: [], now: null, scale: 1 /* effects are drawn larger for a camera far above */ });
+    Object.assign(this, { scene, actors, ground, sound, onWords, surface, inside, waiting: [], done: new Set(), played: [], effects: [], pendingSounds: [], now: null, scale: 1 /* effects are drawn larger for a camera far above */ });
     this.marks = new Aftermath({ scene, ground, solids, sound: (tool, at) => this.sound(tool, at, inside) });
     this.flashLight = new T.PointLight(0xffd9a0, 0, 14); scene.add(this.flashLight);
   }
   /** Moments of a new reading. Each is played once, when the picture reaches its second. */
   receive(list, now) {
-    if (this.now !== null && now < this.now) { this.waiting = []; this.done.clear(); this.played = []; this.marks.clear(); } // another save
+    if (this.now !== null && now < this.now) { // another save or a replay seek
+      this.waiting = []; this.done.clear(); this.played = []; this.marks.clear();
+      for (const f of this.effects) this.removeEffect(f);
+      this.effects = []; this.pendingSounds = []; this.flashLight.intensity = 0;
+      this.now = null; this.view = null;
+    }
     const first = this.now === null; this.now = now;
     for (const m of list || []) {
       const id = idOf(m);
@@ -93,7 +98,7 @@ export class Encounters {
     if (kind === 'reload') this.sound('reload', from, this.inside); else if (kind === 'draw' || kind === 'holster') this.sound('holster', from, this.inside);
     if (m.kind === 'fall') {
       if (shooter && !shooter.down) this.topple(shooter, m.who, m.t);
-      const g = a || new T.Vector3(m.x, this.ground(m.x, m.y), m.y); this.puff(new T.Vector3(g.x, g.y + 0.1, g.z), 0xb8a98c, 0.3, 3, 0.9, 0.2); setTimeout(() => this.sound('body', g, this.inside), 800);
+      const g = a || new T.Vector3(m.x, this.ground(m.x, m.y), m.y); this.puff(new T.Vector3(g.x, g.y + 0.1, g.z), 0xb8a98c, 0.3, 3, 0.9, 0.2); this.pendingSounds.push({ wait: 0.8, at: g.clone() });
     }
     if (m.kind === 'board') { const p = this.figure(m.who); if (p) p.boarding = { x: m.tx, z: m.ty }; }
     this.tell(m);
@@ -149,17 +154,24 @@ export class Encounters {
       this.effects.push({ o, t: 0, life, grow: 0, rise: 0 });
     }
   }
+  removeEffect(f) {
+    this.scene.remove(f.o); if (!f.size && !f.shared) f.o.geometry.dispose(); f.o.material.dispose();
+  }
   /** `view` is the simulated second the picture shows. */
   frame(view, dt) {
     if (view !== null) {
       this.view = view; this.waiting.sort((a, b) => a.t - b.t);
       while (this.waiting.length && this.waiting[0].t <= view) { const m = this.waiting.shift(); view - m.t < 20 ? this.play(m) : this.tell(m); }
     }
+    for (let i = this.pendingSounds.length - 1; i >= 0; i--) {
+      const s = this.pendingSounds[i]; if ((s.wait -= dt) > 0) continue;
+      this.sound('body', s.at, this.inside); this.pendingSounds.splice(i, 1);
+    }
     this.marks.frame(dt);
     this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 600);
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const f = this.effects[i]; f.t += dt; const u = f.t / f.life;
-      if (u >= 1) { this.scene.remove(f.o); if (!f.size && !f.shared) f.o.geometry.dispose(); f.o.material.dispose(); this.effects.splice(i, 1); continue; }
+      if (u >= 1) { this.removeEffect(f); this.effects.splice(i, 1); continue; }
       if (f.size) f.o.scale.setScalar(f.size * (1 + f.grow * u));
       if (f.v) { f.v.y -= 9.8 * dt; f.o.position.addScaledVector(f.v, dt); }
       f.o.material.opacity = (f.size ? 0.6 : 0.9) * (1 - u); f.o.position.y += f.rise * dt;

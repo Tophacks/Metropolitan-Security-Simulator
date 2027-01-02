@@ -9,7 +9,18 @@
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="top"><strong id="city">Loading</strong> <span id="clock"></span><div role="group" aria-label="Simulation speed" id="speeds"></div></div>
+<div id="top"><strong id="city">Loading</strong> <span id="clock"></span><div role="group" aria-label="Simulation speed" id="speeds"></div>
+  <details id="quick-help"><summary>Controls</summary>
+    <dl>
+      <dt>Space / , / .</dt><dd>Pause, slow down or speed up the simulation.</dd>
+      <dt>W A S D / arrows</dt><dd>Move the free camera. Q / E change height.</dd>
+      <dt>Mouse</dt><dd>Drag to rotate, right-drag to pan, scroll to zoom. Click a person or vehicle to select it.</dd>
+      <dt>F / G / N</dt><dd>Follow selection, return to the selected incident, or advance to the next item.</dd>
+      <dt>C / T / H</dt><dd>Camera settings, automatic incident tracking, display options.</dd>
+    </dl>
+    <p>In Operations Mode, use the operation panel to review the outcome, replay it or start the next operation. Use More for display quality and additional views.</p>
+  </details>
+</div>
 <div id="bottom">
   <div role="group" aria-label="View" id="views"></div>
   <button id="return" title="Key G">Return</button>
