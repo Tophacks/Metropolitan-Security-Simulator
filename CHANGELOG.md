@@ -19,6 +19,7 @@ What a player notices, the newest first. Details and evidence are in [the ledger
 - Agencies repair small damage themselves, and vehicles with dents stay in service. After days of fighting there are still patrol cars.
 - Boats and helicopters that get no nearer are noticed, and others are sent.
 - Saving keeps the mood of a criminal group that has lost its leader. Before, it was forgotten, and the city went another way after loading.
+- Finding a way on foot takes a quarter of the time, with the same ways. The longer ways of this version had made everyday police work half as expensive again.
 - Very large fights cost half as much again.
 - The same city number gives a different city than before. Saved games go on.
 

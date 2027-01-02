@@ -54,18 +54,31 @@ class OnFoot {
         int from, to;
         double back, on; ///< metres to either end of the street
     };
-    std::vector<std::pair<int64_t, double>> cornersFrom(double x, double y) const;
+    using Seen = std::vector<std::pair<int64_t, double>>; ///< corners with their distances
+    struct Shape { ///< of a box: what the question whether a line crosses it needs every time
+        double x, y, cos, sin, halfWidth, halfDepth, reach;
+        bool crosses(double ax, double ay, double bx, double by) const;
+    };
+    struct Corner {
+        Spot at;
+        enum class State : uint8_t { Unknown, Free, Blocked } state = State::Unknown;
+    };
+    Seen cornersFrom(double x, double y) const;
+    const Seen& cornersOf(Spot goal) const; ///< the same, and it remembers the last goals: everybody asks again at every step
     const std::vector<double>& streetsTo(double x, double y) const;
 
     std::vector<Box> boxes_;
+    std::vector<Shape> shapes_;
     std::unordered_map<int64_t, std::vector<int>> squares_;
     std::vector<Spot> junctions_;
     std::vector<Street> streets_;
     std::vector<std::vector<int>> leaving_; ///< by junction: its streets
     std::vector<double> lengths_;
     std::vector<Stop> stops_;
-    mutable std::unordered_map<int64_t, std::vector<std::pair<int64_t, double>>> corners_; ///< what each corner sees
-    mutable std::map<int, std::vector<double>> rests_; ///< by junction: how far it is from each stop to there
+    mutable std::vector<Corner> places_;                      ///< by corner: where it is
+    mutable std::unordered_map<int64_t, Seen> corners_;       ///< what each corner sees
+    mutable std::map<std::pair<double, double>, Seen> goals_; ///< what the last goals see
+    mutable std::map<int, std::vector<double>> rests_;        ///< by junction: how far it is from each stop to there
 };
 
 } // namespace metro::nav

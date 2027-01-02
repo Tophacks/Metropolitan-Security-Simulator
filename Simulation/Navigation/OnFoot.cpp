@@ -20,27 +20,38 @@ int64_t blockAt(double x, double y) {
     const auto side = [](double v) { return static_cast<int64_t>(std::floor(v / kBlock)) + 100000; };
     return side(x) * 1000000 + side(y);
 }
+constexpr size_t kGoalsKept = 2048; ///< then they are forgotten and worked out again
+size_t of(int i) { return static_cast<size_t>(i); }
+} // namespace
+
 /// Whether the segment passes through the box.
-bool crosses(const Box& b, double ax, double ay, double bx, double by) {
-    const double c = std::cos(b.heading), s = std::sin(b.heading);
-    const double px = (ax - b.x) * c + (ay - b.y) * s, py = -(ax - b.x) * s + (ay - b.y) * c;
-    const double qx = (bx - b.x) * c + (by - b.y) * s, qy = -(bx - b.x) * s + (by - b.y) * c;
+bool OnFoot::Shape::crosses(double ax, double ay, double bx, double by) const {
+    const double dx = bx - ax, dy = by - ay, all = dx * dx + dy * dy;
+    // Most boxes are nowhere near the line. Their circle tells so for less, with a little room so that it never decides a close
+    // call.
+    const double u = all > 0 ? std::clamp(((x - ax) * dx + (y - ay) * dy) / all, 0.0, 1.0) : 0;
+    const double ox = ax + dx * u - x, oy = ay + dy * u - y;
+    if (ox * ox + oy * oy > reach * reach) return false;
+    const double px = (ax - x) * cos + (ay - y) * sin, py = -(ax - x) * sin + (ay - y) * cos;
+    const double qx = (bx - x) * cos + (by - y) * sin, qy = -(bx - x) * sin + (by - y) * cos;
     double from = 0, to = 1;
     const auto cut = [&](double p, double q, double half) {
         const double d = q - p;
         if (std::abs(d) < 1e-9) return std::abs(p) < half;
-        const double u = (-half - p) / d, v = (half - p) / d;
-        from = std::max(from, std::min(u, v)), to = std::min(to, std::max(u, v));
+        const double v = (-half - p) / d, k = (half - p) / d;
+        from = std::max(from, std::min(v, k)), to = std::min(to, std::max(v, k));
         return from < to;
     };
-    return cut(px, qx, b.width / 2 - 0.3) && cut(py, qy, b.depth / 2 - 0.3);
+    return cut(px, qx, halfWidth) && cut(py, qy, halfDepth);
 }
-size_t of(int i) { return static_cast<size_t>(i); }
-} // namespace
 
 void OnFoot::setBoxes(std::vector<Box> boxes) {
     boxes_ = std::move(boxes);
-    squares_.clear(), corners_.clear();
+    squares_.clear(), corners_.clear(), goals_.clear(), shapes_.clear();
+    places_.assign(4 * boxes_.size(), {});
+    for (const Box& b : boxes_)
+        shapes_.push_back({b.x, b.y, std::cos(b.heading), std::sin(b.heading), b.width / 2 - 0.3, b.depth / 2 - 0.3,
+                           0.5 * std::hypot(b.width, b.depth) + 0.01});
     for (size_t i = 0; i < boxes_.size(); ++i) {
         const Box& b = boxes_[i];
         const double reach = 0.5 * std::hypot(b.width, b.depth);
@@ -94,7 +105,7 @@ bool OnFoot::sight(double ax, double ay, double bx, double by) const {
         const auto found = squares_.find(square);
         if (found == squares_.end()) continue;
         for (const int b : found->second)
-            if (crosses(boxes_[of(b)], ax, ay, bx, by)) return false;
+            if (shapes_[of(b)].crosses(ax, ay, bx, by)) return false;
     }
     return true;
 }
@@ -106,19 +117,26 @@ Spot OnFoot::freeGround(double x, double y) const {
 }
 
 bool OnFoot::corner(int64_t number, Spot& at) const {
-    const Box& b = boxes_[static_cast<size_t>(number / 4)];
-    const double c = std::cos(b.heading), s = std::sin(b.heading);
-    for (const double off : {kOffWall, 0.4, 0.15}) { // closer to the wall where the next house leaves only a narrow gap
-        const double u = (number & 1 ? 1 : -1) * (b.width / 2 + off), v = (number & 2 ? 1 : -1) * (b.depth / 2 + off);
-        at = {b.x + u * c - v * s, b.y + u * s + v * c};
-        if (outside(at.x, at.y)) return true;
+    Corner& known = places_[static_cast<size_t>(number)];
+    if (known.state == Corner::State::Unknown) {
+        const Box& b = boxes_[static_cast<size_t>(number / 4)];
+        const double c = shapes_[static_cast<size_t>(number / 4)].cos, s = shapes_[static_cast<size_t>(number / 4)].sin;
+        known.state = Corner::State::Blocked;
+        for (const double off : {kOffWall, 0.4, 0.15}) { // closer to the wall where the next house leaves only a narrow gap
+            const double u = (number & 1 ? 1 : -1) * (b.width / 2 + off), v = (number & 2 ? 1 : -1) * (b.depth / 2 + off);
+            known.at = {b.x + u * c - v * s, b.y + u * s + v * c};
+            if (!outside(known.at.x, known.at.y)) continue;
+            known.state = Corner::State::Free;
+            break;
+        }
     }
-    return false;
+    at = known.at;
+    return known.state == Corner::State::Free;
 }
 
 /// The corners in view of a place, with their distances.
-std::vector<std::pair<int64_t, double>> OnFoot::cornersFrom(double x, double y) const {
-    std::vector<std::pair<int64_t, double>> out;
+OnFoot::Seen OnFoot::cornersFrom(double x, double y) const {
+    Seen out;
     std::set<int> near;
     around(x, y, kStraight, near);
     for (const int b : near)
@@ -130,6 +148,13 @@ std::vector<std::pair<int64_t, double>> OnFoot::cornersFrom(double x, double y) 
             if (away <= kStraight && away > 1e-6 && sight(x, y, p.x, p.y)) out.push_back({number, away});
         }
     return out;
+}
+
+const OnFoot::Seen& OnFoot::cornersOf(Spot goal) const {
+    const std::pair<double, double> key{goal.x, goal.y};
+    if (const auto found = goals_.find(key); found != goals_.end()) return found->second;
+    if (goals_.size() >= kGoalsKept) goals_.clear();
+    return goals_.emplace(key, cornersFrom(goal.x, goal.y)).first->second;
 }
 
 bool OnFoot::round(Spot me, Spot goal, Spot& first, double longest) const {
@@ -149,7 +174,7 @@ bool OnFoot::round(Spot me, Spot goal, Spot& first, double longest) const {
         if (const double cost = gone + std::hypot(p.x - me.x, p.y - me.y); cost < longest) open.push({cost, gone, number});
     };
     // From the end backwards: the first corner in view is the one to go to.
-    for (const auto& [number, away] : cornersFrom(goal.x, goal.y)) reach(number, away);
+    for (const auto& [number, away] : cornersOf(goal)) reach(number, away);
     for (int n = 0; !open.empty() && n < kCornersTried; ++n) {
         const Open o = open.top();
         open.pop();

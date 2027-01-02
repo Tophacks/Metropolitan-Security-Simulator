@@ -141,6 +141,11 @@ foreach(group officials recruitment divisions equipment contacts dissent charact
 endforeach()
 set_tests_properties(society.law society.emergency society.standoff society.operation society.tactics society.plots society.acceptance society.encounter society.entry society.natural society.operations society.engagements PROPERTIES PROCESSORS 3) # several cities at once
 set_tests_properties(establishment.dissent establishment.character establishment.recovery establishment.procurement establishment.restructuring PROPERTIES PROCESSORS 4) # they run several cities at once
+# The longest ones begin first, or everything waits for one of them in the end.
+set_tests_properties(society.indoors PROPERTIES COST 1700)
+set_tests_properties(society.inquiry PROPERTIES COST 1400)
+set_tests_properties(society.firearms PROPERTIES COST 800)
+set_tests_properties(society.tactics society.factions society.profiles society.law society.assembly society.plots PROPERTIES COST 400)
 
 # Vehicles, traffic and the work of the emergency services (Documentation/EMERGENCY.md).
 add_executable(metrosim_emergency_tests Tests/simulation/emergency_tests.cpp)

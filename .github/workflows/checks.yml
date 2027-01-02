@@ -47,7 +47,7 @@ jobs:
   windows:
     name: simulation (msvc)
     runs-on: windows-2022
-    timeout-minutes: 90
+    timeout-minutes: 120 # as on Linux
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
