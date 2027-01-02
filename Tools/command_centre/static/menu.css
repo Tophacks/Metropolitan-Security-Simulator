@@ -22,3 +22,24 @@ li { display: flex; justify-content: space-between; align-items: center; gap: 14
 fieldset { border: 0; padding: 0; margin: 0 0 8px; width: 100%; } fieldset[hidden] { display: none; } legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 .styles label { display: flex; gap: 12px; align-items: start; padding: 8px 0; font-size: 15px; } .styles strong { display: block; color: #f2f6f3; } .styles input { width: 18px; min-height: 0; height: 18px; margin: 3px 0 0; accent-color: #8fd3bb; }
 #sandbox { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 14px; } #sandbox[hidden] { display: none; } #sandbox legend { margin-bottom: 10px; } #sandbox select { width: 100%; }
+
+/* Make the first session easy to understand, with no overlays in the game itself. */
+.hint { margin: 12px 0 0; font-size: 14px; color: #b9cac1; }
+.controls { border-top: 1px solid #33493f; padding-top: 18px; }
+.controls summary { cursor: pointer; font-weight: 600; }
+.controls dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; }
+.controls dd { margin: 0; color: #b9cac1; }
+kbd { font: inherit; border: 1px solid #4a6558; border-radius: 4px; padding: 1px 5px; color: #f2f6f3; }
+dialog { width: min(520px, calc(100% - 32px)); border: 1px solid #4a6558; border-radius: 12px; padding: 24px; background: #1a2a23; color: #f2f6f3; }
+dialog::backdrop { background: rgba(5, 13, 10, .8); }
+.dialog-actions { align-items: stretch; }
+.dialog-actions button { justify-content: center; }
+#status[aria-busy="true"] { color: #8fd3bb; }
+@media (max-width: 500px) {
+  main { padding: 28px 16px 40px; }
+  .does > button, .does > .button { flex: 1 1 100%; justify-content: center; }
+  #sandbox { grid-template-columns: minmax(0, 1fr); }
+  .dialog-actions > button { flex: 1 1 100%; }
+  .controls dl { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .controls dd { margin-bottom: 6px; }
+}

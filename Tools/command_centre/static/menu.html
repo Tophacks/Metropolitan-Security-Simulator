@@ -9,11 +9,12 @@
 <body>
 <main>
   <h1>Metropolitan Security Simulator</h1>
-  <p id="status" role="status">Asking which city is running</p>
+  <p id="status" role="status">Connecting to the simulation…</p>
   <section aria-labelledby="ops">
     <h2 id="ops">Operations Mode</h2>
-    <p>One operation after the other in a city that remembers them. People, vehicles, stocks and groups go into the next one as the last one left them.</p>
+    <p>Respond to a series of incidents in a persistent city. Each operation carries its outcomes, injuries, equipment and budget into the next.</p>
     <div class="does" id="operations"></div>
+    <p class="hint">New here? Start with Watch and the Action profile. You can move the camera freely or return to the current operation with G.</p>
     <form id="campaign" hidden>
       <fieldset class="styles"><legend>How to play</legend>
         <label><input type="radio" name="style" value="auto" checked><span><strong>Watch</strong> Commanders choose the teams and decide. You follow the operations.</span></label>
@@ -40,16 +41,29 @@
   </section>
   <section aria-labelledby="living">
     <h2 id="living">Living City</h2>
-    <p>Run the ministry: appoint, fund and answer for the services of a city that goes about its day.</p>
+    <p>Oversee autonomous police and emergency services through appointments, budgets and policy. Explore the city in the 3D observer.</p>
     <div class="does" id="city"></div>
     <ul id="cities" hidden></ul>
   </section>
   <section aria-labelledby="yard">
     <h2 id="yard">Training yard</h2>
-    <p>Walk about and try the movement on your own.</p>
+    <p>Practise on-foot movement, vehicle handling and camera controls without changing your city.</p>
     <div class="does"><a class="button" href="physical.html">Open the yard</a></div>
   </section>
+  <details class="controls">
+    <summary>Observer controls</summary>
+    <dl><dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Choose camera</dd><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Move camera</dd><dt><kbd>G</kbd></dt><dd>Return to selected person or operation</dd><dt><kbd>Space</kbd></dt><dd>Pause or resume</dd><dt><kbd>H</kbd></dt><dd>Change HUD visibility</dd></dl>
+  </details>
 </main>
+<dialog id="replace-session" aria-labelledby="replace-title" aria-describedby="replace-message">
+  <h2 id="replace-title">Keep the current session?</h2>
+  <p id="replace-message"></p>
+  <form method="dialog" class="dialog-actions">
+    <button type="submit" value="save" class="main" autofocus>Save and continue</button>
+    <button type="submit" value="discard">Continue without saving</button>
+    <button type="submit" value="cancel">Cancel</button>
+  </form>
+</dialog>
 <script type="module" src="menu.js"></script>
 </body>
 </html>
