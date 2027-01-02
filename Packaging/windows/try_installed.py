@@ -4,6 +4,7 @@
     python Packaging/windows/try_installed.py %LOCALAPPDATA%\\Programs\\MetropolitanSecurityPreview
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -11,6 +12,42 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+
+
+def branding(home):
+    """Check the actual installed Windows branding, including after an upgrade."""
+    import winreg
+
+    icon = home / "branding" / "MetropolitanSecurity.ico"
+    assert icon.is_file() and icon.read_bytes()[:6] == b"\0\0\1\0\7\0"
+    key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MetropolitanSecurityPreview"
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as registry:
+        assert winreg.QueryValueEx(registry, "DisplayIcon")[0] == f"{icon},0"
+        assert winreg.QueryValueEx(registry, "Publisher")[0] == "TopHacks"
+    # Resolve Windows special folders (including redirected desktops), rather
+    # than assuming their names or ignoring the real .lnk icon metadata.
+    script = r"""
+$ErrorActionPreference = 'Stop'
+$wshell = New-Object -ComObject WScript.Shell
+$name = 'Metropolitan Security Simulator Preview'
+$menu = Join-Path ([Environment]::GetFolderPath('Programs')) $name
+$links = @(Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) "$name.lnk")
+foreach ($file in 'Command centre.lnk','Greater Harrowgate (generated city).lnk','First district.lnk','Training yard.lnk','Uninstall.lnk') {
+    $links += Join-Path $menu $file
+}
+foreach ($link in $links) {
+    if (-not (Test-Path -LiteralPath $link -PathType Leaf)) { throw "Missing shortcut: $link" }
+    $location = $wshell.CreateShortcut($link).IconLocation
+    $path, $index = $location -split ',(?=[^,]*$)'
+    $actual = [Environment]::ExpandEnvironmentVariables($path.Trim().Trim('"'))
+    if ($actual -ine $env:METRO_EXPECTED_ICON -or $index.Trim() -ne '0') {
+        throw "Wrong shortcut icon for ${link}: $location"
+    }
+}
+"""
+    subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                   env={**os.environ, "METRO_EXPECTED_ICON": str(icon)}, check=True)
+    print("Verified Metropolitan branding on all six shortcuts and installed-app registration.")
 
 
 def main(home):
@@ -104,5 +141,6 @@ def town(home):
 
 
 if __name__ == "__main__":
+    branding(Path(sys.argv[1]))
     main(Path(sys.argv[1]))
     town(Path(sys.argv[1]))
