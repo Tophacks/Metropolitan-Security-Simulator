@@ -97,7 +97,12 @@ export class Aftermath {
     this.holes = new Marks(scene, new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial(lie({ map: blot(4.2, 32, r => (r < 0.36 ? [[14, 13, 12], 1] : [[170, 163, 150], 0.75 * (1.25 - r)])), roughness: 1 })), 160);
     this.brass = new Marks(scene, new T.CylinderGeometry(0.0055, 0.0055, 0.021, 7), new T.MeshStandardMaterial({ color: 0xc79a45, roughness: 0.3, metalness: 1 }), 160, false);
   }
-  clear() { for (const m of [this.floor, this.holes, this.brass]) m.clear(); this.pools = []; this.cases = []; this.drops = []; for (const o of this.worn) o.removeFromParent(); this.worn.clear(); }
+  clear() { for (const m of [this.floor, this.holes, this.brass]) m.clear(); this.pools = []; this.cases = []; this.drops = []; for (const o of this.worn) this.removeStain(o); }
+  removeStain(o) {
+    o.removeFromParent(); o.geometry.dispose(); this.worn.delete(o);
+    const list = o.userData.wearer?.stains, i = list?.indexOf(o);
+    if (i >= 0) list.splice(i, 1);
+  }
   /** Stains disappear at once when they are switched off, and come back with the next hit. */
   show() { this.floor.mesh.visible = stains; for (const o of this.worn) o.visible = stains; }
   spot(x, z, size, turn = 0, stretch = 1) { return M.compose(P.set(x, this.ground(x, z) + 0.012, z), Q.setFromAxisAngle(up, turn), S.set(size * stretch, 1, size)); }
@@ -119,7 +124,7 @@ export class Aftermath {
     patch ||= new T.MeshStandardMaterial(lie({ map: blot(2.7, 48, r => [DRY, 0.95 - 0.35 * r], 0.3), roughness: 0.55, side: T.DoubleSide, polygonOffsetFactor: -14, polygonOffsetUnits: -40 }));
     const m = new T.Mesh(g, patch); m.name = 'stain'; m.renderOrder = 8; m.frustumCulled = false; this.scene.add(m); bone.attach(m); m.visible = stains;
     m.userData.wearer = a; this.worn.add(m); (a.stains ||= []).push(m);
-    if (a.stains.length > 4) { const old = a.stains.shift(); old.removeFromParent(); old.geometry.dispose(); this.worn.delete(old); }
+    if (a.stains.length > 4) { this.removeStain(a.stains[0]); }
     return m;
   }
   /** Somebody was hit by a projectile. */
@@ -165,6 +170,6 @@ export class Aftermath {
       M.compose(c.p, Q, S.setScalar(1)); if (c.slot < 0) c.slot = this.brass.add(M); else this.brass.set(c.slot, M);
       if (still) this.cases.splice(i, 1);
     }
-    for (const o of this.worn) if (!o.userData.wearer.object.parent) { o.removeFromParent(); o.geometry.dispose(); this.worn.delete(o); } // they have left
+    for (const o of this.worn) if (!o.userData.wearer.object.parent) { this.removeStain(o); } // they have left
   }
 }
