@@ -44,7 +44,7 @@ export class Character {
     if (!(this.mode === 'move' && intent.gait === 'sprint')) this.stamina = Math.min(100, this.stamina + (this.guarding ? 6 : 15) * TICK);
     if (this.stamina > 25) this.winded = false;
     this[this.mode](world, intent);
-    if (this.y < -25) { this.capsule.place(this.home.x, this.home.y + 0.5, this.home.z); this.take(); this.vy = 0; world.emit('returned', { id: this.id }); }
+    if (this.y < (world.scene.floor ?? -25)) { this.capsule.place(this.home.x, this.home.y + 0.5, this.home.z); this.take(); this.vy = 0; world.emit('returned', { id: this.id }); }
   }
   take() { const c = this.capsule; this.x = c.x; this.y = c.y; this.z = c.z; }
 

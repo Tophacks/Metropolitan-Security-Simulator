@@ -33,14 +33,17 @@ Phases overlap. A box is ticked only when the work has been tested.
 - [x] Officials with memory and bounded outside advice
 - [x] Eight agencies with four uniforms each, on bodies and faces made from numbers
 - [ ] Conversations with officials
-- [ ] Residents with social ties
+- [x] Residents with social ties (Town12)
 
 **6. Region**
 - [x] Six-district scenario
-- [ ] 50,000 residents at 20× speed on an ordinary computer
+- [x] Town12: streets, terrain and 7,544 buildings from CARLA's open map
+- [x] 50,000 residents faster than 20× real time without drawing
+- [ ] The same with the 3D view on an ordinary gaming computer
 
 **7. Optional NVIDIA features**
 - [ ] DLSS and speech or facial animation behind an off-by-default interface
 
 **8. Release**
-- [ ] Tutorial, accessibility review, translations, packaged builds
+- [x] Windows installer, built and tried by CI
+- [ ] Installer tried by hand; tutorial, accessibility review, translations

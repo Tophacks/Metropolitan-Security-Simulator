@@ -89,8 +89,8 @@ export class PhysicalView {
   // --- models ---------------------------------------------------------------------------------------------------------------------------
   template(key, make) { if (!this.templates.has(key)) this.templates.set(key, make()); return this.templates.get(key); }
   async figure(model, f) {
-    const s = await this.template('p:' + model, async () => { const g = this.load && await this.load(model, this.detail).catch(() => null), object = g ? g.scene : mannequin(this.library, COAT[model] || 0x666666); return prepare(object, this.library); }); if (f.gone) return;
-    f.object = T.cloneSkinned(s.object); f.object.traverse(o => { if (o.isMesh) o.castShadow = true, o.frustumCulled = false; }); f.rig = s; f.bones = this.library.names.map(n => f.object.getObjectByName(n)); f.anim = new Animator(this.library, s.scale); this.root.add(f.object); f.ready = true;
+    const s = await this.template('p:' + model, async () => { const g = this.load && await this.load(model, this.detail).catch(() => null), object = g ? g.scene : mannequin(this.library, COAT[model] || 0x666666); return { ...prepare(object, this.library), actualModel: !!g }; }); if (f.gone) return;
+    f.object = T.cloneSkinned(s.object); f.object.traverse(o => { if (o.isMesh) o.castShadow = true, o.frustumCulled = false; }); f.rig = s; f.actualModel = s.actualModel; f.bones = this.library.names.map(n => f.object.getObjectByName(n)); f.anim = new Animator(this.library, s.scale); this.root.add(f.object); f.ready = true;
   }
   async car(model, c) {
     const g = this.load && await this.load(model, this.detail).catch(() => null), object = g ? g.scene.clone() : cart(SPECS[model]); if (c.gone) return;
@@ -100,13 +100,13 @@ export class PhysicalView {
 }
 
 /** Remember how each bone rests, so that poses in character space can be turned into the bone's own axes. */
-function prepare(object, library) {
+export function prepare(object, library) {
   object.updateMatrixWorld(true); const q = new T.Quaternion(), rest = [];
   for (const n of library.names) { const b = object.getObjectByName(n); rest.push({ parent: b.parent.getWorldQuaternion(new T.Quaternion()).invert(), own: b.getWorldQuaternion(q).clone(), position: b.position.clone() }); }
   const hip = object.getObjectByName('pelvis').getWorldPosition(new T.Vector3()).y; return { object, rest, scale: hip / library.head[library.at.pelvis][1] };
 }
 const turnBy = new T.Quaternion(), shift = new T.Vector3();
-function apply(f, pose) {
+export function apply(f, pose) {
   const { rest, scale } = f.rig, n = f.bones.length;
   for (let i = 0; i < n; i++) f.bones[i].quaternion.copy(rest[i].parent).multiply(turnBy.set(pose[i * 4], pose[i * 4 + 1], pose[i * 4 + 2], pose[i * 4 + 3])).multiply(rest[i].own);
   const k = f.anim.lib.at.pelvis; f.bones[k].position.copy(rest[k].position).add(shift.set(pose[n * 4], pose[n * 4 + 1], pose[n * 4 + 2]).multiplyScalar(scale).applyQuaternion(rest[k].parent));

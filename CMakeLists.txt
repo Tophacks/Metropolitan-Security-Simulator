@@ -25,7 +25,9 @@ else()
   target_compile_options(metrosim_core PRIVATE -fno-exceptions -fno-rtti)
 endif()
 if(METRO_SANITIZE)
-  target_compile_options(metrosim_core PUBLIC -fsanitize=address,undefined -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS)
+  # The core has no run-time type information. What links to it must not have it either: the check of object types would otherwise
+  # read type information that is not there from everything that both sides share.
+  target_compile_options(metrosim_core PUBLIC -fno-rtti -fsanitize=address,undefined -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS)
   target_link_options(metrosim_core PUBLIC -fsanitize=address,undefined)
 endif()
 
@@ -91,11 +93,48 @@ if(METRO_NATIVE_JOLT)
   set_tests_properties(world.clearance PROPERTIES ENVIRONMENT "METRO_EXPECT_JOLT=1")
 endif()
 
-add_executable(metrosim_establishment_tests Tests/simulation/establishment_tests.cpp)
+# A city laid out from an imported map (Documentation/MAPS.md).
+add_executable(metrosim_map_tests Tests/simulation/map_tests.cpp)
+target_link_libraries(metrosim_map_tests PRIVATE metrosim_core)
+foreach(group layout streets ground week refusals)
+  add_test(NAME map.${group} COMMAND metrosim_map_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
+endforeach()
+
+# The shared combat core by itself, without a city or police.
+add_executable(metrosim_combat_tests Tests/simulation/combat_tests.cpp)
+target_link_libraries(metrosim_combat_tests PRIVATE metrosim_core)
+add_test(NAME combat.core COMMAND metrosim_combat_tests)
+add_executable(metrosim_combat_benchmark Benchmarks/combat_engine.cpp)
+target_link_libraries(metrosim_combat_benchmark PRIVATE metrosim_core)
+
+# Residents as characters: offences, police contact, casualties, assemblies (Documentation/SOCIETY.md).
+add_executable(metrosim_society_tests Tests/simulation/society_tests.cpp)
 find_package(Threads REQUIRED)
+target_link_libraries(metrosim_society_tests PRIVATE metrosim_core Threads::Threads)
+foreach(group crowd apart indoors crime contact assembly judgement saves sanity threat standoff pace inquiry alarm scene law emergency operation tactics interior plots acceptance encounter entry firearms factions profiles specialists natural operations engagements replay)
+  add_test(NAME society.${group} COMMAND metrosim_society_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
+endforeach()
+
+add_executable(metrosim_establishment_tests Tests/simulation/establishment_tests.cpp)
 target_link_libraries(metrosim_establishment_tests PRIVATE metrosim_core Threads::Threads)
 foreach(group officials recruitment divisions equipment contacts dissent character autonomy migration recovery procurement restructuring)
   add_test(NAME establishment.${group}
            COMMAND metrosim_establishment_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${CMAKE_SOURCE_DIR}/Tests/simulation/saves ${group})
 endforeach()
+set_tests_properties(society.law society.emergency society.standoff society.operation society.tactics society.plots society.acceptance society.encounter society.entry society.natural society.operations society.engagements PROPERTIES PROCESSORS 3) # several cities at once
 set_tests_properties(establishment.dissent establishment.character establishment.recovery establishment.procurement establishment.restructuring PROPERTIES PROCESSORS 4) # they run several cities at once
+
+# Vehicles, traffic and the work of the emergency services (Documentation/EMERGENCY.md).
+add_executable(metrosim_emergency_tests Tests/simulation/emergency_tests.cpp)
+target_link_libraries(metrosim_emergency_tests PRIVATE metrosim_core Threads::Threads)
+set(METRO_EMERGENCY_GROUPS dynamics impacts driving crashes demos_a demos_b scenes search boarding upkeep occupants on_foot)
+foreach(group ${METRO_EMERGENCY_GROUPS})
+  add_test(NAME emergency.${group} COMMAND metrosim_emergency_tests ${CMAKE_SOURCE_DIR}/Simulation/Data ${group})
+endforeach()
+set_tests_properties(emergency.driving emergency.crashes emergency.demos_a emergency.demos_b emergency.scenes emergency.search emergency.boarding emergency.upkeep emergency.occupants emergency.on_foot PROPERTIES PROCESSORS 3)
+
+# Independent imported-map routing fixtures. Actual Town12 graph is generated
+# out of tree by town12-audit; base simulation tests remain unchanged.
+add_executable(metrosim_town12_graph_tests Tests/town12/graph.cpp)
+target_link_libraries(metrosim_town12_graph_tests PRIVATE metrosim_core)
+add_test(NAME town12.graph COMMAND metrosim_town12_graph_tests)

@@ -23,6 +23,8 @@ void Simulation::openInvestigation(const Incident& inc) {
     double score = -1e9;
     for (const auto& ag : w.agencies) {
         if (!ag.can[idx(Capability::Investigation)] && !ag.can[idx(Capability::Intelligence)]) continue;
+        // An offence is investigated by a service that may lead in such a matter.
+        if (w.law.enabled && !t.administrative && section("leads", t.key) && !section("leads", t.key, &ag)) continue;
         const double s = (ag.id == inc.lead ? 1 : 0) + effectOf(ag, Policy::InvestigationFocus) -
                          (t.administrative && ag.id == inc.subject ? 5 : 0);
         if (s > score) score = s, best = ag.id;
@@ -51,6 +53,8 @@ void Simulation::openInvestigation(const Incident& inc) {
         v.title =
             "Conflicting assessments: " + at(w.agencies, inc.lead).shortName + " and " + at(w.agencies, inc.subject).shortName;
     w.investigations.push_back(std::move(v));
+    openFile(w.investigations.back());
+    sceneToFile(w.investigations.back());
 }
 
 void Simulation::assignInvestigator(Investigation& v) {
@@ -107,12 +111,16 @@ void Simulation::accountabilityHour() {
         if (ag.can[idx(Capability::Intelligence)] || ag.can[idx(Capability::Investigation)]) analysts.push_back(ag.id);
     const double u = r.uniform();
     if (analysts.size() < 2 || conflict == kNone) return;
-    const Id a = at(analysts, r.index(sizeOf(analysts)));
+    Id a = at(analysts, r.index(sizeOf(analysts)));
     Id b = at(analysts, r.index(sizeOf(analysts)));
     if (a == b) return;
-    if (u >= 0.0016 * static_cast<double>(analysts.size()) * (1.2 - at(at(w.agencies, a).cooperation, b))) return;
-    const Id district = r.index(sizeOf(w.districts));
+    if (u >=
+        (w.law.enabled ? 2.5 : 1) * 0.0016 * static_cast<double>(analysts.size()) * (1.2 - at(at(w.agencies, a).cooperation, b)))
+        return;
+    Id district = r.index(sizeOf(w.districts));
     const double severity = r.range(0.2, 0.8);
+    // With characters there has to be something that they really disagree about.
+    if (w.law.enabled && !assessmentsClash(a, b, district)) return;
     const Id id = createIncident(conflict, district, severity);
     Incident& inc = at(w.incidents, id);
     inc.lead = a;
@@ -143,6 +151,7 @@ void Simulation::investigationsDay() {
     Rng& r = rng(Stream::Institutions);
     for (auto& v : w.investigations) {
         if (!v.open) continue;
+        const double before = v.progress;
         if (v.oversight) {
             v.progress += (0.3 + 1.4 * w.oversight.funding) * std::min(1.0, (1 + 10 * w.oversight.funding) / held);
         } else {
@@ -156,14 +165,22 @@ void Simulation::investigationsDay() {
             const double focus = 0.4 + 1.2 * effectOf(ag, Policy::InvestigationFocus);
             v.progress += focus * (0.55 + 0.75 * commandOf(ag, Branch::Investigation)) * (0.7 + 0.5 * skill) * at(pace, ag.id);
         }
-        if (v.progress < v.effort) continue;
+        // Where residents are characters, a case is not a matter of time but of what points to whom.
+        const Id file = w.society.enabled && !v.accountability ? caseOf(v.incident) : kNone;
+        if (file != kNone ? !caseDay(v, file, std::min(2.0, v.progress - before)) : v.progress < v.effort) continue;
 
         v.open = false;
         v.closed = w.now;
         Incident& inc = at(w.incidents, v.incident);
         const std::string& key = def(inc).key;
         const bool individual = minds() && key == "misconduct" && conductFinding(v, inc);
-        if (!individual) v.substantiated = r.chance(clamp01(0.15 + 0.75 * v.evidence));
+        if (file != kNone) {
+            const Case& f = at(w.society.cases, file);
+            v.substantiated = f.stage == CaseStage::Charged;
+            v.evidence = f.suspect == kNone ? 0.1 : weightOf(f, f.suspect);
+        } else if (!individual) {
+            v.substantiated = r.chance(clamp01(0.15 + 0.75 * v.evidence));
+        }
         District& d = at(w.districts, inc.district);
         if (v.oversight && v.substantiated) {
             ++w.oversight.findings;
@@ -215,10 +232,12 @@ void Simulation::investigationsDay() {
             v.finding = v.substantiated ? "Mandates clarified; both agencies accept the ruling."
                                         : "No agreement on the mandate; the question stays open.";
         } else if (key == "intelligence_conflict") {
-            const Id right = r.chance(0.5) ? inc.lead : inc.subject;
+            Id right = r.chance(0.5) ? inc.lead : inc.subject;
+            if (w.law.enabled) right = betterFounded(inc, right);
             v.finding = v.substantiated
                             ? "The assessment by the " + at(w.agencies, right).shortName + " was the better supported."
                             : "The evidence does not settle the disagreement.";
+            if (v.substantiated) clashSettled(inc, right);
             if (v.substantiated) at(w.agencies, right).reputation = clamp01(at(w.agencies, right).reputation + 0.01);
         } else {
             v.finding = v.substantiated ? "Responsibility established; the case was referred to the courts."

@@ -10,7 +10,7 @@ import numpy as np
 
 from . import blender  # bpy first: it is what makes mathutils importable
 import mathutils  # isort: skip
-from .core.skeleton import grounded, hand_pose
+from .core.skeleton import grip_frame, grounded, hand_pose
 from .generators import characters
 from .registry import ROOT, generate, merge, specifications
 
@@ -27,6 +27,10 @@ ARMS = ["sidearm_aldane_p4", "sidearm_corvane_s9", "device_lumenar_arc", "device
 WORN = ["armour_greywell_shift", "armour_orrin_guardian", "armour_orrin_bastion", "armour_hexley_carapace", "helmet_fenwick_dome", "helmet_orrin_crest", "goggles_fenwick_clearline", "respirator_fenwick", "respirator_hexley_aerie", "shield_orrin_rampart", "shield_fenwick_round"]
 TOOLS = ["radio_brightmoor_link", "radio_lumenar_chorus", "camera_brightmoor_witness", "camera_lumenar_iris", "restraints_greywell", "flashlight_brightmoor_beam", "binoculars_brightmoor_scout", "medkit_caldera_field", "medkit_caldera_responder", "rescue_caldera_ropeworks", "comms_brightmoor_relay", "comms_lumenar_mast", "robot_hexley_burrow"]
 SPECIALISTS = ["traffic_officer", "response_officer", "public_order_officer", "canine_officer", "flight_officer", "marine_officer", "hazard_officer", "rescue_officer", "forensic_officer"]
+#: what the specialist teams brought with them
+TACTICAL = ["rifle_aldane_ranger", "carbine_corvane_c3", "precision_hexley_meridian", "shotgun_corvane_gate", "launcher_fenwick_lob", "launcher_lumenar_hush",
+            "sidearm_tarnfield_marshal", "sidearm_hexley_vesper", "headset_lumenar_quill", "optic_lumenar_owl", "trauma_caldera_surge", "helmet_hexley_sable",
+            "shield_hexley_screen", "armour_greywell_carrier", "drone_brightmoor_kestrel", "drone_hexley_lark", "robot_hexley_marten"]
 #: people with equipment: (character, pose, [(item, socket)])
 KITTED = [
     ("municipal_officer", "present", [("armour_greywell_shift", "chest"), ("sidearm_aldane_p4", "hip_r"), ("device_lumenar_arc", "hand_r"), ("baton_greywell", "belt_l"), ("radio_brightmoor_link", "shoulder_l"), ("camera_brightmoor_witness", "sternum")]),
@@ -37,6 +41,16 @@ KITTED = [
     ("provincial_officer", "idle", [("armour_orrin_guardian", "chest"), ("rifle_tarnfield_warden", "back"), ("sidearm_corvane_s9", "hip_r"), ("flashlight_brightmoor_beam", "hand_l")]),
     ("hazard_officer", "radio", [("armour_orrin_bastion", "chest"), ("helmet_fenwick_dome", "head"), ("robot_hexley_burrow", "ground")]),
 ]
+#: the specialist teams
+TEAMS = [
+    ("response_officer", "shield", [("armour_greywell_carrier", "chest"), ("helmet_hexley_sable", "head"), ("shield_hexley_screen", "forearm_l"), ("sidearm_hexley_vesper", "hip_r")]),
+    ("response_officer", "aim", [("armour_greywell_carrier", "chest"), ("helmet_hexley_sable", "head"), ("optic_lumenar_owl", "head"), ("headset_lumenar_quill", "head"), ("carbine_corvane_c3", "hand_r")]),
+    ("tactical_medic", "treat", [("armour_greywell_carrier", "chest"), ("helmet_hexley_sable", "head"), ("trauma_caldera_surge", "belt_r")]),
+    ("technical_officer", "idle", [("headset_lumenar_quill", "head"), ("drone_hexley_lark", "ground")]),
+    ("investigative_agent", "radio", [("headset_lumenar_quill", "head")]),
+]
+
+
 def equip(ob, items):
     """Attach items to the sockets of a character and hide the clothes they replace."""
     specs = specifications()
@@ -49,10 +63,10 @@ def equip(ob, items):
                 c.hide_render = True
 
 
-def kitted():
+def kitted(people=KITTED):
     specs = specifications()
-    for n, (who, pose, items) in enumerate(KITTED):
-        ob, a = place(specs[who], ((n - (len(KITTED) - 1) / 2) * 1.12 - 0.35, 0, 0), -40)
+    for n, (who, pose, items) in enumerate(people):
+        ob, a = place(specs[who], ((n - (len(people) - 1) / 2) * 1.12 - 0.35, 0, 0), -40)
         equip(ob, items)
         blender.set_pose(ob, grounded(a.skeleton, pose, 0.1))
 
@@ -78,6 +92,10 @@ FACE = ["", "eyeBlinkLeft eyeBlinkRight", "mouthSmileLeft mouthSmileRight eyeSqu
 #: character, pose and view of each hand on the hands sheet
 HAND_ROWS = [[("civilian_a", "", v) for v in ("back", "palm", "side")] + [("civilian_a", "relaxed", "side"), ("civilian_a", "loose_fist", "front")],
              [("government_official", p, v) for p, v in (("relaxed", "back"), ("point", "side"), ("press", "palm"))] + [("paramedic", "grip", "front"), ("coast_guard_formal", "relaxed", "back")]]
+#: person, clip, moment, tool and heading on the tools sheet
+USERS = [("construction_worker", "work", 0.0, "tool_pickaxe", -65), ("construction_worker", "work", 0.27, "tool_sledgehammer", -65), ("construction_worker", "work", 0.5, "tool_pickaxe", -40), ("municipal_officer", "radio", 0.1, "tool_radio", -25), ("paramedic", "radio", 0.1, "tool_radio", -60)]
+#: person, clip, moment, tool, and the side each close-up is seen from (forward, left, up)
+GRIPS = [("civilian_a", "work", 0.5, "tool_pickaxe", (0.8, -1.0, 0.1)), ("civilian_a", "work", 0.5, "tool_sledgehammer", (0.6, 1.0, 0.3)), ("government_official", "radio", 0.1, "tool_radio", (1.0, -0.2, 0.0)), ("government_official", "radio", 0.1, "tool_radio", (-1.0, 0.35, 0.1)), ("paramedic", "work", 0.0, "tool_pickaxe", (0.5, -1.0, 0.5))]
 #: physique for the anatomy sheet; the models wear a plain fitted base layer
 BODIES = [dict(height=1.58, weight=49, age=24, fat=0.21, frame=0.05), dict(height=1.66, weight=62, age=35, fat=0.27, frame=0.10), dict(height=1.64, weight=88, age=52, fat=0.40, frame=0.10), dict(height=1.76, weight=64, age=22, fat=0.12, frame=0.85), dict(height=1.80, weight=84, age=34, fat=0.15, frame=1.0), dict(height=1.76, weight=108, age=49, fat=0.35, frame=0.9), dict(height=1.70, weight=68, age=78, fat=0.24, frame=0.8)]
 POSES = ["idle", "walk", "run", "limp", "crouch", "radio", "work"]
@@ -130,6 +148,8 @@ SHEETS = {
     "people_lods": lambda: (lineup([(s, n) for s in named(["municipal_officer", "civilian_b"]) for n in (0, 1, 2)], 0.92, -18), front(1.0, 9, 5.8)),
     "people_materials": lambda: (lineup(named(["municipal_officer", "coast_guard_formal", "firefighter"]), 0.62, -25, 1.6), front(1.36, 4, 1.75)),
     "people_hands": lambda: (left_hands(HAND_ROWS), front(0.8, 4, 0.98)),
+    "people_tools": lambda: (users(1.3), front(1.05, 9, 7.9)),
+    "people_grips": lambda: (grips(), front(1.0, 4, 1.45)),
     "people_comparison": lambda: (comparison(), front(1.0, 9, 7.2)),
     "vehicles_civilian": lambda: (row(CIVIL, 0.6, -55, 5, 9), dict(camera=(0, -28, 8.0), target=(1, 0.3, 1.2), lens=30)),
     "vehicles_security": lambda: (row(POLICE, 0.5, -55, 5, 9), dict(camera=(0, -24, 6.2), target=(0, 0, 1.2), lens=30)),
@@ -141,6 +161,8 @@ SHEETS = {
     "equipment_tools": lambda: (display(TOOLS, 7, 0.62, 0.84, -45), dict(camera=(0, -5.2, 0.4), target=(0, 0, -0.42), lens=44, ground_z=-1.25)),
     "characters_specialist": lambda: (row(SPECIALISTS, 0.02, -78, 9, 1.7), dict(camera=(0, -13.5, 2.4), target=(0, 0.2, 0.95), lens=39)),
     "characters_equipped": lambda: (kitted(), dict(camera=(0, -12.0, 2.0), target=(0, 0, 0.98), lens=44)),
+    "equipment_specialist": lambda: (display(TACTICAL, 6, 1.12, 0.84, -45), dict(camera=(0, -9.0, 0.3), target=(0, 0, -0.95), lens=44, ground_z=-2.6)),
+    "characters_teams": lambda: (kitted(TEAMS), dict(camera=(0, -9.0, 1.8), target=(0, 0, 0.95), lens=44)),
     "animations": lambda: (poses(), dict(camera=(0, -10.6, 1.9), target=(0, 0, 1.0), lens=46)),
     "buildings_security": lambda: (row(SECURITY, 14, 20, 3, 78), dict(camera=(0, -190, 105), target=(0, 26, 10), lens=38)),
     "buildings_civic": lambda: (row(CIVIC, 16, 20, 3, 88), dict(camera=(0, -230, 125), target=(0, 32, 10), lens=36)),
@@ -165,6 +187,37 @@ def lineup(items, gap, yaw=0.0, level=None, pose="idle"):
                 keys = getattr(part.data, "shape_keys", None)
                 if keys and name in keys.key_blocks:
                     keys.key_blocks[name].value = float(amount or 1)
+
+
+def users(gap=1.35):
+    specs = specifications()
+    for i, (name, clip, t, tool, yaw) in enumerate(USERS):
+        ob, a = place(specs[name], (0, (i - (len(USERS) - 1) / 2) * gap, 0), yaw)
+        blender.set_pose(ob, grounded(a.skeleton, clip, t))
+        held, _ = place(specs[tool], (0, 0, 0))
+        blender.attach(held, ob)
+
+
+def grips(gap=0.29):
+    """Hands around their tools, cut off at the forearm."""
+    specs = specifications()
+    for i, (name, clip, t, tool, view) in enumerate(GRIPS):
+        a = generate(specs[name], 0)
+        a.parts = [p for p in a.parts if p.name == "arms"]
+        sk, pose = a.skeleton, grounded(a.skeleton, clip, t)
+        ends = [(np.array(sk.head[f"hand_{s}"]), np.array(sk.tail[f"hand_{s}"])) for s in ("lr" if clip == "work" else "r")]
+        ob = blender.build(a)
+        for part in (o for o in ob.children_recursive if o.type == "MESH"):
+            blender.trim(part, lambda p: any((np.array(p) - w) @ (e - w) > -0.05 * np.linalg.norm(e - w) and p[1] * w[1] > 0 for w, e in ends))
+        blender.set_pose(ob, pose)
+        held, _ = place(specs[tool], (0, 0, 0))
+        blender.attach(held, ob)
+        held.parent, held.matrix_parent_inverse = ob, ob.matrix_world.inverted()
+        mid, along, _ = grip_frame(sk, sk.matrices(pose))
+        toward = np.array(view) / np.linalg.norm(view)
+        up = along - toward * (along @ toward)
+        up /= np.linalg.norm(up)
+        blender.turn(ob, np.stack((toward, np.cross(up, toward), up)), mid - along * (0.09 if clip == "work" else 0), (0, (i - (len(GRIPS) - 1) / 2) * gap, 1.0))
 
 
 def left_hands(rows, gap=0.19, rise=0.26):
@@ -301,7 +354,7 @@ def collapse(ob, asset, centre, radius, fall=True):
 
 
 #: sheets that show faces closely enough to need the full texture
-CLOSE = ("people_portraits", "people_faces", "people_expressions", "people_materials", "people_hands")
+CLOSE = ("people_portraits", "people_faces", "people_expressions", "people_materials", "people_hands", "people_grips")
 
 
 def sheet(name, path, size=(1600, 900), samples=40):

@@ -1,0 +1,1783 @@
+{
+    "key": "town12",
+    "name": "Harrowgate Metropolitan Area",
+    "map": "town12",
+    "society": true,
+    "civilians": 3000,
+    "districts": [
+        {
+            "key": "harrowgate",
+            "name": "Harrowgate Centre",
+            "kind": "downtown",
+            "represented_residents": 120000,
+            "resident_share": 1.0,
+            "job_share": 1.5
+        },
+        {
+            "key": "fernhill",
+            "name": "Fernhill",
+            "kind": "residential",
+            "represented_residents": 130000,
+            "resident_share": 1.6,
+            "job_share": 0.6
+        },
+        {
+            "key": "westbrook",
+            "name": "Westbrook",
+            "kind": "residential",
+            "represented_residents": 50000,
+            "resident_share": 1.0,
+            "job_share": 0.3
+        },
+        {
+            "key": "eastmoor",
+            "name": "Eastmoor",
+            "kind": "residential",
+            "represented_residents": 90000,
+            "resident_share": 1.3,
+            "job_share": 0.6
+        },
+        {
+            "key": "parliament",
+            "name": "Parliament Quarter",
+            "kind": "civic",
+            "represented_residents": 55000,
+            "resident_share": 0.6,
+            "job_share": 1.2
+        },
+        {
+            "key": "southfields",
+            "name": "Southfields",
+            "kind": "industrial",
+            "represented_residents": 5000,
+            "resident_share": 0.12,
+            "job_share": 0.5
+        }
+    ],
+    "links": [],
+    "contractors": [
+        {
+            "name": "Northgate Civil Works",
+            "crews": 24,
+            "productivity": 1.0,
+            "roads": true,
+            "buildings": true,
+            "vehicles": false
+        },
+        {
+            "name": "Tidewater Construction",
+            "crews": 20,
+            "productivity": 1.1,
+            "roads": false,
+            "buildings": true,
+            "vehicles": false
+        },
+        {
+            "name": "Municipal Fleet Garage",
+            "crews": 12,
+            "productivity": 1.0,
+            "roads": false,
+            "buildings": false,
+            "vehicles": true
+        }
+    ],
+    "tuning": {
+        "annual_recovery_budget": 32000000.0,
+        "materials_per_week": 900,
+        "delivery_vans": 24,
+        "incident_rate": 0.55
+    },
+    "agencies": [
+        {
+            "key": "metropolitan_police",
+            "name": "Metropolitan Police Service",
+            "short_name": "Metro Police",
+            "colour": "#2f6fb5",
+            "capabilities": [
+                "patrol",
+                "investigation",
+                "tactical",
+                "forensic",
+                "command"
+            ],
+            "jurisdiction": [
+                {
+                    "incidents": [
+                        "property_crime",
+                        "violent_crime",
+                        "armed_incident",
+                        "civil_disturbance",
+                        "peaceful_demonstration",
+                        "traffic_collision",
+                        "missing_person",
+                        "infrastructure_failure",
+                        "storm_damage",
+                        "public_disturbance",
+                        "financial_crime",
+                        "homicide",
+                        "weapons_offence",
+                        "missing_child",
+                        "lost_hiker"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": true
+                },
+                {
+                    "incidents": [
+                        "security_threat",
+                        "arrest_operation"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": false
+                },
+                {
+                    "incidents": [
+                        "fire",
+                        "medical_emergency",
+                        "building_collapse",
+                        "flooding",
+                        "industrial_accident"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": false
+                }
+            ],
+            "strength": 150,
+            "annual_budget": 18550000.0,
+            "patrol_share": 0.6,
+            "fleet": {
+                "patrol_car": 25,
+                "unmarked_car": 6,
+                "armoured_response": 1,
+                "forensic_van": 2,
+                "command_vehicle": 1,
+                "support_van": 2,
+                "armoured_rescue": 1
+            },
+            "policies": {
+                "visible_patrol": 0.6,
+                "community_engagement": 0.5,
+                "transparency": 0.55
+            },
+            "legal_authority": [
+                "Acts under the Metropolitan Policing Act",
+                "General policing in every city district"
+            ],
+            "legal_limits": [
+                "Needs a warrant to enter private premises",
+                "May not restrict a lawful assembly because of its message"
+            ],
+            "organisation": {
+                "tier": "municipal",
+                "chief_title": "Chief of Police",
+                "deputies": [
+                    {
+                        "title": "Deputy Chief, Field Operations",
+                        "branches": [
+                            "patrol",
+                            "investigation",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "title": "Deputy Chief, Corporate Command",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "staffing": {
+                    "patrol": 0.66,
+                    "investigation": 0.12,
+                    "administration": 0.06,
+                    "professional_standards": 0.04,
+                    "training": 0.05,
+                    "communications": 0.07
+                },
+                "divisions": [
+                    {
+                        "name": "Patrol Division",
+                        "commander": "Patrol Division Commander",
+                        "branches": [
+                            "patrol"
+                        ]
+                    },
+                    {
+                        "name": "Major Investigations Division",
+                        "commander": "Major Investigations Commander",
+                        "branches": [
+                            "investigation"
+                        ]
+                    },
+                    {
+                        "name": "Corporate Services Division",
+                        "commander": "Corporate Services Commander",
+                        "branches": [
+                            "administration",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "name": "Standards and Training Division",
+                        "commander": "Standards and Training Commander",
+                        "branches": [
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "districts": [
+                    {
+                        "district": "harrowgate"
+                    },
+                    {
+                        "district": "fernhill"
+                    },
+                    {
+                        "district": "eastmoor"
+                    },
+                    {
+                        "district": "westbrook"
+                    }
+                ],
+                "supervisor_share": 0.2,
+                "academy_days": 120,
+                "probation_days": 180,
+                "retirement_age": 63
+            }
+        },
+        {
+            "key": "provincial_police",
+            "name": "Provincial Police Service",
+            "short_name": "Provincial",
+            "colour": "#8a5a2b",
+            "capabilities": [
+                "patrol",
+                "investigation",
+                "tactical",
+                "forensic"
+            ],
+            "jurisdiction": [
+                {
+                    "incidents": [
+                        "traffic_collision",
+                        "infrastructure_failure"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [
+                        "arterial",
+                        "highway",
+                        "bridge",
+                        "tunnel"
+                    ],
+                    "primary": true
+                },
+                {
+                    "incidents": [
+                        "armed_incident",
+                        "missing_person"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": true
+                },
+                {
+                    "incidents": [
+                        "property_crime",
+                        "violent_crime",
+                        "armed_incident",
+                        "civil_disturbance",
+                        "peaceful_demonstration",
+                        "traffic_collision",
+                        "missing_person",
+                        "infrastructure_failure",
+                        "storm_damage",
+                        "security_threat",
+                        "public_disturbance",
+                        "arrest_operation",
+                        "homicide",
+                        "weapons_offence",
+                        "missing_child",
+                        "lost_hiker"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": false
+                }
+            ],
+            "strength": 80,
+            "annual_budget": 10200000.0,
+            "patrol_share": 0.6,
+            "fleet": {
+                "suv": 11,
+                "unmarked_car": 4,
+                "armoured_response": 1,
+                "forensic_van": 1,
+                "support_van": 1,
+                "armoured_rescue": 1
+            },
+            "policies": {
+                "investigation_focus": 0.6,
+                "visible_patrol": 0.45
+            },
+            "legal_authority": [
+                "Acts under the Metropolitan Policing Act",
+                "Policing of arterial roads and highways",
+                "Major-case support to municipal services"
+            ],
+            "legal_limits": [
+                "Enters municipal cases on request or by shared mandate"
+            ],
+            "organisation": {
+                "tier": "provincial",
+                "chief_title": "Provincial Commissioner",
+                "deputies": [
+                    {
+                        "title": "Deputy Commissioner, Field Operations",
+                        "branches": [
+                            "patrol",
+                            "investigation",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "title": "Deputy Commissioner, Services",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "staffing": {
+                    "patrol": 0.66,
+                    "investigation": 0.12,
+                    "administration": 0.06,
+                    "professional_standards": 0.04,
+                    "training": 0.05,
+                    "communications": 0.07
+                },
+                "divisions": [
+                    {
+                        "name": "Patrol Division",
+                        "commander": "Patrol Division Commander",
+                        "branches": [
+                            "patrol"
+                        ]
+                    },
+                    {
+                        "name": "Major Investigations Division",
+                        "commander": "Major Investigations Commander",
+                        "branches": [
+                            "investigation"
+                        ]
+                    },
+                    {
+                        "name": "Corporate Services Division",
+                        "commander": "Corporate Services Commander",
+                        "branches": [
+                            "administration",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "name": "Standards and Training Division",
+                        "commander": "Standards and Training Commander",
+                        "branches": [
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "districts": [
+                    {
+                        "district": "fernhill"
+                    },
+                    {
+                        "district": "southfields"
+                    }
+                ],
+                "supervisor_share": 0.2,
+                "academy_days": 120,
+                "probation_days": 180,
+                "retirement_age": 63
+            }
+        },
+        {
+            "key": "fire_ems",
+            "name": "Fire and Emergency Medical Services",
+            "short_name": "Fire & EMS",
+            "colour": "#c0392b",
+            "capabilities": [
+                "medical",
+                "fire",
+                "rescue",
+                "command"
+            ],
+            "jurisdiction": [
+                {
+                    "incidents": [
+                        "fire",
+                        "medical_emergency",
+                        "storm_damage",
+                        "building_collapse",
+                        "flooding",
+                        "industrial_accident"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": true
+                },
+                {
+                    "incidents": [],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": false
+                }
+            ],
+            "strength": 175,
+            "annual_budget": 23500000.0,
+            "patrol_share": 0.0,
+            "fleet": {
+                "ambulance": 16,
+                "fire_engine": 10,
+                "rescue_truck": 2,
+                "command_vehicle": 1
+            },
+            "policies": {
+                "preparedness": 0.7,
+                "mutual_aid": 0.7
+            },
+            "legal_authority": [
+                "Acts under the Metropolitan Policing Act",
+                "Command of fire and rescue scenes"
+            ],
+            "legal_limits": [
+                "No powers of arrest",
+                "Shares patient information only with consent or court order"
+            ],
+            "organisation": {
+                "tier": "emergency",
+                "chief_title": "Fire Chief",
+                "deputies": [
+                    {
+                        "title": "Deputy Chief, Operations",
+                        "branches": [
+                            "patrol",
+                            "investigation",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "title": "Deputy Chief, Services",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "staffing": {
+                    "patrol": 0.78,
+                    "investigation": 0.02,
+                    "administration": 0.06,
+                    "professional_standards": 0.03,
+                    "training": 0.05,
+                    "communications": 0.06
+                },
+                "divisions": [
+                    {
+                        "name": "Patrol Division",
+                        "commander": "Patrol Division Commander",
+                        "branches": [
+                            "patrol"
+                        ]
+                    },
+                    {
+                        "name": "Major Investigations Division",
+                        "commander": "Major Investigations Commander",
+                        "branches": [
+                            "investigation"
+                        ]
+                    },
+                    {
+                        "name": "Corporate Services Division",
+                        "commander": "Corporate Services Commander",
+                        "branches": [
+                            "administration",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "name": "Standards and Training Division",
+                        "commander": "Standards and Training Commander",
+                        "branches": [
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "districts": [
+                    {
+                        "district": "harrowgate"
+                    },
+                    {
+                        "district": "fernhill"
+                    },
+                    {
+                        "district": "eastmoor"
+                    },
+                    {
+                        "district": "westbrook"
+                    },
+                    {
+                        "district": "parliament"
+                    }
+                ],
+                "supervisor_share": 0.2,
+                "academy_days": 120,
+                "probation_days": 180,
+                "retirement_age": 60
+            }
+        },
+        {
+            "key": "federal_police",
+            "name": "Federal Police Service",
+            "short_name": "Federal Police",
+            "colour": "#5b4b8a",
+            "capabilities": [
+                "patrol",
+                "investigation",
+                "tactical"
+            ],
+            "jurisdiction": [
+                {
+                    "incidents": [
+                        "security_threat",
+                        "cyber_incident",
+                        "threat_to_official"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": true
+                },
+                {
+                    "incidents": [
+                        "property_crime",
+                        "violent_crime",
+                        "armed_incident",
+                        "civil_disturbance",
+                        "arrest_operation",
+                        "public_disturbance",
+                        "border_incident",
+                        "weapons_offence"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": false
+                }
+            ],
+            "strength": 60,
+            "annual_budget": 8900000.0,
+            "patrol_share": 0.6,
+            "fleet": {
+                "suv": 7,
+                "unmarked_car": 4,
+                "armoured_response": 2,
+                "support_van": 2
+            },
+            "policies": {
+                "investigation_focus": 0.65
+            },
+            "legal_authority": [
+                "Acts under the Federal Security Act",
+                "Federal offences and threats that cross jurisdictions"
+            ],
+            "legal_limits": [
+                "Local offences only at the request of the local service, in every district"
+            ],
+            "organisation": {
+                "tier": "federal",
+                "chief_title": "Commissioner",
+                "deputies": [
+                    {
+                        "title": "Deputy Commissioner, Federal Policing",
+                        "branches": [
+                            "patrol",
+                            "investigation",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "title": "Deputy Commissioner, Management",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "staffing": {
+                    "patrol": 0.58,
+                    "investigation": 0.2,
+                    "administration": 0.07,
+                    "professional_standards": 0.04,
+                    "training": 0.05,
+                    "communications": 0.06
+                },
+                "divisions": [
+                    {
+                        "name": "Patrol Division",
+                        "commander": "Patrol Division Commander",
+                        "branches": [
+                            "patrol"
+                        ]
+                    },
+                    {
+                        "name": "Major Investigations Division",
+                        "commander": "Major Investigations Commander",
+                        "branches": [
+                            "investigation"
+                        ]
+                    },
+                    {
+                        "name": "Corporate Services Division",
+                        "commander": "Corporate Services Commander",
+                        "branches": [
+                            "administration",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "name": "Standards and Training Division",
+                        "commander": "Standards and Training Commander",
+                        "branches": [
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "districts": [
+                    {
+                        "district": "parliament"
+                    }
+                ],
+                "supervisor_share": 0.2,
+                "academy_days": 150,
+                "probation_days": 270,
+                "retirement_age": 63
+            }
+        },
+        {
+            "key": "federal_guard",
+            "name": "Federal Guard",
+            "short_name": "Federal Guard",
+            "colour": "#5c6b3c",
+            "capabilities": [
+                "patrol",
+                "tactical",
+                "protective"
+            ],
+            "jurisdiction": [
+                {
+                    "incidents": [
+                        "civil_disturbance",
+                        "storm_damage"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": false
+                },
+                {
+                    "incidents": [
+                        "security_threat",
+                        "threat_to_official"
+                    ],
+                    "district_kinds": [
+                        "civic"
+                    ],
+                    "road_kinds": [],
+                    "primary": false
+                }
+            ],
+            "strength": 60,
+            "annual_budget": 8050000.0,
+            "patrol_share": 0.1,
+            "fleet": {
+                "suv": 6,
+                "armoured_response": 3,
+                "support_van": 1,
+                "armoured_rescue": 1
+            },
+            "policies": {
+                "preparedness": 0.75,
+                "force_restraint": 0.65
+            },
+            "legal_authority": [
+                "Acts under the Federal Security Act",
+                "Assists civil authorities when they ask for it"
+            ],
+            "legal_limits": [
+                "No independent powers of arrest",
+                "Deploys only under civilian command"
+            ],
+            "organisation": {
+                "tier": "specialist",
+                "chief_title": "Commandant",
+                "deputies": [
+                    {
+                        "title": "Deputy Commandant, Operations",
+                        "branches": [
+                            "patrol",
+                            "investigation",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "title": "Deputy Commandant, Services",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "staffing": {
+                    "patrol": 0.74,
+                    "investigation": 0.03,
+                    "administration": 0.07,
+                    "professional_standards": 0.04,
+                    "training": 0.07,
+                    "communications": 0.05
+                },
+                "divisions": [
+                    {
+                        "name": "Patrol Division",
+                        "commander": "Patrol Division Commander",
+                        "branches": [
+                            "patrol"
+                        ]
+                    },
+                    {
+                        "name": "Major Investigations Division",
+                        "commander": "Major Investigations Commander",
+                        "branches": [
+                            "investigation"
+                        ]
+                    },
+                    {
+                        "name": "Corporate Services Division",
+                        "commander": "Corporate Services Commander",
+                        "branches": [
+                            "administration",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "name": "Standards and Training Division",
+                        "commander": "Standards and Training Commander",
+                        "branches": [
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "districts": [
+                    {
+                        "district": "parliament"
+                    }
+                ],
+                "supervisor_share": 0.2,
+                "academy_days": 150,
+                "probation_days": 180,
+                "retirement_age": 63
+            }
+        },
+        {
+            "key": "investigative_bureau",
+            "name": "Federal Investigative Bureau",
+            "short_name": "Investigative Bureau",
+            "colour": "#34495e",
+            "capabilities": [
+                "investigation"
+            ],
+            "jurisdiction": [
+                {
+                    "incidents": [
+                        "security_threat",
+                        "armed_incident",
+                        "financial_crime",
+                        "arrest_operation",
+                        "cyber_incident"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": false
+                }
+            ],
+            "strength": 40,
+            "annual_budget": 6800000.0,
+            "patrol_share": 0.2,
+            "fleet": {
+                "unmarked_car": 10
+            },
+            "policies": {
+                "investigation_focus": 0.8,
+                "transparency": 0.45
+            },
+            "legal_authority": [
+                "Acts under the Federal Security Act",
+                "Complex and institutional investigations"
+            ],
+            "legal_limits": [
+                "Surveillance requires judicial approval"
+            ],
+            "organisation": {
+                "tier": "federal",
+                "chief_title": "Bureau Director",
+                "deputies": [
+                    {
+                        "title": "Deputy Director, Investigations",
+                        "branches": [
+                            "patrol",
+                            "investigation",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "title": "Deputy Director, Management",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "staffing": {
+                    "patrol": 0.06,
+                    "investigation": 0.7,
+                    "administration": 0.09,
+                    "professional_standards": 0.05,
+                    "training": 0.05,
+                    "communications": 0.05
+                },
+                "divisions": [
+                    {
+                        "name": "Operations Division",
+                        "commander": "Operations Division Commander",
+                        "branches": [
+                            "patrol",
+                            "investigation"
+                        ]
+                    },
+                    {
+                        "name": "Support Division",
+                        "commander": "Support Division Commander",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training",
+                            "communications"
+                        ]
+                    }
+                ],
+                "districts": [
+                    {
+                        "district": "harrowgate"
+                    }
+                ],
+                "supervisor_share": 0.2,
+                "academy_days": 150,
+                "probation_days": 270,
+                "retirement_age": 65
+            }
+        },
+        {
+            "key": "intelligence_service",
+            "name": "Intelligence Service",
+            "short_name": "Intelligence",
+            "colour": "#1f7a7a",
+            "capabilities": [
+                "intelligence"
+            ],
+            "jurisdiction": [
+                {
+                    "incidents": [
+                        "security_threat"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": false
+                }
+            ],
+            "strength": 36,
+            "annual_budget": 6350000.0,
+            "patrol_share": 0.1,
+            "fleet": {
+                "unmarked_car": 6
+            },
+            "policies": {
+                "transparency": 0.25,
+                "investigation_focus": 0.7
+            },
+            "legal_authority": [
+                "Acts under the Federal Security Act",
+                "Threat assessment for the government"
+            ],
+            "legal_limits": [
+                "No powers of arrest",
+                "May not collect on lawful protest"
+            ],
+            "organisation": {
+                "tier": "specialist",
+                "chief_title": "Director of Intelligence",
+                "deputies": [
+                    {
+                        "title": "Deputy Director, Assessment",
+                        "branches": [
+                            "patrol",
+                            "investigation",
+                            "communications"
+                        ]
+                    },
+                    {
+                        "title": "Deputy Director, Management",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training"
+                        ]
+                    }
+                ],
+                "staffing": {
+                    "patrol": 0.05,
+                    "investigation": 0.7,
+                    "administration": 0.09,
+                    "professional_standards": 0.06,
+                    "training": 0.05,
+                    "communications": 0.05
+                },
+                "divisions": [
+                    {
+                        "name": "Operations Division",
+                        "commander": "Operations Division Commander",
+                        "branches": [
+                            "patrol",
+                            "investigation"
+                        ]
+                    },
+                    {
+                        "name": "Support Division",
+                        "commander": "Support Division Commander",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training",
+                            "communications"
+                        ]
+                    }
+                ],
+                "districts": [
+                    {
+                        "district": "parliament"
+                    }
+                ],
+                "supervisor_share": 0.2,
+                "academy_days": 150,
+                "probation_days": 180,
+                "retirement_age": 65
+            }
+        },
+        {
+            "key": "border_services",
+            "name": "Border Services",
+            "short_name": "Border Services",
+            "colour": "#7f8c3d",
+            "capabilities": [
+                "patrol",
+                "border"
+            ],
+            "jurisdiction": [
+                {
+                    "incidents": [
+                        "property_crime",
+                        "security_threat"
+                    ],
+                    "district_kinds": [
+                        "industrial"
+                    ],
+                    "road_kinds": [],
+                    "primary": false
+                },
+                {
+                    "incidents": [
+                        "border_incident"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": true
+                }
+            ],
+            "strength": 30,
+            "annual_budget": 4150000.0,
+            "patrol_share": 0.4,
+            "fleet": {
+                "suv": 5
+            },
+            "policies": {},
+            "legal_authority": [
+                "Acts under the Federal Security Act",
+                "Inspection at ports of entry"
+            ],
+            "legal_limits": [
+                "Authority ends at the port of entry"
+            ],
+            "organisation": {
+                "tier": "federal",
+                "chief_title": "Border Commissioner",
+                "staffing": {
+                    "patrol": 0.66,
+                    "investigation": 0.12,
+                    "administration": 0.08,
+                    "professional_standards": 0.04,
+                    "training": 0.05,
+                    "communications": 0.05
+                },
+                "divisions": [
+                    {
+                        "name": "Operations Division",
+                        "commander": "Operations Division Commander",
+                        "branches": [
+                            "patrol",
+                            "investigation"
+                        ]
+                    },
+                    {
+                        "name": "Support Division",
+                        "commander": "Support Division Commander",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training",
+                            "communications"
+                        ]
+                    }
+                ],
+                "districts": [
+                    {
+                        "district": "southfields"
+                    }
+                ],
+                "supervisor_share": 0.2,
+                "academy_days": 150,
+                "probation_days": 270,
+                "retirement_age": 63
+            }
+        },
+        {
+            "key": "transit_police",
+            "name": "Transit Police",
+            "short_name": "Transit Police",
+            "colour": "#8e44ad",
+            "capabilities": [
+                "patrol"
+            ],
+            "jurisdiction": [
+                {
+                    "incidents": [
+                        "property_crime",
+                        "violent_crime",
+                        "public_disturbance"
+                    ],
+                    "district_kinds": [
+                        "downtown"
+                    ],
+                    "road_kinds": [],
+                    "primary": true
+                },
+                {
+                    "incidents": [
+                        "traffic_collision"
+                    ],
+                    "district_kinds": [],
+                    "road_kinds": [],
+                    "primary": false
+                }
+            ],
+            "strength": 30,
+            "annual_budget": 4050000.0,
+            "patrol_share": 0.6,
+            "fleet": {
+                "patrol_car": 6
+            },
+            "policies": {
+                "community_engagement": 0.6
+            },
+            "legal_authority": [
+                "Acts under the Metropolitan Policing Act",
+                "Policing of stations, buses and rail"
+            ],
+            "legal_limits": [
+                "Hands serious cases to the police of jurisdiction"
+            ],
+            "organisation": {
+                "tier": "specialist",
+                "chief_title": "Transit Police Chief",
+                "staffing": {
+                    "patrol": 0.72,
+                    "investigation": 0.06,
+                    "administration": 0.06,
+                    "professional_standards": 0.04,
+                    "training": 0.05,
+                    "communications": 0.07
+                },
+                "divisions": [
+                    {
+                        "name": "Operations Division",
+                        "commander": "Operations Division Commander",
+                        "branches": [
+                            "patrol",
+                            "investigation"
+                        ]
+                    },
+                    {
+                        "name": "Support Division",
+                        "commander": "Support Division Commander",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training",
+                            "communications"
+                        ]
+                    }
+                ],
+                "districts": [
+                    {
+                        "district": "harrowgate"
+                    }
+                ],
+                "supervisor_share": 0.2,
+                "academy_days": 150,
+                "probation_days": 180,
+                "retirement_age": 63
+            }
+        },
+        {
+            "key": "protective_services",
+            "name": "Protective Services",
+            "short_name": "Protective Services",
+            "colour": "#2c3e50",
+            "capabilities": [
+                "protective",
+                "patrol"
+            ],
+            "jurisdiction": [
+                {
+                    "incidents": [
+                        "security_threat",
+                        "peaceful_demonstration",
+                        "threat_to_official"
+                    ],
+                    "district_kinds": [
+                        "civic"
+                    ],
+                    "road_kinds": [],
+                    "primary": false
+                }
+            ],
+            "strength": 27,
+            "annual_budget": 3900000.0,
+            "patrol_share": 0.3,
+            "fleet": {
+                "suv": 4,
+                "unmarked_car": 2
+            },
+            "policies": {
+                "force_restraint": 0.7
+            },
+            "legal_authority": [
+                "Acts under the Federal Security Act",
+                "Protection of officials and public buildings"
+            ],
+            "legal_limits": [
+                "No investigative powers"
+            ],
+            "organisation": {
+                "tier": "specialist",
+                "chief_title": "Director of Protection",
+                "staffing": {
+                    "patrol": 0.7,
+                    "investigation": 0.08,
+                    "administration": 0.07,
+                    "professional_standards": 0.04,
+                    "training": 0.06,
+                    "communications": 0.05
+                },
+                "divisions": [
+                    {
+                        "name": "Operations Division",
+                        "commander": "Operations Division Commander",
+                        "branches": [
+                            "patrol",
+                            "investigation"
+                        ]
+                    },
+                    {
+                        "name": "Support Division",
+                        "commander": "Support Division Commander",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training",
+                            "communications"
+                        ]
+                    }
+                ],
+                "districts": [
+                    {
+                        "district": "parliament"
+                    }
+                ],
+                "supervisor_share": 0.2,
+                "academy_days": 150,
+                "probation_days": 180,
+                "retirement_age": 63
+            }
+        },
+        {
+            "key": "corrections_service",
+            "name": "Corrections Service",
+            "short_name": "Corrections",
+            "colour": "#6d4c41",
+            "capabilities": [
+                "corrections"
+            ],
+            "jurisdiction": [
+                {
+                    "incidents": [],
+                    "district_kinds": [],
+                    "road_kinds": [
+                        "water"
+                    ],
+                    "primary": false
+                }
+            ],
+            "strength": 33,
+            "annual_budget": 4350000.0,
+            "patrol_share": 0.0,
+            "fleet": {
+                "suv": 3
+            },
+            "policies": {
+                "transparency": 0.4
+            },
+            "legal_authority": [
+                "Acts under the Metropolitan Policing Act",
+                "Custody ordered by a court"
+            ],
+            "legal_limits": [
+                "Subject to inspection by the independent ombudsman"
+            ],
+            "organisation": {
+                "tier": "specialist",
+                "chief_title": "Corrections Commissioner",
+                "staffing": {
+                    "patrol": 0.72,
+                    "investigation": 0.03,
+                    "administration": 0.09,
+                    "professional_standards": 0.06,
+                    "training": 0.05,
+                    "communications": 0.05
+                },
+                "divisions": [
+                    {
+                        "name": "Operations Division",
+                        "commander": "Operations Division Commander",
+                        "branches": [
+                            "patrol",
+                            "investigation"
+                        ]
+                    },
+                    {
+                        "name": "Support Division",
+                        "commander": "Support Division Commander",
+                        "branches": [
+                            "administration",
+                            "professional_standards",
+                            "training",
+                            "communications"
+                        ]
+                    }
+                ],
+                "districts": [
+                    {
+                        "district": "eastmoor"
+                    }
+                ],
+                "supervisor_share": 0.2,
+                "academy_days": 150,
+                "probation_days": 180,
+                "retirement_age": 63
+            }
+        }
+    ],
+    "facilities": [
+        {
+            "kind": "police_headquarters",
+            "name": "Metropolitan Police Headquarters",
+            "district": "harrowgate",
+            "agency": "metropolitan_police"
+        },
+        {
+            "kind": "police_station",
+            "name": "Fernhill Station",
+            "district": "fernhill",
+            "agency": "metropolitan_police"
+        },
+        {
+            "kind": "police_station",
+            "name": "Eastmoor Station",
+            "district": "eastmoor",
+            "agency": "metropolitan_police"
+        },
+        {
+            "kind": "police_station",
+            "name": "Westbrook Station",
+            "district": "westbrook",
+            "agency": "metropolitan_police"
+        },
+        {
+            "kind": "police_station",
+            "name": "Provincial Detachment, Fernhill",
+            "district": "fernhill",
+            "agency": "provincial_police"
+        },
+        {
+            "kind": "police_station",
+            "name": "Provincial Detachment, Southfields",
+            "district": "southfields",
+            "agency": "provincial_police"
+        },
+        {
+            "kind": "fire_station",
+            "name": "Fire Station 1",
+            "district": "harrowgate",
+            "agency": "fire_ems"
+        },
+        {
+            "kind": "fire_station",
+            "name": "Fire Station 2",
+            "district": "fernhill",
+            "agency": "fire_ems"
+        },
+        {
+            "kind": "fire_station",
+            "name": "Fire Station 3",
+            "district": "eastmoor",
+            "agency": "fire_ems"
+        },
+        {
+            "kind": "fire_station",
+            "name": "Fire Station 4",
+            "district": "westbrook",
+            "agency": "fire_ems"
+        },
+        {
+            "kind": "fire_station",
+            "name": "Fire Station 5",
+            "district": "parliament",
+            "agency": "fire_ems"
+        },
+        {
+            "kind": "police_station",
+            "name": "Federal Police Regional Office",
+            "district": "parliament",
+            "agency": "federal_police"
+        },
+        {
+            "kind": "government_building",
+            "name": "Federal Guard Armoury",
+            "district": "parliament",
+            "agency": "federal_guard"
+        },
+        {
+            "kind": "government_building",
+            "name": "Bureau Field Office",
+            "district": "harrowgate",
+            "agency": "investigative_bureau"
+        },
+        {
+            "kind": "intelligence_headquarters",
+            "name": "Intelligence Headquarters",
+            "district": "parliament",
+            "agency": "intelligence_service"
+        },
+        {
+            "kind": "government_building",
+            "name": "Border Services Inland Terminal",
+            "district": "southfields",
+            "agency": "border_services"
+        },
+        {
+            "kind": "police_station",
+            "name": "Transit Police Office",
+            "district": "harrowgate",
+            "agency": "transit_police"
+        },
+        {
+            "kind": "government_building",
+            "name": "Protective Services House",
+            "district": "parliament",
+            "agency": "protective_services"
+        },
+        {
+            "kind": "prison",
+            "name": "Eastmoor Remand Centre",
+            "district": "eastmoor",
+            "agency": "corrections_service"
+        },
+        {
+            "kind": "hospital",
+            "name": "Harrowgate General Hospital",
+            "district": "harrowgate",
+            "agency": ""
+        },
+        {
+            "kind": "hospital",
+            "name": "Fernhill Community Hospital",
+            "district": "fernhill",
+            "agency": ""
+        },
+        {
+            "kind": "operations_centre",
+            "name": "Regional Operations Centre",
+            "district": "harrowgate",
+            "agency": ""
+        },
+        {
+            "kind": "government_building",
+            "name": "Parliament House",
+            "district": "parliament",
+            "agency": ""
+        },
+        {
+            "kind": "government_building",
+            "name": "Ministry of Public Safety",
+            "district": "parliament",
+            "agency": ""
+        },
+        {
+            "kind": "maintenance_depot",
+            "name": "Eastmoor Civil Works Depot",
+            "district": "eastmoor",
+            "agency": ""
+        }
+    ],
+    "oversight_name": "Independent Security Oversight Commission",
+    "legislation": [
+        {
+            "key": "MPA",
+            "title": "Metropolitan Policing Act",
+            "version": 1,
+            "sections": [
+                {
+                    "id": "MPA 1",
+                    "title": "Local crime and public safety",
+                    "text": "Municipal police lead in matters of local crime and public safety in every district, government districts included.",
+                    "rule": "leads",
+                    "matters": [
+                        "property_crime",
+                        "violent_crime",
+                        "civil_disturbance",
+                        "peaceful_demonstration",
+                        "public_disturbance",
+                        "false_alarm",
+                        "storm_damage",
+                        "homicide",
+                        "weapons_offence",
+                        "missing_child",
+                        "lost_hiker"
+                    ],
+                    "tiers": [
+                        "municipal"
+                    ]
+                },
+                {
+                    "id": "MPA 2",
+                    "title": "Shared matters",
+                    "text": "Municipal and provincial police may both lead in armed incidents, searches for missing persons, traffic and damage to infrastructure.",
+                    "rule": "leads",
+                    "matters": [
+                        "armed_incident",
+                        "missing_person",
+                        "traffic_collision",
+                        "infrastructure_failure",
+                        "storm_damage",
+                        "missing_child",
+                        "lost_hiker"
+                    ],
+                    "tiers": [
+                        "municipal",
+                        "provincial"
+                    ]
+                },
+                {
+                    "id": "MPA 3",
+                    "title": "Transit",
+                    "text": "The transit police lead in offences and disturbances in the centre, where the network is.",
+                    "rule": "leads",
+                    "matters": [
+                        "property_crime",
+                        "violent_crime",
+                        "public_disturbance"
+                    ],
+                    "agencies": [
+                        "transit_police"
+                    ]
+                },
+                {
+                    "id": "MPA 4",
+                    "title": "Financial crime",
+                    "text": "Municipal police, provincial police and the investigative bureau may lead in financial crime.",
+                    "rule": "leads",
+                    "matters": [
+                        "financial_crime"
+                    ],
+                    "tiers": [
+                        "municipal",
+                        "provincial"
+                    ],
+                    "agencies": [
+                        "investigative_bureau"
+                    ]
+                },
+                {
+                    "id": "MPA 5",
+                    "title": "Fire and rescue",
+                    "text": "The fire and ambulance service leads where lives are saved and not where offences are investigated.",
+                    "rule": "leads",
+                    "matters": [
+                        "fire",
+                        "medical_emergency",
+                        "storm_damage",
+                        "building_collapse",
+                        "flooding",
+                        "industrial_accident"
+                    ],
+                    "agencies": [
+                        "fire_ems"
+                    ]
+                },
+                {
+                    "id": "MPA 6",
+                    "title": "Power to detain",
+                    "text": "Only members of a police service may detain a person.",
+                    "rule": "arrest_powers",
+                    "agencies": [
+                        "metropolitan_police",
+                        "provincial_police",
+                        "federal_police",
+                        "transit_police",
+                        "border_services",
+                        "protective_services"
+                    ]
+                },
+                {
+                    "id": "MPA 13",
+                    "title": "Planned arrests",
+                    "text": "A planned arrest in a home needs the authorisation of a magistrate, who grants it when the evidence is at least this strong.",
+                    "rule": "arrest_evidence",
+                    "value": 0.45
+                },
+                {
+                    "id": "MPA 14",
+                    "title": "Validity",
+                    "text": "Such an authorisation is void after this number of days.",
+                    "rule": "authorisation_days",
+                    "value": 6
+                },
+                {
+                    "id": "MPA 7",
+                    "title": "Length of detention",
+                    "text": "A person who is not charged within this number of hours must be released.",
+                    "rule": "detention_hours",
+                    "value": 24
+                },
+                {
+                    "id": "MPA 8",
+                    "title": "Assemblies",
+                    "text": "Everybody at an assembly may be told to leave only when at least this share of them acts unlawfully. The message of an assembly is never a reason.",
+                    "rule": "dispersal_share",
+                    "value": 0.12
+                },
+                {
+                    "id": "MPA 9",
+                    "title": "Requests for assistance",
+                    "text": "A service that cannot cope may ask another one for crews. Assistance ends after this number of hours unless it is asked for again.",
+                    "rule": "request_hours",
+                    "value": 12
+                },
+                {
+                    "id": "MPA 10",
+                    "title": "Standing assistance",
+                    "text": "Standing assistance may be asked for once a service works at this share of its limit.",
+                    "rule": "request_strain",
+                    "value": 0.5
+                },
+                {
+                    "id": "MPA 11",
+                    "title": "Immediate danger",
+                    "text": "Where there is immediate danger, the nearest crew of any service may act without a request.",
+                    "rule": "immediate_danger",
+                    "value": 0.6
+                },
+                {
+                    "id": "MPA 12",
+                    "title": "Joint investigations",
+                    "text": "Two services may investigate a serious matter together when the one that holds it asks.",
+                    "rule": "joint_severity",
+                    "value": 0.45
+                }
+            ]
+        },
+        {
+            "key": "FSA",
+            "title": "Federal Security Act",
+            "version": 2,
+            "sections": [
+                {
+                    "id": "FSA 1",
+                    "title": "Federal leadership",
+                    "text": "Federal police lead in threats to national security and to those who hold a public office, and in attacks on the computers of public institutions.",
+                    "rule": "leads",
+                    "matters": [
+                        "security_threat",
+                        "cyber_incident",
+                        "threat_to_official"
+                    ],
+                    "agencies": [
+                        "federal_police"
+                    ]
+                },
+                {
+                    "id": "FSA 2",
+                    "title": "Federal offences",
+                    "text": "Offences at the border, the work of outside powers, sabotage, attacks on the computers of public institutions and threats against office holders are federal offences. The service that finds one hands it over. That an offence is serious, or happens near a government building, does not make it federal.",
+                    "rule": "federal_offence",
+                    "matters": [
+                        "smuggling",
+                        "surveillance",
+                        "cyber_attack",
+                        "sabotage",
+                        "threat_to_official",
+                        "foreign_influence",
+                        "border_violation"
+                    ],
+                    "agencies": [
+                        "federal_police",
+                        "investigative_bureau"
+                    ]
+                },
+                {
+                    "id": "FSA 3",
+                    "title": "Shared threats",
+                    "text": "Federal services, the police of protected places and the provincial police may join in a threat to national security without a request.",
+                    "rule": "concurrent",
+                    "matters": [
+                        "security_threat",
+                        "threat_to_official",
+                        "border_incident"
+                    ]
+                },
+                {
+                    "id": "FSA 4",
+                    "title": "Sharing of intelligence",
+                    "text": "An assessment may be shared with the police once it is at least this well founded.",
+                    "rule": "share_intelligence",
+                    "value": 0.35
+                },
+                {
+                    "id": "FSA 5",
+                    "title": "The border",
+                    "text": "The border services lead at the border. The federal police investigate what they find.",
+                    "rule": "leads",
+                    "matters": [
+                        "border_incident"
+                    ],
+                    "agencies": [
+                        "border_services",
+                        "federal_police"
+                    ]
+                }
+            ]
+        },
+        {
+            "key": "EMA",
+            "title": "Emergency Management Act",
+            "version": 1,
+            "sections": [
+                {
+                    "id": "EMA 1",
+                    "title": "When institutions fail",
+                    "text": "The services may apply for a declaration when at least this number of calls has gone unanswered for more than a quarter of an hour.",
+                    "rule": "emergency_calls",
+                    "value": 6
+                },
+                {
+                    "id": "EMA 2",
+                    "title": "Persistence",
+                    "text": "The condition must have lasted for this number of hours.",
+                    "rule": "emergency_hours",
+                    "value": 2
+                },
+                {
+                    "id": "EMA 3",
+                    "title": "Expiry",
+                    "text": "Every authority under a declaration ends after this number of days, or earlier when the services cope again.",
+                    "rule": "emergency_days",
+                    "value": 3
+                },
+                {
+                    "id": "EMA 4",
+                    "title": "Oversight",
+                    "text": "The oversight commission reports within this number of days whether the declaration was justified.",
+                    "rule": "emergency_review_days",
+                    "value": 10
+                }
+            ]
+        },
+        {
+            "key": "PAA",
+            "title": "Police Accountability Act",
+            "version": 1,
+            "sections": [
+                {
+                    "id": "PAA 1",
+                    "title": "Independent inquiry",
+                    "text": "The commission and not the service itself inquires when the harm to a person is above this level.",
+                    "rule": "independent_harm",
+                    "value": 0.3
+                },
+                {
+                    "id": "PAA 2",
+                    "title": "Time limit",
+                    "text": "A complaint is decided within this number of days.",
+                    "rule": "inquiry_days",
+                    "value": 30
+                },
+                {
+                    "id": "PAA 3",
+                    "title": "Leadership",
+                    "text": "The leadership of a service answers for this number of grave findings within four months.",
+                    "rule": "leadership_findings",
+                    "value": 3
+                }
+            ]
+        }
+    ]
+}

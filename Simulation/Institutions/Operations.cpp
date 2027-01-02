@@ -20,7 +20,9 @@ constexpr SimTime kServiceInterval = 60 * kDay;
 /// How a member at a desk spends a shift, in minutes. The rest of the eight hours is the member's own trade.
 constexpr double kDeskBriefing = 20, kDeskBreak = 30, kDeskHandover = 15, kDeskWork = 415;
 /// Classes of vehicle an agency always wants on the road. Tactical teams are on call, and detectives keep office hours.
-constexpr bool minimumCrewing(VehicleKind k) { return k != VehicleKind::UnmarkedCar && k != VehicleKind::ArmouredResponse; }
+constexpr bool minimumCrewing(VehicleKind k) {
+    return k != VehicleKind::UnmarkedCar && k != VehicleKind::ArmouredResponse && k < VehicleKind::CommandVehicle;
+}
 } // namespace
 
 SimTime Simulation::endOfShift(SimTime t) const { return t + kShift - (t + 2 * kHour) % kShift; } // 06:00, 14:00 and 22:00
@@ -125,11 +127,24 @@ void Simulation::shiftChange() {
         const auto take = [&](const Vehicle& v, Id district) {
             const VehicleKind k = v.kind;
             size_t best = 0;
-            int bestScore = -1;
+            int bestScore = -100;
+            const auto specialist = [&](Id p) { // where the law applies, response vehicles are for those trained for them
+                const Id d = p < sizeOf(w.establishment.members) ? at(w.establishment.members, p).division : kNone;
+                return d >= 0 && at(w.establishment.divisions, d).kind == est::DivisionKind::EmergencyResponse;
+            };
+            // Members of the smaller teams take their own vehicle, and nobody else does.
+            const auto keepsTo = [&](Id p, const Vehicle& own) {
+                const est::State& e = w.establishment;
+                const Id mine = p < sizeOf(e.members) ? at(e.members, p).division : kNone, its = reservedFor(own);
+                if (mine != kNone && mine == its && est::standby(at(e.divisions, mine).kind)) return 1;
+                return (mine != kNone && est::standby(at(e.divisions, mine).kind)) || its != kNone ? -1 : 0;
+            };
             for (size_t i = 0; i < crew.size(); ++i) {
                 if (!suits(crew[i], k, true) && !suits(crew[i], k, false)) continue;
                 const int score = 2 * suits(crew[i], k, true) + (at(w.people, crew[i]).district == district) +
                                   est::Establishment(*this).seated(crew[i], v.id) +
+                                  (w.law.enabled ? 6 * (specialist(crew[i]) == provides(k, Capability::Tactical)) : 0) +
+                                  (w.law.enabled ? 9 * keepsTo(crew[i], v) : 0) +
                                   3 * at(w.people, crew[i]).body.at.is(PlaceKind::Building, v.home); // already here
                 if (score > bestScore) bestScore = score, best = i;
             }
@@ -157,7 +172,17 @@ void Simulation::shiftChange() {
                 if (owned[k]) free[k] = available(static_cast<VehicleKind>(k));
             for (size_t i = 0; i < pool.size(); ++i) {
                 const size_t k = idx(at(w.vehicles, pool[i]).kind);
-                const double share = (fielded[k] + 0.5) / owned[k];
+                const bool first = w.law.enabled && static_cast<VehicleKind>(k) == VehicleKind::ArmouredResponse &&
+                                   fielded[k] < (w.campaign.on ? 3 : 2);             // operations need more of them
+                const double share = first ? -0.5 : (fielded[k] + 0.5) / owned[k];   // response teams choose their people early
+                if (const Id d = reservedFor(at(w.vehicles, pool[i])); d != kNone) { // stays in without enough of its own people
+                    const auto own = std::count_if(crew.begin(), crew.end(), [&](Id p) {
+                        return at(w.establishment.members, p).division == d && suits(p, static_cast<VehicleKind>(k), false);
+                    });
+                    if (own < crewSize(static_cast<VehicleKind>(k))) continue;
+                    if (best > -1) best = -1, pick = i; // before the patrol cars, which would take its people
+                    continue;
+                }
                 if (share < best && crewSize(static_cast<VehicleKind>(k)) <= free[k]) best = share, pick = i;
             }
             if (pick == pool.size()) break;
@@ -179,13 +204,24 @@ void Simulation::shiftChange() {
     // Those who are off go home, those called in at short notice come, and the next shift sets out in time.
     const SimTime next = endOfShift(w.now);
     for (const auto& p : w.people) {
-        if (p.home == kNone || (p.status >= PersonStatus::Retired && p.body.at.is(PlaceKind::Building, p.home))) continue;
+        if (p.home == kNone || p.status == PersonStatus::Deceased ||
+            (p.status >= PersonStatus::Retired && p.body.at.is(PlaceKind::Building, p.home)))
+            continue;
         schedule(w.now + (p.onDuty ? 1 : 4 + p.id * 7 % 15) * kMinute, EventType::OfficerMoves, p.id);
         if (p.status != PersonStatus::Active || holdsPost(p) || !rostered(p, next)) continue;
         const Building &a = at(w.buildings, p.home), &b = at(w.buildings, p.station);
         const auto travel = static_cast<SimTime>((std::abs(a.x - b.x) + std::abs(a.y - b.y)) / 7);
         schedule(std::max(w.now + 20 * kMinute, next - travel - (20 + p.id * 11 % 25) * kMinute), EventType::OfficerMoves, p.id);
     }
+}
+
+/// The small division that alone uses this vehicle, if there is one.
+Id Simulation::reservedFor(const Vehicle& v) const {
+    const est::State& e = w.establishment;
+    if (!w.law.enabled || v.id >= sizeOf(e.vehicleDivision)) return kNone;
+    const Id d = at(e.vehicleDivision, v.id);
+    if (d == kNone || !est::standby(at(e.divisions, d).kind)) return kNone;
+    return v.kind == VehicleKind::Ambulance || v.kind >= VehicleKind::SupportVan ? d : kNone;
 }
 
 /// Puts a crew in charge of a vehicle for the rest of the shift.
@@ -229,7 +265,9 @@ void Simulation::relieve(Id vehicle) {
     if (v.status != VehicleStatus::Available || !atBase(v) || endOfShift(w.now) - w.now < 2 * kHour) return;
     if (at(w.buildings, v.home).condition < 0.4 && v.id % 2) return;
     std::vector<std::pair<int, Id>> free;
+    const Id reserved = reservedFor(v);
     for (const auto& p : w.people) {
+        if (reserved != kNone && at(w.establishment.members, p.id).division != reserved) continue;
         if (p.agency != ag.id || !p.onDuty || p.unit != kNone || p.status != PersonStatus::Active || holdsPost(p)) continue;
         const bool detective = v.kind == VehicleKind::UnmarkedCar && p.branch == Branch::Investigation;
         if (!detective && p.branch != Branch::Patrol) continue;
@@ -325,6 +363,7 @@ void Simulation::deskShift(Agency& ag, const std::vector<Id>& staff, int crews) 
 void Simulation::standDown(Id unit) {
     Unit& u = at(w.units, unit);
     Vehicle& v = at(w.vehicles, u.vehicle);
+    dropTask(unit);
     u.incident = kNone;
     if (atBase(v)) {
         haltVehicle(v.id);
@@ -391,7 +430,8 @@ void Simulation::leaveCrew(Id person) {
         if (u.crew.size() == 1) haltVehicle(u.vehicle), u.mover = kNone, alight(u);
         double x, y, h;
         vehiclePosition(at(w.vehicles, u.vehicle), x, y, h);
-        p.body.at = {PlaceKind::Point, nodeOf({PlaceKind::Vehicle, u.vehicle}), x, y, h};
+        if (!w.society.enabled || p.body.at.kind != PlaceKind::Point)
+            p.body.at = {PlaceKind::Point, nodeOf({PlaceKind::Vehicle, u.vehicle}), x, y, h};
         if (u.crew.size() > 1) {
             u.crew.erase(std::find(u.crew.begin(), u.crew.end(), person));
             p.unit = kNone;
@@ -440,7 +480,7 @@ void Simulation::sendUnit(Id unit, Id node, UnitStatus status) {
     u.node = nodeOf(v.place);
     u.status = status;
     if (minds() && status == UnitStatus::Responding) crewSent(u);
-    const bool urgent = status == UnitStatus::Responding;
+    const bool urgent = status == UnitStatus::Responding && !quiet_;
     // Call handling and turnout: crews already on the road leave sooner; preparedness and a good dispatch desk shorten both.
     SimTime delay = 0;
     if (urgent) {
@@ -451,7 +491,20 @@ void Simulation::sendUnit(Id unit, Id node, UnitStatus status) {
     Place to{PlaceKind::Node, node};
     if (status == UnitStatus::Returning && !isVessel(v.kind))
         if (const Id s = findSpace(v, v.home, homeNode(v), true); s != kNone) to = {PlaceKind::Space, s};
-    board(u);
+    if (sector_ != kNone && !isVessel(v.kind)) { // a street to search
+        const Edge& e = at(w.edges, sector_);
+        const RoadSpot mid = streetSpot(sector_, e.length * along_, 0);
+        to = kerbBeside({PlaceKind::Point, node, mid.x, mid.y, mid.heading}, vehicleLength(v.kind));
+    } else if (goal_ != kNone) {
+        to = kerbBeside(doorstep(goal_), vehicleLength(v.kind));
+    } else if (status == UnitStatus::Responding && u.incident != kNone && !isVessel(v.kind)) {
+        if (const Place* spot = spotOf(u.incident))
+            to = kerbBeside(*spot, vehicleLength(v.kind), assemblyOf(u.incident) != kNone ? 18 : 0);
+    }
+    if (w.society.enabled)
+        delay = std::max(delay, walkBack(unit));
+    else
+        board(u);
     const Id mover = startMover(MoverKind::Unit, unit, v.place, to, TravelMode::Drive, urgent ? 1.8 : 1.0, urgent, delay, v.id);
     at(w.units, unit).mover = mover;
 }
@@ -606,6 +659,7 @@ void Simulation::unitArrived(Id unit) {
         u.status = UnitStatus::Station;
         return disband(u);
     }
+    if (u.status == UnitStatus::Transporting) return delivered(unit);
     if (u.status != UnitStatus::Patrolling || u.duty == Duty::Community) alight(u);
     if (u.status == UnitStatus::Responding && u.incident != kNone) {
         u.status = UnitStatus::OnScene;
@@ -622,6 +676,7 @@ void Simulation::unitArrived(Id unit) {
             }
         }
         if (minds()) crewArrived(unit);
+        if (w.society.enabled) sceneArrived(unit), crewLooks(unit), takeUpWork(unit);
         return;
     }
     if (u.status == UnitStatus::Returning) {
@@ -635,6 +690,7 @@ void Simulation::unitArrived(Id unit) {
             }
         }
     }
+    if (w.society.enabled && u.status == UnitStatus::Patrolling && u.duty == Duty::Community) takeUpWork(unit);
     if (u.duty == Duty::Community)
         planWork(u, 20, 40);
     else if (u.duty == Duty::Handover)
@@ -647,7 +703,13 @@ void Simulation::unitArrived(Id unit) {
 
 void Simulation::releaseUnit(Id unit) {
     Unit& u = at(w.units, unit);
+    if (w.society.enabled && engaged(unit)) { // first they finish with the person they are with
+        auto& waiting = w.society.releaseAfter;
+        if (!std::count(waiting.begin(), waiting.end(), unit)) waiting.push_back(unit);
+        return;
+    }
     u.incident = kNone;
+    if (w.society.enabled) fitToGo(unit); // whoever lies there waiting for an ambulance does not drive on to the next call
     const Vehicle& v = at(w.vehicles, u.vehicle);
     // Crews kept past the end of their shift, and crews of a vehicle that is now damaged, go off duty.
     if (u.crew.empty() || w.now >= u.shiftEnds || v.status != VehicleStatus::InUse) return standDown(unit);

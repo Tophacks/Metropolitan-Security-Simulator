@@ -11,14 +11,32 @@
 <canvas id="view"></canvas>
 <div id="top"><strong id="city">Loading</strong> <span id="clock"></span><div role="group" aria-label="Simulation speed" id="speeds"></div></div>
 <div id="bottom">
+  <div role="group" aria-label="View" id="views"></div>
+  <button id="return" title="Key G">Return</button>
+  <button id="lensing" aria-expanded="false" title="Key C">Camera settings</button>
+  <button id="hud" title="Key H">Display: full</button>
+  <button id="more" aria-pressed="false" title="More cameras and settings">More</button>
   <div role="group" aria-label="Camera" id="cameras"></div>
   <button id="next" title="Key N">Next</button>
-  <label>Detail <select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+  <button id="action" aria-pressed="false" title="Slows the clock and shows dangerous encounters wherever they begin">Combat observer</button>
+  <span id="indoors" hidden><label>Floor <select id="floor"></select></label> <label>View <select id="inview"><option value="overview">Overview</option><option value="corridor">Corridor camera</option><option value="follow">Follow somebody</option></select></label></span>
+  <label>Detail <select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+  <label>On-foot character <select id="avatar" aria-label="On-foot character"></select></label>
   <a href="physical.html">Training yard</a>
+  <label>Replays <select id="replays"><option value="">Live</option></select></label>
+  <span id="player" hidden><button id="play">Pause</button> <input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Position in the replay"> <button id="live">Back to live</button></span>
+  <label>Blood <select id="blood"><option value="on">On</option><option value="off">Off</option></select></label>
+  <a id="menu" href="menu.html">Main menu</a>
   <button id="sound" aria-pressed="false">Sound off</button>
+  <span id="nearby"></span>
   <span id="target" aria-live="polite"></span>
   <span id="stats"></span>
 </div>
+<section id="mission" aria-label="Operation" aria-live="polite" hidden></section>
+<section id="command" aria-label="Command" hidden></section>
+<ul id="notices" aria-label="Dangerous encounters" aria-live="polite"></ul>
+<ul id="forces" aria-label="Who takes part" hidden></ul>
+<ol id="history" aria-label="Course of the encounter" aria-live="polite" hidden></ol>
 <p id="message">Loading the city</p>
 <script type="module" src="observer.js"></script>
 </body>

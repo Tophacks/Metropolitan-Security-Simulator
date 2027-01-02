@@ -1,0 +1,20 @@
+name: CARLA 1.0 cooked release range inventory
+on:
+  push:
+    branches: [audit/town12]
+    paths: ['Tools/assets/carla_release_inventory.py', '.github/workflows/carla-cooked-survey.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python Tools/assets/carla_release_inventory.py --output reports/carla-release.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carla-release-inventory
+          path: reports/carla-release.json
+          if-no-files-found: error

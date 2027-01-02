@@ -25,9 +25,10 @@ const char* carriedState(const Simulation& sim, const Unit& u, Category c, bool 
         const IncidentTypeDef& t = at(w.scenario.incidentTypes, i.type);
         if (!t.lawful && t.hazard.distrust > 0) {
             if (c == Category::Shield) return "carried";
+            if (c == Category::LessLethalLauncher && i.severity > 0.4 && i.severity <= 0.6) return "carried";
             if (i.severity > 0.6 && (c == Category::Carbine || (c == Category::ConductedDevice && !selective))) return "carried";
         }
-        if (c == Category::MedicalKit && t.key == "medical_emergency") return "carried";
+        if ((c == Category::MedicalKit || c == Category::TraumaKit) && t.key == "medical_emergency") return "carried";
     }
     const SimTime hour = w.now % kDay / kHour;
     if (c == Category::Flashlight && (hour >= 21 || hour < 5) && u.status == UnitStatus::OnScene) return "carried";
@@ -109,13 +110,32 @@ void serviceRecord(const Simulation& sim, Id id, Obj& j, std::string& out) {
     j.str("uniform", uniformOf(sim, id));
 }
 
-const char* uniformOf(const Simulation& sim, Id person) {
-    static constexpr const char* outfits[] = {"patrol", "traffic", "plain",    "response", "public_order", "patrol",
-                                              "canine", "flight",  "marine",   "hazard",   "rescue",       "plain",
-                                              "plain",  "plain",   "forensic", "plain",    "plain",        "patrol"};
+void writeDrawn(const Simulation& sim, int64_t who, Obj& o) {
+    const Firearm* f = sim.firearmOf(who);
+    if (!f || !f->drawn) return;
+    o.integer("drawn", 1);
     const State& e = sim.w.establishment;
-    const Id division = at(e.members, person).division;
-    return division == kNo ? "patrol" : outfits[static_cast<size_t>(at(e.divisions, division).kind)];
+    if (f->item != kNone) o.str("weapon", nameOf(kCategoryNames, at(e.models, at(e.items, f->item).model).category));
+}
+
+const char* uniformOf(const Simulation& sim, Id person) {
+    static constexpr const char* outfits[] = {
+        "patrol", "traffic", "plain", "response", "public_order", "patrol", "canine", "flight", "marine",   "hazard",   "rescue",
+        "plain",  "plain",   "plain", "forensic", "plain",        "plain",  "patrol", "medic",  "response", "technical"};
+    static_assert(sizeof outfits / sizeof *outfits == kDivisionKinds);
+    const State& e = sim.w.establishment;
+    const Id division = at(e.members, person).division, unit = at(sim.w.people, person).unit;
+    if (division == kNo) return "patrol";
+    const DivisionKind kind = at(e.divisions, division).kind;
+    // Specialists dress for it when they go out as such a team. In a patrol car they are patrol officers like the others.
+    const bool specialist = kind == DivisionKind::Negotiation || kind == DivisionKind::TacticalMedical ||
+                            kind == DivisionKind::ArmouredRescue || kind == DivisionKind::TechnicalSupport;
+    if (specialist && unit != kNone && sim.specialistOf(at(sim.w.units, unit)) < 0) return "patrol";
+    if ((kind == DivisionKind::SearchRescue || kind == DivisionKind::HazardDisposal) && unit != kNone)
+        if (const Id v = at(sim.w.units, unit).vehicle; v != kNone && (at(sim.w.vehicles, v).kind == VehicleKind::PatrolCar ||
+                                                                       at(sim.w.vehicles, v).kind == VehicleKind::Suv))
+            return "patrol";
+    return outfits[static_cast<size_t>(kind)];
 }
 
 namespace {
@@ -416,16 +436,19 @@ bool detail(const Simulation& sim, const std::string& kind, Id id, Obj& j, std::
             o.integer("unit", q.unit);
         });
         list(j.key("fleet"), d.vehicles, [&](Id v) { appendQuoted(out, at(w.vehicles, v).callsign); });
-        list(j.key("requirements"), loadout(d.kind, at(e.agencies, d.agency).armed), [&](const Need& n) {
-            int have = 0;
-            for (Id p : d.members)
-                for (Id i : at(e.members, p).items) have += at(e.models, at(e.items, i).model).category == n.category;
-            Obj o(out);
-            o.str("category", nameOf(kCategoryNames, n.category));
-            o.integer("required", n.perMember >= 1 ? sizeOf(d.members)
-                                                   : std::max(1, static_cast<int>(std::ceil(n.perMember * sizeOf(d.members)))));
-            o.integer("issued", have);
-        });
+        list(j.key("requirements"),
+             loadout(d.kind, at(e.agencies, d.agency).armed, w.scenario.society && !w.scenario.legislation.empty()),
+             [&](const Need& n) {
+                 int have = 0;
+                 for (Id p : d.members)
+                     for (Id i : at(e.members, p).items) have += at(e.models, at(e.items, i).model).category == n.category;
+                 Obj o(out);
+                 o.str("category", nameOf(kCategoryNames, n.category));
+                 o.integer("required", n.perMember >= 1
+                                           ? sizeOf(d.members)
+                                           : std::max(1, static_cast<int>(std::ceil(n.perMember * sizeOf(d.members)))));
+                 o.integer("issued", have);
+             });
         j.strings("history", d.history);
         return true;
     }

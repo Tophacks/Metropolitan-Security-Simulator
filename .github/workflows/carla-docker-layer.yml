@@ -1,0 +1,21 @@
+name: Stream official cooked CARLA content inventory
+on:
+  push:
+    branches: [audit/town12]
+    paths: ['.github/workflows/carla-docker-layer.yml', 'Tools/assets/carla_docker_inventory.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: python Tools/assets/carla_docker_inventory.py --output reports/carla-cooked-layer.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: carla-cooked-layer-inventory
+          path: reports/carla-cooked-layer.json
+          if-no-files-found: warn

@@ -42,6 +42,7 @@ void Establishment::seed() {
 }
 
 bool Establishment::eligible(const Agency& ag, DivisionKind k) const {
+    if (static_cast<int>(k) >= kinds()) return false;
     const Capability c = facts(k).needs;
     if (c != Capability::Count && !ag.can[idx(c)]) return false;
     if (k == DivisionKind::SearchRescue)
@@ -63,9 +64,23 @@ int Establishment::generalists(const Agency& ag) const {
     return n;
 }
 
+bool Establishment::owns(const Agency& ag, int vehicle) const {
+    return std::any_of(ag.vehicles.begin(), ag.vehicles.end(), [&](Id v) {
+        return static_cast<int>(at(w.vehicles, v).kind) == vehicle && at(w.vehicles, v).status != VehicleStatus::WrittenOff;
+    });
+}
+
+void Establishment::extendCatalogue() {
+    if (!modern()) return;
+    for (auto& m : specialistModels())
+        if (std::none_of(e.models.begin(), e.models.end(), [&](const ItemModel& x) { return x.key == m.key; }))
+            e.models.push_back(std::move(m));
+}
+
 void Establishment::found() {
     e.schema = kSchema;
     e.models = defaultModels();
+    extendCatalogue();
     for (const auto& m : w.scenario.equipment) { // a scenario may change a model or add its own
         const auto same = std::find_if(e.models.begin(), e.models.end(), [&](const ItemModel& x) { return x.key == m.key; });
         if (same != e.models.end())
@@ -119,6 +134,8 @@ void Establishment::found() {
             if (kind == DivisionKind::Marine) value += 3;
             if (kind == DivisionKind::EmergencyResponse) value += 1.2;
             if (kind == DivisionKind::Investigations && !ag.can[idx(C::Patrol)]) value += 3;
+            if (modern() && (k >= kFirstDivisionKinds || kind == DivisionKind::Negotiation)) // where there is a vehicle for it
+                value += owns(ag, vehicleFor(kind, true)) ? 2.5 : k >= kFirstDivisionKinds ? -3 : 0;
             wish.push_back({-(value - facts(kind).overhead / 900 + e.plans.normal(0, 0.15)), k});
         }
         std::sort(wish.begin(), wish.end());
@@ -129,6 +146,14 @@ void Establishment::found() {
             const int posts = std::max(facts(kind).minimum, ag.authorisedStrength / 14);
             spare -= posts;
             at(e.divisions, createDivision(ag, kind, true)).establishment = posts;
+        }
+        // Every team has its least first. With what is left, those that must be able to come at any hour grow, one post at a
+        // time.
+        for (bool more = modern(); more && spare > 0;) {
+            more = false;
+            for (Id d : divisionsOf(a))
+                if (Division& x = at(e.divisions, d); spare > 0 && x.establishment < roundTheClock(x.kind))
+                    ++x.establishment, --spare, more = true;
         }
         std::vector<Id> staff;
         for (const auto& p : w.people)
@@ -148,7 +173,7 @@ void Establishment::found() {
 
         // Equipment already in use, of mixed age.
         for (Id d : own) {
-            const auto needs = loadout(at(e.divisions, d).kind, i.armed);
+            const auto needs = loadout(at(e.divisions, d).kind, i.armed, modern());
             const auto crew = at(e.divisions, d).members;
             for (const auto& n : needs) {
                 const int count = n.perMember >= 1
@@ -160,6 +185,14 @@ void Establishment::found() {
                         (cheapest < 0 || at(e.models, m).cost < at(e.models, cheapest).cost))
                         cheapest = m;
                 if (cheapest < 0) continue;
+                if (modern()) { // every service has bought its own over the years
+                    const bool selective = facts(at(e.divisions, d).kind).selective;
+                    std::vector<int> choice;
+                    for (int m = 0; m < sizeOf(e.models); ++m)
+                        if (at(e.models, m).category == n.category && (at(e.models, m).authorisation < 2 || selective))
+                            choice.push_back(m);
+                    if (!choice.empty()) cheapest = choice[static_cast<size_t>(a + (selective ? 1 : 0)) % choice.size()];
+                }
                 for (int k = 0; k < count; ++k) {
                     if (!e.supply.chance(0.88)) continue;
                     const Id item = createItem(cheapest, ag, e.supply.range(0.35, 1.0));
@@ -241,6 +274,23 @@ void Establishment::join(Id division, Id person) {
     m.qualification =
         clamp01((0.25 + 0.4 * at(w.people, person).skill) * (1 - 0.45 * facts(d.kind).difficulty) + (general(d.kind) ? 0.1 : 0));
     d.members.push_back(person);
+    spreadShifts(d, person);
+}
+
+/// Posts with which a team that is on call can crew its vehicle in every shift, with some of its people off.
+int Establishment::roundTheClock(DivisionKind kind) const {
+    if (!modern() || (!standby(kind) && kind != DivisionKind::EmergencyResponse)) return 0;
+    const int vehicle = vehicleFor(kind, true);
+    return vehicle < 0 ? 0 : 3 * crewSize(static_cast<VehicleKind>(vehicle)) + 3;
+}
+
+/// Whoever joins a team that is on call takes the shift in which it has the fewest people, so that it can come at any hour.
+void Establishment::spreadShifts(const Division& d, Id person) {
+    if (!modern() || (!standby(d.kind) && d.kind != DivisionKind::EmergencyResponse)) return;
+    std::array<int, 3> n{};
+    for (Id p : d.members)
+        if (p != person) ++at(n, at(w.people, p).shift);
+    at(w.people, person).shift = static_cast<int>(std::min_element(n.begin(), n.end()) - n.begin());
 }
 
 void Establishment::leave(Id person) {
@@ -339,9 +389,10 @@ void Establishment::shareVehicles(Agency& ag) {
     for (int round = 0; round < 2; ++round)
         for (Id d : own) {
             Division& x = at(e.divisions, d);
-            if (general(x.kind) || facts(x.kind).vehicle < 0 || sizeOf(x.members) < (round ? 6 : 1)) continue;
-            const auto v = std::find_if(free.begin(), free.end(),
-                                        [&](Id i) { return static_cast<int>(at(w.vehicles, i).kind) == facts(x.kind).vehicle; });
+            const int kind = vehicleFor(x.kind, modern());
+            if (general(x.kind) || kind < 0 || sizeOf(x.members) < (round ? 6 : 1)) continue;
+            const auto v =
+                std::find_if(free.begin(), free.end(), [&](Id i) { return static_cast<int>(at(w.vehicles, i).kind) == kind; });
             if (v == free.end()) continue;
             x.vehicles.push_back(*v);
             free.erase(v);
@@ -603,7 +654,7 @@ void Establishment::incidentClosed(const Incident& inc, bool good) {
     Institution& i = institution(lead);
     const double late = inc.arrived ? clamp01(static_cast<double>(inc.arrived - inc.reported) / 3600.0) : 1;
     i.casualties += inc.casualties * (good ? 0.15 + late : 1.5);
-    for (int k = 0; k < kDivisionKinds; ++k) {
+    for (int k = 0; k < kinds(); ++k) {
         const double r = relevance(static_cast<DivisionKind>(k), t.key);
         if (r > 0) at(i.demand, k) += r * (0.4 + inc.severity) * (good ? 1 : 1.5);
     }

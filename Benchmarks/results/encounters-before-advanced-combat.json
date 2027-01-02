@@ -1,0 +1,1716 @@
+[
+ {
+  "profile": "realism",
+  "seed": 1,
+  "days": 20,
+  "incidents": 655,
+  "violent_reports": 28,
+  "crimes_reported": 159,
+  "standoffs": 4,
+  "armed": 2,
+  "distant": 1,
+  "indoors": 0,
+  "meetings": 3,
+  "open_clashes": 0,
+  "finished": 4,
+  "unfinished": 0,
+  "discharges": 0,
+  "hits": 0,
+  "treated": 270,
+  "deaths": 6,
+  "arrests": 22,
+  "gave_up": 3,
+  "response_teams": 0,
+  "response_teams_refused": 1,
+  "visible_share": 4e-05,
+  "longest_quiet_days": 10.38,
+  "median_seconds": 25,
+  "districts": 3,
+  "outcomes": {
+   "police: calmed down after a word": 1,
+   "police: spoken with": 1,
+   "police: taken to a station": 2
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.8,
+    "asked": 4,
+    "sent": 1,
+    "arrived": 1,
+    "helped": 0,
+    "median_seconds_to_arrive": 125,
+    "ends": {
+     "no longer needed": 1,
+     "over before a team was free": 1,
+     "stood by": 1,
+     "the duty officer saw no need": 1
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.967,
+    "asked": 1,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.95,
+    "asked": 1,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 1
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.718,
+    "asked": 1,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "the duty officer saw no need": 1
+    }
+   }
+  }
+ },
+ {
+  "profile": "realism",
+  "seed": 2,
+  "days": 20,
+  "incidents": 768,
+  "violent_reports": 42,
+  "crimes_reported": 208,
+  "standoffs": 3,
+  "armed": 3,
+  "distant": 2,
+  "indoors": 0,
+  "meetings": 1,
+  "open_clashes": 0,
+  "finished": 3,
+  "unfinished": 0,
+  "discharges": 0,
+  "hits": 0,
+  "treated": 294,
+  "deaths": 2,
+  "arrests": 62,
+  "gave_up": 4,
+  "response_teams": 0,
+  "response_teams_refused": 2,
+  "visible_share": 5e-05,
+  "longest_quiet_days": 6.61,
+  "median_seconds": 40,
+  "districts": 2,
+  "outcomes": {
+   "police: taken to a station": 3
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.916,
+    "asked": 4,
+    "sent": 2,
+    "arrived": 1,
+    "helped": 0,
+    "median_seconds_to_arrive": 305,
+    "ends": {
+     "over before a team was free": 1,
+     "over before the team arrived": 1,
+     "stood by": 1,
+     "the duty officer saw no need": 1
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.916,
+    "asked": 0,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {}
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.983,
+    "asked": 0,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {}
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.505,
+    "asked": 2,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 1,
+     "the duty officer saw no need": 1
+    }
+   }
+  }
+ },
+ {
+  "profile": "realism",
+  "seed": 3,
+  "days": 20,
+  "incidents": 669,
+  "violent_reports": 41,
+  "crimes_reported": 203,
+  "standoffs": 5,
+  "armed": 5,
+  "distant": 0,
+  "indoors": 0,
+  "meetings": 5,
+  "open_clashes": 0,
+  "finished": 5,
+  "unfinished": 0,
+  "discharges": 0,
+  "hits": 0,
+  "treated": 277,
+  "deaths": 0,
+  "arrests": 39,
+  "gave_up": 5,
+  "response_teams": 0,
+  "response_teams_refused": 0,
+  "visible_share": 4e-05,
+  "longest_quiet_days": 6.7,
+  "median_seconds": 15,
+  "districts": 1,
+  "outcomes": {
+   "police: taken to a station": 5
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.733,
+    "asked": 5,
+    "sent": 3,
+    "arrived": 3,
+    "helped": 0,
+    "median_seconds_to_arrive": 407,
+    "ends": {
+     "no longer needed": 1,
+     "stood by": 3,
+     "the duty officer saw no need": 1
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.935,
+    "asked": 1,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.933,
+    "asked": 1,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 1
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.489,
+    "asked": 1,
+    "sent": 1,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "over before the team arrived": 1
+    }
+   }
+  }
+ },
+ {
+  "profile": "realism",
+  "seed": 4,
+  "days": 20,
+  "incidents": 673,
+  "violent_reports": 31,
+  "crimes_reported": 175,
+  "standoffs": 4,
+  "armed": 4,
+  "distant": 2,
+  "indoors": 0,
+  "meetings": 7,
+  "open_clashes": 0,
+  "finished": 4,
+  "unfinished": 0,
+  "discharges": 0,
+  "hits": 0,
+  "treated": 291,
+  "deaths": 3,
+  "arrests": 33,
+  "gave_up": 5,
+  "response_teams": 0,
+  "response_teams_refused": 1,
+  "visible_share": 0.0001,
+  "longest_quiet_days": 14.5,
+  "median_seconds": 55,
+  "districts": 3,
+  "outcomes": {
+   "police: taken to a station": 4
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.85,
+    "asked": 3,
+    "sent": 3,
+    "arrived": 1,
+    "helped": 0,
+    "median_seconds_to_arrive": 281,
+    "ends": {
+     "over before the team arrived": 2,
+     "stood by": 1
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.9,
+    "asked": 1,
+    "sent": 1,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "over before the team arrived": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.9,
+    "asked": 1,
+    "sent": 1,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "over before the team arrived": 1
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.522,
+    "asked": 2,
+    "sent": 2,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "over before the team arrived": 2
+    }
+   }
+  }
+ },
+ {
+  "profile": "realism",
+  "seed": 5,
+  "days": 20,
+  "incidents": 679,
+  "violent_reports": 39,
+  "crimes_reported": 174,
+  "standoffs": 4,
+  "armed": 4,
+  "distant": 3,
+  "indoors": 0,
+  "meetings": 2,
+  "open_clashes": 0,
+  "finished": 4,
+  "unfinished": 0,
+  "discharges": 0,
+  "hits": 0,
+  "treated": 271,
+  "deaths": 5,
+  "arrests": 33,
+  "gave_up": 5,
+  "response_teams": 0,
+  "response_teams_refused": 0,
+  "visible_share": 4e-05,
+  "longest_quiet_days": 9.99,
+  "median_seconds": 20,
+  "districts": 2,
+  "outcomes": {
+   "police: taken to a station": 4
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.9,
+    "asked": 7,
+    "sent": 3,
+    "arrived": 3,
+    "helped": 0,
+    "median_seconds_to_arrive": 362,
+    "ends": {
+     "no longer needed": 1,
+     "over before a team was free": 2,
+     "stood by": 3,
+     "the duty officer saw no need": 1
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.967,
+    "asked": 1,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.733,
+    "asked": 1,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 1
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.267,
+    "asked": 2,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 2
+    }
+   }
+  }
+ },
+ {
+  "profile": "realism",
+  "seed": 6,
+  "days": 20,
+  "incidents": 701,
+  "violent_reports": 28,
+  "crimes_reported": 186,
+  "standoffs": 3,
+  "armed": 3,
+  "distant": 1,
+  "indoors": 0,
+  "meetings": 1,
+  "open_clashes": 0,
+  "finished": 3,
+  "unfinished": 0,
+  "discharges": 0,
+  "hits": 0,
+  "treated": 293,
+  "deaths": 4,
+  "arrests": 32,
+  "gave_up": 6,
+  "response_teams": 0,
+  "response_teams_refused": 0,
+  "visible_share": 3e-05,
+  "longest_quiet_days": 10.06,
+  "median_seconds": 15,
+  "districts": 2,
+  "outcomes": {
+   "police: taken to a station": 3
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.656,
+    "asked": 4,
+    "sent": 4,
+    "arrived": 3,
+    "helped": 0,
+    "median_seconds_to_arrive": 362,
+    "ends": {
+     "over before the team arrived": 1,
+     "stood by": 3
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.883,
+    "asked": 1,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 1.0,
+    "asked": 1,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 1
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.612,
+    "asked": 2,
+    "sent": 0,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 1,
+     "the duty officer saw no need": 1
+    }
+   }
+  }
+ },
+ {
+  "profile": "action",
+  "seed": 1,
+  "days": 20,
+  "incidents": 903,
+  "violent_reports": 112,
+  "crimes_reported": 279,
+  "standoffs": 20,
+  "armed": 19,
+  "distant": 5,
+  "indoors": 0,
+  "meetings": 28,
+  "open_clashes": 1,
+  "finished": 21,
+  "unfinished": 0,
+  "discharges": 8,
+  "hits": 5,
+  "treated": 387,
+  "deaths": 5,
+  "arrests": 58,
+  "gave_up": 11,
+  "response_teams": 5,
+  "response_teams_refused": 7,
+  "visible_share": 0.00212,
+  "longest_quiet_days": 3.71,
+  "median_seconds": 95,
+  "districts": 4,
+  "outcomes": {
+   "groups: one side is gone": 1,
+   "police: broken off after injuries": 1,
+   "police: handed to the ambulance crew": 4,
+   "police: spoken with": 1,
+   "police: taken to a station": 14
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.82,
+    "asked": 30,
+    "sent": 18,
+    "arrived": 7,
+    "helped": 0,
+    "median_seconds_to_arrive": 374,
+    "ends": {
+     "no longer needed": 3,
+     "over before a team was free": 2,
+     "over before the team arrived": 11,
+     "stood by": 7,
+     "the duty officer saw no need": 7
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.9,
+    "asked": 11,
+    "sent": 9,
+    "arrived": 1,
+    "helped": 0,
+    "median_seconds_to_arrive": 179,
+    "ends": {
+     "no longer needed": 2,
+     "over before the team arrived": 8,
+     "stood by": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.85,
+    "asked": 11,
+    "sent": 7,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 2,
+     "over before a team was free": 2,
+     "over before the team arrived": 7
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.651,
+    "asked": 21,
+    "sent": 10,
+    "arrived": 4,
+    "helped": 0,
+    "median_seconds_to_arrive": 326,
+    "ends": {
+     "no longer needed": 2,
+     "over before a team was free": 7,
+     "over before the team arrived": 6,
+     "stood by": 4,
+     "the duty officer saw no need": 2
+    }
+   }
+  }
+ },
+ {
+  "profile": "action",
+  "seed": 2,
+  "days": 20,
+  "incidents": 1026,
+  "violent_reports": 138,
+  "crimes_reported": 346,
+  "standoffs": 14,
+  "armed": 14,
+  "distant": 2,
+  "indoors": 1,
+  "meetings": 17,
+  "open_clashes": 1,
+  "finished": 15,
+  "unfinished": 0,
+  "discharges": 15,
+  "hits": 7,
+  "treated": 372,
+  "deaths": 9,
+  "arrests": 85,
+  "gave_up": 7,
+  "response_teams": 6,
+  "response_teams_refused": 2,
+  "visible_share": 0.0016,
+  "longest_quiet_days": 5.56,
+  "median_seconds": 110,
+  "districts": 4,
+  "outcomes": {
+   "groups: one side is gone": 1,
+   "police: handed to the ambulance crew": 6,
+   "police: taken to a station": 8
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.9,
+    "asked": 44,
+    "sent": 20,
+    "arrived": 9,
+    "helped": 0,
+    "median_seconds_to_arrive": 425,
+    "ends": {
+     "no longer needed": 16,
+     "over before a team was free": 4,
+     "over before the team arrived": 10,
+     "stood by": 9,
+     "the duty officer saw no need": 4,
+     "the incident ended": 1
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.921,
+    "asked": 13,
+    "sent": 8,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 2,
+     "no team was free": 1,
+     "over before a team was free": 1,
+     "over before the team arrived": 8,
+     "the incident ended": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 1.0,
+    "asked": 13,
+    "sent": 10,
+    "arrived": 2,
+    "helped": 1,
+    "median_seconds_to_arrive": 422,
+    "ends": {
+     "brought people out of danger": 1,
+     "no longer needed": 2,
+     "over before the team arrived": 8,
+     "stood by": 1,
+     "the incident ended": 1
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.572,
+    "asked": 31,
+    "sent": 9,
+    "arrived": 2,
+    "helped": 1,
+    "median_seconds_to_arrive": 266,
+    "ends": {
+     "kept the person in view": 1,
+     "no longer needed": 16,
+     "over before a team was free": 4,
+     "over before the team arrived": 7,
+     "stood by": 1,
+     "the duty officer saw no need": 1,
+     "the incident ended": 1
+    }
+   }
+  }
+ },
+ {
+  "profile": "action",
+  "seed": 3,
+  "days": 20,
+  "incidents": 902,
+  "violent_reports": 122,
+  "crimes_reported": 292,
+  "standoffs": 7,
+  "armed": 7,
+  "distant": 2,
+  "indoors": 0,
+  "meetings": 8,
+  "open_clashes": 0,
+  "finished": 7,
+  "unfinished": 0,
+  "discharges": 8,
+  "hits": 5,
+  "treated": 350,
+  "deaths": 0,
+  "arrests": 42,
+  "gave_up": 5,
+  "response_teams": 0,
+  "response_teams_refused": 3,
+  "visible_share": 0.0004,
+  "longest_quiet_days": 5.79,
+  "median_seconds": 65,
+  "districts": 4,
+  "outcomes": {
+   "police: broken off after injuries": 1,
+   "police: handed to the ambulance crew": 3,
+   "police: taken to a station": 3
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.716,
+    "asked": 19,
+    "sent": 6,
+    "arrived": 4,
+    "helped": 0,
+    "median_seconds_to_arrive": 257,
+    "ends": {
+     "no longer needed": 3,
+     "over before a team was free": 5,
+     "over before the team arrived": 2,
+     "stood by": 4,
+     "the duty officer saw no need": 5
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.967,
+    "asked": 4,
+    "sent": 3,
+    "arrived": 1,
+    "helped": 0,
+    "median_seconds_to_arrive": 176,
+    "ends": {
+     "over before a team was free": 1,
+     "over before the team arrived": 2,
+     "the incident ended": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.9,
+    "asked": 4,
+    "sent": 2,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 1,
+     "over before a team was free": 1,
+     "over before the team arrived": 2
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.518,
+    "asked": 6,
+    "sent": 2,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "over before a team was free": 4,
+     "over before the team arrived": 2
+    }
+   }
+  }
+ },
+ {
+  "profile": "action",
+  "seed": 4,
+  "days": 20,
+  "incidents": 914,
+  "violent_reports": 129,
+  "crimes_reported": 325,
+  "standoffs": 19,
+  "armed": 18,
+  "distant": 6,
+  "indoors": 0,
+  "meetings": 16,
+  "open_clashes": 0,
+  "finished": 19,
+  "unfinished": 0,
+  "discharges": 25,
+  "hits": 7,
+  "treated": 370,
+  "deaths": 5,
+  "arrests": 68,
+  "gave_up": 10,
+  "response_teams": 9,
+  "response_teams_refused": 3,
+  "visible_share": 0.00266,
+  "longest_quiet_days": 4.29,
+  "median_seconds": 250,
+  "districts": 4,
+  "outcomes": {
+   "police: broken off after injuries": 1,
+   "police: handed to the ambulance crew": 6,
+   "police: lost from sight": 1,
+   "police: spoken with": 1,
+   "police: taken to a station": 10
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.868,
+    "asked": 33,
+    "sent": 24,
+    "arrived": 12,
+    "helped": 2,
+    "median_seconds_to_arrive": 308,
+    "ends": {
+     "no longer needed": 1,
+     "over before a team was free": 3,
+     "over before the team arrived": 12,
+     "stood by": 10,
+     "the duty officer saw no need": 5,
+     "the person listened to the negotiator": 2
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.852,
+    "asked": 13,
+    "sent": 11,
+    "arrived": 4,
+    "helped": 0,
+    "median_seconds_to_arrive": 356,
+    "ends": {
+     "over before a team was free": 2,
+     "over before the team arrived": 7,
+     "stood by": 3,
+     "the incident ended": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.9,
+    "asked": 13,
+    "sent": 10,
+    "arrived": 2,
+    "helped": 1,
+    "median_seconds_to_arrive": 443,
+    "ends": {
+     "brought people out of danger": 1,
+     "over before a team was free": 3,
+     "over before the team arrived": 8,
+     "stood by": 1
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.555,
+    "asked": 19,
+    "sent": 7,
+    "arrived": 2,
+    "helped": 0,
+    "median_seconds_to_arrive": 203,
+    "ends": {
+     "over before a team was free": 8,
+     "over before the team arrived": 5,
+     "stood by": 2,
+     "the duty officer saw no need": 4
+    }
+   }
+  }
+ },
+ {
+  "profile": "action",
+  "seed": 5,
+  "days": 20,
+  "incidents": 957,
+  "violent_reports": 141,
+  "crimes_reported": 311,
+  "standoffs": 19,
+  "armed": 19,
+  "distant": 4,
+  "indoors": 0,
+  "meetings": 13,
+  "open_clashes": 1,
+  "finished": 20,
+  "unfinished": 0,
+  "discharges": 7,
+  "hits": 3,
+  "treated": 383,
+  "deaths": 7,
+  "arrests": 82,
+  "gave_up": 17,
+  "response_teams": 5,
+  "response_teams_refused": 0,
+  "visible_share": 0.00149,
+  "longest_quiet_days": 2.65,
+  "median_seconds": 45,
+  "districts": 5,
+  "outcomes": {
+   "groups: one side is gone": 1,
+   "police: handed to the ambulance crew": 2,
+   "police: taken to a station": 17
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.802,
+    "asked": 28,
+    "sent": 18,
+    "arrived": 14,
+    "helped": 5,
+    "median_seconds_to_arrive": 311,
+    "ends": {
+     "no longer needed": 1,
+     "over before a team was free": 7,
+     "over before the team arrived": 4,
+     "stood by": 7,
+     "the duty officer saw no need": 2,
+     "the incident ended": 2,
+     "the person listened to the negotiator": 5
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.967,
+    "asked": 14,
+    "sent": 10,
+    "arrived": 3,
+    "helped": 0,
+    "median_seconds_to_arrive": 257,
+    "ends": {
+     "no longer needed": 3,
+     "over before a team was free": 1,
+     "over before the team arrived": 6,
+     "stood by": 2,
+     "the incident ended": 2
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.766,
+    "asked": 14,
+    "sent": 10,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 3,
+     "over before a team was free": 1,
+     "over before the team arrived": 8,
+     "the incident ended": 2
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.555,
+    "asked": 17,
+    "sent": 4,
+    "arrived": 0,
+    "helped": 0,
+    "median_seconds_to_arrive": 0,
+    "ends": {
+     "no longer needed": 2,
+     "over before a team was free": 3,
+     "over before the team arrived": 4,
+     "the duty officer saw no need": 7,
+     "the incident ended": 1
+    }
+   }
+  }
+ },
+ {
+  "profile": "action",
+  "seed": 6,
+  "days": 20,
+  "incidents": 1027,
+  "violent_reports": 140,
+  "crimes_reported": 330,
+  "standoffs": 28,
+  "armed": 28,
+  "distant": 3,
+  "indoors": 0,
+  "meetings": 23,
+  "open_clashes": 0,
+  "finished": 28,
+  "unfinished": 0,
+  "discharges": 26,
+  "hits": 14,
+  "treated": 396,
+  "deaths": 4,
+  "arrests": 92,
+  "gave_up": 24,
+  "response_teams": 9,
+  "response_teams_refused": 5,
+  "visible_share": 0.00327,
+  "longest_quiet_days": 5.8,
+  "median_seconds": 85,
+  "districts": 4,
+  "outcomes": {
+   "police: handed to the ambulance crew": 10,
+   "police: taken to a station": 18
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.651,
+    "asked": 31,
+    "sent": 15,
+    "arrived": 8,
+    "helped": 2,
+    "median_seconds_to_arrive": 293,
+    "ends": {
+     "no longer needed": 3,
+     "over before a team was free": 6,
+     "over before the team arrived": 7,
+     "stood by": 6,
+     "the duty officer saw no need": 7,
+     "the person listened to the negotiator": 2
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.816,
+    "asked": 15,
+    "sent": 10,
+    "arrived": 5,
+    "helped": 0,
+    "median_seconds_to_arrive": 302,
+    "ends": {
+     "called away": 2,
+     "no longer needed": 2,
+     "over before a team was free": 3,
+     "over before the team arrived": 5,
+     "stood by": 3
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.983,
+    "asked": 15,
+    "sent": 12,
+    "arrived": 3,
+    "helped": 1,
+    "median_seconds_to_arrive": 326,
+    "ends": {
+     "brought people out of danger": 1,
+     "no longer needed": 2,
+     "over before a team was free": 1,
+     "over before the team arrived": 9,
+     "stood by": 2
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.599,
+    "asked": 25,
+    "sent": 15,
+    "arrived": 4,
+    "helped": 1,
+    "median_seconds_to_arrive": 203,
+    "ends": {
+     "kept the person in view": 1,
+     "no longer needed": 3,
+     "over before a team was free": 4,
+     "over before the team arrived": 11,
+     "stood by": 3,
+     "the duty officer saw no need": 3
+    }
+   }
+  }
+ },
+ {
+  "profile": "high_intensity",
+  "seed": 1,
+  "days": 20,
+  "incidents": 1244,
+  "violent_reports": 251,
+  "crimes_reported": 449,
+  "standoffs": 48,
+  "armed": 48,
+  "distant": 11,
+  "indoors": 0,
+  "meetings": 34,
+  "open_clashes": 1,
+  "finished": 49,
+  "unfinished": 0,
+  "discharges": 57,
+  "hits": 15,
+  "treated": 492,
+  "deaths": 7,
+  "arrests": 141,
+  "gave_up": 46,
+  "response_teams": 17,
+  "response_teams_refused": 7,
+  "visible_share": 0.00695,
+  "longest_quiet_days": 1.98,
+  "median_seconds": 105,
+  "districts": 5,
+  "outcomes": {
+   "groups: one side is gone": 1,
+   "police: handed to the ambulance crew": 7,
+   "police: lost from sight": 1,
+   "police: taken to a station": 40
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.9,
+    "asked": 77,
+    "sent": 42,
+    "arrived": 28,
+    "helped": 9,
+    "median_seconds_to_arrive": 308,
+    "ends": {
+     "no longer needed": 4,
+     "no team was free": 5,
+     "over before a team was free": 7,
+     "over before the team arrived": 14,
+     "stood by": 19,
+     "the duty officer saw no need": 19,
+     "the person listened to the negotiator": 9
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.82,
+    "asked": 34,
+    "sent": 16,
+    "arrived": 7,
+    "helped": 1,
+    "median_seconds_to_arrive": 257,
+    "ends": {
+     "done when the incident ended": 1,
+     "no longer needed": 4,
+     "no team was free": 2,
+     "over before a team was free": 12,
+     "over before the team arrived": 9,
+     "stood by": 5,
+     "the incident ended": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.866,
+    "asked": 36,
+    "sent": 26,
+    "arrived": 6,
+    "helped": 3,
+    "median_seconds_to_arrive": 452,
+    "ends": {
+     "brought people out of danger": 3,
+     "no longer needed": 5,
+     "no team was free": 1,
+     "over before a team was free": 4,
+     "over before the team arrived": 20,
+     "stood by": 3
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.76,
+    "asked": 49,
+    "sent": 27,
+    "arrived": 10,
+    "helped": 0,
+    "median_seconds_to_arrive": 302,
+    "ends": {
+     "no longer needed": 4,
+     "no team was free": 2,
+     "over before a team was free": 6,
+     "over before the team arrived": 17,
+     "stood by": 10,
+     "the duty officer saw no need": 10
+    }
+   }
+  }
+ },
+ {
+  "profile": "high_intensity",
+  "seed": 2,
+  "days": 20,
+  "incidents": 1276,
+  "violent_reports": 261,
+  "crimes_reported": 462,
+  "standoffs": 38,
+  "armed": 38,
+  "distant": 10,
+  "indoors": 0,
+  "meetings": 26,
+  "open_clashes": 0,
+  "finished": 38,
+  "unfinished": 0,
+  "discharges": 41,
+  "hits": 15,
+  "treated": 514,
+  "deaths": 3,
+  "arrests": 103,
+  "gave_up": 21,
+  "response_teams": 15,
+  "response_teams_refused": 6,
+  "visible_share": 0.00431,
+  "longest_quiet_days": 4.42,
+  "median_seconds": 130,
+  "districts": 5,
+  "outcomes": {
+   "police: broken off after injuries": 1,
+   "police: handed to the ambulance crew": 9,
+   "police: spoken with": 1,
+   "police: taken to a station": 27
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.9,
+    "asked": 72,
+    "sent": 38,
+    "arrived": 19,
+    "helped": 6,
+    "median_seconds_to_arrive": 275,
+    "ends": {
+     "no longer needed": 12,
+     "over before a team was free": 7,
+     "over before the team arrived": 18,
+     "stood by": 12,
+     "the duty officer saw no need": 15,
+     "the incident ended": 2,
+     "the person listened to the negotiator": 6
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.873,
+    "asked": 28,
+    "sent": 22,
+    "arrived": 6,
+    "helped": 1,
+    "median_seconds_to_arrive": 272,
+    "ends": {
+     "called away": 1,
+     "no longer needed": 3,
+     "no team was free": 1,
+     "over before a team was free": 1,
+     "over before the team arrived": 15,
+     "stood by": 2,
+     "the incident ended": 4,
+     "treated people under protection": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.983,
+    "asked": 26,
+    "sent": 23,
+    "arrived": 6,
+    "helped": 0,
+    "median_seconds_to_arrive": 314,
+    "ends": {
+     "no longer needed": 2,
+     "over before a team was free": 1,
+     "over before the team arrived": 16,
+     "stood by": 4,
+     "the incident ended": 3
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.572,
+    "asked": 45,
+    "sent": 20,
+    "arrived": 5,
+    "helped": 2,
+    "median_seconds_to_arrive": 296,
+    "ends": {
+     "done when the incident ended": 1,
+     "kept the person in view": 1,
+     "no longer needed": 9,
+     "over before a team was free": 9,
+     "over before the team arrived": 14,
+     "stood by": 3,
+     "the duty officer saw no need": 7,
+     "the incident ended": 1
+    }
+   }
+  }
+ },
+ {
+  "profile": "high_intensity",
+  "seed": 3,
+  "days": 20,
+  "incidents": 1268,
+  "violent_reports": 280,
+  "crimes_reported": 490,
+  "standoffs": 39,
+  "armed": 38,
+  "distant": 8,
+  "indoors": 0,
+  "meetings": 24,
+  "open_clashes": 0,
+  "finished": 39,
+  "unfinished": 0,
+  "discharges": 44,
+  "hits": 17,
+  "treated": 496,
+  "deaths": 4,
+  "arrests": 128,
+  "gave_up": 26,
+  "response_teams": 17,
+  "response_teams_refused": 8,
+  "visible_share": 0.00611,
+  "longest_quiet_days": 2.87,
+  "median_seconds": 190,
+  "districts": 4,
+  "outcomes": {
+   "police: broken off after injuries": 1,
+   "police: handed to the ambulance crew": 11,
+   "police: taken to a station": 27
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.649,
+    "asked": 60,
+    "sent": 29,
+    "arrived": 20,
+    "helped": 5,
+    "median_seconds_to_arrive": 302,
+    "ends": {
+     "no longer needed": 3,
+     "no team was free": 2,
+     "over before a team was free": 18,
+     "over before the team arrived": 9,
+     "stood by": 15,
+     "the duty officer saw no need": 8,
+     "the person listened to the negotiator": 5
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.967,
+    "asked": 28,
+    "sent": 26,
+    "arrived": 10,
+    "helped": 0,
+    "median_seconds_to_arrive": 260,
+    "ends": {
+     "called away": 1,
+     "no longer needed": 1,
+     "over before a team was free": 1,
+     "over before the team arrived": 16,
+     "stood by": 9
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.95,
+    "asked": 28,
+    "sent": 22,
+    "arrived": 6,
+    "helped": 3,
+    "median_seconds_to_arrive": 347,
+    "ends": {
+     "brought people out of danger": 3,
+     "no longer needed": 3,
+     "over before a team was free": 3,
+     "over before the team arrived": 16,
+     "stood by": 3
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.818,
+    "asked": 34,
+    "sent": 26,
+    "arrived": 9,
+    "helped": 1,
+    "median_seconds_to_arrive": 254,
+    "ends": {
+     "kept the person in view": 1,
+     "no longer needed": 2,
+     "over before a team was free": 3,
+     "over before the team arrived": 17,
+     "stood by": 8,
+     "the duty officer saw no need": 3
+    }
+   }
+  }
+ },
+ {
+  "profile": "high_intensity",
+  "seed": 4,
+  "days": 20,
+  "incidents": 1192,
+  "violent_reports": 273,
+  "crimes_reported": 457,
+  "standoffs": 26,
+  "armed": 26,
+  "distant": 9,
+  "indoors": 0,
+  "meetings": 29,
+  "open_clashes": 3,
+  "finished": 29,
+  "unfinished": 0,
+  "discharges": 22,
+  "hits": 13,
+  "treated": 488,
+  "deaths": 2,
+  "arrests": 93,
+  "gave_up": 6,
+  "response_teams": 14,
+  "response_teams_refused": 6,
+  "visible_share": 0.00433,
+  "longest_quiet_days": 2.87,
+  "median_seconds": 160,
+  "districts": 4,
+  "outcomes": {
+   "groups: one side is gone": 3,
+   "police: handed to the ambulance crew": 9,
+   "police: lost from sight": 1,
+   "police: taken to a station": 16
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.883,
+    "asked": 64,
+    "sent": 44,
+    "arrived": 28,
+    "helped": 2,
+    "median_seconds_to_arrive": 341,
+    "ends": {
+     "no longer needed": 1,
+     "over before a team was free": 3,
+     "over before the team arrived": 16,
+     "stood by": 26,
+     "the duty officer saw no need": 16,
+     "the person listened to the negotiator": 2
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.729,
+    "asked": 21,
+    "sent": 10,
+    "arrived": 3,
+    "helped": 0,
+    "median_seconds_to_arrive": 332,
+    "ends": {
+     "no longer needed": 2,
+     "over before a team was free": 8,
+     "over before the team arrived": 7,
+     "stood by": 3,
+     "the incident ended": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.783,
+    "asked": 21,
+    "sent": 11,
+    "arrived": 3,
+    "helped": 1,
+    "median_seconds_to_arrive": 332,
+    "ends": {
+     "brought people out of danger": 1,
+     "no longer needed": 3,
+     "over before a team was free": 7,
+     "over before the team arrived": 8,
+     "stood by": 2
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.656,
+    "asked": 31,
+    "sent": 16,
+    "arrived": 6,
+    "helped": 3,
+    "median_seconds_to_arrive": 290,
+    "ends": {
+     "kept the person in view": 3,
+     "no longer needed": 1,
+     "over before a team was free": 6,
+     "over before the team arrived": 10,
+     "stood by": 3,
+     "the duty officer saw no need": 8
+    }
+   }
+  }
+ },
+ {
+  "profile": "high_intensity",
+  "seed": 5,
+  "days": 20,
+  "incidents": 1245,
+  "violent_reports": 245,
+  "crimes_reported": 455,
+  "standoffs": 38,
+  "armed": 38,
+  "distant": 6,
+  "indoors": 0,
+  "meetings": 30,
+  "open_clashes": 4,
+  "finished": 42,
+  "unfinished": 0,
+  "discharges": 53,
+  "hits": 16,
+  "treated": 512,
+  "deaths": 4,
+  "arrests": 105,
+  "gave_up": 19,
+  "response_teams": 17,
+  "response_teams_refused": 10,
+  "visible_share": 0.00446,
+  "longest_quiet_days": 2.25,
+  "median_seconds": 115,
+  "districts": 5,
+  "outcomes": {
+   "groups: one side is gone": 4,
+   "police: broken off after injuries": 1,
+   "police: got away": 1,
+   "police: handed to the ambulance crew": 11,
+   "police: taken to a station": 25
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.883,
+    "asked": 63,
+    "sent": 45,
+    "arrived": 25,
+    "helped": 6,
+    "median_seconds_to_arrive": 296,
+    "ends": {
+     "no longer needed": 3,
+     "over before a team was free": 6,
+     "over before the team arrived": 20,
+     "stood by": 19,
+     "the duty officer saw no need": 9,
+     "the person listened to the negotiator": 6
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.731,
+    "asked": 30,
+    "sent": 15,
+    "arrived": 4,
+    "helped": 1,
+    "median_seconds_to_arrive": 278,
+    "ends": {
+     "done": 1,
+     "no longer needed": 4,
+     "no team was free": 1,
+     "over before a team was free": 9,
+     "over before the team arrived": 11,
+     "stood by": 3,
+     "the incident ended": 1
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.714,
+    "asked": 30,
+    "sent": 14,
+    "arrived": 3,
+    "helped": 2,
+    "median_seconds_to_arrive": 305,
+    "ends": {
+     "brought people out of danger": 2,
+     "no longer needed": 5,
+     "over before a team was free": 11,
+     "over before the team arrived": 11,
+     "stood by": 1
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.539,
+    "asked": 39,
+    "sent": 18,
+    "arrived": 5,
+    "helped": 3,
+    "median_seconds_to_arrive": 200,
+    "ends": {
+     "kept the person in view": 3,
+     "no longer needed": 1,
+     "over before a team was free": 14,
+     "over before the team arrived": 13,
+     "stood by": 2,
+     "the duty officer saw no need": 6
+    }
+   }
+  }
+ },
+ {
+  "profile": "high_intensity",
+  "seed": 6,
+  "days": 20,
+  "incidents": 1336,
+  "violent_reports": 262,
+  "crimes_reported": 457,
+  "standoffs": 34,
+  "armed": 34,
+  "distant": 13,
+  "indoors": 0,
+  "meetings": 16,
+  "open_clashes": 2,
+  "finished": 36,
+  "unfinished": 0,
+  "discharges": 68,
+  "hits": 17,
+  "treated": 585,
+  "deaths": 5,
+  "arrests": 78,
+  "gave_up": 17,
+  "response_teams": 13,
+  "response_teams_refused": 7,
+  "visible_share": 0.00488,
+  "longest_quiet_days": 3.18,
+  "median_seconds": 150,
+  "districts": 4,
+  "outcomes": {
+   "groups: ended by the police": 1,
+   "groups: one side is gone": 1,
+   "police: broken off after injuries": 1,
+   "police: handed to the ambulance crew": 12,
+   "police: taken to a station": 21
+  },
+  "teams": {
+   "crisis_negotiation": {
+    "divisions": 4,
+    "on_duty_share": 0.622,
+    "asked": 65,
+    "sent": 36,
+    "arrived": 26,
+    "helped": 4,
+    "median_seconds_to_arrive": 365,
+    "ends": {
+     "no longer needed": 2,
+     "over before a team was free": 16,
+     "over before the team arrived": 10,
+     "stood by": 22,
+     "the duty officer saw no need": 11,
+     "the person listened to the negotiator": 4
+    }
+   },
+   "tactical_medical": {
+    "divisions": 1,
+    "on_duty_share": 0.875,
+    "asked": 29,
+    "sent": 18,
+    "arrived": 7,
+    "helped": 1,
+    "median_seconds_to_arrive": 332,
+    "ends": {
+     "done when the incident ended": 1,
+     "no team was free": 1,
+     "over before a team was free": 10,
+     "over before the team arrived": 11,
+     "stood by": 6
+    }
+   },
+   "armoured_rescue": {
+    "divisions": 3,
+    "on_duty_share": 0.967,
+    "asked": 30,
+    "sent": 25,
+    "arrived": 6,
+    "helped": 0,
+    "median_seconds_to_arrive": 386,
+    "ends": {
+     "no longer needed": 2,
+     "over before a team was free": 3,
+     "over before the team arrived": 19,
+     "stood by": 6
+    }
+   },
+   "technical_support": {
+    "divisions": 4,
+    "on_duty_share": 0.8,
+    "asked": 38,
+    "sent": 24,
+    "arrived": 8,
+    "helped": 1,
+    "median_seconds_to_arrive": 284,
+    "ends": {
+     "kept the person in view": 1,
+     "no longer needed": 1,
+     "over before a team was free": 6,
+     "over before the team arrived": 16,
+     "stood by": 7,
+     "the duty officer saw no need": 7
+    }
+   }
+  }
+ }
+]

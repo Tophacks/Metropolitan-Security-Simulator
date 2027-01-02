@@ -5,6 +5,9 @@
 
 namespace metro {
 
+/// The operations of a campaign and the state of those who take part, or "null" in the living city.
+std::string campaignJson(const Simulation& sim);
+
 /// How much of an agent the presentation layer should bring to life.
 enum class Fidelity : int { Full, Reduced, Abstract, Count };
 constexpr const char* kFidelityNames[] = {"full", "reduced", "abstract"};
@@ -17,19 +20,22 @@ struct FidelityBudget {
 struct AgentView {
     MoverKind kind = MoverKind::Civilian;
     Id owner = kNone, mover = kNone;
-    double x = 0, y = 0, heading = 0;
+    double x = 0, y = 0, heading = 0, z = 0;
     Fidelity fidelity = Fidelity::Abstract;
 };
 
 /// Everything moving on the network, ranked by distance from the observer and cut to the budget.
 std::vector<AgentView> visibleAgents(const Simulation& sim, double observerX, double observerY, const FidelityBudget& budget);
 
+/// What people who are busy with each other can be seen doing, by EntityView::key. Everybody else walks or stands.
+std::map<int64_t, const char*> doings(const World& w);
+
 /// A person or vehicle that can be seen from outside.
 struct EntityView {
     int64_t key = 0; ///< for life: vehicles 4 * id, residents 4 * id + 1, officers 4 * id + 2
     bool person = false, officer = false, moving = false;
     Id id = kNone, vehicle = kNone, agency = kNone, unit = kNone;
-    double x = 0, y = 0, heading = 0;
+    double x = 0, y = 0, heading = 0, z = 0;
 };
 struct EntityBudget {
     double radius = 700;
@@ -38,6 +44,7 @@ struct EntityBudget {
 /// Those within the radius, parked vehicles included, vehicles first and the nearest of each kind first. The budget limits what a
 /// viewer gets, never what exists.
 std::vector<EntityView> visibleEntities(const Simulation& sim, double x, double y, const EntityBudget& budget);
+std::string interiorJson(const Simulation& sim, Id building, bool plan = true); ///< without the plan: only who is there
 std::string entitiesJson(const Simulation& sim, double x, double y, const EntityBudget& budget);
 
 /// Physical props a worksite should show at its present stage, as asset name and count.
@@ -61,6 +68,7 @@ struct FireView {
 struct SiteView {
     Id damage = kNone;
     double x = 0, y = 0;
+    double z = 0;      ///< height of the ground, from which the cells and pieces are measured
     double debris = 1; ///< share not yet cleared
     FireView effects;
     std::vector<CellView> cells;

@@ -1,16 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Road vehicles. Cars and vans are lofted from side and plan profiles; heavy vehicles are assembled from chamfered volumes."""
+"""Road vehicles. Cars, vans and cabs stand on the curved skin of `coachwork`; heavy vehicles are assembled from chamfered volumes."""
 from __future__ import annotations
 
 import math
 
-from ..core.mesh import Asset, Mesh, interpolate
+import numpy as np
+
+from ..core.mesh import Asset, Mesh
+from .coachwork import Coach, interior, mix, pebble
 
 
 def wheel(name, radius, width, lod, spokes=5, disc=False):
     """Wheel centred on the origin with its axle along Y. The outer face looks toward +Y. `disc` gives a flat pressed-steel truck wheel."""
     m = Mesh(name)
-    seg = (28, 16, 10)[lod]
+    seg = (26 if spokes > 6 and not disc else 28, 16, 10)[lod]
+    if lod == 1:
+        spokes = min(spokes, 5)
     h = width / 2
     if lod == 2:
         m.cylinder((0, -h, 0), (0, h, 0), radius, "tyre", seg)
@@ -81,115 +86,115 @@ def badge(m, x, y, z, size, side):
     m.add(v, [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], "badge")
 
 
-def car(spec, lod):
-    """Lofted car, SUV or van. See Specifications/vehicles.json for the parameters."""
-    g = spec["geometry"]
-    L, W, H = g["length"], g["width"], g["height"]
-    wb, r, clear = g["wheelbase"], g["wheel_radius"], g["clearance"]
-    front, rear = wb / 2 + g.get("axle_offset", 0.05), -wb / 2 + g.get("axle_offset", 0.05)
-    nose, tail = L / 2, -L / 2
-    P = g["profile"]  # fractions of the length measured from the nose, heights as fractions of H
-    X = lambda f: nose - f * L
-    roofline = sorted((X(f), z * H) for f, z in P["top"])
-    belt = sorted((X(f), z * H) for f, z in P["belt"])
-    plan = sorted((X(f), y * W / 2) for f, y in P["plan"])
-    cowl, header, rear_header, deck = (X(f) for f in P["glass"])  # windscreen base and top, rear window top and base
-    pillars = [X(f) for f in P["pillars"]]                        # edges of side windows: from, to, from, to ...
-    arch = r * 1.17
+def coach(g, lod, m, x1=None, stripe=None, rear=True, seats=2, rows=None):
+    """Body of a car, a van or a cab on the skin of `coachwork.Coach`: panels, lamps, grille, shut lines and what is inside."""
+    c = Coach(g, lod, x1=x1)
+    P = g["profile"]
+    stripe = stripe or (9, 9)
+    lamp = g.get("lamps", (0.60, 0.82))
+    grille = g.get("grille", (0.46, 0.72, 0.62))  # from, to, and how far across the front
+    c.levels = sorted({0.0, 0.07, 0.16, 0.30, grille[0], lamp[0], grille[1], lamp[1], 0.93, 1.0} | {v for v in stripe if v < 1})
+    if lod == 1 and stripe[0] < 1:  # the stripe costs two rows, so two others go
+        c.levels = [v for v in c.levels if v in stripe or v not in (0.16, 0.93)]
+    c.levels = [v for k, v in enumerate(c.levels) if k == 0 or v - c.levels[k - 1] > 0.018 or v in stripe]
+    c.edges = [min(c.pillars) - 0.05, max(c.pillars) + 0.05] if c.pillars else []
+    c.lines = {grille[2], 1.66, 3.34, 4.52}
+    lo, hi = (min(c.pillars) - 0.05, max(c.pillars) + 0.05) if c.pillars else (9, 9)
+    tail_lamp = g.get("tail_lamps", (0.60, 0.84))
 
-    # Stations along x, dense where shape changes.
-    marks = {tail, tail + 0.03, tail + 0.10, nose, nose - 0.03, nose - 0.10, cowl, header, rear_header, deck, *pillars}
-    count = (40, 16, 8)[lod]
-    marks |= {tail + (nose - tail) * i / count for i in range(1, count)}
-    for c in (front, rear):
-        marks |= {c - arch - 0.004, c + arch + 0.004} | {c + arch * math.cos(math.pi * k / (12, 6, 2)[lod]) for k in range((12, 6, 2)[lod] + 1)}
-    xs = []
-    for x in sorted(marks):
-        if not xs or x - xs[-1] > 0.0035:
-            xs.append(x)
-
-    stripe = g.get("stripe", (0.40, 0.55))
-    rings = []
-    for x in xs:
-        top, zb = interpolate(roofline, x), interpolate(belt, x)
-        zb = min(zb, top - 0.015)
-        hw = interpolate(plan, x)
-        green = max(0.0, top - zb)
-        lift = 0.0
-        for c in (front, rear):
-            if abs(x - c) <= arch + 1e-6:
-                lift = r + math.sqrt(max(0.0, arch**2 - (x - c) ** 2))
-        ends = max(0.0, 1 - min(x - tail, nose - x) / 0.10)
-        bottom = clear + 0.10 * ends + (0.03 if lift else 0)
-        in_y = hw - g["wheel_width"] - 0.09 if lift else hw * 0.90
-        side = [bottom + 0.05, bottom + 0.11, lerp(bottom, zb, stripe[0]), lerp(bottom, zb, stripe[1]), zb - 0.05]
-        wide = [0.965, 0.99, 1.0, 0.995, 0.975]
-        if lift:
-            side = [max(z, min(lift + 0.004 * i, zb - 0.07 + 0.004 * i)) for i, z in enumerate(side)]
-        tumble = g.get("tumblehome", 0.80)
-        half = [(0.0, bottom), (in_y, bottom), (in_y if lift else hw * 0.93, max(bottom + 0.015, min(lift - 0.01, zb - 0.09)) if lift else bottom + 0.015)]
-        half += [(hw * w, z) for w, z in zip(wide, side)]
-        cabin = clamp(green / (0.25 * H))
-        half += [(hw * 0.95, zb), (hw * lerp(0.80, 0.915, cabin), zb + 0.03 * green + 0.004), (hw * lerp(0.62, tumble, cabin), zb + green * lerp(0.6, 0.86, cabin)),
-                 (hw * lerp(0.40, tumble - 0.10, cabin), zb + green * lerp(0.88, 0.975, cabin)), (0.0, top)]
-        rings.append([(x, y, z) for y, z in half] + [(x, -y, z) for y, z in half[-2:0:-1]])
-
-    n_half = 12
-    side_windows = list(zip(pillars[::2], pillars[1::2]))
-
-    def role(k, i):
-        i = i if i < n_half else 2 * n_half - 1 - i  # face i spans ring points i and i + 1; the left half mirrors the right
-        if k < 0 or k >= len(xs) - 1:
+    def role(u, v):
+        if v < 0.07 or (v < 0.30 and (u < grille[2] + 0.14 if v > 0.16 else u < 1.5)):
             return "trim"
-        mid = (xs[k] + xs[k + 1]) / 2
-        if i in (0, 1, 2):
+        if u < 1.66 and lamp[0] < v < lamp[1] and u > grille[2]:
+            return "black"
+        if u < grille[2] and grille[0] < v < grille[1]:
             return "trim"
-        if i == 5:
+        if rear and 3.34 < u < 4.52 and tail_lamp[0] < v < tail_lamp[1]:
+            return "black" if lod < 2 else "tail"
+        if u > 3.4 and v < 0.16:
+            return "trim"
+        if stripe[0] < v < stripe[1] and 1.6 < u < 3.4:
             return "stripe"
-        if i == 9 and any(min(a, b) < mid < max(a, b) for a, b in side_windows):
-            return "glass"
-        if i in (10, 11) and header < mid < cowl - 0.02:
-            return "glass"
-        if i in (10, 11) and g.get("rear_window", True) and deck + 0.02 < mid < rear_header:
-            return "glass"
-        if i in (10, 11) and rear_header <= mid <= header:
-            return "roof_paint"
-        if i in (4, 6, 7) and pillars and min(pillars) - 0.05 < mid < max(pillars) + 0.05:
+        if 2 < u < 3 and lo < mix(c.x_front, c.x_rear, u - 2) < hi:
             return "door_paint"
         return "paint"
 
-    body = Mesh("body")
-    body.loft(rings, role)
-    asset = Asset(spec["id"], lod, [body], livery=dict(spec.get("livery", {})))
-
-    yf = interpolate(plan, nose - 0.02)
-    zh = P.get("lamp", 0.46) * H
-    for s in (1, -1):
-        body.box((nose - 0.14, s * yf * 0.80, zh), (0.26, yf * 0.42, 0.13), "head", 0.03 if lod == 0 else 0, rot_z=-s * 0.20)
-        body.box((tail + 0.07, s * interpolate(plan, tail + 0.02) * 0.84, zh + 0.10 * H), (0.13, yf * 0.34, 0.15), "tail", 0.02 if lod == 0 else 0, rot_z=s * 0.12)
-    body.box((nose - 0.03, 0, zh - 0.02), (0.08, yf * 1.02, 0.11), "trim", 0.01)
-    body.box((nose - 0.02, 0, clear + 0.17), (0.08, yf * 1.5, 0.13), "trim", 0.02 if lod == 0 else 0)
-    body.box((tail + 0.03, 0, clear + 0.17), (0.10, yf * 1.5, 0.13), "trim", 0.02 if lod == 0 else 0)
-    body.box((nose + 0.022, 0, clear + 0.19), (0.012, 0.42, 0.10), "badge")
-    body.box((tail - 0.022, 0, zh - 0.02), (0.012, 0.42, 0.10), "badge")
-    if lod < 2:
-        hw = interpolate(plan, cowl - 0.35)
-        zb = interpolate(belt, cowl - 0.35)
+    c.build(m, role)
+    c.house(m)
+    if lod == 2:
+        c.patch(m, grille[2] + 0.1, 1.5, lamp[0] + 0.03, lamp[1] - 0.03, "head", n=(2, 1))
+        return c
+    n = 8 if lod == 0 else 4
+    # Headlamps: dark housings with a light guide along the top and two round lenses.
+    mid = (lamp[0] + lamp[1]) / 2
+    c.patch(m, grille[2] + 0.04, 1.60, lamp[1] - 0.050, lamp[1] - 0.016, "head", 0.004, (n, 1))
+    for u in (0.86, 1.18) if lod == 0 else (1.0,):
+        a = c.skin(u, mid - 0.03)
         for s in (1, -1):
-            body.box((cowl - 0.42, s * (hw + 0.07), zb + 0.09), (0.13, 0.20, 0.13), "trim", 0.03)
+            m.cylinder((a[0] - 0.03, s * a[1], a[2]), (a[0] + 0.012, s * a[1], a[2]), 0.044, "head", 12 if lod == 0 else 8)
+    if rear:
+        c.patch(m, 3.38, 4.46, tail_lamp[1] - 0.075, tail_lamp[1] - 0.012, "tail", 0.005, (n, 1))
+        c.patch(m, 3.38, 4.10, tail_lamp[0] + 0.02, tail_lamp[0] + 0.12, "tail", 0.005, (n, 1))
+        a = c.skin(4.98, 0.50)
+        m.box((a[0] - 0.012, 0, a[2]), (0.012, 0.50, 0.11), "white")
+    a = c.skin(0.02, 0.36)
+    m.box((a[0] + 0.012, 0, a[2]), (0.012, 0.50, 0.11), "white")
     if lod == 0:
-        for a in P.get("doors", []):  # shut lines and handles
-            x = X(a)
-            hw, zb = interpolate(plan, x), interpolate(belt, x)
+        for k in range(3):  # bars of the grille
+            v = mix(grille[0], grille[1], (k + 0.75) / 3.5)
+            c.patch(m, 0, grille[2] - 0.03, v, v + 0.022, "rim", 0.007, (4, 1))
+        on_side = lambda x, v0, v1: [(c.u_of(x), mix(v0, v1, k / 6)) for k in range(7)]
+        for x in c.doors:
+            c.line(m, on_side(x, 0.08, 1.0))
+        if len(c.doors) > 1:
+            far = [x for x in np.linspace(max(c.doors), min(c.doors), 9)]
+            c.line(m, [(c.u_of(x), 0.085) for x in far if not c.arched(x)])
+        for x in c.doors[:-1] if len(c.doors) > 1 else []:
+            p = c.skin(c.u_of(min(x, 9) - 0.0), 0.80)
             for s in (1, -1):
-                body.beam((x, s * (hw * 0.990), clear + 0.16), (x, s * (hw * 0.976), zb - 0.04), 0.010, "trim")
-                body.box((x + 0.12, s * hw * 0.985, zb - 0.12), (0.17, 0.03, 0.028), "metal", 0.008)
-        body.box((cowl - 0.03, 0.30, interpolate(roofline, cowl) + 0.012), (0.03, 0.55, 0.012), "trim", rot_z=0.1)
-        body.box((cowl - 0.03, -0.35, interpolate(roofline, cowl) + 0.012), (0.03, 0.55, 0.012), "trim", rot_z=0.1)
+                back = [d for d in c.doors if d < x]
+                hx = (max(back) if back else x) + 0.17
+                q = c.skin(c.u_of(hx), 0.79)
+                m.box((hx, s * (q[1] + 0.012), q[2]), (0.19, 0.026, 0.030), "door_paint", 0.008)
+        if g.get("bonnet", True):
+            c.line(m, [(u, 0.80) for u in np.linspace(c.u_of(c.cowl + 0.04), 1.25, 8)], at=c.top)
+            c.line(m, [(u, 0.965) for u in np.linspace(0.0, 1.45, 9)], at=c.skin)
+        if rear and g.get("rear_window", True) and c.deck - c.tail > 0.35:
+            c.line(m, [(u, 0.84) for u in np.linspace(c.u_of(c.deck - 0.03), 3.8, 6)], at=c.top)
+        elif rear:
+            c.line(m, [(4.999, v) for v in np.linspace(0.18, 1, 5)])
+        q = c.top(c.u_of(c.cowl + 0.03), 0.5)
+        for y0, y1 in ((0.05, 0.62), (-0.60, -0.02)):  # wipers at rest
+            a, b = c.shell(0.02, 0.075), c.shell(0.55, 0.075)
+            m.beam((a[0] + 0.012 - 0.10 * (y0 / 0.75) ** 2, y0, a[2] + 0.012), (a[0] + 0.012 - 0.10 * (y1 / 0.75) ** 2, y1, a[2] + 0.002), 0.012, "trim")
+    # Mirrors on short feet at the corner of the side window.
+    at = c.shell(c.u_glass(max(c.pillars) - 0.06) if c.pillars else 2.05, 0.10)
+    big = g.get("mirrors", 1.0)
+    for s in (1, -1):
+        y = at[1] + 0.12 * big
+        pebble(m, (at[0] + 0.03, s * y, at[2] + 0.075 * big), (0.13, 0.21 * big, 0.145 * big), "paint" if big == 1 else "trim", (8, 5) if lod == 0 else (6, 4))
+        m.beam((at[0] + 0.02, s * (at[1] - 0.02), at[2] + 0.01), (at[0] + 0.03, s * y, at[2] + 0.04), 0.035, "trim")
+        if lod == 0:
+            m.box((at[0] - 0.040, s * y, at[2] + 0.075 * big), (0.008, 0.165 * big, 0.105 * big), "nickel")
+    interior(m, c, lod, seats)
+    return c
 
+
+def car(spec, lod):
+    """Car, SUV or van. See Specifications/vehicles.json for the parameters."""
+    g = spec["geometry"]
+    W, r, clear = g["width"], g["wheel_radius"], g["clearance"]
+    body = Mesh("body")
+    livery = dict(spec.get("livery", {}))
+    if lod < 2:
+        livery.setdefault("glass", "car_glass")
+    livery.setdefault("seat", "cloth_slate")
+    asset = Asset(spec["id"], lod, [body], livery=livery)
+    c = coach({**g, "length": g["length"] + 0.03}, lod, body, stripe=g.get("stripe") if "stripe" in livery else None)
+    nose, pillars, header, rear_header = c.nose, c.pillars, c.header, c.rear_header
     kit = spec.get("equipment", [])
     roof_x = (header + rear_header) / 2 + 0.12
-    roof_z = interpolate(roofline, roof_x)
+    roof_z = c.roof(roof_x)
     if "light_bar" in kit:
         light_bar(body, roof_x, W * 0.30, roof_z - 0.004, lod)
         asset.sockets["beacon"] = (roof_x, 0, roof_z + 0.1)
@@ -198,21 +203,23 @@ def car(spec, lod):
     if "badge" in kit and lod < 2:
         x = (pillars[0] + pillars[1]) / 2 if len(pillars) > 2 else roof_x
         for s in (1, -1):
-            hw = interpolate(plan, x)
-            badge(body, x, s * (hw + 0.002), lerp(clear, interpolate(belt, x), 0.58), 0.30, s)
+            p = c.skin(c.u_of(x), 0.58)
+            badge(body, x, s * (p[1] + 0.003), p[2], 0.30, s)
     if "push_bar" in kit and lod < 2:
         for s in (1, -1):
             body.box((nose + 0.09, s * 0.30, clear + 0.32), (0.06, 0.06, 0.42), "metal_dark", 0.01)
             body.beam((nose - 0.05, s * 0.30, clear + 0.18), (nose + 0.09, s * 0.30, clear + 0.18), 0.05, "metal_dark")
         for z in (0.22, 0.48):
-            body.beam((nose + 0.10, -0.45, clear + z), (nose + 0.10, 0.45, clear + z), 0.05, "metal_dark")
+            body.cylinder((nose + 0.10, -0.45, clear + z), (nose + 0.10, 0.45, clear + z), 0.026, "metal_dark", 8)
     if "roof_rack" in kit and lod < 2:
         for s in (1, -1):
-            body.beam((rear_header, s * W * 0.33, roof_z + 0.05), (header, s * W * 0.33, roof_z + 0.03), 0.04, "metal_dark")
+            body.cylinder((rear_header, s * W * 0.33, roof_z + 0.062), (header - 0.15, s * W * 0.33, roof_z + 0.062), 0.016, "metal", 6)
+            for x in (rear_header + 0.05, header - 0.2):
+                body.box((x, s * W * 0.33, roof_z + 0.022), (0.09, 0.03, 0.075), "trim")
     if "antenna" in kit and lod == 0:
         body.cylinder((rear_header + 0.2, 0.2, roof_z - 0.02), (rear_header + 0.1, 0.2, roof_z + 0.55), 0.006, "trim", 6)
-    place_wheels(asset, [front, rear], W - 0.02 - g["wheel_width"], r, g["wheel_width"], lod, spokes=g.get("spokes", 5))
-    asset.sockets["driver"] = (cowl - 0.95, 0.36, clear + 0.35)
+    place_wheels(asset, c.axles, W - 0.02 - g["wheel_width"], r, g["wheel_width"], lod, spokes=g.get("spokes", 5))
+    asset.sockets["driver"] = (c.cowl - 0.95, 0.36, clear + 0.35)
     return asset
 
 
@@ -235,25 +242,46 @@ def windscreen(m, x_rear, x_front, z0, z1, taper, shift, width, low, high):
     m.loft(rings, "glass", smooth=False)
 
 
-def cab(m, x0, x1, width, z0, height, lod, sloped=0.25):
-    """Forward-control truck cab between x0 (rear) and x1 (front)."""
-    b = 0.06 if lod == 0 else 0
-    ln, low = x1 - x0, height * 0.52
-    m.box(((x0 + x1) / 2, 0, z0 + low / 2), (ln, width, low), "paint", b)
-    m.box(((x0 + x1) / 2 - 0.01, 0, z0 + low + (height - low) / 2 - 0.02), (ln - 0.02, width - 0.04, height - low), "roof_paint", b, taper=(1 - sloped * 0.5, 0.94), shift=-ln * sloped * 0.25)
-    zc = z0 + low + (height - low) * 0.47
-    windscreen(m, x0, x1 - 0.02, z0 + low - 0.02, z0 + height - 0.02, 1 - sloped * 0.5, -ln * sloped * 0.25, width * 0.86, 0.08, 0.84)
-    for s in (1, -1):
-        m.box((x0 + ln * 0.52, s * (width / 2 - 0.045), zc), (ln * 0.55, 0.05, (height - low) * 0.60), "glass", taper=(0.88, 1))
-        m.box((x1 + 0.01, s * width * 0.36, z0 + low * 0.30), (0.05, width * 0.16, 0.17), "head", 0.015 if lod == 0 else 0)
-        if lod < 2:
-            m.beam((x1 - 0.1, s * width / 2, zc + 0.2), (x1 + 0.08, s * (width / 2 + 0.17), zc + 0.2), 0.03, "trim")
-            m.box((x1 + 0.08, s * (width / 2 + 0.19), zc), (0.06, 0.18, 0.42), "trim", 0.02)
-        if lod == 0:
-            m.beam((x0 + ln * 0.20, s * (width / 2 + 0.002), z0 + 0.10), (x0 + ln * 0.20, s * (width / 2 + 0.002), z0 + low), 0.012, "trim")
-            m.box((x0 + ln * 0.33, s * (width / 2 + 0.01), z0 + low * 0.82), (0.18, 0.03, 0.03), "metal")
-    m.box((x1 + 0.015, 0, z0 + low * 0.55), (0.04, width * 0.52, low * 0.32), "trim", 0.01)
-    m.box((x1 + 0.03, 0, z0 + 0.03), (0.16, width * 0.98, 0.24), "metal", 0.03 if lod == 0 else 0)
+def cab(m, x0, x1, width, z0, height, lod, sloped=0.25, axle=None, crew=False, radius=0.5):
+    """Forward-control truck cab between x0 (rear) and x1 (front): an upright front, a deep windscreen and doors behind the arch."""
+    ln, top = x1 - x0, z0 + height
+    s = 0.10 + 0.25 * sloped
+    g = {"length": ln, "width": width, "height": top, "clearance": z0, "wheel_radius": radius, "wheel_width": 0.32, "at": [axle] if axle is not None else [], "corner": (0.24, 0.06), "bow": (0.10, 0.01), "rake": (0.45, 0.10),
+         "tumblehome": 0.90, "rear_window": False, "bonnet": False, "mirrors": 1.5, "lamps": (0.36, 0.56), "grille": (0.40, 0.80, 0.56), "screen_bow": 0.08,
+         "profile": {"top": [[0, 0.56], [0.02, 0.575], [0.03, 0.58], [s, 0.965], [s + 0.12, 1.0], [0.96, 0.995], [1, 0.98]], "belt": [[0, 0.55], [0.1, 0.565], [1, 0.565]], "plan": [[0, 0.93], [0.06, 0.97], [0.25, 1.0], [1, 1.0]],
+                     "glass": [0.03 if ln > 2 else 0.05, s, 0.965, 0.995], "pillars": [0.20, 0.50, 0.56, 0.90] if crew else [0.24, 0.82], "doors": [0.13, 0.53, 0.94] if crew else [0.13, 0.90]}}
+    c = coach(g, lod, m, x1=x1, rear=False, seats=2 if crew else 1)
+    m.box((x1 + 0.03, 0, z0 + 0.05), (0.16, width * 0.98, 0.24), "metal", 0.03 if lod == 0 else 0)
+    if lod == 0:
+        for side in (1, -1):  # steps under the doors and long handles beside them
+            m.box((x0 + ln * 0.62, side * (width / 2 - 0.10), z0 - 0.06), (ln * 0.24, 0.20, 0.03), "metal")
+            m.cylinder((x0 + ln * 0.48, side * (width / 2 + 0.03), z0 + height * 0.18), (x0 + ln * 0.48, side * (width / 2 + 0.03), z0 + height * 0.46), 0.014, "metal", 6)
+    return c
+
+
+#: front of a van on which a separate body is built; lengths are fractions of 2.65 m
+CUTAWAY = {"length": 2.65, "clearance": 0.30, "wheel_width": 0.26, "tumblehome": 0.88, "rear_window": False, "corner": (0.32, 0.05), "bow": (0.12, 0.01), "rake": (1.0, 0.1), "mirrors": 1.35, "grille": (0.44, 0.76, 0.60), "lamps": (0.56, 0.80),
+           "profile": {"top": [[0, 0.42], [0.05, 0.50], [0.15, 0.545], [0.32, 0.585], [0.35, 0.605], [0.62, 0.965], [0.76, 1.0], [1, 1.0]], "belt": [[0, 0.41], [0.05, 0.49], [0.15, 0.53], [0.35, 0.575], [1, 0.59]],
+                       "plan": [[0, 0.80], [0.06, 0.92], [0.16, 0.98], [0.3, 1.0], [1, 1.0]], "glass": [0.325, 0.62, 0.97, 0.995], "pillars": [0.50, 0.90], "doors": [0.43, 0.955]}}
+
+
+def cab_livery(spec, lod):
+    livery = dict(spec.get("livery", {}))
+    if lod < 2:
+        livery.setdefault("glass", "car_glass")
+    livery.setdefault("seat", "cloth_slate")
+    return livery
+
+
+def locker(m, x, y, z, w, h, side, lod, role="metal"):
+    """Door of a compartment with a frame, a shut line and a recessed handle."""
+    m.box((x, side * (y + 0.004), z), (w, 0.014, h), role, 0.0)
+    if lod == 0:
+        for dx in (-1, 1):
+            m.box((x + dx * w / 2, side * (y + 0.010), z), (0.022, 0.014, h + 0.022), "metal")
+        for dz in (-1, 1):
+            m.box((x, side * (y + 0.010), z + dz * h / 2), (w, 0.014, 0.022), "metal")
+        m.box((x - w * 0.36, side * (y + 0.014), z), (0.07, 0.014, 0.12), "trim")
 
 
 def chassis(m, x0, x1, z, width):
@@ -280,27 +308,17 @@ def heavy(spec, lod):
     x0, x1 = -L / 2, L / 2
     axles = [x1 - f * L for f in g["axles"]]
     m = Mesh("body")
-    a = Asset(spec["id"], lod, [m], livery=dict(spec.get("livery", {})))
+    a = Asset(spec["id"], lod, [m], livery=cab_livery(spec, lod))
     bev = (0.05, 0.0, 0.0)[lod]
     base = r * 1.05
     kind = spec["body"]
     dual = kind not in ("armoured",)
 
-    if kind == "ambulance":
+    if kind in ("ambulance", "command"):
         cx = x1 - 2.15
         chassis(m, x0 + 0.1, x1 - 0.3, base - 0.08, W)
-        # Short bonnet, cab, then the patient module.
-        m.box((x1 - 0.50, 0, base + 0.30), (0.90, W * 0.86, 0.62), "paint", bev, taper=(0.92, 0.94), shift=-0.03)
-        m.box(((cx + x1) / 2 - 0.42, 0, base + 0.42), (1.36, W * 0.90, 0.90), "paint", bev)
-        m.box((x1 - 1.52, 0, base + 1.18), (1.22, W * 0.86, 0.72), "roof_paint", bev, taper=(0.70, 0.88), shift=-0.12)
-        windscreen(m, x1 - 2.13, x1 - 0.91, base + 0.82, base + 1.54, 0.70, -0.12, W * 0.76, 0.08, 0.86)
-        for s in (1, -1):
-            m.box((x1 - 1.55, s * (W * 0.43 - 0.035), base + 1.13), (0.86, 0.05, 0.46), "glass", taper=(0.72, 1))
-            m.box((x1 - 0.06, s * W * 0.33, base + 0.32), (0.06, 0.28, 0.17), "head")
-            if lod < 2:
-                m.box((x1 - 1.02, s * (W * 0.45 + 0.13), base + 1.05), (0.08, 0.18, 0.30), "trim", 0.02)
-        m.box((x1 - 0.04, 0, base + 0.30), (0.05, W * 0.40, 0.26), "trim")
-        m.box((x1 - 0.02, 0, base - 0.06), (0.20, W * 0.92, 0.20), "metal", bev)
+        # Front of a van, then the patient module.
+        c = coach({**CUTAWAY, "width": W * 0.93, "height": H * 0.84, "wheel_radius": r, "at": [axles[0]]}, lod, m, x1=x1, rear=False, seats=1)
         mod = cx - x0
         z = base + 0.12
         top = H - z
@@ -313,18 +331,34 @@ def heavy(spec, lod):
             m.box((x0 + 0.002, s * W * 0.22, z + top * 0.70), (0.03, W * 0.26, 0.42), "glass")
         if lod == 0:
             m.beam((x0 - 0.004, 0, z + 0.05), (x0 - 0.004, 0, H - 0.25), 0.014, "trim")
-        light_bar(m, x1 - 1.62, W * 0.33, base + 1.54, lod)
-        if lod < 2:  # star of eight bars: an original emblem, not a protected medical sign
+            for s in (1, -1):  # corner posts, lockers, side door, rear steps and rails
+                for x in (x0 + 0.02, x0 + mod - 0.02):
+                    m.box((x, s * (W / 2 - 0.02), z + top / 2), (0.07, 0.07, top - 0.06), "metal", 0.02)
+                m.box((x0 + mod / 2, s * (W / 2 - 0.02), z + 0.03), (mod, 0.07, 0.09), "metal", 0.02)
+                m.box((x0 + mod / 2, s * (W / 2 - 0.03), H - 0.03), (mod, 0.08, 0.06), "metal", 0.02)
+                locker(m, x0 + 0.42, W / 2, z + top * 0.17, 0.56, 0.42, s, lod, "paint")
+                locker(m, x0 + mod - 0.40, W / 2, z + top * 0.48, 0.50, top * 0.80, s, lod, "paint")
+                m.cylinder((x0 - 0.03, s * 0.12, z + 0.45), (x0 - 0.03, s * 0.12, z + 1.0), 0.012, "metal", 6)
+                m.box((x0 + 0.002, s * W * 0.235, z + top * 0.44), (0.012, W * 0.44, 0.30), "stripe")
+                m.box((x0 - 0.01, s * W * 0.36, H - 0.18), (0.05, 0.24, 0.12), "beacon_a" if s > 0 else "beacon_b")
+            m.box((x0 - 0.02, 0, base - 0.12), (0.14, W * 0.86, 0.04), "metal")
+        light_bar(m, x1 - 1.95, W * 0.33, c.roof(x1 - 1.95) - 0.004, lod)
+        if kind == "command":  # a mast, a dish and a rolled awning over the side where people meet
+            m.box((x0 + mod * 0.5, -W / 2 - 0.07, H - 0.36), (mod * 0.8, 0.14, 0.14), "stripe", bev)
+            m.cylinder((x0 + 0.3, 0.7, H + 0.08), (x0 + mod - 0.3, 0.7, H + 0.08), 0.06, "metal", (12, 8, 5)[lod])
+            m.cylinder((x0 + 1.35, -0.2, H + 0.12), (x0 + 1.4, -0.2, H + 0.2), 0.42, "white", (24, 12, 8)[lod])
+            m.box((x0 + 1.35, -0.2, H + 0.05), (0.4, 0.4, 0.12), "metal_dark")
+        elif lod < 2:  # star of eight bars: an original emblem, not a protected medical sign
             for s in (1, -1):
                 for k in range(4):
                     t = math.pi * k / 4
                     cxx, zz = x0 + mod * 0.24, z + top * 0.70
                     m.beam((cxx - 0.24 * math.cos(t), s * (W / 2 + 0.008 + 0.001 * k), zz - 0.24 * math.sin(t)), (cxx + 0.24 * math.cos(t), s * (W / 2 + 0.008 + 0.001 * k), zz + 0.24 * math.sin(t)), 0.012, "stripe", 0.08)
         rear_lamps(m, x0 - 0.01, W, z + 0.30)
-    elif kind == "fire_engine":
+    elif kind in ("fire_engine", "rescue"):
         cab_len = 2.75
         chassis(m, x0 + 0.1, x1 - 0.4, base - 0.1, W)
-        cab(m, x1 - cab_len, x1, W, base - 0.22, H - base - 0.12, lod, 0.10)
+        c = cab(m, x1 - cab_len, x1, W, base - 0.12, H - base - 0.22, lod, 0.10, axle=axles[0], crew=True, radius=r)
         bx = x1 - cab_len - 0.12
         ln = bx - x0
         m.box((x0 + ln / 2, 0, base + 0.02 + (H - base) * 0.40), (ln, W, (H - base) * 0.80), "paint", bev)
@@ -339,20 +373,77 @@ def heavy(spec, lod):
                     for k in range(7):
                         zz = base + (H - base) * (0.30 + 0.06 * k)
                         m.box((px, s * (W / 2 + 0.018), zz), (w * 0.86, 0.012, 0.012), "metal_dark")
-        if lod < 2:  # ladder on the roof
+        if kind == "rescue":  # a folded loading crane behind the cab, a lighting mast and crates on the roof
+            m.cylinder((bx - 0.35, 0, H - 0.5), (bx - 0.35, 0, H + 0.25), 0.2, "works_yellow", (16, 10, 6)[lod])
+            m.beam((bx - 0.35, 0, H + 0.2), (x0 + 1.0, 0.25, H + 0.12), 0.22, "works_yellow")
+            m.beam((x0 + 1.0, 0.25, H + 0.12), (bx - 0.9, -0.15, H + 0.34), 0.15, "works_yellow")
+            m.box((x0 + 0.55, 0, H - 0.1), (0.7, W * 0.7, 0.4), "metal", bev)
             for s in (1, -1):
-                m.beam((x0 + 0.1, s * 0.28, H - 0.02), (bx + 1.4, s * 0.28, H + 0.22), 0.07, "metal")
-            for i in range(14 if lod == 0 else 5):
-                t = (i + 0.5) / (14 if lod == 0 else 5)
-                m.beam((lerp(x0 + 0.1, bx + 1.4, t), -0.28, lerp(H - 0.02, H + 0.22, t)), (lerp(x0 + 0.1, bx + 1.4, t), 0.28, lerp(H - 0.02, H + 0.22, t)), 0.035, "metal")
-        else:
-            m.beam((x0 + 0.1, 0, H - 0.02), (bx + 1.4, 0, H + 0.22), 0.6, "metal", 0.07)
+                m.box((x0 + 0.2, s * 0.8, H + 0.2), (0.12, 0.3, 0.2), "head")
+        else:  # a ladder on its rack
+            top = base + 0.02 + (H - base) * 0.80
+            za, zb = top + 0.30, max(top + 0.36, c.roof(x1 - cab_len + 0.3) + 0.16)
+            xa, xb = x0 + 0.1, bx + 1.2
+            if lod < 2:
+                for s in (1, -1):
+                    m.beam((xa, s * 0.28, za), (xb, s * 0.28, zb), 0.045, "metal", 0.09)
+                    for t in (0.12, 0.62):
+                        m.box((lerp(xa, xb, t), s * 0.28, (top + lerp(za, zb, t)) / 2), (0.06, 0.05, lerp(za, zb, t) - top), "metal_dark")
+                n = 14 if lod == 0 else 5
+                for t in ((i + 0.5) / n for i in range(n)):
+                    m.beam((lerp(xa, xb, t), -0.28, lerp(za, zb, t)), (lerp(xa, xb, t), 0.28, lerp(za, zb, t)), 0.035, "metal")
+            else:
+                m.beam((xa, 0, za), (xb, 0, zb), 0.6, "metal", 0.07)
         if lod < 2:
             m.cylinder((x0 + 0.1, 0, base + 0.75), (x0 - 0.16, 0, base + 0.75), 0.36, "metal_dark", (20, 10, 6)[lod])
-        light_bar(m, x1 - 0.75, W * 0.42, H - 0.36, lod)
+        light_bar(m, x1 - 0.95, W * 0.42, c.roof(x1 - 0.95) - 0.004, lod)
         rear_lamps(m, x0 - 0.01, W, base + 0.35)
-        fenders(m, axles, r, W, r * 2.12)
+        fenders(m, axles[1:], r, W, r * 2.12)
+        if lod == 0:
+            zs, hs = base + (H - base) * 0.50, (H - base) * 0.44
+            for s in (1, -1):
+                for i in range(shutters):  # frames and lift bars of the shutters
+                    w, px = ln / shutters, x0 + ln / shutters * (i + 0.5)
+                    for dx in (-1, 1):
+                        m.box((px + dx * w * 0.445, s * (W / 2 + 0.012), zs), (0.03, 0.03, hs + 0.05), "rim")
+                    m.box((px, s * (W / 2 + 0.024), zs - hs * 0.44), (w * 0.60, 0.03, 0.045), "rim")
+                m.cylinder((x0 + 0.05, s * (W / 2 + 0.02), base + (H - base) * 0.79), (bx - 0.05, s * (W / 2 + 0.02), base + (H - base) * 0.79), 0.016, "rim", 6)
+                m.cylinder((x0 - 0.04, s * W * 0.44, base + 0.5), (x0 - 0.04, s * W * 0.44, base + 1.5), 0.016, "rim", 6)
+                m.box((x1 - cab_len * 0.5, s * (W / 2 + 0.004), base + 0.34), (cab_len * 0.55, 0.010, 0.16), "stripe")
+                for i in range(2):
+                    m.box((x0 + 0.5 + i * (ln - 1.0), s * (W / 2 + 0.01), base + (H - base) * 0.86 - 0.14), (0.24, 0.04, 0.10), "beacon_a" if s > 0 else "beacon_b")
+            if kind == "fire_engine":  # pump panel between cab and body: gauges, outlets and valves
+                for s in (1, -1):
+                    m.box((bx + 0.05, s * (W / 2 - 0.06), base + 0.62), (0.22, 0.10, 1.10), "metal")
+                    for k in range(3):
+                        m.cylinder((bx + 0.05, s * (W / 2 - 0.02), base + 0.95 - 0.26 * k), (bx + 0.05, s * (W / 2 + 0.04), base + 0.95 - 0.26 * k), (0.07, 0.07, 0.055)[k], ("white", "white", "metal_dark")[k], 10)
         a.sockets["hose"] = (x0 - 0.2, 0, base + 0.75)
+    elif kind == "support":  # a tall box that people can stand and work in, with a flat front and steps at the door
+        z, nose = base - 0.02, 1.35
+        chassis(m, x0 + 0.1, x1 - 0.3, base - 0.10, W)
+        m.box((x0 + (L - nose) / 2, 0, (z + H) / 2), (L - nose, W, H - z), "paint", bev)
+        m.box((x1 - nose / 2 - 0.06, 0, z + 0.52), (nose + 0.10, W * 0.94, 1.04), "paint", bev, taper=(0.94, 0.96), shift=-0.03)
+        m.box((x1 - nose / 2 - 0.28, 0, z + 1.04 + (H - z - 1.22) / 2), (nose - 0.30, W * 0.92, H - z - 1.22), "roof_paint", bev, taper=(0.62, 0.94), shift=-0.20)
+        windscreen(m, x1 - nose - 0.22, x1 - 0.20, z + 1.05, H - 0.24, 0.62, -0.20, W * 0.80, 0.07, 0.90)
+        m.box((x0 + (L - nose) / 2, 0, z + 0.62), (L - nose + 0.012, W + 0.012, 0.16), "stripe")
+        for s in (1, -1):
+            m.box((x1 - 0.03, s * W * 0.34, z + 0.46), (0.06, 0.26, 0.18), "head")
+            for i in range(2):
+                m.box((x0 + (L - nose) * (0.34 + 0.34 * i), s * (W / 2 - 0.018), z + (H - z) * 0.66), (0.62, 0.05, 0.36), "glass")
+            for i in range(3 if lod == 0 else 1):
+                m.box((x0 + 0.35 + i * (L - nose - 0.7) / 2, s * W / 2, H - 0.16), (0.24, 0.05, 0.10), "beacon_a" if i % 2 else "beacon_b")
+            if lod < 2:
+                m.box((x1 - nose - 0.02, s * (W / 2 + 0.12), z + 1.35), (0.08, 0.20, 0.34), "trim", 0.02)
+                badge(m, x0 + (L - nose) * 0.12, s * (W / 2 + 0.002), z + (H - z) * 0.60, 0.36, s)
+        m.box((x0 - 0.10, 0, base - 0.22), (0.24, W * 0.70, 0.06), "metal")
+        m.box((x0 + 0.002, 0, z + (H - z) * 0.44), (0.03, W * 0.42, (H - z) * 0.78), "roof_paint")
+        m.box((x1 - 0.02, 0, base - 0.06), (0.18, W * 0.94, 0.20), "metal_dark", bev)
+        m.box((x1 - 0.02, 0, z + 0.44), (0.05, W * 0.40, 0.30), "trim")
+        m.box((x0 + 1.6, 0.35, H + 0.06), (0.9, 0.7, 0.12), "metal")
+        m.cylinder((x0 + 0.5, -0.6, H), (x0 + 0.5, -0.6, H + 0.55), 0.03, "metal_dark", (10, 7, 5)[lod])
+        m.cylinder((x0 + 0.5, -0.6, H + 0.55), (x0 + 0.5, -0.6, H + 0.68), 0.09, "white", (14, 9, 6)[lod])
+        light_bar(m, x1 - nose - 0.35, W * 0.33, H, lod)
+        rear_lamps(m, x0 - 0.01, W, z + 0.36)
     elif kind == "armoured":
         def ring(x, hw, zlo, zmid, zhi, top):
             pts = [(hw * 0.62, zlo), (hw, zmid), (hw * 0.97, zmid + 0.35), (hw * top, zhi)]
@@ -374,6 +465,17 @@ def heavy(spec, lod):
         if lod < 2:
             for s in (1, -1):
                 badge(m, x0 + L * 0.28, s * (W / 2 - 0.005), base + 0.45, 0.34, s)
+        if g.get("ladder"):  # a raised ladder over the roof and running boards along both sides
+            for y in (0.34, -0.34):
+                m.beam((x0 + 0.5, y, H + 0.14), (x1 - 1.9, y, H + 0.34), 0.06, "metal")
+            for i in range((9, 5, 3)[lod]):
+                f = (i + 0.5) / (9, 5, 3)[lod]
+                m.beam((x0 + 0.5 + f * (L - 2.4), -0.34, H + 0.14 + 0.20 * f), (x0 + 0.5 + f * (L - 2.4), 0.34, H + 0.14 + 0.20 * f), 0.035, "metal")
+            for s in (1, -1):
+                m.box((x0 + L * 0.50, s * (W / 2 + 0.10), base - 0.10), (L * 0.36, 0.22, 0.05), "metal_dark")
+                m.box((x0 + L * 0.44, s * (W / 2 + 0.004), mid + 0.18), (L * 0.52, 0.012, 0.09), "stripe")
+                if lod < 2:
+                    m.beam((x0 + 0.5, s * W * 0.40, H - 0.10), (x1 - 2.6, s * W * 0.40, H - 0.10), 0.035, "metal_dark")
         rear_lamps(m, x0 - 0.01, W * 0.86, mid + 0.25)
         fenders(m, axles, r, W + 0.06, r * 2.10)
     elif kind == "bus":
@@ -401,7 +503,7 @@ def heavy(spec, lod):
     elif kind in ("dump_truck", "tow_truck", "repair_van"):
         cab_len = 1.95
         chassis(m, x0 + 0.05, x1 - 0.4, base, W)
-        cab(m, x1 - cab_len, x1, W * 0.96, base - 0.18, H - base + 0.06, lod, 0.16)
+        cab(m, x1 - cab_len, x1, W * 0.96, base - 0.14, H - base + 0.02, lod, 0.16, axle=axles[0], radius=r)
         bx = x1 - cab_len - 0.15
         ln = bx - x0
         if kind == "dump_truck":

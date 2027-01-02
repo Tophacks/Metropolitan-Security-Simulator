@@ -24,13 +24,14 @@ class Hat:
         self.d = np.stack((np.cos(self.az), np.sin(self.az), 0 * self.az), 1)
         o = np.broadcast_to((0.0, 0, 0.160), self.d.shape)
         r = cast(hd.field, o, self.d, 0.15, samples=22)
-        self.r = (r + np.roll(r, 1) + np.roll(r, -1)) / 3 + room
+        self.r = (r + np.roll(r, 1) + np.roll(r, -1)) / 3 + room + (0, 0, 0.0035)[lod]  # flat sides cut across the curve
 
     def ring(self, z, grow=0.0, scale=1.0, tilt=0.0, shift=(0, 0)):
         """Outline of the head at the brim, scaled; `tilt` lowers the front (metres per metre)."""
         r = (self.r * scale + grow)[:, None]
         p = self.d * r + np.array((shift[0], shift[1], 0))
-        return self.hd.world(np.stack((p[:, 0], p[:, 1], z - tilt * p[:, 0]), 1))
+        # Behind the ears a hat comes down again to the bulge of the skull.
+        return self.hd.world(np.stack((p[:, 0], p[:, 1], z - tilt * np.maximum(p[:, 0], -1.1 * p[:, 0] - 0.01)), 1))
 
     def bones(self, p):
         return [((HEAD, 1.0),)] * len(p)
@@ -90,7 +91,7 @@ def headgear(kind, hd, lod, seed=0, agency=None):
     s = hd.scale
     if kind == "peaked_cap":
         h = Hat(hd, lod, 0.0075, agency)
-        lo, tilt = 0.158, 0.16
+        lo, tilt = 0.155, 0.11
         band = [h.ring(lo, 0.0, 1, tilt), h.ring(lo + 0.018, 0.001, 1, tilt), h.ring(lo + 0.036, 0.001, 1, tilt)]
         wrap(m, np.stack(band), "hat_band", h.bones, inward=0.004)
         crown = []
@@ -107,7 +108,7 @@ def headgear(kind, hd, lod, seed=0, agency=None):
             q[:, 2] = rim[:, 2] * (1 - t) + c[2] * t + 0.011 * s * math.sin(t * math.pi / 2)
             crown.append(q)
         wrap(m, np.stack(crown), "hat", h.bones, inward=0.003, close=(True, False))
-        h.peak(m, "peak", lo + 0.004, 0.056, 0.026, 60, tilt)
+        h.peak(m, "peak", lo + 0.004, 0.050, 0.016, 60, tilt)
         if lod < 2:
             pts = [h.ring(lo + 0.010, 0.0045, 1, tilt)[i % h.n] for i in range(-h.n // 5, h.n // 5 + 1)]
             tube(m, pts, 0.0032, "cord", HEAD, 6)
@@ -167,7 +168,7 @@ def headgear(kind, hd, lod, seed=0, agency=None):
         if badge:
             h.badge(m, 0.205, 0.036, "patch", tilt=0.05, grow=0.004)
     else:
-        room = {"hard_hat": 0.019, "fire_helmet": 0.024, "helmet": 0.022}[kind]
+        room = {"hard_hat": 0.019, "fire_helmet": 0.024}.get(kind, 0.022)
         h = Hat(hd, lod, room, agency)
         line = LINE[kind]
         if kind == "hard_hat":
@@ -187,34 +188,18 @@ def headgear(kind, hd, lod, seed=0, agency=None):
             wrap(m, np.stack(rows), "hat", h.bones, inward=0)
             if badge:
                 h.badge(m, line + 0.062, 0.072, "patch", tilt=0.02, grow=0.012, face=0.12)
-        else:  # response helmet: cut higher over the ears, with side rails and a folded visor
-            side = np.abs(np.sin(h.az)) ** 4
-            back = smooth(0.2, 1.0, -np.cos(h.az))
-            rows = []
-            steps = (15, 8, 4)[lod]
-            for i in range(steps):
-                t = i / steps * 0.985
-                a = t * math.pi / 2
-                f = math.cos(a) ** (2 / 2.25)
-                z = line + (0.268 - line) * math.sin(a) ** (2 / 2.25)
-                p = h.ring(z, 0, 1, 0.0)
-                c = hd.world((0, 0, z))
-                p = c + (p - c) * f
-                p[:, 2] += s * (1 - t) ** 2 * (0.010 * side - 0.052 * back * (1 - 0.35 * side))
-                rows.append(p)
-            wrap(m, np.stack(rows), "hat", h.bones, inward=0.006, close=(True, False))
-            if lod < 2:
-                for y in (1, -1):
-                    q = [hd.world(((h.r[h.n // 4] + 0.004) * 0.62 * math.cos(b) * 1.5, y * (float(h.r[h.n // 4]) + 0.003) * (1 - 0.18 * math.cos(b) ** 2), 0.186)) for b in np.linspace(0.9, 2.2, 6)]
-                    tube(m, q, 0.007, "polymer", HEAD, 6, 1.4)
-            # Visor in the raised position
-            n, k = (19, 11, 6)[lod], (6, 4, 2)[lod]
-            b = np.radians(np.linspace(-72, 72, n))
-            r0 = np.interp(b, np.concatenate((h.az - 2 * np.pi, h.az)), np.tile(h.r, 2)) + 0.012
-            P = np.stack([hd.world(np.stack(((r0 - 0.020 * t ** 2) * np.cos(b) * (1.02 - 0.04 * t), (r0 - 0.012 * t ** 2) * np.sin(b), 0.170 + 0.078 * t + 0 * b), 1)) for t in np.linspace(0, 1, k + 1)])
-            N = np.stack([np.cos(b), np.sin(b), 0.3 + 0 * b], 1)
-            N = np.broadcast_to(N / np.linalg.norm(N, axis=1, keepdims=True), P.shape)
-            patch(m, P, N, 0.0015, "lens", h.bones, depth=0.0015)
+        else:  # the issued response helmet, fitted to this head
+            from ..generators.equipment import HEAD as TALL, helmet
+            shell = helmet({"id": kind, "geometry": {"pad": 0.026, "low": 0.44}}, lod).parts[0]
+            level = np.array([(0.0, 0.0, 0.150)] * 3)
+            ahead, behind, side = cast(hd.field, level, np.array([(1.0, 0, 0), (-1.0, 0, 0), (0, 1.0, 0)]), 0.15, samples=30) * s
+            deep, tall = float(ahead + behind) / (0.840 * TALL), float(s * 0.2275) / TALL
+            at = hd.world((0, 0, 0.1138)) + ((ahead - behind) / 2 + 0.035 * TALL * deep, 0, 0)
+            v = np.array(shell.verts) * (deep, (float(side) + 0.008 * s) / (0.350 * TALL), tall) + at
+            name = {"shell": "hat", "trim": "polymer", "accent": "polymer", "webbing": "strap"}
+            m.add(v, shell.faces, [name.get(r, r) for r in shell.roles], True, HEAD)
+            m.smooth[-len(shell.smooth):] = shell.smooth
+            return m
         if lod < 2:  # chin strap
             for y in (1, -1):
                 pts = [hd.world(q) for q in ((0.018, y * 0.079, line), (0.022, y * 0.072, 0.095), (0.030, y * 0.062, 0.045), (0.050, y * 0.036, 0.004), (0.060, y * 0.000, -0.006))]

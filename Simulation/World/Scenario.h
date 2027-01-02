@@ -5,6 +5,10 @@
 #include "Physics/DamageModel.h"
 #include "Establishment/State.h"
 #include "World/Enums.h"
+#include "World/Law.h"
+#include "World/Physical.h"
+
+#include <memory>
 
 namespace metro {
 
@@ -238,6 +242,35 @@ template <class A> void io(A& a, ContractorDef& v) {
     a("vehicles", v.vehicles);
 }
 
+/// How often things come to a fight. Realism is the city as its people make it. The other two are for players who want to see
+/// more of that side: more people are tempted, groups quarrel more, and what begins lasts longer. How each encounter ends stays
+/// open in all three, and none of them touches lawful assemblies.
+enum class Profile : int { Realism, Action, HighIntensity, Count };
+constexpr const char* kProfileNames[] = {"realism", "action", "high_intensity"};
+struct ProfileDef {
+    double encounters = 1; ///< multiplies violent crime, armed incidents and threats to security
+    double weapons = 0;    ///< added to the chance that somebody whom the police stop has a weapon
+    double feuds = 0;      ///< 0..1: how much sooner groups quarrel, meet and find new members and weapons
+    double reprisals = 0;  ///< chance per day of an open conflict that one side goes for a member of the other
+    double endurance = 1;  ///< multiplies how long two groups can keep at it
+    int rallies = 0;       ///< how often a side falls back and gathers again before it gives up
+    int most = 5;          ///< members of a group who come to a meeting
+    double holdout = 1;    ///< multiplies how long somebody with a weapon holds out against words
+    double lingers = 0;    ///< 0..1: how often somebody who has used violence is still there when the police come
+};
+template <class A> void io(A& a, ProfileDef& v) {
+    a("encounters", v.encounters);
+    a("weapons", v.weapons);
+    a("feuds", v.feuds);
+    a("reprisals", v.reprisals);
+    a("endurance", v.endurance);
+    a("rallies", v.rallies);
+    a("most", v.most);
+    a("holdout", v.holdout);
+    if (std::remove_cvref_t<A>::kReading || v.lingers > 0) a("lingers", v.lingers);
+}
+inline const ProfileDef kProfiles[] = {{}, {4, 0.2, 0.5, 0.3, 1.6, 1, 6, 7, 0.35}, {8, 0.45, 1, 0.6, 2.4, 2, 7, 10, 0.5}};
+
 struct Tuning {
     double incidentRate = 1;   ///< multiplies every incident rate
     double repairDuration = 1; ///< multiplies labour, so 10 turns weeks into months
@@ -248,9 +281,19 @@ struct Tuning {
     double monthlyWage = 6200;     ///< crown currency per employee
     double blockMetres = 120;
     int busesPerDistrict = 3, deliveryVans = 6;
+    double tension = 0; ///< 0..1: how quick to anger the residents of a new city are, and how well armed its groups
+    Profile profile = Profile::Realism;
+    std::vector<ProfileDef> profiles; ///< in the order of the names, instead of kProfiles
+    const ProfileDef& frequency() const {
+        const auto i = static_cast<size_t>(profile);
+        return i < profiles.size() ? profiles[i] : kProfiles[i];
+    }
 };
 template <class A> void io(A& a, Tuning& v) {
     a("incident_rate", v.incidentRate);
+    if (std::remove_cvref_t<A>::kReading || v.tension > 0) a("tension", v.tension);
+    if (std::remove_cvref_t<A>::kReading || v.profile != Profile::Realism) a("profile", v.profile);
+    if (std::remove_cvref_t<A>::kReading || !v.profiles.empty()) a("profiles", v.profiles);
     a("repair_duration", v.repairDuration);
     a("repair_cost", v.repairCost);
     a("annual_recovery_budget", v.annualRecoveryBudget);
@@ -317,8 +360,83 @@ template <class A> void io(A& a, DamageModelDef& v) {
     a("debris_per_site", v.debrisPerSite);
 }
 
+/// A city with real streets and buildings, made by Tools/town12 from map data. Documentation/MAPS.md describes the file. It gives
+/// the layout; the scenario still decides districts' characters, agencies and rules.
+struct CityMap {
+    struct Junction {
+        double x = 0, y = 0, z = 0;
+        std::string control = "open", district;
+    };
+    struct Road {
+        int a = 0, b = 0;
+        std::string name, kind = "street", district;
+        double speed = 11;
+        std::array<int, 2> lanes{1, 1};
+        std::vector<double> course;
+        std::vector<RoadProp> props;
+    };
+    struct House {
+        std::string kind = "house", name, district, facility;
+        double x = 0, y = 0, z = 0, heading = 0, width = 10, depth = 10, doorX = 0, doorY = 0;
+        int floors = 1, road = 0, model = -1;
+    };
+    std::string key, pack; ///< `pack` names the asset pack that shows this map
+    std::vector<Junction> junctions;
+    std::vector<Road> roads;
+    std::vector<House> buildings;
+    std::vector<Lot> spaces;
+};
+template <class A> void io(A& a, CityMap::Junction& v) {
+    a("x", v.x);
+    a("y", v.y);
+    a("z", v.z);
+    a("control", v.control);
+    a("district", v.district);
+}
+template <class A> void io(A& a, CityMap::Road& v) {
+    a("a", v.a);
+    a("b", v.b);
+    a("name", v.name);
+    a("kind", v.kind);
+    a("district", v.district);
+    a("speed", v.speed);
+    a("lanes", v.lanes);
+    a("course", v.course);
+    a("props", v.props);
+}
+template <class A> void io(A& a, CityMap::House& v) {
+    a("kind", v.kind);
+    a("name", v.name);
+    a("district", v.district);
+    a("facility", v.facility);
+    a("x", v.x);
+    a("y", v.y);
+    a("z", v.z);
+    a("h", v.heading);
+    a("w", v.width);
+    a("d", v.depth);
+    a("door_x", v.doorX);
+    a("door_y", v.doorY);
+    a("floors", v.floors);
+    a("road", v.road);
+    a("model", v.model);
+}
+template <class A> void io(A& a, CityMap& v) {
+    a("key", v.key);
+    a("pack", v.pack);
+    a("junctions", v.junctions);
+    a("roads", v.roads);
+    a("buildings", v.buildings);
+    a("spaces", v.spaces);
+}
+
 struct Scenario {
     std::string key, name;
+    std::string map;                       ///< key of the imported map, or empty for a generated city
+    std::shared_ptr<const CityMap> layout; ///< that map while a city is built from it, never saved
+    /// Whole regions have crime networks, fraud and the other regional incidents.
+    bool regional() const { return key == "metropolitan_region" || !map.empty(); }
+    bool society = false; ///< residents are characters who offend, witness, assemble and are cared for; see World/Society.h
     int civilians = 500;
     std::vector<DistrictDef> districts;
     std::vector<LinkDef> links;
@@ -331,10 +449,13 @@ struct Scenario {
     std::vector<est::Supplier> suppliers;  ///< replaces the default suppliers when not empty
     Tuning tuning;
     DamageModelDef damageModel;
+    std::vector<ActDef> legislation; ///< the Acts in force; without them agencies go by their own mandates
 };
 template <class A> void io(A& a, Scenario& v) {
     a("key", v.key);
     a("name", v.name);
+    if (A::kReading || !v.map.empty()) a("map", v.map);
+    if (A::kReading || v.society) a("society", v.society);
     a("civilians", v.civilians);
     a("districts", v.districts);
     a("links", v.links);
@@ -347,9 +468,12 @@ template <class A> void io(A& a, Scenario& v) {
     a("suppliers", v.suppliers);
     a("tuning", v.tuning);
     a("damage_model", v.damageModel);
+    if (A::kReading || !v.legislation.empty()) a("legislation", v.legislation);
 }
 
 /// Checks names and cross references. Returns an empty string when the scenario is usable, otherwise the first problem.
 std::string validate(const Scenario& s);
+/// Reads a map file and gives it to the scenario that names it. Returns an empty string or what is wrong with the file.
+std::string attachMap(const std::string& mapText, Scenario& s);
 
 } // namespace metro

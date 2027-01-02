@@ -91,6 +91,11 @@ void Simulation::civilianArrived(Id id) {
     Rng& r = rng(Stream::Population);
     c.state = c.destinationState;
     if (c.state == CivilianState::Gathering) return;
+    if (c.state == CivilianState::Errand) return errandArrived(id);
+    if (w.society.enabled && soul(id).errand != Errand::None) { // back in the daily routine
+        returnCar(id);
+        soul(id).errand = Errand::None, soul(id).task = kNone;
+    }
     civilianEnter(c, c.destination);
     SimTime stay;
     switch (c.state) {
@@ -127,7 +132,7 @@ void Simulation::planCivilian(Id id, SimTime delay) {
 void Simulation::civilianNext(Id id, int chain) {
     Civilian& c = at(w.civilians, id);
     if (c.chain != chain || c.state == CivilianState::Hospital || c.state == CivilianState::AwaitingCare ||
-        c.state == CivilianState::Gathering || c.state == CivilianState::Travelling)
+        c.state == CivilianState::Gathering || c.state == CivilianState::Travelling || c.state >= CivilianState::Errand)
         return;
     Rng& r = rng(Stream::Population);
     if (c.state != CivilianState::Home) {
@@ -159,6 +164,25 @@ void Simulation::civilianNext(Id id, int chain) {
 void Simulation::injureCivilians(Incident& inc, int count) {
     // The people hurt are those closest to the scene who are not already in hospital.
     const Node& n = at(w.nodes, inc.node);
+    if (w.society.enabled) { // only those who really are there
+        Rng& r = w.society.rng;
+        const Id incident = inc.id, house = inc.building; // `inc` can move with every patient
+        const double severity = inc.severity, reach = house != kNone ? at(w.buildings, house).width / 2 + 60 : 60;
+        double cx = n.x, cy = n.y, h;
+        if (house != kNone) placePosition({PlaceKind::Building, house}, cx, cy, h);
+        int left = count;
+        for (const auto& c : w.civilians) {
+            if (left <= 0) break;
+            if (!atLarge(c) || (c.mover != kNone && at(w.movers, c.mover).mode != TravelMode::Walk)) continue;
+            double x, y;
+            bodyPosition(c.body, x, y, h);
+            const bool in = house != kNone && c.inside == house;
+            if ((!in && (c.inside != kNone || std::hypot(x - cx, y - cy) > reach)) || !r.chance(0.4)) continue;
+            --left;
+            newPatient(c.id, std::max(0.1, severity * r.range(0.3, 1.0)), incident);
+        }
+        return;
+    }
     std::vector<std::pair<double, Id>> near;
     for (const auto& c : w.civilians) {
         if (c.state == CivilianState::Hospital || c.state == CivilianState::AwaitingCare) continue;
@@ -191,7 +215,7 @@ void Simulation::injureCivilians(Incident& inc, int count) {
 void Simulation::civilianRecovered(Id id) {
     Civilian& c = at(w.civilians, id);
     if (c.state != CivilianState::Hospital) return;
-    c.body.health = 1;
+    c.body.health = w.society.enabled ? 1 - soul(id).scar : 1;
     civilianTravel(c, c.home, CivilianState::Home);
 }
 

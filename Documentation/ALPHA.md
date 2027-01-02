@@ -1,3 +1,26 @@
+# Playable alpha
+
+## Town12
+
+The alpha is played in Harrowgate on the streets of Town12.
+
+**Windows.** Run `MetropolitanSecurityPreview-Setup.exe` and open the game from its desktop icon, or
+**Command centre** in the Start menu. Nothing else is needed: neither
+CARLA, Docker nor Python. The game opens in your browser and needs no internet connection. Saves are kept in
+`%LOCALAPPDATA%\MetropolitanSecurity\town12-saves` and stay when you uninstall. The installer is not signed, so Windows may show a warning. Close the simulator before running a newer setup; it stages the replacement beside the old version, replaces program files in place, and retains saved cities. If the files are locked or activation fails, setup stops without deleting the previous version.
+
+**From source.**
+
+```bash
+python Tools/command_centre/server.py --town12
+```
+
+The default seed is 7. If you give no order at all, the city still has working days and quiet nights, crime, emergencies,
+assemblies, investigations, recovery and the vice-minister's reports. The exact events depend on the seed and the version.
+`Tests/tools/test_alpha_playthrough.py` uses Town12 seed 17 for its tested week, including both peaceful and disorderly assemblies.
+
+The patrol cars are CARLA's police car. Pause, choose a speed or skip a day at the top. Open **3D observer** and choose *Incident* to watch officers and medics at work.
+
 # Metropolitan regional alpha candidate
 
 ## Launch
@@ -11,8 +34,9 @@ python Tools/command_centre/server.py --region --seed 9
 ```
 
 Open http://127.0.0.1:8710. The original one-district prototype remains
-available without `--region`. The installed Windows preview launches the
-regional city by default. Use the pinned Jolt workflow documented in
+available without `--region`. The installed Windows preview opens Town12 by
+default; choose **Greater Harrowgate (generated city)** in the Start menu for
+the regional scenario. Use the pinned Jolt workflow documented in
 [NATIVE_PHYSICS.md](NATIVE_PHYSICS.md) for the optional native backend.
 
 ## A first week in office

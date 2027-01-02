@@ -4,7 +4,10 @@
 #pragma once
 #include "Core/Json.h"
 #include "Core/Rng.h"
+#include "World/Society.h"
 #include "World/Basics.h"
+#include "World/Campaign.h"
+#include "Emergency/State.h"
 #include "Establishment/State.h"
 #include "World/Enums.h"
 #include "World/Officer.h"
@@ -33,6 +36,30 @@ enum class EventType : int {
     VehicleServiced,
     OfficerMoves, ///< an officer looks whether to be somewhere else
     TowNext,
+    ContactStep, ///< one officer and one resident
+    CrowdStep,
+    OffenceStep,
+    OffenceKnown, ///< somebody tells the police
+    CustodyStep,
+    CareStep,
+    MeetingEnd,
+    ErrandOver,
+    NetworkActs,
+    AssemblyCalled,
+    AlarmStep,     ///< a building on fire is being left
+    BeatStep,      ///< a member of a crew on foot
+    OperationStep, ///< a planned arrest
+    IndoorStep,    ///< who goes to which room
+    Arises,        ///< conditions of a district bring about something: incident type, district
+    CrashSettled,  ///< everything stands after a collision: incident
+    ClashPlanned,  ///< two groups call their people: feud
+    ClashStep,
+    SceneStep,   ///< the state of a scene: incident
+    SearchStep,  ///< of a search for somebody: incident
+    Breakdown,   ///< a vehicle gives up on the road: mover, generation
+    SupportStep, ///< of a specialist team that was asked for
+    MissionStep, ///< Operations Mode: the next one is found, or the present one is followed
+    BattleStep,  ///< one second of a fight between sides: engagement
     Count
 };
 struct Event {
@@ -79,11 +106,15 @@ inline void io(auto& a, District& v) {
     a("buildings", v.buildings);
 }
 
+/// How traffic is ordered at a junction. Generated cities follow the rule in Street.h; imported maps say it.
+enum class Control : int { Rule, Open, Stop, Signals };
 struct Node {
     double x = 0, y = 0;
     Id district = kNone;
     std::vector<Id> edges;
     std::array<SimTime, 2> signalNext{}; ///< next reserved release slot by approach axis
+    double z = 0;                        ///< metres above the datum of an imported map
+    Control control = Control::Rule;
 };
 inline void io(auto& a, Node& v) {
     a("x", v.x);
@@ -91,7 +122,17 @@ inline void io(auto& a, Node& v) {
     a("d", v.district);
     a("e", v.edges);
     a("signal_next", v.signalNext);
+    if (std::remove_reference_t<decltype(a)>::kReading || v.control != Control::Rule) a("z", v.z), a("control", v.control);
 }
+
+/// One point of a road's true course, on the line between the two directions of travel. Side 0 lies on the right of travel from
+/// Edge::from to Edge::to, side 1 on its left.
+struct RoadPoint {
+    double x = 0, y = 0, z = 0;
+    std::array<double, 2> lane{}, kerb{}; ///< metres from the line to the middle of the kerbside lane, and to the kerb
+    double s = 0, nx = 0, ny = 0;         ///< metres from the start, and the unit normal toward side 0
+};
+constexpr size_t kCourseColumns = 7; ///< x, y, z, lane 0 and 1, kerb 0 and 1
 
 struct Edge {
     Id from = kNone, to = kNone, district = kNone;
@@ -105,6 +146,13 @@ struct Edge {
     std::string name;
     std::array<SimTime, 2> trafficNext{};        ///< earliest following release, by direction
     std::array<Id, 2> trafficTail{kNone, kNone}; ///< last mover admitted in each direction; validated on use
+    // Imported maps only; a generated street is the straight line between its junctions.
+    std::vector<double> course; ///< kCourseColumns numbers for every point
+    std::array<int, 2> lanes{}; ///< driving lanes toward `to` and toward `from`; vehicles never drive where there are none
+    std::vector<RoadProp> props;
+    std::vector<RoadPoint> points; ///< worked out from `course` by layRoads(), never saved
+    std::array<int, 2> axis{};     ///< the same: signal axis for traffic arriving at `to` and at `from`
+    bool oneWay() const { return !points.empty() && lanes[1] == 0; }
 };
 inline void io(auto& a, Edge& v) {
     a("f", v.from);
@@ -123,6 +171,8 @@ inline void io(auto& a, Edge& v) {
     a("name", v.name);
     a("traffic_next", v.trafficNext);
     a("traffic_tail", v.trafficTail);
+    if (std::remove_reference_t<decltype(a)>::kReading || !v.course.empty())
+        a("course", v.course), a("lanes", v.lanes), a("props", v.props);
 }
 
 struct Building {
@@ -137,6 +187,11 @@ struct Building {
     int occupants = 0; ///< people inside now (homes and workplaces)
     int garage = 0;    ///< underground parking spaces
     std::vector<std::string> history;
+    // Imported maps only; generated buildings stand parallel to the axes.
+    Id street = kNone;         ///< the road that the main door faces
+    double heading = 0, z = 0; ///< direction of the width, and height of the ground floor
+    double doorX = 0, doorY = 0;
+    int model = -1; ///< the building in the map's asset pack
 };
 inline void io(auto& a, Building& v) {
     a("id", v.id);
@@ -156,6 +211,8 @@ inline void io(auto& a, Building& v) {
     a("occ", v.occupants);
     a("gar", v.garage);
     a("hist", v.history);
+    if (std::remove_reference_t<decltype(a)>::kReading || v.street != kNone)
+        a("street", v.street), a("h", v.heading), a("z", v.z), a("door_x", v.doorX), a("door_y", v.doorY), a("model", v.model);
 }
 
 /// Every vehicle in the region, whoever owns it. An entry is never reused: a scrapped vehicle keeps its record and has no place.
@@ -598,6 +655,16 @@ inline void io(auto& a, TrafficKnot& v) {
 }
 
 /// A trip in progress. Slots are reused, because a trip is not an entity; `generation` invalidates events of an earlier one.
+/// A stretch on which a vehicle leaves the middle of its lane, `aside` metres to the right.
+struct Swerve {
+    double from = 0, to = 0, aside = 0;
+};
+inline void io(auto& a, Swerve& v) {
+    a("f", v.from);
+    a("t", v.to);
+    a("a", v.aside);
+}
+
 struct Mover {
     MoverKind kind = MoverKind::Civilian;
     Id owner = kNone;
@@ -617,6 +684,10 @@ struct Mover {
     SimTime obstructionDelay = 0;           ///< additional travel time assigned at admission for stationary obstructions
     std::vector<TrafficKnot> trafficMotion; ///< planned continuous motion for the current land-road network stretch
     bool distancePrepaid = true;            ///< old saves charged the planned route at departure; do not charge those trips again
+    double pace = 0;                        ///< m/s at the end of the present stretch
+    bool priority = false;                  ///< blue lights: others make way, and signals are passed with care
+    std::vector<Swerve> swerves;            ///< on the present stretch
+    double swervesOver = 0;                 ///< length of that stretch
 };
 inline void io(auto& a, Mover& v) {
     a("k", v.kind);
@@ -640,6 +711,10 @@ inline void io(auto& a, Mover& v) {
     a("obstruction_delay", v.obstructionDelay);
     a("traffic_motion", v.trafficMotion);
     a("distance_prepaid", v.distancePrepaid);
+    a("pace", v.pace);
+    a("priority", v.priority);
+    a("swerves", v.swerves);
+    a("swerves_over", v.swervesOver);
 }
 
 struct ServiceVehicle { ///< the working day of a bus, delivery van, vessel or recovery truck
@@ -966,14 +1041,22 @@ enum class CommandType : int {
     SetOversightFunding,
     AnswerRecommendation,
     SetProtocol,
+    SetProfile,        ///< a = Profile: how often things come to a fight; a setting of the game, not an order of the minister
+    BeginCampaign,     ///< turns this city into one of Operations Mode, for good
+    OperationsSetting, ///< a = CampaignSetting, x = value
+    OperationsDeploy,  ///< a = unit, b = 0 send, 1 send as a reserve, 2 call back, 3 use the reserve
+    OperationsOrder,   ///< a = combat::Will of the crews; 4 lets the commanders decide, 5 takes command back
+    OperationsRequest, ///< a = TeamKind: the nearest such team, b = 1 as a reserve
+    ReportInjury,      ///< a = 4 * id + 1 for a resident, + 2 for an officer; x = severity: somebody hurt by a player on foot
     Count
 };
 constexpr const char* kCommandNames[] = {
-    "appoint_leader",        "dismiss_leader",         "set_policy",      "set_priority",         "set_budget_share",
-    "authorise_reform",      "set_cooperation",        "decide_request",  "review_investigation", "set_recovery_budget",
-    "prioritise_damage",     "report_physical_damage", "advise_official", "trigger_incident",     "report_impact",
-    "enable_officers",       "focus_officer",          "advise_officer",  "set_staffing",         "set_strength",
-    "set_oversight_funding", "answer_recommendation",  "set_protocol"};
+    "appoint_leader",        "dismiss_leader",         "set_policy",       "set_priority",         "set_budget_share",
+    "authorise_reform",      "set_cooperation",        "decide_request",   "review_investigation", "set_recovery_budget",
+    "prioritise_damage",     "report_physical_damage", "advise_official",  "trigger_incident",     "report_impact",
+    "enable_officers",       "focus_officer",          "advise_officer",   "set_staffing",         "set_strength",
+    "set_oversight_funding", "answer_recommendation",  "set_protocol",     "set_profile",          "begin_campaign",
+    "operations_setting",    "operations_deploy",      "operations_order", "operations_request",   "report_injury"};
 
 /// Every outside influence on the simulation is a command. Scenario + seed + command list reproduces a run exactly.
 struct Command {
@@ -1002,12 +1085,34 @@ struct CrimeNetwork {
     std::vector<Id> members;
     double influence = 0.5;
     int findings = 0;
+    double funds = 0; ///< what their offences brought in
+    int arms = 0;     ///< illegal weapons in the hands of the group
+    int joined = 0, left = 0;
+    Id leader = kNone;
+    double morale = 0.6, fatigue = 0;
+    int clashes = 0, hurt = 0, dead = 0, successions = 0;
 };
 inline void io(auto& a, CrimeNetwork& v) {
     a("district", v.district);
     a("members", v.members);
     a("influence", v.influence);
     a("findings", v.findings);
+    // Only groups that live on have these, so that cities without them are saved as before.
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.funds != 0 || v.arms || v.joined || v.left) {
+        a("funds", v.funds);
+        a("arms", v.arms);
+        a("joined", v.joined);
+        a("left", v.left);
+    }
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.leader != kNone || v.dead) {
+        a("leader", v.leader);
+        a("morale", v.morale);
+        a("fatigue", v.fatigue);
+        a("clashes", v.clashes);
+        a("hurt", v.hurt);
+        a("dead", v.dead);
+        a("successions", v.successions);
+    }
 }
 struct CrimeLink {
     Id incident = kNone, network = kNone;
@@ -1128,6 +1233,7 @@ struct World {
     std::vector<Node> nodes;
     std::vector<Edge> edges;
     std::vector<Building> buildings;
+    std::vector<Lot> lots; ///< marked kerbside spaces of an imported map
     std::vector<Vehicle> vehicles;
     std::vector<Person> people;
     std::vector<Unit> units;
@@ -1172,6 +1278,10 @@ struct World {
     OfficerModel officerModel;
     OfficerStats officerStats;
     RegionalLife regional;
+    Society society;
+    Campaign campaign; ///< Operations Mode
+    LawState law;
+    EmergencyState emergency;
     est::State establishment; ///< officials' profiles, divisions, equipment and accountability; see Establishment/
 };
 inline void io(auto& a, World& v) {
@@ -1189,6 +1299,7 @@ inline void io(auto& a, World& v) {
     a("nodes", v.nodes);
     a("edges", v.edges);
     a("buildings", v.buildings);
+    if (std::remove_reference_t<decltype(a)>::kReading || !v.lots.empty()) a("lots", v.lots);
     a("vehicles", v.vehicles);
     a("people", v.people);
     a("units", v.units);
@@ -1239,7 +1350,11 @@ inline void io(auto& a, World& v) {
     a("officer_model", v.officerModel);
     a("officer_stats", v.officerStats);
     a("establishment", v.establishment);
+    a("emergency", v.emergency);
     a("regional", v.regional);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.society.enabled) a("society", v.society);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.law.enabled) a("law", v.law);
+    if (std::remove_cvref_t<decltype(a)>::kReading || v.campaign.on) a("campaign", v.campaign);
 }
 
 } // namespace metro

@@ -27,9 +27,9 @@ Body& Simulation::bodyOf(MoverKind kind, Id id) {
     return kind == MoverKind::Officer ? at(w.people, id).body : at(w.civilians, id).body;
 }
 
-void Simulation::bodyPosition(const Body& b, double& x, double& y, double& heading) const {
-    if (b.mover != kNone) return moverPosition(at(w.movers, b.mover), x, y, heading);
-    placePosition(b.at, x, y, heading);
+void Simulation::bodyPosition(const Body& b, double& x, double& y, double& heading, double* z) const {
+    if (b.mover != kNone) return moverPosition(at(w.movers, b.mover), x, y, heading, z);
+    placePosition(b.at, x, y, heading, z);
 }
 
 bool Simulation::worksAt(MoverKind kind, Id id, Id building) const {
@@ -51,7 +51,8 @@ TravelMode Simulation::chooseMode(const Body& b, const Place& from, const Place&
     const bool bus = !near && r.chance(0.28);
     if (b.car != kNone) {
         const Vehicle& c = at(w.vehicles, b.car);
-        if (c.status == VehicleStatus::Available && c.mover == kNone && c.condition > 0.1 &&
+        const bool gone = std::count(w.society.stolen.begin(), w.society.stolen.end(), b.car) > 0; // and nobody knows where
+        if (!gone && c.status == VehicleStatus::Available && c.mover == kNone && c.condition > 0.1 &&
             (c.place.kind == PlaceKind::Space || c.place.kind == PlaceKind::Point)) {
             // Whoever came by car goes home by car.
             const bool out = goal.is(PlaceKind::Building, c.home) && !atBase(c);
@@ -159,7 +160,7 @@ bool Simulation::rostered(const Person& p, SimTime start) const {
 void Simulation::officerMoves(Id person) {
     Person& p = at(w.people, person);
     Body& b = p.body;
-    if (b.mover != kNone || p.home == kNone) return;
+    if (b.mover != kNone || p.home == kNone || p.status == PersonStatus::Deceased || inCare(person)) return;
     if (p.unit != kNone) {
         const Unit& u = at(w.units, p.unit);
         const Vehicle& v = at(w.vehicles, u.vehicle);
@@ -210,8 +211,12 @@ void Simulation::alight(const Unit& u) {
         Body& b = at(w.people, p).body;
         if (atBase(v)) {
             b.at = {PlaceKind::Building, v.home};
-        } else {
-            const double ahead = 1.4 - 1.5 * (k % 3), aside = 2.1 + 1.1 * (k / 3);
+        } else if (!w.society.enabled || b.at.kind != PlaceKind::Point) { // whoever is out on foot already stays there
+            // With parked cars beside the vehicle there is only room next to its doors.
+            const bool doors = w.society.enabled;
+            const DoorPlace door = vehicleDoor(v.kind, k);
+            const double ahead = doors ? door.x : 1.4 - 1.5 * (k % 3), aside = doors ? door.y : 2.1 + 1.1 * (k / 3);
+            if (doors && b.at.is(PlaceKind::Vehicle, v.id)) throughDoor(4 * int64_t{p} + 2, v.id, k, true, k / 2);
             b.at = {PlaceKind::Point, nodeOf(v.place), x + ux * ahead - uy * aside, y + uy * ahead + ux * aside, h};
         }
         ++k;
@@ -284,10 +289,14 @@ void Simulation::settle() {
         ++at(staff, p.station);
     }
     for (const auto& v : w.vehicles) at(staff, v.home) += 3;
-    for (auto& b : w.buildings) // what the plot itself cannot hold goes underground
-        b.garage = b.kind == BuildingKind::House       ? 0
-                   : b.kind == BuildingKind::Apartment ? std::max(0, at(cars, b.id) - 8)
-                                                       : std::max(0, at(staff, b.id) / 2 - 6);
+    for (auto& b : w.buildings)      // what the plot itself cannot hold goes underground
+        b.garage = b.street != kNone // an imported plot has no marked spaces of its own, but its streets have
+                       ? (b.kind == BuildingKind::House ? 2
+                          : b.agency != kNone           ? at(staff, b.id) / 2 + 4
+                                                        : (at(cars, b.id) + at(staff, b.id) / 2 + 1) / 2)
+                       : b.kind == BuildingKind::House       ? 0
+                         : b.kind == BuildingKind::Apartment ? std::max(0, at(cars, b.id) - 8)
+                                                             : std::max(0, at(staff, b.id) / 2 - 6);
     layoutParking();
 
     for (auto& v : w.vehicles) { // so far only the agencies' own

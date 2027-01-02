@@ -1,6 +1,9 @@
 # Optional CARLA vehicle assets
 
-**Current status:** the importer and selection are implemented. Nine native CARLA files, including seven vehicle skeletal meshes and Town12 map/road files, have been acquired and verified outside this repository. The complete dependency closure and portable GLBs are still unavailable. The CARLA content Git/LFS endpoint could not be accessed from the shell and Unreal Editor was unavailable. See [Town12 acquisition](CARLA_TOWN12.md) and the [source checkpoint manifest](CARLA_SOURCE_CHECKPOINT.json).
+**Current status:** `patrol_car` is CARLA's `vehicle.dodgecop.charger`, converted from the official CARLA 1.0 release with
+`Tools/assets/Town12Export` and `Tools/town12/build_vehicle.py`. It is in `CityAssets/Imported/CARLA/` and is part of every build. The names
+and badges of the car and tyre makers were removed, because the licence of the model does not cover them. The other vehicles below still use the
+original models. The map itself is described in [MAPS.md](MAPS.md).
 
 ## Selected vehicle sources
 
@@ -34,7 +37,7 @@ Create `CityAssets/Imported/CARLA/manifest.json` using this structure (placehold
 ```json
 {
   "format": 1,
-  "source_revision": "<exact 40-character content commit>",
+  "source_revision": "<exact 40-character content commit, or carlasim/carla:<version>@sha256:<layer digest>>",
   "assets": {
     "patrol_car": {
       "blueprint": "vehicle.dodgecop.charger",

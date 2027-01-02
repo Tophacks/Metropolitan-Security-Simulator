@@ -130,6 +130,73 @@ void Establishment::contact(Incident& inc, double peril) {
     if (breakage < 0.12 && edge != kNone) s.addDamage(TargetKind::Prop, edge, 0.2 + 2 * breakage, incident);
 }
 
+double Establishment::protectionOf(Id person) {
+    double through = 1;
+    for (Id k : member(person).items) {
+        const Item& x = at(e.items, k);
+        const Category c = at(e.models, x.model).category;
+        const double part = c == Category::Helmet                                          ? 0.18
+                            : c == Category::Shield                                        ? 0.3
+                            : c == Category::BodyArmour || c == Category::SpecialistArmour ? 0.55
+                                                                                           : 0;
+        if (x.status == ItemStatus::InService) through *= 1 - part * at(e.models, x.model).quality * (0.4 + 0.6 * x.condition);
+    }
+    return 1 - through;
+}
+
+bool Establishment::recorded(Id person) {
+    for (Id k : member(person).items)
+        if (at(e.models, at(e.items, k).model).category == Category::BodyCamera && at(e.items, k).condition > 0.25) return true;
+    return false;
+}
+
+/// `firm`: against a grave danger, or one that is too far away for anything else than a firearm or a launcher.
+Id Establishment::meansOf(Id person, bool firm, bool grave) {
+    Id found = kNo, launcher = kNo;
+    int best = 99;
+    for (Id k : member(person).items) {
+        if (at(e.items, k).status != ItemStatus::InService) continue;
+        const Category c = at(e.models, at(e.items, k).model).category;
+        if (c == Category::ConductedDevice && !firm) return k;
+        if (c == Category::LessLethalLauncher) launcher = k;
+        // The long one that the work was trained with, and otherwise the sidearm.
+        static constexpr int first[] = {3, 1, 0, 9, 2};
+        if (isFirearm(c) && c != Category::PrecisionRifle && first[static_cast<int>(c)] < best)
+            best = first[static_cast<int>(c)], found = k;
+    }
+    return launcher != kNo && !(firm && grave) ? launcher : found;
+}
+
+bool Establishment::firearm(Id item) const {
+    const Category c = at(e.models, at(e.items, item).model).category;
+    return isFirearm(c);
+}
+
+std::string Establishment::toolOf(Id item) const {
+    return kCategoryNames[static_cast<int>(at(e.models, at(e.items, item).model).category)];
+}
+
+double Establishment::used(Id person, Id item, const Incident& inc, double x, double y, const std::string& text) {
+    Member& m = member(person);
+    Item& i = at(e.items, item);
+    Encounter v;
+    v.seq = ++e.encounterSeq;
+    v.t = w.now;
+    v.incident = inc.id;
+    v.unit = at(w.people, person).unit;
+    v.person = person;
+    v.item = item;
+    v.tool = kCategoryNames[static_cast<int>(at(e.models, i.model).category)];
+    v.x = x, v.y = y;
+    v.text = text;
+    e.encounters.push_back(v);
+    if (e.encounters.size() > kEncounters) e.encounters.erase(e.encounters.begin());
+    ++m.contacts;
+    const double effect = at(e.models, i.model).quality * i.condition * (0.4 + 0.6 * m.qualification);
+    i.condition = std::max(0.02, i.condition - 0.015);
+    return effect;
+}
+
 void Establishment::hurt(Id person, double harm, bool aid, const Incident* inc) {
     Member& m = member(person);
     Person& p = at(w.people, person);

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "World/Simulation.h"
 
+#include <algorithm>
+#include <cmath>
+#include <memory>
+
 namespace metro {
 
 namespace {
@@ -58,6 +62,12 @@ std::string validate(const Scenario& s) {
     if (s.contractors.empty()) return "a scenario needs at least one contractor";
     if (!(s.tuning.blockMetres >= 40)) return "tuning.block_metres must be at least 40";
     for (const auto& d : s.districts) {
+        if (!s.map.empty()) { // an imported map says where districts are
+            if (indexOfName(kDistrictKindNames, d.kind) < 0) return "district '" + d.key + "' has unknown kind '" + d.kind + "'";
+            if (std::count_if(s.districts.begin(), s.districts.end(), [&](const DistrictDef& o) { return o.key == d.key; }) != 1)
+                return "district '" + d.key + "' repeats a key";
+            continue;
+        }
         if (indexOfName(kDistrictKindNames, d.kind) < 0) return "district '" + d.key + "' has unknown kind '" + d.kind + "'";
         if (d.blocksX < 1 || d.blocksY < 1 || d.blocksX > 60 || d.blocksY > 60) return "district '" + d.key + "' has a bad size";
         int same = 0;
@@ -147,6 +157,20 @@ std::string validate(const Scenario& s) {
         if (!(x.quality >= 0 && x.quality <= 1) || !(x.training >= 0 && x.training <= 1))
             return "equipment '" + x.key + "' has a rating outside 0..1";
     }
+    for (const auto& act : s.legislation)
+        for (const auto& k : act.sections) {
+            const std::string where = "section '" + k.id + "' ";
+            if (std::none_of(std::begin(kLawRules), std::end(kLawRules), [&](const char* r) { return k.rule == r; }))
+                return where + "has unknown rule '" + k.rule + "'";
+            if (act.version < 1 || !(k.value >= 0)) return where + "has a bad version or value";
+            for (const auto& matter : k.matters)
+                if (k.rule == "federal_offence" ? indexOfName(kOffenceNames, matter) < 0 : !hasKey(s.incidentTypes, matter))
+                    return where + "names unknown matter '" + matter + "'";
+            for (const auto& t : k.tiers)
+                if (indexOfName(kAgencyTierNames, t) < 0) return where + "names unknown tier '" + t + "'";
+            for (const auto& a : k.agencies)
+                if (!hasKey(s.agencies, a)) return where + "names unknown agency '" + a + "'";
+        }
     for (const auto& u : s.suppliers)
         if (!(u.price > 0) || !(u.leadDays >= 1) || !(u.reliability >= 0 && u.reliability <= 1))
             return "supplier '" + u.name + "' has a bad price, lead time or reliability";
@@ -163,14 +187,66 @@ std::string loadScenario(const std::string& scenarioText, const std::string& inc
     types("incident_types", out.incidentTypes);
     JsonReader reader(root);
     reader.read(root, out);
-    if (out.key == "metropolitan_region") {
+    if (out.regional()) {
         std::vector<IncidentTypeDef> regional;
         types("regional_incident_types", regional);
         out.incidentTypes.insert(out.incidentTypes.end(), regional.begin(), regional.end());
     }
+    if (out.society) {
+        std::vector<IncidentTypeDef> more;
+        types("society_incident_types", more);
+        out.incidentTypes.insert(out.incidentTypes.end(), more.begin(), more.end());
+    }
     if (!types.ok()) return "incident catalogue: " + types.error;
     if (!reader.ok()) return "scenario: " + reader.error;
     return validate(out);
+}
+
+std::string attachMap(const std::string& mapText, Scenario& s) {
+    Json root;
+    std::string error;
+    if (!parseJson(mapText, root, error)) return "map: " + error;
+    auto map = std::make_shared<CityMap>();
+    JsonReader reader(root);
+    reader.read(root, *map);
+    if (!reader.ok()) return "map: " + reader.error;
+    if (map->key != s.map) return "map: this is '" + map->key + "', but the scenario needs '" + s.map + "'";
+    if (map->junctions.empty() || map->roads.empty() || map->buildings.empty()) return "map: it has no roads or buildings";
+    const auto number = [](double v) { return std::isfinite(v) && std::abs(v) < 1e6; };
+    const int junctions = sizeOf(map->junctions), roads = sizeOf(map->roads);
+    for (const auto& j : map->junctions) {
+        if (!number(j.x) || !number(j.y) || !number(j.z)) return "map: a junction has no position";
+        if (!hasKey(s.districts, j.district)) return "map: a junction lies in unknown district '" + j.district + "'";
+        if (j.control != "open" && j.control != "stop" && j.control != "signals")
+            return "map: unknown control '" + j.control + "'";
+    }
+    for (const auto& r : map->roads) {
+        if (r.a < 0 || r.b < 0 || r.a >= junctions || r.b >= junctions || r.a == r.b) return "map: a road has no two ends";
+        if (r.course.size() < 2 * kCourseColumns || r.course.size() % kCourseColumns) return "map: a road has no course";
+        if (!std::all_of(r.course.begin(), r.course.end(), number)) return "map: a road has a bad course";
+        for (size_t i = kCourseColumns; i < r.course.size(); i += kCourseColumns)
+            if (std::hypot(r.course[i] - r.course[i - kCourseColumns], r.course[i + 1] - r.course[i - kCourseColumns + 1]) < 1e-3)
+                return "map: a road has two points in one place";
+        const int kind = indexOfName(kRoadKindNames, r.kind);
+        if (kind < 0 || r.kind == "water") return "map: unknown road kind '" + r.kind + "'";
+        if (r.lanes[0] < 1 || r.lanes[1] < 0 || !(r.speed > 1 && r.speed < 60)) return "map: a road has no lanes or speed";
+        if (!hasKey(s.districts, r.district)) return "map: a road lies in unknown district '" + r.district + "'";
+    }
+    for (const auto& b : map->buildings) {
+        if (indexOfName(kBuildingKindNames, b.kind) < 0) return "map: unknown building kind '" + b.kind + "'";
+        if (b.road < 0 || b.road >= roads || b.floors < 1 || !(b.width > 0) || !(b.depth > 0) || !number(b.x) || !number(b.y) ||
+            !number(b.doorX) || !number(b.doorY))
+            return "map: a building has no size, place or road";
+        if (!hasKey(s.districts, b.district)) return "map: a building lies in unknown district '" + b.district + "'";
+    }
+    for (const auto& l : map->spaces)
+        if (l.edge < 0 || l.edge >= roads || !number(l.x) || !number(l.y) || (l.side != 1 && l.side != -1))
+            return "map: a parking space has no place";
+    for (const auto& f : s.facilities)
+        if (std::none_of(map->buildings.begin(), map->buildings.end(), [&](const auto& b) { return b.facility == f.name; }))
+            return "map: no building for '" + f.name + "'";
+    s.layout = std::move(map);
+    return {};
 }
 
 } // namespace metro

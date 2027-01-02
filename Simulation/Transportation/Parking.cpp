@@ -30,14 +30,72 @@ SpaceKind kindFor(const Building& b, bool first) {
         return SpaceKind::Staff;
     }
 }
-bool heavy(VehicleKind k) { return k == VehicleKind::FireEngine || k == VehicleKind::ArmouredResponse; }
+bool heavy(VehicleKind k) {
+    return k == VehicleKind::FireEngine || k == VehicleKind::ArmouredResponse || k == VehicleKind::RescueTruck ||
+           k == VehicleKind::ArmouredRescue;
+}
 } // namespace
+
+/// The marked spaces of an imported map, and for every building the garage that its doors on the street lead to.
+void Simulation::importedParking(std::shared_ptr<Parking> made) {
+    Parking& p = *made;
+    const auto add = [&](const Space& s) {
+        const Id id = sizeOf(p.spaces);
+        if (s.building != kNone) at(p.ofBuilding, s.building).push_back(id);
+        if (s.building == kNone || s.kind == SpaceKind::Customer) at(p.open, s.node).push_back(id);
+        p.spaces.push_back(s);
+    };
+    for (const Lot& l : w.lots) {
+        const Edge& e = at(w.edges, l.edge);
+        Space s;
+        s.edge = l.edge;
+        s.along = l.along;
+        s.side = l.side;
+        s.node = l.along * 2 < e.length ? e.from : e.to;
+        s.x = l.x, s.y = l.y, s.z = l.z, s.heading = l.heading;
+        add(s);
+    }
+    for (const Building& b : w.buildings) {
+        const Edge& e = at(w.edges, b.street);
+        const RoadFoot foot = roadFoot(w, e, b.doorX, b.doorY);
+        const RoadSpot mouth = roadSpot(e, foot.along, 0);
+        Space s;
+        s.building = b.id;
+        s.edge = b.street;
+        s.node = b.node;
+        s.along = foot.along;
+        const double away = std::max(foot.away, 0.1), in = std::min({b.width, b.depth, 9.0}) / 2;
+        s.x = b.doorX + (b.doorX - mouth.x) / away * in; // just inside the doors
+        s.y = b.doorY + (b.doorY - mouth.y) / away * in;
+        s.z = b.z;
+        s.heading = std::atan2(mouth.y - b.doorY, mouth.x - b.doorX);
+        if (b.kind == BuildingKind::FireStation || b.kind == BuildingKind::PoliceStation ||
+            b.kind == BuildingKind::PoliceHeadquarters) {
+            s.kind = SpaceKind::EngineBay;
+            const int count = std::clamp(static_cast<int>(std::max(b.width, b.depth) * 0.8 / 5.4), 2, 8);
+            for (int k = 0; k < count; ++k) add(s);
+        }
+        s.level = -1;
+        for (int k = 0; k < b.garage; ++k) {
+            const bool own = b.agency != kNone;
+            s.kind = b.kind == BuildingKind::House ? SpaceKind::Driveway
+                     : k * 5 < b.garage * 2 && own ? SpaceKind::Bay
+                                                   : kindFor(b, own && k * 5 < b.garage * 2);
+            if (!own && b.kind != BuildingKind::House && k % 4 == 3) s.kind = SpaceKind::Customer;
+            add(s);
+        }
+    }
+    p.index(w.edges.size());
+    parking_ = std::move(made);
+    indexVehicles();
+}
 
 void Simulation::layoutParking() {
     auto made = std::make_shared<Parking>();
     Parking& p = *made;
     p.ofBuilding.resize(w.buildings.size());
     p.open.resize(w.nodes.size());
+    if (!w.edges.empty() && !w.edges[0].points.empty()) return importedParking(std::move(made));
     std::vector<std::vector<std::pair<double, int>>> mouths(w.edges.size()); // metres along, side of the road
 
     const auto add = [&](Space s) {
@@ -204,12 +262,15 @@ void Simulation::layoutParking() {
                 add(s);
             }
     }
+    p.index(w.edges.size());
     parking_ = std::move(made);
     indexVehicles();
 }
 
 /// Works out who stands where, after a load or a new layout.
 void Simulation::indexVehicles() {
+    plans_.clear();
+    walled_ = 0;
     taken_.assign(parking_->spaces.size(), kNone);
     reserved_.assign(parking_->spaces.size(), kNone);
     standing_.clear();
@@ -239,6 +300,27 @@ std::optional<double> sweepLane(const World& w, Id edge, Id from, VehicleKind ki
     if (p.kind != PlaceKind::Point || (p.id != e.from && p.id != e.to) || isVessel(v.kind) || e.kind == RoadKind::Water ||
         e.length <= 0)
         return {};
+    if (!e.points.empty()) { // one straight piece of the course after another
+        const int side = from == e.from ? 0 : 1;
+        if (side && e.oneWay()) return {};
+        const RoadFoot foot = roadFoot(w, e, p.x, p.y);
+        const double reach = vehicleLength(v.kind) / 2 + vehicleLength(kind) / 2 + 1;
+        if (foot.away > roadWidth(e) + reach) return {};
+        const physics::Footprint obstacle{p.x, p.y, p.heading, vehicleLength(v.kind) / 2, vehicleWidth(v.kind) / 2};
+        for (size_t i = 1; i < e.points.size(); ++i) {
+            const size_t k = side ? e.points.size() - i : i - 1; // in the direction of travel
+            const double s0 = e.points[k].s, s1 = e.points[side ? k - 1 : k + 1].s;
+            if (std::max(s0, s1) < foot.along - reach || std::min(s0, s1) > foot.along + reach) continue;
+            const auto lane = [&](double s) { return roadSpot(e, s, (side ? -1 : 1) * roadColumn(e, s, false, side)); };
+            const RoadSpot q0 = lane(s0), q1 = lane(s1);
+            const double dx = q1.x - q0.x, dy = q1.y - q0.y;
+            if (std::hypot(dx, dy) < 1e-6) continue;
+            const physics::Footprint mover{q0.x, q0.y, std::atan2(dy, dx), vehicleLength(kind) / 2, vehicleWidth(kind) / 2};
+            if (const auto hit = physics::sweepVehicle(mover, dx, dy, obstacle))
+                return (side ? e.length - s0 : s0) + *hit * std::abs(s1 - s0);
+        }
+        return {};
+    }
     const auto& a = at(w.nodes, from);
     const auto& b = at(w.nodes, from == e.from ? e.to : e.from);
     const double ux = (b.x - a.x) / e.length, uy = (b.y - a.y) / e.length;
@@ -278,7 +360,7 @@ std::vector<std::pair<Id, int>> Simulation::stationaryLanes(const Vehicle& v) co
 }
 
 void Simulation::addStanding(const Vehicle& v) {
-    standing_.push_back(v.id);
+    standing_.insert(std::lower_bound(standing_.begin(), standing_.end(), v.id), v.id); // the same order after loading
     for (const auto& [edge, dir] : stationaryLanes(v)) ++at(stationaryLanes_, edge)[static_cast<size_t>(dir)];
 }
 
@@ -305,7 +387,7 @@ Simulation::RoadClearance Simulation::roadClearance(Id edge, Id from, VehicleKin
         return result;
     const auto& e = at(w.edges, edge);
     if (e.kind == RoadKind::Water || e.length <= 0 || (from != e.from && from != e.to)) return result;
-    result.length = e.length - 2 * std::min(9.0, e.length * 0.3);
+    result.length = e.points.empty() ? e.length - 2 * std::min(9.0, e.length * 0.3) : e.length;
     result.valid = true;
     for (Id id : standing_) {
         if (id == ignoreVehicle) continue;
@@ -330,6 +412,7 @@ void Simulation::putVehicle(Vehicle& v, const Place& place) {
     v.stood = w.now;
     if (place.kind == PlaceKind::Space) at(taken_, place.id) = v.id;
     if (place.kind == PlaceKind::Point) addStanding(v);
+    if (place.kind == PlaceKind::Space || place.kind == PlaceKind::Point) stepAside(v);
 }
 
 /// Gives a vehicle a space of its own at its home building. Later vehicles share the open spaces when there is none left.
@@ -411,13 +494,31 @@ Place Simulation::kerbAt(Id node, Id edge, double length) const {
         const Edge& e = at(w.edges, id);
         const Node& b = at(w.nodes, e.from == node ? e.to : e.from);
         if (e.from != node && e.to != node) continue;
+        if (!e.points.empty()) {
+            // On the right of the way out of the junction, or before it where traffic only arrives.
+            const bool out_ = e.from == node, back = !out_ && !e.oneWay();
+            for (double t = 8 + length / 2; t < std::min(e.length - 2, 120.0); t += 3) {
+                const double along = out_ ? t : e.length - t;
+                const int side = back ? 1 : 0;
+                const RoadSpot s = roadSpot(e, along, (side ? -1 : 1) * roadColumn(e, along, false, side));
+                bool free = true;
+                for (Id o : standing_) {
+                    const Place& q = at(w.vehicles, o).place;
+                    const double dx = q.x - s.x, dy = q.y - s.y, gap = (length + vehicleLength(at(w.vehicles, o).kind)) / 2 + 1;
+                    free &= dx * dx + dy * dy > gap * gap;
+                }
+                if (free) return {PlaceKind::Point, node, s.x, s.y, s.heading + (side ? 2 * kQuarterTurn : 0)};
+            }
+            continue;
+        }
         const double ux = (b.x - n.x) / e.length, uy = (b.y - n.y) / e.length, off = laneOffset(e.kind);
         for (double t = 11 + length / 2; t < std::min(e.length / 2, 90.0); t += 3) {
             const double x = n.x + ux * t - uy * off, y = n.y + uy * t + ux * off;
             bool free = true;
             for (Id s : standing_) {
                 const Place& o = at(w.vehicles, s).place;
-                free &= std::hypot(o.x - x, o.y - y) > (length + vehicleLength(at(w.vehicles, s).kind)) / 2 + 1;
+                const double dx = o.x - x, dy = o.y - y, gap = (length + vehicleLength(at(w.vehicles, s).kind)) / 2 + 1;
+                free &= dx * dx + dy * dy > gap * gap; // not std::hypot, whose last bit depends on the compiler
             }
             if (free) return {PlaceKind::Point, node, x, y, std::atan2(uy, ux)};
         }
@@ -427,6 +528,7 @@ Place Simulation::kerbAt(Id node, Id edge, double length) const {
 
 /// The main door, on the side of the street that the building faces.
 Point2 Simulation::doorOf(const Building& b) const {
+    if (b.street != kNone) return {b.doorX, b.doorY, b.z};
     const Id e = streetInFront(b);
     if (e == kNone) return {b.x, b.y};
     const Node &p = at(w.nodes, at(w.edges, e).from), &q = at(w.nodes, at(w.edges, e).to);
@@ -434,35 +536,57 @@ Point2 Simulation::doorOf(const Building& b) const {
     return {b.x + (p.x < b.x ? -1 : 1) * (b.width / 2 + 0.6), b.y};
 }
 
-void Simulation::vehiclePosition(const Vehicle& v, double& x, double& y, double& heading) const {
-    if (v.mover != kNone) return moverPosition(at(w.movers, v.mover), x, y, heading);
-    placePosition(v.place, x, y, heading);
+void Simulation::vehiclePosition(const Vehicle& v, double& x, double& y, double& heading, double* z) const {
+    if (v.mover != kNone) return moverPosition(at(w.movers, v.mover), x, y, heading, z);
+    if (const Crash* c = crashing(v.id)) { // still on its way to where it comes to rest
+        placePosition(v.place, x, y, heading, z);
+        for (const auto& p : c->parties) {
+            if (p.vehicle != v.id) continue;
+            const double t = static_cast<double>(w.now - c->t) * 10;
+            const size_t k = 5 * static_cast<size_t>(t);
+            if (k + 5 <= p.track.size()) x = p.track[k], y = p.track[k + 1], heading = p.track[k + 2];
+        }
+        return;
+    }
+    placePosition(v.place, x, y, heading, z);
 }
 
-void Simulation::placePosition(const Place& p, double& x, double& y, double& heading) const {
+void Simulation::placePosition(const Place& p, double& x, double& y, double& heading, double* z) const {
+    if (z) *z = 0;
     heading = 0;
     x = y = 0;
     switch (p.kind) {
     case PlaceKind::Node:
         x = at(w.nodes, p.id).x, y = at(w.nodes, p.id).y;
+        if (z) *z = at(w.nodes, p.id).z;
         break;
     case PlaceKind::Building: {
         const Building& b = at(w.buildings, p.id);
         const Point2 d = doorOf(b);
         x = d.x, y = d.y;
+        if (z) *z = d.z;
         heading = std::atan2(d.y - b.y, d.x - b.x);
         break;
     }
     case PlaceKind::Space: {
         const Space& s = at(parking_->spaces, p.id);
         x = s.x, y = s.y, heading = s.heading;
+        if (z) *z = s.z;
         break;
     }
     case PlaceKind::Vehicle:
-        vehiclePosition(at(w.vehicles, p.id), x, y, heading);
+        vehiclePosition(at(w.vehicles, p.id), x, y, heading, z);
         break;
     case PlaceKind::Point:
         x = p.x, y = p.y, heading = p.heading;
+        if (z && p.id != kNone) { // the height of the nearest road at that junction
+            double nearest = 1e18;
+            for (Id id : at(w.nodes, p.id).edges) {
+                const Edge& e = at(w.edges, id);
+                if (e.points.empty()) continue;
+                if (const RoadFoot f = roadFoot(w, e, x, y); f.away < nearest) nearest = f.away, *z = roadSpot(e, f.along, 0).z;
+            }
+        }
         break;
     default:
         break;

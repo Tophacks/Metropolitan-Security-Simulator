@@ -17,9 +17,9 @@ namespace metrobridge {
 
 namespace {
 // Must agree with CityAssets/Specifications/bindings.json; Tests/simulation/test_unreal_sources.py compares the two.
-constexpr const char* kVehicleAssets[] = {"patrol_car", "patrol_suv", "unmarked_car", "armoured_response", "ambulance", "fire_engine", "patrol_boat", "cutter_vessel", "sedan", "hatchback", "suv", "delivery_van", "city_bus", "tow_truck", "cutter_vessel"};
-constexpr std::string_view kUniforms[] = {"patrol", "plain", "traffic", "response", "public_order", "canine", "flight", "marine", "hazard", "rescue", "forensic"};
-constexpr const char* kUniformAssets[] = {"municipal_officer", "investigative_agent", "traffic_officer", "response_officer", "public_order_officer", "canine_officer", "flight_officer", "marine_officer", "hazard_officer", "rescue_officer", "forensic_officer"};
+constexpr const char* kVehicleAssets[] = {"patrol_car", "patrol_suv", "unmarked_car", "armoured_response", "ambulance", "fire_engine", "patrol_boat", "cutter_vessel", "sedan", "hatchback", "suv", "delivery_van", "city_bus", "tow_truck", "cutter_vessel", "command_vehicle", "forensic_van", "rescue_truck", "support_van", "armoured_rescue"};
+constexpr std::string_view kUniforms[] = {"patrol", "plain", "traffic", "response", "public_order", "canine", "flight", "marine", "hazard", "rescue", "forensic", "medic", "technical"};
+constexpr const char* kUniformAssets[] = {"municipal_officer", "investigative_agent", "traffic_officer", "response_officer", "public_order_officer", "canine_officer", "flight_officer", "marine_officer", "hazard_officer", "rescue_officer", "forensic_officer", "tactical_medic", "technical_officer"};
 constexpr const char* kPeople[] = {"civilian_a", "civilian_b", "civilian_c", "civilian_d"};
 // By physics::Material.
 constexpr const char* kMaterialAssets[] = {"fracture_glass", "fracture_masonry", "fracture_concrete", "fracture_timber", "fracture_cladding", "fracture_asphalt", "fracture_cladding", "fracture_timber"};
@@ -99,7 +99,7 @@ std::vector<Road> City::roads() const {
     for (size_t i = 0; i < w.edges.size(); ++i) {
         const metro::Edge& e = w.edges[i];
         const metro::Node &a = metro::at(w.nodes, e.from), &b = metro::at(w.nodes, e.to);
-        out.push_back({static_cast<int>(i), metro::kRoadKindNames[static_cast<size_t>(e.kind)], a.x, a.y, b.x, b.y, metro::roadWidth(e.kind), e.closures > 0});
+        out.push_back({static_cast<int>(i), metro::kRoadKindNames[static_cast<size_t>(e.kind)], a.x, a.y, b.x, b.y, metro::roadWidth(e), e.closures > 0});
     }
     return out;
 }
@@ -161,13 +161,13 @@ std::vector<Fixture> City::fixtures() const {
     const metro::World& w = impl_->sim.w;
     std::vector<char> broken(w.edges.size() * metro::kPropSlotCount);
     for (const metro::Damage& d : w.damages)
-        if (d.kind == metro::TargetKind::Prop && d.stage < metro::RecoveryStage::Inspection) broken[static_cast<size_t>(d.target) * metro::kPropSlotCount + static_cast<size_t>(d.cell)] = 1;
+        if (d.kind == metro::TargetKind::Prop && d.cell < metro::kPropSlotCount && d.stage < metro::RecoveryStage::Inspection) broken[static_cast<size_t>(d.target) * metro::kPropSlotCount + static_cast<size_t>(d.cell)] = 1;
     std::vector<Fixture> out;
     for (size_t i = 0; i < w.edges.size(); ++i)
         for (int slot = 0; slot < metro::kPropSlotCount; ++slot) {
             const metro::Edge& e = w.edges[i];
-            if (!metro::hasProp(e.kind, slot)) continue;
-            const metro::StreetPoint p = metro::propPlace(metro::at(w.nodes, e.from), metro::at(w.nodes, e.to), e.kind, slot);
+            if (!e.points.empty() || !metro::hasProp(e, slot)) continue;
+            const metro::StreetPoint p = metro::propPlace(w, e, slot);
             const bool gone = broken[i * metro::kPropSlotCount + static_cast<size_t>(slot)] != 0;
             out.push_back({std::string(metro::kPropSlots[slot].asset) + (gone ? "_broken" : ""), p.x, p.y, p.heading});
         }

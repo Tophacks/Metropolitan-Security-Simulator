@@ -8,6 +8,10 @@
 #include "Core/Rng.h"
 #include "World/Enums.h"
 
+#include <algorithm>
+#include <array>
+#include <type_traits>
+
 namespace metro {
 using Id = int32_t;
 using SimTime = int64_t;
@@ -68,6 +72,9 @@ enum class DivisionKind : int {
     Protection,
     ProfessionalStandards,
     TrainingRecruitment,
+    TacticalMedical, ///< from here on: only in cities with written law, see Establishment::modern
+    ArmouredRescue,
+    TechnicalSupport,
     Count
 };
 constexpr const char* kDivisionNames[] = {"general_patrol",
@@ -87,7 +94,11 @@ constexpr const char* kDivisionNames[] = {"general_patrol",
                                           "forensic_services",
                                           "protective_services",
                                           "professional_standards",
-                                          "training_and_recruitment"};
+                                          "training_and_recruitment",
+                                          "tactical_medical",
+                                          "armoured_rescue",
+                                          "technical_support"};
+constexpr int kFirstDivisionKinds = static_cast<int>(DivisionKind::TacticalMedical);
 constexpr int kDivisionKinds = static_cast<int>(DivisionKind::Count);
 
 enum class Category : int {
@@ -114,6 +125,12 @@ enum class Category : int {
     RescueSet,
     HazardRobot,
     CommsSet,
+    LessLethalLauncher, ///< from here on: only in cities with written law
+    ObservationDrone,
+    InspectionRobot,
+    Headset,
+    TraumaKit,
+    HelmetOptic,
     Count
 };
 constexpr const char* kCategoryNames[] = {"service_pistol",
@@ -138,7 +155,13 @@ constexpr const char* kCategoryNames[] = {"service_pistol",
                                           "binoculars",
                                           "rescue_equipment",
                                           "hazard_robot",
-                                          "communications_set"};
+                                          "communications_set",
+                                          "less_lethal_launcher",
+                                          "observation_drone",
+                                          "inspection_robot",
+                                          "communication_headset",
+                                          "trauma_kit",
+                                          "helmet_optic"};
 constexpr int kCategories = static_cast<int>(Category::Count);
 
 /// The twelve dimensions on which an agency and its chief are judged. All run from 0 to 1.
@@ -634,7 +657,14 @@ inline void io(auto& a, Institution& v) {
     a("split", v.split);
     a("funds", v.funds);
     a("spent", v.spent);
-    a("demand", v.demand);
+    std::array<double, kFirstDivisionKinds> first{}; // kinds that came later are written only where they exist
+    std::array<double, kDivisionKinds - kFirstDivisionKinds> later{};
+    std::copy_n(v.demand.begin(), first.size(), first.begin());
+    std::copy_n(v.demand.begin() + kFirstDivisionKinds, later.size(), later.begin());
+    a("demand", first);
+    if (std::remove_cvref_t<decltype(a)>::kReading || later != decltype(later){}) a("demand_later", later);
+    std::copy_n(first.begin(), first.size(), v.demand.begin());
+    std::copy_n(later.begin(), later.size(), v.demand.begin() + kFirstDivisionKinds);
     a("standard", v.trainingStandard);
     a("focus", v.recruitFocus);
     a("push", v.recruitPush);

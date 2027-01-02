@@ -167,8 +167,9 @@ class JsonReader {
         for (size_t i = 0; i < v.size(); ++i) read(n.items[i], v[i], key);
     }
     template <class T, size_t N> void read(const Json& n, std::array<T, N>& v, const char* key = "") {
-        if (n.type != Json::Type::Array || n.items.size() != N) return fail(key, "array of the expected length");
-        for (size_t i = 0; i < N; ++i) read(n.items[i], v[i], key);
+        if (n.type != Json::Type::Array || n.items.size() > N) return fail(key, "array of the expected length");
+        // Older saves know fewer kinds of something; what they do not mention keeps its default.
+        for (size_t i = 0; i < n.items.size(); ++i) read(n.items[i], v[i], key);
     }
     template <class T> void read(const Json& n, std::map<std::string, T>& m, const char* key = "") {
         if (n.type != Json::Type::Object) return fail(key, "object");

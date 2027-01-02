@@ -2,6 +2,45 @@
 
 What the architectural overhaul asks for, what exists, and what shows it. "Done" means that the code runs in the one simulation and a check in this repository verifies it. Anything less is marked as such. Update this page in the change that alters a row.
 
+## Final alpha: phases
+
+Implemented means that the code runs in the one simulation. Verified names what was actually run. State of this page: the commit that last changed it.
+
+| Phase | Implemented | Verified by | Missing |
+|---|---|---|---|
+| 1 Consolidation | All branches except the raw data branch `assets/town12-source` are contained. Integrated history kept | All C++ groups, Python and Node suites, reference hashes unchanged for the older scenarios | RC2 Response Plus, RC2 Menge Crowds and the road recovery tool are in no branch, so they could not be integrated. The same needs were met with new code: `Events/Care.cpp`, `Physics/Crowd.cpp` and the Town12 conversion described in [MAPS.md](MAPS.md) |
+| 2 Town12 | Roads, 7,544 buildings, terrain, plants, street furniture, materials, streaming and three levels of detail. Neither Docker nor CARLA is needed to play | `map.*`, `town.test.mjs`, screenshots; 96 % of random lane points have a road triangle, 98 % of those within 25 mm | Frame rate on a graphics card |
+| 3 Characters | Meetings, police contact, detention, escort, custody, casualties, ambulance rides, lasting injuries, death ([SOCIETY.md](SOCIETY.md)) | `society.contact` and `society.sanity` second by second; screenshots of an interview, an arrest, treatment and a meeting, at low, medium and high detail | People have no rooms inside buildings. Officers' equipment and uniforms have not been audited again |
+| 4 Assemblies | Individuals who come, stay, march, avoid each other, leave; unlawful acts belong to a person | `society.crowd`, `society.assembly`; screenshots of a rally and a march | At most 120 people for each assembly. The solver was measured to 256 |
+| 5 Crime and emergencies | Twelve kinds of offence, reports that may never come, cases with clues that can be wrong, groups, assessments | `society.crime` | Fires, collisions, armed and storm incidents still come from rates, not from a person's decision. How many crews go is now the judgement of the lead agency (`society.judgement`); which service a call needs still follows its definition |
+| 6 Minister | Briefing with reported crime, cases, custody, force, casualties, assemblies and assessments; boards, budget, policy, oversight | `test_command_centre.py`, `browser.mjs`; `society.crime` checks that the briefing holds no hidden fact | The minister sees no name of a suspect, on purpose |
+| 7 Performance | Three graphics settings; population by `--civilians`; the observer names the physics backend in use | Table below | Native Jolt has not been measured in Town12. No real graphics card was available |
+| 8 Alpha week | Town12 with seed 7, no command given | `test_alpha_playthrough.py`: a week over the player's own interface, twice from a save in the middle, and again with other decisions | Nobody has yet played the installed package by hand on Windows |
+
+## Advanced autonomous policing: steps
+
+Done in the order that was asked for. A step that is not in this table has not been started.
+
+| Step | Implemented | Verified by | Missing |
+|---|---|---|---|
+| 1 Law and jurisdiction | Four Acts as data that the engine reads ([LEGISLATION.md](LEGISLATION.md)): who may lead, assistance, joint cases, transfers, shared assessments, limits of detention and dispersal, emergencies with an end, breaches that may stay undiscovered. The Federal Police no longer lead ordinary crime in the Parliament Quarter | `society.law`, `society.emergency` | Courts are one decision by a magistrate or prosecutor. There is no appeal |
+| 2a Planned arrests | An operation belongs to a case: application, magistrate, commander, assessment of risk, crews that exist, briefing, journey, the door, search, result. It can be refused, postponed, overtaken, sent to a wrong address or meet nobody ([POLICE_OPERATIONS.md](POLICE_OPERATIONS.md)) | `society.operation`: four towns for 16 days, with a save at the door | The search is seen in the view inside, not from the street |
+| 2b Tactical behaviour | Crews place themselves around the house, talk, wait, go in or leave. An armed person may attack from up to 60 m if they can see their target, hide, and try again. Officers seek cover that exists on the map, spread out, and from three on follow one of them, whose advice a frightened or stubborn officer may ignore | `society.tactics`: six towns with a forced worst case. `society.standoff`: nine towns | Rare in ordinary play: 4 attacks from a distance in about 114 simulated days. No specialised team moves as a team |
+| 3 Interiors | Rooms, furniture, doors and stairs for all 7,544 buildings, officers, detained persons and patients in the room that fits what they do, a view inside in the observer ([INTERIORS.md](INTERIORS.md)) | `society.interior`: every plan of Town12, and people followed through shifts | No walking in on foot, no physical collision inside, no vehicles in the garage |
+| 4 Crime and security threats | Groups that last, with money, weapons, recruits and leavers; trade in weapons, attacks on computers, sabotage that may pass for a failure, threats against office holders, foreign influence, border violations, homicide cases, contradictory assessments ([SOCIETY.md](SOCIETY.md)). Theft, burglary, vehicle theft, robbery, assault, fraud, extortion, smuggling, vandalism, missing persons and false reports existed already | `society.plots`: six towns for 30 days with a save during an attack on computers; `society.crime` | No incidents at sea in Town12, which has no coast. Groups do not fight each other |
+
+### Town12, headless, one core of a shared four-core cloud machine
+
+| Residents simulated | Seconds for one day | Times real time | Peak memory | Save | Load |
+|---:|---:|---:|---:|---:|---:|
+| 500 | 0.42 | 205,000 | 139 MiB | 6.8 MiB | 0.11 s |
+| 3,000 | 0.63 | 137,000 | 182 MiB | 8.9 MiB | 0.16 s |
+| 10,000 | 1.23 | 70,000 | 305 MiB | 14.8 MiB | 0.28 s |
+| 25,000 | 2.34 | 37,000 | 563 MiB | 27.3 MiB | 0.57 s |
+| 50,000 | 4.28 | 20,000 | 995 MiB | 48.7 MiB | 0.97 s |
+
+`metrosim bench --scenario Simulation/Data/town12.json --seed 7`, the mean of two days up to 10,000 residents and one day above. One run each. Drawing is not included: only a software renderer was available, and its frame rate says nothing about a graphics card.
+
 ## Milestones
 
 | | Milestone | Status |
@@ -9,8 +48,8 @@ What the architectural overhaul asks for, what exists, and what shows it. "Done"
 | A | Integration | Done. All feature branches joined. [CI run of 5e9577a](https://github.com/Tophacks/Metropolitan-Security-Simulator/actions/runs/51840045590): GCC, Clang, MSVC, sanitizers, assets, models, browser physics and Windows installer passed |
 | B | Persistent district | Core and observer done; see the gaps below |
 | C | Autonomous physical world | Experimental: signals, directed-road release reservations, longitudinal following, stage-settled mileage and directional obstruction costs run in the core. Geometric collision response, connector spillback and physical obstacle avoidance are open. Do not merge without resolving the outstanding regression gates. |
-| D | Institutional integration | Partly. Chiefs manage money, people, divisions and purchases; the dispatch table is still rigid |
-| E | Metropolitan expansion | Not verified. The same code runs the region of 3,000 residents; it has not been measured after the change |
+| D | Institutional integration | Partly. Chiefs manage money, people, divisions and purchases; in the older scenarios the number of crews still follows a formula, in Town12 it is judged |
+| E | Metropolitan expansion | Town12 runs with 500 to 50,000 residents; see the table above |
 | F | Desktop release | Installer is built and installed silently in CI. It has not been tried by hand on a Windows desktop |
 
 ## Acceptance tests
@@ -22,8 +61,8 @@ What the architectural overhaul asks for, what exists, and what shows it. "Done"
 | 3 | An officer's shift | Done | `world.shift`: home, station, equipment, vehicle, station, home |
 | 4 | Parked vehicles stay | Done | `world.commute`, `world.observers` |
 | 5 | Stationary vehicles affect traffic | **Partly** | Parked spaces exclude other vehicles; unparked land vehicles stopped in a lane now add directional travel costs and can trigger rerouting at road admission (`world.obstructions`). Geometric avoidance and collisions are still open |
-| 6 | Collision damage persists | **Partly** | Damage stays on the vehicle wherever it stands until it is mended (`world.breakdown`). Collisions between simulated vehicles do not exist yet |
-| 7 | Injuries persist and matter | **Partly** | Officers' injuries do (`establishment.contacts`). Residents go to hospital and come home, but carry no lasting injury |
+| 6 | Collision damage persists | Done | Vehicles collide on the road and rest where they stop, with dents and hurt occupants, until a recovery truck takes them (`emergency.crashes`, `emergency.impacts`; `world.breakdown`) |
+| 7 | Injuries persist and matter | Done in Town12 | Officers: `establishment.contacts`. Residents wait, are treated, ride to hospital, may keep a lasting injury or die (`society.contact`). The older scenarios keep their simpler rule |
 | 8 | Procurement changes equipment and vehicles | Partly | Equipment: `establishment.procurement`. Delivered vehicles get a bay in the core; no test of its own yet |
 | 9 | Decisions produce different outcomes | Done | `simulation.effects_30`, `_90`, `_365`; `establishment.equipment` |
 | 10 | Saving and restarting | Done | `world.persistence`: positions, spaces, owners and later history equal, also with cars halfway into a space. `world.migration`: a city saved by the previous version |
@@ -53,12 +92,48 @@ What the architectural overhaul asks for, what exists, and what shows it. "Done"
 
 | Test | Change | Reason |
 |---|---|---|
+| `society.contact` | Injured officers are followed as well as injured residents; an arrest may begin with a pursuit instead of an approach | Officers can now be hurt in this city, and people leave through the back. The limit on speed is unchanged |
+| `society.entry` | The prepared residents lose their nerve once officers are inside | So that some of them run; the checks are the same |
+| `society.inquiry` | Four towns of each kind instead of two | Officers cleared wrongly are rare, and two towns can have none; the checks are the same |
+| `society.replay` | Four towns instead of two | Fewer group fights last long enough now that the police are called earlier; the checks are the same |
 | `simulation.save`, `test_command_centre` | Save version 3 is now 4 | The format changed; the checks are the same |
 | `establishment.equipment` | Mean over four cities instead of one city, same margin of 0.1; each city must also show the effect | The gap in one city varies from 0.09 to 0.19. Over 12 seeds it is 0.129 before and 0.128 after this change, above 0.1 in 10 of 12 both times |
 | `simulation.careers` | Follows every patrol recruit of two years instead of the first one; the same conditions for each | The one recruit resigned. Resignations as a whole are unchanged: 93 against 90 in eight cities over two years |
 | `simulation.effects_90` | Twelve cities instead of four, all conditions and margins as before | Public confidence after 90 days differs by up to 0.25 between cities; its mean gain is 0.029 before and 0.026 after this change |
+| `society.standoff` | Nine towns instead of three, the numbers asked for are three times as high, "more give up than meet force" as before. The save is taken after nine seconds or later, not only at exactly nine | Three towns have about 25 standoffs, which is chance. Ten towns had 52 of 97 give up before and 47 of 92 after this change |
+| `society.scene` | Two towns instead of one, twice the numbers | The one town had a quiet day with four calls. Before, the test did not see that paramedics could stand in a parked car; that is mended |
+| `society.assembly`, `society.acceptance` | Four towns instead of two, and four instead of three; the same conditions | Marches happen in about one assembly in eight and federal cases in four towns of five; the few towns could have none by chance. Measured in 20 towns before and after |
+| `society.tactics` | Kinds of ending are counted over all encounters instead of those of the first day; three kinds as before | Ten encounters were too few to say anything about variety |
+| `society.encounter` | Whoever is handed to an ambulance crew was wounded or fell, instead of only fell | A wounded person can give up while standing |
+| `society.plots` | One victim in every town is beyond help from the start | Without that a homicide is a matter of luck: none in ten towns, before and after this change |
+| `society.plots` | Twelve towns instead of nine; all conditions as before | More than five calls had to come in while a control room was out. Nine towns had 11 such failures and five calls, which is chance |
+| `society.firearms` | Looks every second also while a crew is at a call | A standoff could begin and end between two looks |
 
 `simulation.effects_365` was not changed. It failed twice during this work. The first time its claim that able leaders save money in every city turned out to hold for the four seeds tested but only for 8 of 12 before. Weak leaders now also misspend money, which the overhaul asks for; it holds in 10 of 12, on average by 122,000. The second time it pointed to a real fault: a vehicle that came home after the shift change stood unused for the next eight hours. Members left without a vehicle now take it over.
+
+## Armed encounters
+
+| What | State | Evidence |
+|---|---|---|
+| Firearms are objects | Drawn, loaded, reloaded, put away; every round ends somewhere | `society.firearms` |
+| Groups fight, tire and make peace | Between groups of residents, over days; some neighbours move away | `society.factions` |
+| Cover and movement | Officers choose a vehicle to stand behind, draw within 45 m, and take turns to move when there are two or more | `society.tactics`, seen in the observer |
+| Restraint | Cover and a team on its way both make an officer less ready to use force, unless others are in danger | `Intelligence/Threat.cpp` |
+| Holding a weapon | Both hands close on the weapon by its kind and by what the person does: aimed, low, walking, running, kneeling, reloading. What is not in use hangs in the holster or on the back | `Tests/models/grip.test.mjs` on the exported characters; seen from three sides |
+| Leading and formations | From three officers on, one leads: tells the others to move up, spread out, take cover, go in or fall back. They hear it a second or more later and still decide for themselves. On the way they walk in a line, column, staggered or spread, by the room there is; the leader waits for whoever falls behind. If the leader is hurt another one takes over | `Events/Formation.cpp`; `society.standoff` |
+| Moving while aiming | Officers with a weapon in the hand keep looking at the person and walk sideways or backwards; the hips turn, chest and weapon do not. In the street only | `Tests/models/grip.test.mjs` |
+| Tactical camera | From above; a wedge shows which way everybody with a weapon in the hand looks | Seen in the observer |
+| Recordings | The last 12 encounters, at most 32 MiB; not saved, no effect on the city. While it goes on in a building they show the room and who is in it | `society.replay`, `society.indoors` |
+| Nobody in a wall, a car or somebody else | People walk around each other and around cars, and nobody is sent to a place that is taken | `society.apart` |
+| Encounters in rooms | Officers hold at the door of the room, other crews come in, casualties are treated where they lie, and everybody walks in and out through the building or climbs out of a window | `society.indoors`, `society.entry` |
+| Ways on foot | People walk round the corners of the houses instead of only along streets; whoever is hurt is left behind for the ambulance; main doors that opened onto the next house are moved to a free wall | `society.contact`, `society.apart`, `society.indoors`, `map.layout` |
+| Mood of a new city | `--tension 0..1`, or Load, New city in the dashboard | `test_command_centre` |
+| How often | Three profiles; none of them makes a lawful assembly violent | `society.profiles` |
+| Specialist teams | Negotiators, tactical medics, armoured rescue, and technical support with drones and robots; asked for by officers, granted or refused by the services | `society.specialists`, `Events/Specialists.cpp` |
+| Poses pass into each other | Aiming, kneeling, being hurt, giving up; figures far away or out of view move less often | `Tests/physical/encounter.test.mjs`; seen in the observer |
+| The incident camera | Looks for a free side past walls, trees and vehicles from which most of those who take part can be seen | Seen in the observer |
+
+Not there: officers who use anything but vehicles as cover.
 
 ## Known gaps
 
@@ -207,3 +282,34 @@ python Tools/command_centre/server.py
 ```
 
 Then open the 3D observer, choose Person or Vehicle and follow anyone home.
+
+## Vehicles and emergency operations
+
+What exists and how it behaves is in [EMERGENCY.md](EMERGENCY.md). All of it runs in the simulation; the observer only draws it.
+
+| Area | State | Verified by | Missing |
+|---|---|---|---|
+| Vehicle dynamics | Done | `emergency.dynamics`, `emergency.impacts` with the portable backend and with native Jolt | Ordinary traffic follows closed-form plans within the same limits; only collisions are integrated |
+| Driving | Done | `emergency.driving`: no jumps, stops for people on foot, right of way, overtaking | A follower may exceed its own top speed for seconds behind a faster car |
+| Seats and doors | Done | `emergency.boarding` | Somebody on the way to a task may cut across a vehicle |
+| Scenes | Done | `emergency.scenes`; screenshots | |
+| Rescue, fire, floods, collapse | Done | `emergency.scenes`, `emergency.demos_*` | |
+| Searches | Done | `emergency.search`: some are suspended without a result | The child is a plain figure |
+| Command vehicle, forensic van, rescue truck | Done | asset checks, `emergency.scenes` | |
+| Rescue at sea | **Not done** | | Town12 has no water |
+| Helicopters | **Not done** | | The simulation has no flight |
+| Windows, Unreal | **Not run** in this work | The source list is checked by `test_unreal_sources.py` | A build with MSVC and one in the engine |
+
+## The training yard's bodies in the city and in Operations Mode
+
+What is shared and how is in [PHYSICAL.md](PHYSICAL.md#in-the-city-and-in-operations-mode). The core decides everything that lasts; the observer shows it with the yard's parts.
+
+| Area | State | Verified by | Missing |
+|---|---|---|---|
+| Falling, lying, getting up | Done outdoors and inside houses | `bodies.test.mjs`, `Tests/command_centre/bodies.mjs` in the city and in an operation | Getting up in the city is only tested without a browser. Above the limit for each level of detail the recorded clips play |
+| Keeping figures out of walls and vehicles | Done | `bodies.test.mjs` | Half a metre at most; fallen bodies are not solid |
+| Springs, steering, wheels | Done | `chassis.test.mjs`, also against `Fleet.h`; recording of a drive | The core still decides the path; there is no second simulation |
+| Crews in their seats | Done | `emergency.occupants`, `Tests/command_centre/bodies.mjs` | Not in the licensed patrol car (painted windows) or in the back of ambulances and buses |
+| Injuries and dents caused on foot | Done, in the save and in the replay | `emergency.on_foot`, `Tests/command_centre/bodies.mjs` | Your own injuries and cars are not saved. The small default city has no care for residents, so it refuses injuries |
+| Even motion | Done: the picture's clock no longer runs fast and slow once a second | `beat.test.mjs` | |
+| Rendering speed | Measured in software only | [Benchmarks](../Benchmarks/README.md#the-four-places-side-by-side) | Nobody has measured a graphics card |

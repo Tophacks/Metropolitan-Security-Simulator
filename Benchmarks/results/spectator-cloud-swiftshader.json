@@ -1,0 +1,351 @@
+{
+ "note": "Two runs of each version, taken in turn. Software renderer: frame_ms says nothing about a graphics card.",
+ "before": [
+  {
+   "name": "before",
+   "detail": "high",
+   "load": "cam36",
+   "at": {
+    "x": -1660,
+    "y": 5937,
+    "yaw": -0.39,
+    "up": 376.63046847336204
+   },
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "hardware_gpu": false,
+   "rows": [
+    {
+     "people": 10,
+     "figures": 10,
+     "far": 0,
+     "heap_mib": 453,
+     "geometries": 468,
+     "textures": 301,
+     "script_ms": 8.7,
+     "script_p95_ms": 18.3,
+     "frame_ms": 749.7,
+     "draws": 572,
+     "triangles": 2541556
+    },
+    {
+     "people": 25,
+     "figures": 25,
+     "far": 0,
+     "heap_mib": 520,
+     "geometries": 530,
+     "textures": 463,
+     "script_ms": 10.4,
+     "script_p95_ms": 15.2,
+     "frame_ms": 737.3,
+     "draws": 666,
+     "triangles": 2739624
+    },
+    {
+     "people": 50,
+     "figures": 50,
+     "far": 0,
+     "heap_mib": 857,
+     "geometries": 630,
+     "textures": 756,
+     "script_ms": 16.6,
+     "script_p95_ms": 22.8,
+     "frame_ms": 1975.8,
+     "draws": 948,
+     "triangles": 3438866
+    },
+    {
+     "people": 100,
+     "figures": 100,
+     "far": 0,
+     "heap_mib": 980,
+     "geometries": 699,
+     "textures": 1253,
+     "script_ms": 30.1,
+     "script_p95_ms": 45.9,
+     "frame_ms": 2429.7,
+     "draws": 1424,
+     "triangles": 4919380
+    },
+    {
+     "people": 250,
+     "figures": 110,
+     "far": 0,
+     "heap_mib": 1151,
+     "geometries": 764,
+     "textures": 2177,
+     "script_ms": 36.7,
+     "script_p95_ms": 53.3,
+     "frame_ms": 2850.2,
+     "draws": 1758,
+     "triangles": 6161247
+    }
+   ],
+   "key_to_movement": {
+    "frames": 1,
+    "ms": 65
+   },
+   "entities_ms": 4.2,
+   "simulated_hour_ms": 102
+  },
+  {
+   "name": "before",
+   "detail": "high",
+   "load": "cam36",
+   "at": {
+    "x": -1660,
+    "y": 5937,
+    "yaw": -0.39,
+    "up": 376.63046847336204
+   },
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "hardware_gpu": false,
+   "rows": [
+    {
+     "people": 10,
+     "figures": 10,
+     "far": 0,
+     "heap_mib": 406,
+     "geometries": 520,
+     "textures": 312,
+     "script_ms": 7.7,
+     "script_p95_ms": 15.4,
+     "frame_ms": 1751.8,
+     "draws": 618,
+     "triangles": 2833537
+    },
+    {
+     "people": 25,
+     "figures": 25,
+     "far": 0,
+     "heap_mib": 541,
+     "geometries": 583,
+     "textures": 474,
+     "script_ms": 10.6,
+     "script_p95_ms": 14.6,
+     "frame_ms": 749.2,
+     "draws": 665,
+     "triangles": 2739620
+    },
+    {
+     "people": 50,
+     "figures": 50,
+     "far": 0,
+     "heap_mib": 869,
+     "geometries": 683,
+     "textures": 767,
+     "script_ms": 14.5,
+     "script_p95_ms": 22.1,
+     "frame_ms": 761.8,
+     "draws": 861,
+     "triangles": 3025626
+    },
+    {
+     "people": 100,
+     "figures": 100,
+     "far": 0,
+     "heap_mib": 993,
+     "geometries": 750,
+     "textures": 1264,
+     "script_ms": 25.1,
+     "script_p95_ms": 33.3,
+     "frame_ms": 2241.1,
+     "draws": 1375,
+     "triangles": 4675658
+    },
+    {
+     "people": 250,
+     "figures": 110,
+     "far": 0,
+     "heap_mib": 1167,
+     "geometries": 817,
+     "textures": 2182,
+     "script_ms": 34.8,
+     "script_p95_ms": 51.3,
+     "frame_ms": 2572.1,
+     "draws": 1759,
+     "triangles": 6163814
+    }
+   ],
+   "key_to_movement": {
+    "frames": 1,
+    "ms": 69
+   },
+   "entities_ms": 3.6,
+   "simulated_hour_ms": 110
+  }
+ ],
+ "after": [
+  {
+   "name": "after",
+   "detail": "high",
+   "load": "cam36",
+   "at": {
+    "x": -1660,
+    "y": 5937,
+    "yaw": -0.39,
+    "up": 376.63046847336204
+   },
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "hardware_gpu": false,
+   "rows": [
+    {
+     "people": 10,
+     "figures": 8,
+     "far": 2,
+     "heap_mib": 454,
+     "geometries": 466,
+     "textures": 220,
+     "script_ms": 7.6,
+     "script_p95_ms": 24.3,
+     "frame_ms": 1754.8,
+     "draws": 607,
+     "triangles": 2829086
+    },
+    {
+     "people": 25,
+     "figures": 16,
+     "far": 9,
+     "heap_mib": 550,
+     "geometries": 543,
+     "textures": 283,
+     "script_ms": 9.2,
+     "script_p95_ms": 11.9,
+     "frame_ms": 843.8,
+     "draws": 618,
+     "triangles": 2724003
+    },
+    {
+     "people": 50,
+     "figures": 34,
+     "far": 16,
+     "heap_mib": 714,
+     "geometries": 637,
+     "textures": 403,
+     "script_ms": 11.5,
+     "script_p95_ms": 18.2,
+     "frame_ms": 1973.7,
+     "draws": 858,
+     "triangles": 3406694
+    },
+    {
+     "people": 100,
+     "figures": 58,
+     "far": 42,
+     "heap_mib": 1066,
+     "geometries": 757,
+     "textures": 583,
+     "script_ms": 16.4,
+     "script_p95_ms": 26.6,
+     "frame_ms": 2233.7,
+     "draws": 1150,
+     "triangles": 4086656
+    },
+    {
+     "people": 250,
+     "figures": 110,
+     "far": 140,
+     "heap_mib": 1118,
+     "geometries": 835,
+     "textures": 759,
+     "script_ms": 31,
+     "script_p95_ms": 45.7,
+     "frame_ms": 2235.5,
+     "draws": 1634,
+     "triangles": 4705086
+    }
+   ],
+   "key_to_movement": {
+    "frames": 1,
+    "ms": 47
+   },
+   "entities_ms": 3.8,
+   "simulated_hour_ms": 102
+  },
+  {
+   "name": "after",
+   "detail": "high",
+   "load": "cam36",
+   "at": {
+    "x": -1660,
+    "y": 5937,
+    "yaw": -0.39,
+    "up": 376.63046847336204
+   },
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "hardware_gpu": false,
+   "rows": [
+    {
+     "people": 10,
+     "figures": 7,
+     "far": 3,
+     "heap_mib": 386,
+     "geometries": 498,
+     "textures": 214,
+     "script_ms": 6.2,
+     "script_p95_ms": 16.6,
+     "frame_ms": 640.8,
+     "draws": 556,
+     "triangles": 2534912
+    },
+    {
+     "people": 25,
+     "figures": 16,
+     "far": 9,
+     "heap_mib": 531,
+     "geometries": 586,
+     "textures": 283,
+     "script_ms": 7.5,
+     "script_p95_ms": 12.1,
+     "frame_ms": 1773.7,
+     "draws": 672,
+     "triangles": 3062468
+    },
+    {
+     "people": 50,
+     "figures": 34,
+     "far": 16,
+     "heap_mib": 871,
+     "geometries": 679,
+     "textures": 403,
+     "script_ms": 11.2,
+     "script_p95_ms": 16.5,
+     "frame_ms": 787,
+     "draws": 775,
+     "triangles": 2993748
+    },
+    {
+     "people": 100,
+     "figures": 58,
+     "far": 42,
+     "heap_mib": 1032,
+     "geometries": 805,
+     "textures": 595,
+     "script_ms": 16.9,
+     "script_p95_ms": 26.2,
+     "frame_ms": 1981.9,
+     "draws": 1056,
+     "triangles": 3712981
+    },
+    {
+     "people": 250,
+     "figures": 110,
+     "far": 140,
+     "heap_mib": 1172,
+     "geometries": 882,
+     "textures": 769,
+     "script_ms": 28.9,
+     "script_p95_ms": 44.1,
+     "frame_ms": 2175.9,
+     "draws": 1628,
+     "triangles": 4701595
+    }
+   ],
+   "key_to_movement": {
+    "frames": 1,
+    "ms": 48
+   },
+   "entities_ms": 3.7,
+   "simulated_hour_ms": 98
+  }
+ ]
+}

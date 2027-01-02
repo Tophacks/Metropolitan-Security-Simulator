@@ -4,13 +4,17 @@ The Director appoints the heads of agencies, sets their budgets and policies, an
 
 ![Officers wearing and holding issued equipment](../CityAssets/Renders/characters_equipped.jpg)
 
+![The specialist teams](../CityAssets/Renders/characters_teams.jpg)
+
+![What they brought with them](../CityAssets/Renders/equipment_specialist.jpg)
+
 ## How it works
 
 **Leaders.** An official has fourteen abilities and traits, a management philosophy, relationships and a memory of what they did and how it ended. Every month a chief lists the possible steps, estimates each one's effect as they see it, looks one step ahead and picks one. Poor judgement blurs the estimate, a philosophy changes what matters, and experience changes what is tried again. The code is in `Simulation/Establishment/Executive.cpp`.
 
 **Searches.** Candidates come from the agency, other agencies, other cities and professional bodies. You see a career, references, interview answers and, if you pay for it, an assessment. All of them carry errors, and candidates tend to flatter themselves. No view contains the real values, and a test checks this. Dismissing a chief costs money and stability, and an acting chief runs the agency until you or the agency fills the post.
 
-**Divisions.** There are eighteen kinds. A chief opens one when the need, people and money are there, and closes one that is seldom needed when money is short. Each has a commander, members, vehicles, readiness and a history.
+**Divisions.** There are eighteen kinds, and three more in cities with written law: tactical medical, armoured rescue and technical support. A chief opens one when the need, people and money are there, and closes one that is seldom needed when money is short. Each has a commander, members, vehicles, readiness and a history.
 
 **Equipment.** Every item is a separate record with a condition, a holder, a division and the item it replaced. Commanders ask, officials with authority approve, suppliers deliver late, badly or not at all. Items wear out, are inspected, repaired, lost and accounted for. The catalogue is fictional, and its numbers are game values. A scenario can replace it.
 

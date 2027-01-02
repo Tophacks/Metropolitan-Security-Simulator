@@ -4,6 +4,7 @@ import gzip
 import json
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -116,6 +117,52 @@ def test_only_the_local_page_may_talk_to_the_server(url):
         assert call(url + path)[0] == 200
 
 
+def test_asset_packs_are_served_by_name_only(url):
+    assert call(url + "/packs/town12/pack.json")[0] == 200
+    assert call(url + "/packs/town12/models.bin.gz")[0] == 200
+    for path in ("/packs/other/pack.json", "/packs/town12/../../registry.json", "/packs/town12/%2e%2e/registry.json", "/packs/town12/"):
+        assert call(url + path)[0] == 404
+
+
+def test_a_new_city_and_its_recordings():
+    """Beginning again gives another city, the same number gives the same one, and recordings belong to the city they were made in."""
+    p = subprocess.Popen([sys.executable, ROOT / "Tools/command_centre/server.py", "--port", "0", "--seed", "5"], stdout=subprocess.PIPE, text=True)
+    try:
+        url = p.stdout.readline().split()[2].rstrip("/")
+        for wrong in ({}, {"seed": 0, "tension": 0}, {"seed": 3, "tension": 2}, {"seed": "3", "tension": 0}, {"seed": True, "tension": 0}, {"seed": 3, "tension": 0, "profile": "chaos"}):
+            assert call(url + "/api/new", wrong)[0] == 400
+        seen = []
+        for seed in (8, 9, 8):
+            assert call(url + "/api/new", {"seed": seed, "tension": 0.5})[0] == 200
+            assert state(url)["state"]["now"] == 0 and state(url)["speed"] == 0
+            assert call(url + "/api/skip", {"hours": 12})[0] == 200
+            seen.append(json.dumps({k: v for k, v in state(url)["state"].items() if k != "load"}, sort_keys=True))
+            assert json.loads(call(url + "/api/replays")[1]) == []
+        assert seen[0] == seen[2] != seen[1]
+        assert json.loads(call(url + "/api/replay?id=0&from=0")[1])["frames"] == []
+        assert call(url + "/api/replay?id=x")[0] == 400
+    finally:
+        p.terminate()
+
+
+def test_how_often_things_come_to_a_fight_is_a_setting():
+    """The profile belongs to the city: it can be chosen at the start, changed later, and is no order that the minister gives."""
+    p = subprocess.Popen([sys.executable, ROOT / "Tools/command_centre/server.py", "--town12", "--binary", BINARY, "--port", "0", "--seed", "5", "--profile", "action"], stdout=subprocess.PIPE, text=True)
+    try:
+        url = p.stdout.readline().split()[2].rstrip("/")
+        assert state(url)["state"]["profile"] == "action"
+        for wrong in ({}, {"profile": "chaos"}, {"profile": 1}):
+            assert call(url + "/api/profile", wrong)[0] == 400
+        assert call(url + "/api/profile", {"profile": "high_intensity"})[0] == 200
+        assert state(url)["state"]["profile"] == "high_intensity"
+        assert call(url + "/api/command", {"type": "set_profile", "a": 0})[0] == 400
+        for profile in ("high_intensity", "realism"):  # a new city in the town that is on a map of its own, too
+            assert call(url + "/api/new", {"seed": 6, "tension": 0, "profile": profile})[0] == 200
+            assert state(url)["state"]["profile"] == profile and state(url)["state"]["now"] == 0
+    finally:
+        p.terminate()
+
+
 def test_replay_reproduces_a_saved_city(tmp_path):
     orders = tmp_path / "orders.json"
     orders.write_text(json.dumps([{"day": 1, "type": "set_policy", "a": 0, "b": 1, "x": 0.8}, {"day": 2.4, "type": "report_physical_damage", "a": 1, "b": 12, "x": 0.7}]))
@@ -226,3 +273,89 @@ def test_entities_are_individuals_that_can_be_looked_up(url):
         assert d["name"] and abs(d["x"] - p["x"]) < 0.1
     assert json.loads(call(url + "/api/entities?x=450&y=350")[1]) == seen
     assert call(url + "/api/entities?x=nan&y=1")[0] == 400
+
+
+def test_demonstrations_are_listed_and_unknown_ones_refused():
+    listed = subprocess.run([BINARY, "demo"], capture_output=True, text=True, cwd=ROOT)
+    assert listed.returncode == 0
+    assert {line.split()[0] for line in listed.stdout.splitlines()[:8]} == {"response", "collision", "crime_scene", "missing_person", "fire", "medical", "recovery", "rescue"}
+    assert subprocess.run([BINARY, "demo", "--name", "nonsense"], capture_output=True, cwd=ROOT).returncode
+
+
+def test_server_begins_with_a_demonstration_and_shows_the_scene_without_secrets():
+    p = subprocess.Popen([sys.executable, ROOT / "Tools/command_centre/server.py", "--port", "0", "--demo", "rescue"], stdout=subprocess.PIPE, text=True)
+    try:
+        base = p.stdout.readline().split()[2].rstrip("/")
+        incident = int(p.stdout.readline().split("follow=scene:")[1].split()[0])
+        with urllib.request.urlopen(base + "/api/state") as r:
+            state = json.load(r)["state"]
+        scene = next(s for s in state["scenes"] if s["incident"] == incident)
+        assert scene["kind"] == "collapse" and len({s["agency"] for s in scene["services"]}) > 1
+        assert "trapped" not in scene  # only those who have been found are reported
+        with urllib.request.urlopen(f"{base}/api/entities?x={scene['x']}&y={scene['y']}") as r:
+            near = json.load(r)
+        assert any(s["incident"] == incident for s in near["scenes"])
+    finally:
+        p.terminate()
+
+
+class Script(centre.City):
+    """A clock without a simulation: `replies` says what the core answers to each step."""
+
+    def __init__(self):
+        self.control = threading.RLock()
+        self.speed, self.clock_generation = 0, 0
+        self.watch, self.resume, self.began, self.calm_since = False, None, None, None
+
+
+def test_the_combat_observer_slows_the_clock_and_gives_the_speed_back():
+    city = Script()
+    city.set_speed(300)
+    city.set_watch(True)
+    city.watched({"now": 100, "dangers": 0})
+    assert city.speed == 300
+    city.watched({"now": 105, "dangers": 1, "began": 7})
+    assert (city.speed, city.resume, city.began) == (1, 300, 7)
+    city.watched({"now": 160, "dangers": 0})
+    city.watched({"now": 170, "dangers": 0})
+    assert city.speed == 1  # the place is still worth a look
+    city.watched({"now": 175, "dangers": 1, "began": 8})  # and another one begins
+    city.watched({"now": 200, "dangers": 0})
+    assert (city.speed, city.resume) == (1, 300)
+    city.watched({"now": 200 + centre.AFTERMATH, "dangers": 0})
+    assert (city.speed, city.resume) == (300, None)
+
+
+def test_whoever_chooses_a_speed_keeps_it():
+    city = Script()
+    city.set_speed(1200)
+    city.set_watch(True)
+    city.watched({"now": 5, "dangers": 1, "began": 1})
+    city.set_speed(0)  # paused by hand
+    city.watched({"now": 10, "dangers": 0})
+    city.watched({"now": 500, "dangers": 0})
+    assert city.speed == 0
+    city.set_speed(60)
+    city.watched({"now": 505, "dangers": 1, "began": 2})
+    city.set_watch(False)
+    assert (city.speed, city.watch) == (60, False)
+
+
+def test_watching_does_not_change_the_course_of_the_city():
+    ends = []
+    for watch in (0, 1):
+        lines = []
+        p = subprocess.Popen([BINARY, "serve", "--scenario", ROOT / "Simulation/Data/town12.json", "--seed", "3", "--profile", "high_intensity"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        def ask(**q):
+            p.stdin.write(json.dumps(q) + "\n")
+            p.stdin.flush()
+            return json.loads(p.stdout.readline())
+        now, began = 0, 0
+        while now < 2 * 86400:
+            r = ask(op="advance", seconds=min(1800, 2 * 86400 - now), watch=watch)
+            now, began = r["now"], began + ("began" in r)
+        ends.append((ask(op="state"), began))
+        p.stdin.close()
+        p.wait()
+    assert ends[0][0] == ends[1][0]
+    assert ends[1][1] > 0

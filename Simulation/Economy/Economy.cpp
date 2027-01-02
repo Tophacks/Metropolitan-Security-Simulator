@@ -28,7 +28,8 @@ void Simulation::economyMonth() {
     w.economyIndex = lerp(w.economyIndex, target, 0.15);
 
     for (auto& ag : w.agencies) {
-        const double income = w.securityEnvelope * ag.budgetShare / 12 * w.economyIndex;
+        double income = w.securityEnvelope * ag.budgetShare / 12 * w.economyIndex;
+        if (w.society.enabled) income *= 1 + 0.25 * (w.society.cabinet - 0.6); // what the government thinks of the ministry
         double payroll = 0;
         for (const auto& p : w.people)
             if (p.agency == ag.id && p.status < PersonStatus::Retired)

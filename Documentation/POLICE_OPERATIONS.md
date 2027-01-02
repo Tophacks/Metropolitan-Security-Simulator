@@ -91,3 +91,24 @@ The oversight commission belongs to no agency. It audits agencies in turn, takes
 - Chiefs are not removed for poor results unless you do it, and there are no unions, courts or elections yet.
 - When a protocol names a lead, that agency leads every contested incident of the kind. The other one then has much less to do.
 - Large emergency services gather overdue reports faster than their few clerks clear them. Raise the share of administration if it matters to you.
+
+## Planned arrests (Town12)
+
+When investigators believe that they know who did it, they do not simply drive there.
+
+1. **Application.** A magistrate reads the case during the day. The law says how strong the evidence has to be. Investigators of
+   poor integrity may make a weak case look stronger; that is a breach, and it may never come out.
+2. **Plan.** The best free supervisor of the service becomes the commander and answers for the operation. They judge the risk from
+   the offence, earlier arrests and shared assessments. Their judgement can be wrong. It decides how many crews go and whether a
+   specialised vehicle is asked for. The address comes from the file, and careless investigators sometimes have the wrong one.
+3. **Briefing.** Forty minutes before, crews who are free and whose shift is long enough are called together. If there are too few,
+   the operation is postponed, at most three times. It is called off when new evidence casts doubt on it, when the person is
+   already in custody or in hospital, and when the authorisation has expired.
+4. **At the door.** One crew goes to the door and the others stand around the house. The person may open, answer and stay inside, or
+   try to get away; that follows from their temper and from how they are spoken to. Commanders wait as long as suits them, go in, or
+   leave when it is too dangerous for those who are there.
+5. **Afterwards.** What happens with the person is an ordinary police contact, with everything that can go wrong in one. Remaining
+   crews search the home, and what they find goes into the case. A visit to the wrong home can lead to a complaint and an inquiry.
+
+The minister sees the service, the district, the commander, the course of events and the result, but no name, and there is no order
+that starts, changes or stops an operation. `society.operation` runs four towns for sixteen days and saves one at the door.

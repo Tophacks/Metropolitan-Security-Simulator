@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // metrosim: headless runner. `metrosim help` lists the commands.
+#include "Emergency/Demonstration.h"
 #include "Establishment/Establishment.h"
 #include "Establishment/View.h"
+#include "World/Replay.h"
 #include "World/View.h"
+#include "Transportation/Town12Graph.h"
+#include "Operations.h"
+#include "Watch.h"
+#include "Encounters.h"
 
 #include <algorithm>
 #include <chrono>
@@ -43,6 +49,72 @@ int fail(const std::string& why) {
     return 1;
 }
 
+// Standalone route inspection uses the verified imported network only.
+// Never start the legacy city for Town12 route requests.
+int town12Route(const Options& options) {
+    std::string text, error;
+    const auto path = options.get("graph", "");
+    if (path.empty() || !readFile(path, text)) return fail("town12-route requires --graph town12-lanes.json");
+    town12::Graph graph;
+    if (!graph.load(text, error)) return fail(error);
+    if (graph.sourceHash != "f98c73781417021cd0e9821bad3fecd69a192b837ade0b9aed12be3cfe69d32e")
+        return fail("Town12 source hash does not match the pinned map");
+    auto resolve = [&](const std::string& raw) {
+        town12::Key key{};
+        std::string_view rest(raw);
+        for (size_t i = 0; i < key.size(); ++i) {
+            const size_t comma = rest.find(',');
+            if ((i < key.size() - 1) != (comma != std::string_view::npos)) return graph.lanes.size();
+            const auto item = rest.substr(0, comma);
+            const auto parse = std::from_chars(item.data(), item.data() + item.size(), key[i]);
+            if (parse.ec != std::errc() || parse.ptr != item.data() + item.size()) return graph.lanes.size();
+            if (comma != std::string_view::npos) rest.remove_prefix(comma + 1);
+        }
+        const auto where =
+            std::find_if(graph.lanes.begin(), graph.lanes.end(), [&](const town12::Lane& lane) { return lane.key == key; });
+        return static_cast<size_t>(where - graph.lanes.begin());
+    };
+    const auto from = options.get("from", ""), to = options.get("to", "");
+    if (from.empty() && to.empty()) {
+        size_t points = 0, links = 0;
+        for (const auto& lane : graph.lanes) {
+            points += lane.samples.size();
+            links += lane.next.size();
+        }
+        std::printf("{\"map\":\"Town12\",\"lanes\":%zu,\"points\":%zu,\"links\":%zu,\"runtime_integrated\":false}\n",
+                    graph.lanes.size(), points, links);
+        return 0;
+    }
+    const size_t a = resolve(from), b = resolve(to);
+    if (a >= graph.lanes.size() || b >= graph.lanes.size())
+        return fail("--from and --to must be road,section,lane keys in the verified graph");
+    const town12::Route route = graph.route(a, b);
+    if (route.lanes.empty()) {
+        std::cout << "{\"reachable\":false,\"lanes\":[]}\n";
+        return 0;
+    }
+    JsonWriter writer;
+    writer.write(route.metres);
+    std::cout << "{\"reachable\":true,\"metres\":" << writer.out << ",\"lanes\":[";
+    for (size_t i = 0; i < route.lanes.size(); ++i) {
+        JsonWriter keyWriter;
+        keyWriter.write(graph.lanes[route.lanes[i]].key);
+        if (i) std::cout << ',';
+        std::cout << keyWriter.out;
+    }
+    std::cout << "]}\n";
+    return 0;
+}
+
+/// Reads the map of a scenario that has one, from the folder "maps" beside the scenario files.
+std::string findMap(const std::string& folder, Scenario& scenario) {
+    if (scenario.map.empty()) return {};
+    const std::string file = folder + "maps/" + scenario.map + ".json";
+    std::string text;
+    if (!readFile(file, text)) return "cannot read " + file;
+    return attachMap(text, scenario);
+}
+
 std::string open(const Options& o, Simulation& sim) {
     if (const std::string path = o.get("load", ""); !path.empty()) {
         std::string text;
@@ -57,8 +129,79 @@ std::string open(const Options& o, Simulation& sim) {
     if (!readFile(folder + "incident_types.json", types)) return "cannot read " + folder + "incident_types.json";
     Scenario scenario;
     if (std::string problem = loadScenario(scenarioText, types, scenario); !problem.empty()) return problem;
+    if (std::string problem = findMap(folder, scenario); !problem.empty()) return problem;
+    if (const double all = std::atof(o.get("residents", "0").c_str()); all > 0) { // represented, spread as in the scenario
+        double now = 0;
+        for (const auto& d : scenario.districts) now += d.representedResidents;
+        for (auto& d : scenario.districts) d.representedResidents *= all / now;
+    }
     scenario.civilians = std::atoi(o.get("civilians", std::to_string(scenario.civilians)).c_str());
+    scenario.tuning.tension = std::atof(o.get("tension", std::to_string(scenario.tuning.tension)).c_str());
+    if (const std::string name = o.get("profile", ""); !name.empty()) {
+        const auto i = std::find(std::begin(kProfileNames), std::end(kProfileNames), name);
+        if (i == std::end(kProfileNames)) return "unknown profile '" + name + "'; there are realism, action and high_intensity";
+        scenario.tuning.profile = static_cast<Profile>(i - std::begin(kProfileNames));
+    }
+    const std::string demo = o.get("demo", "");
+    const Demonstration* d = demonstration(demo);
+    if (!demo.empty() && !d) return "unknown demonstration '" + demo + "'; `metrosim demo` lists them";
+    if (d) prepareDemonstration(*d, scenario);
     return sim.create(scenario, std::strtoull(o.get("seed", "1").c_str(), nullptr, 10), o.get("officers", "on") != "off");
+}
+
+/// Runs a demonstration to its end and prints what happened, minute by minute. Half way it is saved, loaded and compared.
+int demo(const Options& o) {
+    const Demonstration* d = demonstration(o.get("name", ""));
+    if (!d) {
+        for (const auto& k : demonstrations()) std::printf("%-16s %s. %s.\n", k.key, k.name, k.about);
+        std::printf(
+            "\nmetrosim demo --name <key> runs one and reports; Tools/command_centre/server.py --demo <key> shows it in 3D.\n");
+        return o.values.count("name") ? fail("unknown demonstration") : 0;
+    }
+    Options with = o;
+    with.values["demo"] = d->key;
+    with.values.try_emplace("scenario", "Simulation/Data/town12.json");
+    with.values.try_emplace("seed", "7");
+    Simulation sim;
+    if (std::string problem = open(with, sim); !problem.empty()) return fail(problem);
+    const Staged s = stageDemonstration(sim, *d);
+    if (s.incident == kNone) return fail("the incident could not begin");
+    const SimTime start = at(sim.w.incidents, s.incident).created;
+    const auto minutes = [&](SimTime t) { return static_cast<double>(t - start) / 60; };
+    std::printf("%s (%s, seed %llu)\n%.0f minutes after the start: %s, follow %s\n", d->name, d->key,
+                static_cast<unsigned long long>(sim.w.seed), minutes(sim.w.now),
+                s.reached ? "the moment to watch" : "nothing to watch came within four hours", s.follow.c_str());
+    if (const std::string file = o.get("save", ""); !file.empty() && !writeFile(file, sim.save()))
+        return fail("cannot write " + file);
+    Simulation again;
+    if (std::string problem = again.load(sim.save()); !problem.empty()) return fail(problem);
+    const double hours = std::atof(o.get("hours", "12").c_str());
+    for (Simulation* k : {&sim, &again}) k->advance(static_cast<SimTime>(hours * static_cast<double>(kHour)));
+    const bool equal = sim.stateHash() == again.stateHash();
+    const World& w = sim.w;
+    for (const auto& q : w.emergency.scenes) {
+        if (q.incident != s.incident) continue;
+        for (const auto& n : q.notes) std::printf("  %5.0f min  %s\n", minutes(n.t), n.text.c_str());
+        int recorded = 0;
+        for (const auto& f : q.findings) recorded += f.recorded;
+        std::printf("  scene %s, %d of %d findings recorded, %.0f spent\n", kSceneStageNames[idx(q.stage)], recorded,
+                    sizeOf(q.findings), q.cost);
+        for (const auto& k : q.services)
+            std::printf("  %s: %s\n", at(w.agencies, k.agency).shortName.c_str(), kRoleLabels[idx(k.role)]);
+    }
+    for (const auto& q : w.emergency.searches) {
+        if (q.incident != s.incident) continue;
+        for (const auto& c : q.clues) std::printf("  %5.0f min  %s\n", minutes(c.t), c.text.c_str());
+        std::printf("  search %s after %.0f min and %.1f crew hours\n", kSearchStageNames[idx(q.stage)],
+                    minutes(q.ended ? q.ended : w.now), q.unitMinutes / 60);
+    }
+    for (const auto& p : w.society.patients)
+        if (p.incident == s.incident)
+            std::printf("  patient: %s%s\n", kCareStageNames[idx(p.stage)], p.outcome.empty() ? "" : (", " + p.outcome).c_str());
+    std::printf("  incident %s: %s\n  saved and loaded during the operation: %s\n",
+                kIncidentStatusNames[idx(at(w.incidents, s.incident).status)], at(w.incidents, s.incident).outcome.c_str(),
+                equal ? "continues identically" : "DIFFERENT");
+    return equal && s.reached ? 0 : 1;
 }
 
 double seconds(std::chrono::steady_clock::time_point since) {
@@ -275,6 +418,11 @@ std::string ministerAuthority(const World& w, const Command& c) {
         case CommandType::FocusOfficer:
         case CommandType::ReportPhysicalDamage:
         case CommandType::ReportImpact:
+        case CommandType::ReportInjury:      // physical observations
+        case CommandType::OperationsSetting: // the simulation refuses them outside of a campaign
+        case CommandType::OperationsDeploy:
+        case CommandType::OperationsOrder:
+        case CommandType::OperationsRequest:
             return {};
         default:
             break;
@@ -283,8 +431,13 @@ std::string ministerAuthority(const World& w, const Command& c) {
     return "outside the security minister's authority";
 }
 
-int serve(Simulation& sim) {
+int serve(Simulation& sim, const std::string& demo, const std::string& scenarioPath) {
     std::string line, error;
+    const Scenario beginning = sim.w.scenario; // for a new game
+    const std::string folder = scenarioPath.substr(0, scenarioPath.find_last_of("/\\") + 1);
+    Recorder recorder;
+    Staged staged;
+    if (const Demonstration* d = demonstration(demo)) staged = stageDemonstration(sim, *d);
     while (std::getline(std::cin, line)) {
         Json q;
         std::string reply;
@@ -303,20 +456,33 @@ int serve(Simulation& sim) {
             problem(error);
         else if (const std::string op = text("op"); op == "map")
             reply = mapJson(sim);
-        else if (op == "state")
+        else if (op == "demo") {
+            Obj o(reply);
+            o.str("follow", staged.follow), o.integer("incident", staged.incident), o.flag("reached", staged.reached);
+        } else if (op == "state")
             reply = stateJson(sim);
         else if (op == "detail")
             reply = detailJson(sim, text("kind"), id("id"));
         else if (op == "sites")
             reply = sitesJson(sim, number("x", 0), number("y", 0), SiteBudget{});
-        else if (op == "entities")
+        else if (op == "interior") {
+            const Id b = id("id");
+            if (b < 0 || b >= sizeOf(sim.w.buildings))
+                problem("no such building");
+            else
+                reply = interiorJson(sim, b);
+        } else if (op == "entities")
             reply = entitiesJson(sim, number("x", 0), number("y", 0), EntityBudget{});
+        else if (op == "replays")
+            reply = recorder.listJson();
+        else if (op == "replay")
+            reply = recorder.framesJson(id("id"), static_cast<size_t>(std::max(0, id("from"))));
         else if (op == "advance") {
             const double dt = number("seconds", 0);
             if (!(dt >= 0 && dt <= 366.0 * kDay))
                 problem("can advance by at most one year at a time");
             else
-                sim.advance(static_cast<SimTime>(dt)), reply = "{\"now\":" + std::to_string(sim.w.now) + "}";
+                reply = advanceWatching(sim, recorder, static_cast<SimTime>(dt), number("watch", 0) > 0);
         } else if (op == "command" || op == "minister_command") {
             Command c;
             c.type = est::commandByName(text("type"));
@@ -327,12 +493,37 @@ int serve(Simulation& sim) {
                 reply = "{\"ok\":true}";
             else
                 problem(refused);
+        } else if (op == "new") {
+            Scenario s = beginning;
+            s.tuning.tension = std::clamp(number("tension", s.tuning.tension), 0.0, 1.0);
+            s.tuning.profile =
+                static_cast<Profile>(std::clamp(static_cast<int>(number("profile", static_cast<int>(s.tuning.profile))), 0, 2));
+            // The running city holds its map no longer in the form in which it was read, so a new one reads it again. Only
+            // then does the old city go.
+            std::string bad = findMap(folder, s);
+            if (bad.empty()) bad = sim.create(s, static_cast<uint64_t>(std::max(1.0, number("seed", 1))));
+            if (bad.empty() && number("operations", 0) > 0) bad = openCampaign(sim);
+            recorder.clear();
+            if (bad.empty())
+                reply = "{\"ok\":true}";
+            else
+                problem(bad);
+        } else if (op == "next") { // what is left of the pause between two operations
+            const Campaign& k = sim.w.campaign;
+            if (!k.on || k.next == 0)
+                problem("an operation is under way");
+            else {
+                for (int n = 0; n < 3 && k.next; ++n) // the first one may only find that it is the wrong time of the day
+                    recorder.advance(sim, std::max<SimTime>(0, k.next - sim.w.now) + 1);
+                reply = "{\"ok\":true}";
+            }
         } else if (op == "save")
             reply = sim.save();
         else if (op == "load") {
             const std::string bad = sim.load(text("text"));
+            recorder.clear();
             if (bad.empty())
-                reply = "{\"ok\":true}";
+                reply = std::string("{\"ok\":true,\"operations\":") + (sim.w.campaign.on ? "true}" : "false}");
             else
                 problem(bad);
         } else
@@ -553,20 +744,89 @@ int leadership(const Options& o, const Simulation& first) {
     return 0;
 }
 
+/// What a population means for the services. Two days to settle, then hour by hour.
+int scale(Simulation& sim, double days) {
+    const World& w = sim.w;
+    sim.advance(2 * kDay);
+    const size_t first = w.incidents.size(), firstOffence = w.society.offences.size();
+    const SimTime from = w.now, to = from + static_cast<SimTime>(days * kDay);
+    double open = 0, busy = 0, load = 0, samples = 0, unanswered = 0;
+    int most = 0;
+    const auto start = std::chrono::steady_clock::now();
+    while (w.now < to) {
+        sim.advance(10 * kMinute);
+        int now = 0, crews = 0, out = 0;
+        for (Id id : w.activeIncidents) {
+            const Incident& i = at(w.incidents, id);
+            if (i.status == IncidentStatus::Undetected || i.status == IncidentStatus::Administrative) continue;
+            ++now;
+            unanswered += i.units.empty() && w.now - i.reported > 15 * kMinute;
+        }
+        for (const auto& u : w.units) {
+            if (u.status == UnitStatus::OffDuty || !at(w.agencies, u.agency).can[idx(Capability::Patrol)]) continue;
+            ++crews, out += u.incident != kNone;
+        }
+        double street = 0;
+        for (const auto& e : w.edges) street += std::min(1.5, e.load / std::max(1.0, e.capacity));
+        open += now, most = std::max(most, now), busy += static_cast<double>(out) / std::max(1, crews);
+        load += street / static_cast<double>(w.edges.size()), ++samples;
+    }
+    const double run = seconds(start), span = static_cast<double>(to - from) / kDay;
+    int crimes = 0, emergencies = 0, answered = 0, serious = 0, expired = 0;
+    double wait = 0, severity = 0;
+    for (size_t k = first; k < w.incidents.size(); ++k) {
+        const Incident& i = w.incidents[k];
+        const IncidentTypeDef& t = at(w.scenario.incidentTypes, i.type);
+        if (t.administrative || i.status == IncidentStatus::Undetected) continue;
+        const bool crime = std::any_of(w.society.offences.begin(), w.society.offences.end(), [&](const Offence& o) {
+            return o.incident == i.id && o.kind != OffenceKind::FalseReport;
+        });
+        crimes += crime;
+        emergencies +=
+            t.key == "medical_emergency" || t.key == "fire" || t.key == "traffic_collision" || t.key == "missing_person";
+        severity += i.severity, serious += i.severity > 0.6, expired += i.status == IncidentStatus::Expired;
+        if (i.arrived) wait += static_cast<double>(i.arrived - i.reported) / kMinute, ++answered;
+    }
+    int committed = 0, backlog = 0, detectives = 0;
+    for (size_t k = firstOffence; k < w.society.offences.size(); ++k)
+        committed += w.society.offences[k].stage == OffenceStage::Done;
+    for (const auto& v : w.investigations) backlog += v.open;
+    for (const auto& p : w.people) detectives += p.branch == Branch::Investigation && p.status == PersonStatus::Active;
+    double represented = 0;
+    for (const auto& d : w.districts) represented += d.representedResidents;
+    const double count = std::max<double>(1, static_cast<double>(w.incidents.size() - first));
+    std::printf("{\"represented\":%.0f,\"civilians\":%zu,\"seed\":%llu,\"days\":%.1f,\"offences_per_day\":%.1f,"
+                "\"crimes_reported_per_day\":%.1f,\"emergencies_per_day\":%.1f,\"open_incidents\":%.1f,\"most_open\":%d,"
+                "\"patrol_busy\":%.3f,\"response_min\":%.1f,\"unanswered\":%.2f,\"expired\":%d,\"mean_severity\":%.3f,"
+                "\"serious_share\":%.3f,\"open_cases\":%d,\"investigators\":%d,\"traffic\":%.4f,\"seconds_per_day\":%.3f,"
+                "\"peak_mib\":%.0f}\n",
+                represented, w.civilians.size(), static_cast<unsigned long long>(w.seed), span, committed / span, crimes / span,
+                emergencies / span, open / samples, most, busy / samples, wait / std::max(1, answered), unanswered / samples,
+                expired, severity / count, serious / count, backlog, detectives, load / samples, run / span, peakMemory());
+    return 0;
+}
+
 constexpr const char* kHelp = R"(metrosim <command> [--option value]...
 
   run     --days N [--commands file.json] [--save file]   simulate and print a report
   replay  --load file                                     rebuild a save from its seed and command log, compare hashes
   bench   --days N                                        measure throughput and memory
+  scale   --days N [--residents N --civilians N]          crime, emergencies, workload and cost of a population
   metrics --days N [--commands file.json]                 results of every agency as JSON, for experiments
   catalogue                                               equipment models as JSON
+  town12-route --graph file [--from road,section,lane --to road,section,lane]
+                                                          inspect real Town12 directed lanes (not a city session)
   log     --days N [--level 0|1|2]                        simulate and print the last log entries
+  encounters --days N                                     count what there is to see in a city that is left alone
+  operations --count N [--save file]                      play that many operations of a new campaign and count what there was to see
   officers --days N [--without planning|learning|uncertainty|deliberation]
                                                           measure how officers behave and decide
   leadership [--agency key] [--seeds N]                   compare leadership decisions after 30, 90 and 365 days
-  serve                                                   JSON line protocol on stdin/stdout
+  demo    [--name key] [--hours N] [--save file]          list the emergency demonstrations, or run one and report
+  serve   [--demo key]                                    JSON line protocol on stdin/stdout
 
-Common options: --scenario file.json  --seed N  --civilians N  --load save.json
+Common options: --scenario file.json  --seed N  --civilians N  --tension 0..1  --load save.json
+                --profile realism|action|high_intensity   how often things come to a fight
                 --officers off   a city without individual officers, as in version 1 saves
 )";
 
@@ -586,13 +846,16 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    if (command == "town12-route") return town12Route(o);
+    if (command == "demo") return demo(o);
+
     Simulation sim;
     if (std::string problem = open(o, sim); !problem.empty()) return fail(problem);
     const double days = std::atof(o.get("days", "30").c_str());
     if (!(days >= 0 && days <= 36500)) return fail("--days must be between 0 and 36500");
     const SimTime end = sim.w.now + static_cast<SimTime>(days * kDay);
 
-    if (command == "serve") return serve(sim);
+    if (command == "serve") return serve(sim, o.get("demo", ""), o.get("scenario", "Simulation/Data/prototype_district.json"));
     if (command == "leadership") return leadership(o, sim);
     if (command == "catalogue") {
         std::cout << est::catalogueJson(sim.w.establishment.models) << "\n";
@@ -619,6 +882,8 @@ int main(int argc, char** argv) {
     }
     if (command == "replay") {
         Simulation again;
+        if (std::string problem = findMap(o.get("data", "Simulation/Data/"), sim.w.scenario); !problem.empty())
+            return fail(problem);
         if (std::string problem = again.rebuild(sim.w); !problem.empty()) return fail(problem);
         const bool same = again.stateHash() == sim.stateHash();
         std::printf("%s: %zu commands, %s\n", same ? "identical" : "DIFFERENT", sim.w.commands.size(),
@@ -641,6 +906,20 @@ int main(int argc, char** argv) {
                     sim.w.scenario.key.c_str(), sim.w.civilians.size(), sim.w.people.size(), days, run,
                     static_cast<unsigned long long>(sim.w.eventsProcessed), static_cast<double>(sim.w.eventsProcessed) / run,
                     days * 86400 / run, static_cast<double>(text.size()) / 1048576, save, seconds(loadStart), peakMemory());
+        return 0;
+    }
+    if (command == "scale") return scale(sim, days);
+    if (command == "encounters") {
+        printEncounters(watchEncounters(sim, days), kProfileNames[idx(sim.w.scenario.tuning.profile)],
+                        std::strtoull(o.get("seed", "1").c_str(), nullptr, 10));
+        return 0;
+    }
+    if (command == "operations") {
+        if (!sim.w.campaign.on)
+            if (const std::string problem = openCampaign(sim); !problem.empty()) return fail(problem);
+        std::cout << runOperations(sim, std::clamp(std::atoi(o.get("count", "10").c_str()), 1, 1000)) << "\n";
+        if (const std::string path = o.get("save", ""); !path.empty() && !writeFile(path, sim.save()))
+            return fail("cannot write " + path);
         return 0;
     }
     if (command == "officers") return evaluateOfficers(o, sim, end);

@@ -137,7 +137,7 @@ export class Destruction {
     return this.windows[kind] ||= this.city.flat(kind, this.city.lod()).then(list => {
       const out = [], known = new Set(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
       for (const [geo, mat] of list) {
-        if (!/glass/.test(mat.name)) continue;
+        if (!/glass/i.test(mat.name)) continue;
         const g = flatten(geo).attributes.position;
         for (let i = 0; i < g.count; i += 3) {
           a.fromBufferAttribute(g, i); b.fromBufferAttribute(g, i + 1); c.fromBufferAttribute(g, i + 2);
@@ -160,9 +160,11 @@ export class Destruction {
 
   async draw(d, fresh) {
     const site = { group: new T.Group(), facing: null }, batch = new Batch();
-    if (d.kind === 'building') await this.wall(d, batch, site);
+    // Everything is laid out around the height of the place; a building that stands askew is worked on in its own axes.
+    site.group.position.y = d.z || 0;
+    if (d.kind === 'building') { await this.wall(d, batch, site); }
     else if (d.kind === 'road') await this.road(d, batch);
-    batch.build(site.group);
+    batch.build(site.frame ? (site.group.add(site.frame), site.frame) : site.group);
     await this.debris(d, site, fresh);
     return site;
   }
@@ -170,8 +172,14 @@ export class Destruction {
   async wall(d, batch, site) {
     const b = await this.city.standing(d.target);
     if (!b) return;
+    if (b.heading) {
+      const e = b.matrix.elements, x0 = e[12], z0 = e[14], c = Math.cos(b.heading), s = Math.sin(b.heading), turn = (x, z) => [x * c + z * s, z * c - x * s];
+      const f = site.frame = new T.Group(); f.position.set(x0, 0, z0); f.rotation.y = -b.heading; f.updateMatrix();
+      b.matrix = new T.Matrix4().makeTranslation(x0, d.z || 0, z0).multiply(new T.Matrix4().makeRotationY(-b.heading)).invert().multiply(b.matrix);
+      d = { ...d, cells: d.cells.map(q => { q = [...q]; [q[6], q[7]] = turn(q[6] - x0, q[7] - z0); q[11] -= b.heading; return q; }) };
+    }
     const [panel, pane, panes, shell] = await Promise.all([this.panel(d.material), this.panel('glass'), this.panes(b.kind), this.city.flat(b.kind, 2)]);
-    const faces = outerWalls(shell.map(s => s[0]), b.matrix), wall = shell.map(s => s[1]).find(m => /brick|limestone|render|concrete|panel/.test(m.name)) || rough(0x8a8781);
+    const faces = outerWalls(shell.map(s => s[0]), b.matrix), wall = shell.map(s => s[1]).find(m => /brick|limestone|render|concrete|panel|MI_(Apt|Skysc|House|farm|Farm)\d+$/.test(m.name)) || rough(0x8a8781);
     const skin = wall.clone(); skin.color.multiply(b.shade);
     const patch = wall.clone(); patch.color.multiply(b.shade).lerp(new T.Color(0xffffff), 0.12); // new work is a little cleaner than the old
     const scale = new T.Vector3().setFromMatrixScale(b.matrix);
@@ -216,7 +224,7 @@ export class Destruction {
         });
         if (d.cause === 'fire' && repaired < 1) for (let k = 0; k < 5; k++) this.soot(batch, put, at, cu * width + (noise(cell, k, d.id) - 0.5) * width * 0.8, (cv + 0.2) * height + k * 0.7, cell * 8 + k);
       }
-      if (bodyLost > 0.03 && (!site.facing || bodyLost > site.facing.body)) site.facing = { nx, nz, body: bodyLost, x, y };
+      if (bodyLost > 0.03 && (!site.facing || bodyLost > site.facing.body)) site.facing = { body: bodyLost };
       // Windows: the pane breaks into the same shards every time, and some stay in the frame.
       mine.forEach((w, i) => {
         const [u, v, out] = local(w.at);
@@ -231,6 +239,9 @@ export class Destruction {
       });
     }
   }
+  /** Height of the ground at a place, where the city has relief. */
+  up(x, z, about = 0) { return this.city.ground ? this.city.ground(x, z, about) : about; }
+  slope(x, z, heading, length, about) { if (!this.city.ground) return 0; const c = Math.cos(heading) * length / 2, s = Math.sin(heading) * length / 2; return Math.atan2(this.up(x + c, z + s, about) - this.up(x - c, z - s, about), length); }
   soot(batch, put, at, u, v, k) {
     const out = at(u, v);
     if (out !== null) batch.add(this.sootMaterial ||= new T.MeshStandardMaterial({ color: 0x0c0a09, roughness: 1, transparent: true, opacity: 0.4, depthWrite: false }), this.smear ||= flatten(new T.CircleGeometry(1, 9)).rotateY(Math.PI / 2), put(u, v, out + 0.16, 1, 0.9 + 0.8 * noise(k, 1), 0.7 + 0.5 * noise(k, 2)));
@@ -240,7 +251,7 @@ export class Destruction {
     const panel = await this.panel('asphalt');
     for (const [cell, , , , , , x, y, , length, width, heading, , lost, repaired] of d.cells) {
       const nu = Math.max(1, Math.round(length / panel.size.x)), nv = Math.max(1, Math.round(width / panel.size.z)), su = length / nu / panel.size.x, sv = width / nv / panel.size.z, all = [];
-      const cu = (noise(d.id, cell, 1) - 0.5) * 0.4, cv = (noise(d.id, cell, 2) - 0.5) * 0.4, frame = new T.Matrix4().makeRotationY(-heading).setPosition(x, 0, y);
+      const cu = (noise(d.id, cell, 1) - 0.5) * 0.4, cv = (noise(d.id, cell, 2) - 0.5) * 0.4, frame = new T.Matrix4().makeRotationY(-heading).multiply(new T.Matrix4().makeRotationZ(this.slope(x, y, heading, length, d.z))).setPosition(x, this.up(x, y, d.z) - (d.z || 0), y);
       for (let i = 0; i < nu * nv; i++) panel.pieces.forEach((p, k) => {
         const u = ((i % nu + 0.5) / nu - 0.5) * length, v = ((Math.floor(i / nu) + 0.5) / nv - 0.5) * width;
         all.push({ p, u, v, rank: Math.hypot((u + p.centre.x * su) / length - cu, (v + p.centre.z * sv) / width - cv) * (0.8 + 0.4 * noise(d.id * 64 + cell, i, k)), k: i * 64 + k });
@@ -274,7 +285,7 @@ export class Destruction {
           g.scale(1 / span, thick / span, 1 / span);
           const mesh = new T.InstancedMesh(g, name === 'glass' ? SHARD : material, own.length);
           mesh.castShadow = mesh.receiveShadow = true;
-          const f = { site, mesh, own, t: fresh ? 0 : 1e9, long: Math.max(...own.map(p => p[10])) };
+          const f = { site, mesh, own, base: own.map(p => this.up(p[5], p[6], d.z) - (d.z || 0)), t: fresh ? 0 : 1e9, long: Math.max(...own.map(p => p[10])) };
           this.lay(f); site.group.add(mesh);
           if (fresh) this.falling.push(f);
         }
@@ -285,7 +296,7 @@ export class Destruction {
     const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), at = new T.Vector3(), s = new T.Vector3();
     f.own.forEach(([, size, x0, y0, z0, x, y, z, yaw, tilt, seconds], i) => {
       const t = Math.min(1, f.t / Math.max(0.05, seconds)), spin = (1 - t) * 5;
-      at.set(x0 + (x - x0) * t, GROUND + z0 + (z - z0) * t * t + size * 0.12, y0 + (y - y0) * t);
+      at.set(x0 + (x - x0) * t, f.base[i] + GROUND + z0 + (z - z0) * t * t + size * 0.12, y0 + (y - y0) * t);
       f.mesh.setMatrixAt(i, m.compose(at, q.setFromEuler(e.set(tilt + spin, yaw + spin * 0.4, spin * 0.7)), s.setScalar(size)));
     });
     f.mesh.instanceMatrix.needsUpdate = true;
@@ -334,7 +345,7 @@ export class Destruction {
     for (const d of list) {
       if (!(d.fire > 0 || d.smoke > 0.02)) continue;
       const cells = d.kind === 'building' && d.cells.length ? [...d.cells].sort((a, b) => b[13] - a[13]).slice(0, 4) : [null];
-      for (const c of cells) spots.push(c ? { x: c[6] + Math.cos(c[11]) * 0.6, z: c[7] + Math.sin(c[11]) * 0.6, y: GROUND + c[8], w: c[9] * 0.35, h: c[10] * 0.3, tx: -Math.sin(c[11]), tz: Math.cos(c[11]), fire: d.fire, smoke: d.smoke } : { x: d.x, z: d.y, y: 1, w: 1.2, h: 0.2, tx: 1, tz: 0, fire: d.fire, smoke: d.smoke });
+      for (const c of cells) spots.push(c ? { x: c[6] + Math.cos(c[11]) * 0.6, z: c[7] + Math.sin(c[11]) * 0.6, y: (d.z || 0) + GROUND + c[8], w: c[9] * 0.35, h: c[10] * 0.3, tx: -Math.sin(c[11]), tz: Math.cos(c[11]), fire: d.fire, smoke: d.smoke } : { x: d.x, z: d.y, y: (d.z || 0) + 1, w: 1.2, h: 0.2, tx: 1, tz: 0, fire: d.fire, smoke: d.smoke });
     }
     const p = this.particles.geometry.attributes.position, k = this.particles.geometry.attributes.kind;
     let n = 0;
@@ -344,7 +355,7 @@ export class Destruction {
     };
     emit(0, MAX_SMOKE, 70); emit(1, MAX_FIRE, 60);
     p.needsUpdate = k.needsUpdate = true; this.particles.geometry.setDrawRange(0, n);
-    const hot = spots.filter(s => s.fire > 0);
+    const hot = this.hot = spots.filter(s => s.fire > 0);
     this.lights.forEach((l, i) => { const s = hot[i * 4] || (i ? null : hot[0]); l.userData.base = s ? 500 * s.fire : 0; l.intensity = l.userData.base; if (s) l.position.set(s.x + 2 * s.tz, s.y + 1, s.z - 2 * s.tx); });
   }
 
@@ -359,8 +370,10 @@ export class Destruction {
   async work(list, generation) {
     const key = JSON.stringify(list.map(d => [d.id, d.stage, d.props, d.cells.map(c => c[0])]));
     if (key === this.equipmentKey) return;
-    const place = {}, put = (id, x, z, yaw, y = GROUND, sx = 1, sy = 1) => (place[id] ||= []).push(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw), new T.Vector3(sx, sy, 1)));
+    let about = 0;
+    const place = {}, put = (id, x, z, yaw, y = GROUND, sx = 1, sy = 1) => (place[id] ||= []).push(new T.Matrix4().compose(new T.Vector3(x, y + this.up(x, z, about), z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw), new T.Vector3(sx, sy, 1)));
     for (const d of list) {
+      about = d.z || 0;
       const b = d.kind === 'building', prop = d.kind === 'prop', cell = d.cells[0], front = b && Destruction.front(d);
       const f = front ? [front.nx, front.nz] : cell ? [-Math.sin(cell[11]), Math.cos(cell[11])] : [0, 1], ox = front ? front.x : prop && cell ? cell[6] : d.x, oz = front ? front.y : prop && cell ? cell[7] : d.y, along = [f[1], -f[0]], yaw = Math.atan2(f[0], f[1]);
       const at = (a, o) => [ox + along[0] * a + f[0] * o, oz + along[1] * a + f[1] * o];

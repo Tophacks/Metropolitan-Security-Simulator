@@ -53,6 +53,8 @@ Officers use a state machine, utilities, a short plan and an estimate of what th
 
 ## How an agency runs
 
+`Combat/Engine` is the shared combat core. It depends on `Core` and `World/Basics` only, and must stay so: police, law, budgets and institutions belong to `Events/Engagements.cpp`, which uses it through `Events/BattleGround`. See [Documentation/COMBAT_ENGINE.md](Documentation/COMBAT_ENGINE.md).
+
 `Organisation.cpp` holds posts, branches and command quality, `Operations.cpp` the working day of crews and desks, `Personnel.cpp` careers, and `Events/Oversight.cpp` the oversight commission, protocols and joint operations. Leaders never act on an officer directly. They move `Agency::command`, one number per branch that changes over weeks, and the other systems read it. See [Documentation/POLICE_OPERATIONS.md](Documentation/POLICE_OPERATIONS.md).
 
 ## The establishment
@@ -81,6 +83,12 @@ Saves are JSON with a version number. `Simulation::load` converts older saves an
 
 Reasons for the larger choices are in [Documentation/decisions](Documentation/decisions/README.md).
 
+
+## Residents as characters
+
+Scenarios with `"society": true` keep a `Society` in the world, with its own random numbers, so that other scenarios are not
+disturbed. It holds characters, offences (the truth), cases (what investigators have), police contacts, custody, patients and
+assemblies. Views may show cases and never offences. See [SOCIETY.md](Documentation/SOCIETY.md).
 
 ## Regional life
 

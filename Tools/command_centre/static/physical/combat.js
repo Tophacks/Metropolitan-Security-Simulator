@@ -39,15 +39,16 @@ function land(world, ch, m) {
     harm(world, t, { amount: m.damage * power, poise: m.poise * power, push: m.push, dx, dz, zone: roll < 0.1 ? 'head' : roll < 0.6 ? 'torso' : roll < 0.8 ? 'arms' : 'legs', cause: ch.action, by: ch });
   }
 }
-/** Every source of harm goes through here: moves, falls and vehicles, for players and autonomous characters alike. */
-export function harm(world, t, { amount, poise = 0, push = 0, lift = 0, dx = 0, dz = 0, zone = 'torso', cause, by = null, floor = false }) {
+/** Every source of harm goes through here: moves, falls and vehicles, for players and autonomous characters alike.
+ * `driver` is the number of whoever is at the wheel: named in the event, but not somebody one turns on. */
+export function harm(world, t, { amount, poise = 0, push = 0, lift = 0, dx = 0, dz = 0, zone = 'torso', cause, by = null, driver = null, floor = false }) {
   let guarded = false;
   if (t.guarding && by && t.stamina > 5) {
     const facing = -(dx * Math.cos(t.yaw) - dz * Math.sin(t.yaw)); // 1 when the blow comes from straight ahead
     if (facing > 0.3) { guarded = true; amount *= 0.2; poise *= 0.35; push *= 0.4; t.stamina = Math.max(0, t.stamina - 12); }
   }
   H.hurt(t.health, amount, zone); t.poise = Math.max(0, t.poise - poise); t.poiseRest = 90;
-  world.emit('hurt', { id: t.id, by: by?.id ?? null, cause, zone, amount: Math.round(amount * 10) / 10, guarded });
+  world.emit('hurt', { id: t.id, by: by?.id ?? driver, cause, zone, amount: Math.round(amount * 10) / 10, guarded });
   if (by) { t.threat = by.id; t.threatTicks = 480; }
   if (H.down(t.health) || t.poise === 0 || floor) t.knock(world, dx * push, 0.8 + lift, dz * push);
   else if (!guarded && poise >= 20) t.stagger(dx * push, dz * push);

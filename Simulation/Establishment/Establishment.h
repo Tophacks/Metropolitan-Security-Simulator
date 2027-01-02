@@ -76,8 +76,26 @@ class Establishment {
     bool seated(Id person, Id vehicle) const;              ///< whether the vehicle belongs to the person's division
     void branchChanged(Id person);                         ///< a transfer ends membership of a division that does other work
     double crewFactor(const Incident& inc, const Unit& u); ///< equipment and specialist support, around 1
-    void contact(Incident& inc, double peril);             ///< peril is 1 for an average scene and less for a calm one
-    void maintainStock(Agency& ag, double money);          ///< pays into the equipment accounts and restates the store
+    /// Somebody complains about how an officer used force. Whether it was right is for the inquiry to find out.
+    void sustained(Id agency, double weight) { institution(at(w.agencies, agency)).sustained += weight; }
+    /// Extraordinary review, unless there was one within `pause`.
+    bool reviewLeadership(Agency& ag, SimTime pause) {
+        const auto& past = institution(ag).reviews;
+        if (e.schema == 0 || (!past.empty() && w.now - past.back().t < pause)) return false;
+        annualReview(ag, true);
+        return true;
+    }
+    void injured(Id person, double harm, const Incident& inc, bool aid = true) { hurt(person, harm, aid, &inc); }
+    double protectionOf(Id person);
+    bool recorded(Id person); ///< a working body camera
+    /// Equipment that this member could defend somebody with; the mildest that fits.
+    Id meansOf(Id person, bool firm, bool grave = true);
+    std::string toolOf(Id item) const;
+    bool firearm(Id item) const; ///< name of the category
+    /// Enters the use of it, with wear. Returns its effect, 0..1.
+    double used(Id person, Id item, const Incident& inc, double x, double y, const std::string& text);
+    void contact(Incident& inc, double peril);    ///< peril is 1 for an average scene and less for a calm one
+    void maintainStock(Agency& ag, double money); ///< pays into the equipment accounts and restates the store
     int extraApplicants(const Agency& ag) const {
         return e.schema && at(e.agencies, ag.id).recruitPush > 0 ? 3 + ag.authorisedStrength / 40 : 0;
     }
@@ -90,6 +108,11 @@ class Establishment {
     Member& member(Id person);
     Institution& institution(const Agency& ag) { return at(e.agencies, ag.id); }
     static Branch branchOf(DivisionKind k);
+    /// Cities whose services act under written law have the specialist divisions and the equipment that goes with them. Older
+    /// cities keep the catalogue they were founded with.
+    bool modern() const { return w.scenario.society && !w.scenario.legislation.empty(); }
+    int kinds() const { return modern() ? kDivisionKinds : kFirstDivisionKinds; }
+    void extendCatalogue(); ///< adds the models that a city of an earlier version does not know yet
     const DivisionFacts& factsOf(const Division& d) const { return facts(d.kind); }
     double trust(Id a, Id b) const;
     void shiftTrust(Id a, Id b, double change);
@@ -101,6 +124,7 @@ class Establishment {
     World& w;
     State& e;
 
+    bool owns(const Agency& ag, int vehicle) const;
     int today() const { return static_cast<int>(w.now / kDay); }
     double income(const Agency& ag) const { return w.securityEnvelope * ag.budgetShare / 12 * w.economyIndex; }
     std::string stamp() const { return "Day " + std::to_string(today()) + ": "; }
@@ -122,6 +146,8 @@ class Establishment {
     void dissolveDivision(Division& d, const std::string& why);
     void join(Id division, Id person);
     void leave(Id person);
+    void spreadShifts(const Division& d, Id person);
+    int roundTheClock(DivisionKind kind) const;
     bool eligible(const Agency& ag, DivisionKind kind) const;
     int generalists(const Agency& ag) const;
     int resourcesPost(const Agency& ag) const; ///< the deputy in charge of administration, or -1

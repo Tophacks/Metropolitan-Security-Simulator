@@ -67,10 +67,14 @@ enum class Capability : int {
     Protective,
     Corrections,
     Border,
+    Rescue,
+    Forensic,
+    Command,
     Count
 };
 constexpr const char* kCapabilityNames[] = {"patrol", "medical",      "fire",       "investigation", "tactical",
-                                            "marine", "intelligence", "protective", "corrections",   "border"};
+                                            "marine", "intelligence", "protective", "corrections",   "border",
+                                            "rescue", "forensic",     "command"};
 
 enum class VehicleKind : int {
     PatrolCar,
@@ -88,17 +92,30 @@ enum class VehicleKind : int {
     CityBus,
     RecoveryTruck,
     CargoVessel,
+    CommandVehicle, ///< agency vehicles again, for work at scenes
+    ForensicVan,
+    RescueTruck,
+    SupportVan,     ///< of negotiators and of technical support
+    ArmouredRescue, ///< brings people out of danger
     Count
 };
-constexpr const char* kVehicleKindNames[] = {
-    "patrol_car", "suv",       "unmarked_car", "armoured_response", "ambulance", "fire_engine",    "patrol_boat", "cutter_vessel",
-    "sedan",      "hatchback", "private_suv",  "delivery_van",      "city_bus",  "recovery_truck", "cargo_vessel"};
+constexpr const char* kVehicleKindNames[] = {"patrol_car",   "suv",
+                                             "unmarked_car", "armoured_response",
+                                             "ambulance",    "fire_engine",
+                                             "patrol_boat",  "cutter_vessel",
+                                             "sedan",        "hatchback",
+                                             "private_suv",  "delivery_van",
+                                             "city_bus",     "recovery_truck",
+                                             "cargo_vessel", "command_vehicle",
+                                             "forensic_van", "rescue_truck",
+                                             "support_van",  "armoured_rescue"};
 
 enum class VehicleStatus : int { Available, InUse, AwaitingRepair, InRepair, WrittenOff, Servicing, Count };
 constexpr const char* kVehicleStatusNames[] = {"available", "in_use", "awaiting_repair", "in_repair", "written_off", "servicing"};
 
-enum class PersonStatus : int { Active, Training, Injured, Suspended, Retired, Resigned, Dismissed, Count };
-constexpr const char* kPersonStatusNames[] = {"active", "training", "injured", "suspended", "retired", "resigned", "dismissed"};
+enum class PersonStatus : int { Active, Training, Injured, Suspended, Retired, Resigned, Dismissed, Deceased, Count };
+constexpr const char* kPersonStatusNames[] = {"active",  "training", "injured",   "suspended",
+                                              "retired", "resigned", "dismissed", "deceased"};
 
 enum class Policy : int {
     VisiblePatrol,
@@ -170,9 +187,21 @@ constexpr const char* kAdviceStatusNames[] = {"open", "accepted", "rejected", "o
 enum class IncidentStatus : int { Undetected, Reported, OnScene, Resolved, Expired, Administrative, Count };
 constexpr const char* kIncidentStatusNames[] = {"undetected", "reported", "on_scene", "resolved", "expired", "administrative"};
 
-enum class CivilianState : int { Home, Travelling, Working, Leisure, Hospital, Gathering, AwaitingCare, Count };
-constexpr const char* kCivilianStateNames[] = {"home",     "travelling", "working",      "leisure",
-                                               "hospital", "gathering",  "awaiting_care"};
+enum class CivilianState : int {
+    Home,
+    Travelling,
+    Working,
+    Leisure,
+    Hospital,
+    Gathering,
+    AwaitingCare,
+    Errand,
+    Custody,
+    Deceased,
+    Count
+};
+constexpr const char* kCivilianStateNames[] = {"home",      "travelling",    "working", "leisure",    "hospital",
+                                               "gathering", "awaiting_care", "out",     "in_custody", "deceased"};
 
 enum class TravelMode : int { Walk, Drive, Transit, Count };
 constexpr const char* kTravelModeNames[] = {"walk", "drive", "transit"};
@@ -180,8 +209,9 @@ constexpr const char* kTravelModeNames[] = {"walk", "drive", "transit"};
 enum class Reaction : int { None, Observe, Report, Help, Avoid, Flee, Count };
 constexpr const char* kReactionNames[] = {"none", "observe", "report", "help", "avoid", "flee"};
 
-enum class UnitStatus : int { Station, Patrolling, Responding, OnScene, Returning, OffDuty, Count };
-constexpr const char* kUnitStatusNames[] = {"station", "patrolling", "responding", "on_scene", "returning", "off_duty"};
+enum class UnitStatus : int { Station, Patrolling, Responding, OnScene, Returning, OffDuty, Transporting, Count };
+constexpr const char* kUnitStatusNames[] = {"station",   "patrolling", "responding",  "on_scene",
+                                            "returning", "off_duty",   "transporting"};
 
 enum class MoverKind : int { Civilian, Unit, Bus, Delivery, Works, Vessel, Officer, Count };
 constexpr const char* kMoverKindNames[] = {"civilian", "unit", "bus", "delivery", "works", "vessel", "officer"};
@@ -215,8 +245,8 @@ constexpr const char* kRecoveryStageNames[] = {"occurred",   "recorded",       "
 enum class Weather : int { Clear, Rain, Storm, Snow, Heat, Count };
 constexpr const char* kWeatherNames[] = {"clear", "rain", "storm", "snow", "heat"};
 
-enum class RequestKind : int { Funding, Reform, Vehicles, Count };
-constexpr const char* kRequestKindNames[] = {"funding", "reform", "vehicles"};
+enum class RequestKind : int { Funding, Reform, Vehicles, Emergency, Count };
+constexpr const char* kRequestKindNames[] = {"funding", "reform", "vehicles", "emergency"};
 
 enum class LogCategory : int {
     Incident,

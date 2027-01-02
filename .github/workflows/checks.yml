@@ -1,7 +1,7 @@
 name: Checks
 on:
   push:
-    branches: [main]
+    branches: [main, desktop-preview]
   pull_request:
 permissions:
   contents: read
@@ -20,14 +20,19 @@ jobs:
           # groups passing. Separate disjoint suites; both are release gates.
           - {name: sanitizers-simulation, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(unreal|simulation)[.]"}
           - {name: sanitizers-world, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(world|establishment)[.]"}
+          # The town in three parts for the same reason; the last one takes whatever the others do not name.
+          - {name: sanitizers-town-a, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^society[.](indoors|inquiry|replay|saves|pace)$"}
+          - {name: sanitizers-town-b, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^society[.](law|assembly|factions|judgement|sanity|crime|operation|contact)$"}
+          - {name: sanitizers-town-d, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^society[.](tactics|firearms|plots|profiles|specialists|natural|operations)$"}
+          - {name: sanitizers-town-c, cxx: g++-13, options: "-DMETRO_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo", tests: "^(society|map|town12|emergency)[.]", without: "^society[.](indoors|inquiry|replay|saves|pace|law|assembly|factions|judgement|sanity|crime|operation|contact|tactics|firearms|plots|profiles|specialists|natural|operations)$"}
     name: simulation (${{ matrix.name }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 90 # allow slow runners to complete long multi-year tests
+    timeout-minutes: 120 # allow slow runners to complete long multi-year tests
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.options }}
       - run: cmake --build build -j4
-      - run: ctest --test-dir build -j4 --output-on-failure --no-tests=error -R "${{ matrix.tests }}"
+      - run: ctest --test-dir build -j4 --output-on-failure --no-tests=error -R "${{ matrix.tests }}" -E "${{ matrix.without || '^$' }}"
       - if: matrix.name == 'gcc' || matrix.name == 'clang'
         run: pip install --break-system-packages pytest && python3 -m pytest -q Tests/tools Tests/simulation
       - if: matrix.name == 'gcc'
@@ -36,12 +41,12 @@ jobs:
       - if: matrix.name == 'gcc'
         run: node --test Tests/command_centre/briefing.test.mjs
       - if: matrix.name == 'gcc'
-        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && node Tests/command_centre/browser.mjs && METRO_REGION=1 node Tests/command_centre/browser.mjs
+        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium && node Tests/command_centre/browser.mjs && METRO_REGION=1 node Tests/command_centre/browser.mjs && node Tests/command_centre/records.mjs
         env: {METROSIM: "${{ github.workspace }}/build/metrosim"}
   windows:
     name: simulation (msvc)
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -89,17 +94,20 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - run: pip install -r CityAssets/requirements.txt bpy==5.1.0
       - run: OMP_NUM_THREADS=1 python -m CityAssets build --jobs 4
+      - run: node --test Tests/models/grip.test.mjs "Tests/visual/*.test.mjs"
       - uses: actions/upload-artifact@v4
         with: {name: models, path: CityAssets/Exports, if-no-files-found: error}
   # The desktop preview is packed only when everything above has passed.
   installer:
     needs: [simulation, windows, format, physical, assets, models]
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 50
     env: {PYTHON_VERSION: 3.13.9}
     steps:
       - uses: actions/checkout@v4
@@ -122,7 +130,7 @@ jobs:
         run: |
           $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress }
-          & $nsis /V2 "/DSTAGE=$PWD\dist\preview" "/DOUT=$PWD\dist\MetropolitanSecurityPreview-Setup.exe" /DVERSION=0.1.0 Packaging\windows\installer.nsi
+          & $nsis /V2 "/DSTAGE=$PWD\dist\preview" "/DOUT=$PWD\dist\MetropolitanSecurityPreview-Setup.exe" "/DVERSION=0.1.1-ci.${{ github.run_number }}.${{ github.run_attempt }}" Packaging\windows\installer.nsi
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-FileHash dist\*.exe | Format-List
       - uses: actions/setup-node@v4
@@ -132,20 +140,51 @@ jobs:
       - name: Install, use and uninstall it
         shell: pwsh
         run: |
-          Start-Process dist\MetropolitanSecurityPreview-Setup.exe /S -Wait
+          $setup = Resolve-Path dist\MetropolitanSecurityPreview-Setup.exe
+          $first = Start-Process $setup /S -Wait -PassThru
+          if ($first.ExitCode -ne 0) { throw "Initial install failed: $($first.ExitCode)" }
           $home_ = "$env:LOCALAPPDATA\Programs\MetropolitanSecurityPreview"
+          $userHome = "$env:LOCALAPPDATA\MetropolitanSecurity"
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MetropolitanSecurityPreview'
+          # Emulate an existing preview with outdated program files and older registration.
+          Set-Content "$home_\obsolete-preview-file.txt" 'obsolete'
+          Set-Content "$home_\COMMIT.txt" 'old commit'
+          Set-ItemProperty $key DisplayVersion '0.1.0'
+          foreach ($folder in 'saves','town12-saves','region-saves') {
+            New-Item -ItemType Directory -Force "$userHome\$folder" | Out-Null
+            Set-Content "$userHome\$folder\upgrade-test.save.json" '{"preserve":true}'
+          }
+          $upgrade = Start-Process $setup /S -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "Upgrade failed: $($upgrade.ExitCode)" }
+          if (Test-Path "$home_\obsolete-preview-file.txt") { throw 'Upgrade left obsolete program files' }
+          if ((Get-Content "$home_\COMMIT.txt").Trim() -ne (git rev-parse HEAD)) { throw 'Upgrade did not replace the old build' }
+          if ((Get-ItemProperty $key).DisplayVersion -eq '0.1.0') { throw 'Upgrade did not update registration' }
+          if ((Test-Path "$home_.installing") -or (Test-Path "$home_.previous")) { throw 'Upgrade left temporary program directories' }
+          foreach ($folder in 'saves','town12-saves','region-saves') {
+            if ((Get-Content "$userHome\$folder\upgrade-test.save.json") -ne '{"preserve":true}') { throw "Upgrade changed $folder" }
+          }
           python Packaging/windows/try_installed.py $home_
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $wshell = New-Object -ComObject WScript.Shell
           $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Metropolitan Security Simulator Preview"
           $main = $wshell.CreateShortcut((Join-Path $menu "Command centre.lnk"))
           $district = $wshell.CreateShortcut((Join-Path $menu "First district.lnk"))
-          if ($main.Arguments -notmatch '--region' -or $district.Arguments -match '--region') { throw 'Incorrect scenario shortcuts' }
-          if ($main.Arguments -notmatch 'region-saves' -or $district.Arguments -notmatch 'MetropolitanSecurity\\saves') { throw 'Incorrect save locations' }
+          $region = $wshell.CreateShortcut((Join-Path $menu "Greater Harrowgate (generated city).lnk"))
+          if ($main.Arguments -notmatch '--town12' -or $region.Arguments -notmatch '--region' -or $district.Arguments -match '--region|--town12') { throw 'Incorrect scenario shortcuts' }
+          if ($main.Arguments -notmatch 'town12-saves' -or $region.Arguments -notmatch 'region-saves' -or $district.Arguments -notmatch 'MetropolitanSecurity\\saves') { throw 'Incorrect save locations' }
           $env:METRO_INSTALLED_HOME = $home_
           node Tests/command_centre/observer.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node Tests/command_centre/operations.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node Tests/command_centre/bodies.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node Tests/command_centre/cameras.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Start-Process "$home_\uninstall.exe" "/S _?=$home_" -Wait
           if (Test-Path "$home_\build") { throw 'the uninstaller left files behind' }
+          foreach ($folder in 'saves','town12-saves','region-saves') {
+            if ((Get-Content "$userHome\$folder\upgrade-test.save.json") -ne '{"preserve":true}') { throw "Uninstall changed $folder" }
+          }
       - uses: actions/upload-artifact@v4
         with: {name: MetropolitanSecurityPreview-Setup, path: dist/MetropolitanSecurityPreview-Setup.exe, if-no-files-found: error}

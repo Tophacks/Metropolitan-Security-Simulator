@@ -1,0 +1,58 @@
+name: Official CARLA Town12 cooked geometry proof
+on:
+  push:
+    branches: [audit/town12]
+    paths:
+      - '.github/workflows/carla-cooked-probe.yml'
+      - 'Tools/assets/carla_cooked_stage.py'
+      - 'Tools/assets/CookedProbe/**'
+      - 'Tests/assets/test_carla_cooked_stage.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry-proof:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[cooked-probe]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CUE4PARSE_SKIP_NATIVE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: FabianFG/CUE4Parse
+          ref: 49004c163bcd84796689813c41f3dc77da8d929a
+          path: cue4parse
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile and test before the large transfer
+        run: |
+          python -m unittest discover -s Tests/assets -p test_carla_cooked_stage.py -v
+          dotnet build Tools/assets/CookedProbe/CookedProbe.csproj -c Release -p:CueRoot="$PWD/cue4parse"
+      - name: Stage only the five verified official CARLA containers
+        run: |
+          df -h .
+          # Disposable runner only: remove unrelated preinstalled SDKs if needed.
+          if [ "$(df --output=avail -B1 . | tail -1)" -lt 15000000000 ]; then
+            sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/swift
+          fi
+          df -h .
+          python Tools/assets/carla_cooked_stage.py --output "$RUNNER_TEMP/carla-paks" --report reports/cooked-stage.json
+      - name: Probe only Town12 packages and export temporary geometry samples
+        run: |
+          dotnet run --no-build --project Tools/assets/CookedProbe/CookedProbe.csproj -c Release -p:CueRoot="$PWD/cue4parse" -- "$RUNNER_TEMP/carla-paks" "$PWD/reports/cooked-probe.json" "$RUNNER_TEMP/town12-glb"
+      - name: Independently check actual GLB contents if any were generated
+        if: always()
+        run: |
+          python Tools/assets/CookedProbe/validate_glb.py "$RUNNER_TEMP/town12-glb" reports/cooked-glb-validation.json
+      - name: Publish diagnostic reports only (no CARLA assets or Unreal runtime)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: town12-cooked-geometry-proof
+          path: reports/cooked-*.json
+          if-no-files-found: warn
+          retention-days: 7

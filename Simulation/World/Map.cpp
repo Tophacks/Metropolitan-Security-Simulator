@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Deterministic city layout: one street grid per district, joined by the scenario's links.
 #include "World/Simulation.h"
+#include "World/Street.h"
 
 #include <algorithm>
 #include <cmath>
@@ -82,7 +83,130 @@ int floorsFor(BuildingKind k, DistrictKind d, Rng& r) {
 
 } // namespace
 
+/// Lays out a city from an imported map: real streets, real buildings.
+void Simulation::importMap() {
+    const CityMap& map = *w.scenario.layout;
+    Rng& r = rng(Stream::World);
+    const double scale = std::max(0.2, w.scenario.civilians / 500.0 / static_cast<double>(w.scenario.districts.size()));
+    std::map<std::string, Id> districtOf;
+    for (const auto& def : w.scenario.districts) {
+        District d;
+        d.id = districtOf[def.key] = sizeOf(w.districts);
+        d.key = def.key;
+        d.name = def.name;
+        d.kind = static_cast<DistrictKind>(indexOfName(kDistrictKindNames, def.kind));
+        d.representedResidents = def.representedResidents;
+        d.confidence = r.range(0.55, 0.68);
+        w.districts.push_back(std::move(d));
+    }
+    struct Bounds {
+        double x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18;
+    };
+    std::vector<Bounds> bounds(w.districts.size());
+    for (const auto& j : map.junctions) {
+        Node n;
+        n.x = j.x;
+        n.y = j.y;
+        n.z = j.z;
+        n.district = districtOf[j.district];
+        n.control = j.control == "signals" ? Control::Signals : j.control == "stop" ? Control::Stop : Control::Open;
+        at(w.districts, n.district).roadNodes.push_back(sizeOf(w.nodes));
+        Bounds& b = at(bounds, n.district);
+        b = {std::min(b.x0, n.x), std::min(b.y0, n.y), std::max(b.x1, n.x), std::max(b.y1, n.y)};
+        w.nodes.push_back(std::move(n));
+    }
+    for (size_t i = 0; i < bounds.size(); ++i) {
+        const Bounds& b = bounds[i];
+        District& d = w.districts[i];
+        if (b.x1 >= b.x0) d.x = b.x0, d.y = b.y0, d.width = b.x1 - b.x0, d.height = b.y1 - b.y0;
+    }
+    for (const auto& road : map.roads) {
+        Edge e;
+        e.from = road.a;
+        e.to = road.b;
+        e.district = districtOf[road.district];
+        e.kind = static_cast<RoadKind>(indexOfName(kRoadKindNames, road.kind));
+        e.speed = road.speed;
+        e.lanes = road.lanes;
+        e.capacity = std::max(1.0, roadClass(e.kind).capacity * scale * std::max(1, road.lanes[0]) / 2);
+        e.condition = r.range(0.72, 1.0);
+        e.name = road.name;
+        e.course = road.course;
+        e.props = road.props;
+        const Id id = sizeOf(w.edges);
+        at(w.nodes, e.from).edges.push_back(id);
+        at(w.nodes, e.to).edges.push_back(id);
+        at(w.districts, e.district).edges.push_back(id);
+        w.edges.push_back(std::move(e));
+    }
+    layRoads(w);
+    for (const auto& house : map.buildings) {
+        Building b;
+        b.id = sizeOf(w.buildings);
+        b.district = districtOf[house.district];
+        b.kind = static_cast<BuildingKind>(indexOfName(kBuildingKindNames, house.kind));
+        b.x = house.x;
+        b.y = house.y;
+        b.z = house.z;
+        b.heading = house.heading;
+        b.width = house.width;
+        b.depth = house.depth;
+        b.floors = house.floors;
+        b.doorX = house.doorX;
+        b.doorY = house.doorY;
+        b.street = house.road;
+        b.model = house.model;
+        const Edge& e = at(w.edges, b.street);
+        b.node = roadFoot(w, e, b.doorX, b.doorY).along * 2 < e.length ? e.from : e.to;
+        b.condition = b.sound = r.range(0.75, 1.0);
+        b.value = b.width * b.depth * b.floors * (b.kind == BuildingKind::House ? 1500 : 2400);
+        b.name = house.name;
+        for (const auto& f : w.scenario.facilities) {
+            if (house.facility.empty() || f.name != house.facility) continue;
+            b.kind = static_cast<BuildingKind>(indexOfName(kBuildingKindNames, f.kind));
+            b.name = f.name;
+            for (size_t a = 0; a < w.scenario.agencies.size(); ++a)
+                if (w.scenario.agencies[a].key == f.agency) b.agency = static_cast<Id>(a);
+        }
+        at(w.districts, b.district).buildings.push_back(b.id);
+        w.buildings.push_back(std::move(b));
+    }
+    w.lots = map.spaces;
+    openDoors();
+}
+
+/// Where the next house stands right before the main door, the door is put where somebody can come out: in the front as well or
+/// in a side wall, as near to the street as possible.
+void Simulation::openDoors() {
+    for (auto& b : w.buildings) {
+        const double c = std::cos(b.heading), s = std::sin(b.heading), hu = b.width / 2, hv = b.depth / 2;
+        const auto world = [&](double u, double v) { return Point2{b.x + u * c - v * s, b.y + u * s + v * c}; };
+        const auto free = [&](double u, double v, double nu, double nv) {
+            for (const double out : {0.6, 1.2, 1.8})
+                if (const Point2 p = world(u + out * nu, v + out * nv); !outside(p.x, p.y)) return false;
+            return true;
+        };
+        const double dx = b.doorX - b.x, dy = b.doorY - b.y, u0 = dx * c + dy * s, v0 = dy * c - dx * s;
+        const bool ends = std::abs(u0) / hu > std::abs(v0) / hv; // which wall the door is in
+        if (free(u0, v0, ends ? std::copysign(1, u0) : 0, ends ? 0 : std::copysign(1, v0))) continue;
+        const Edge& street = at(w.edges, b.street);
+        const double middle = roadFoot(w, street, b.x, b.y).away;
+        double least = middle + 0.99;
+        for (int wall = 0; wall < 4; ++wall) {
+            const double sign = wall % 2 ? 1 : -1, half = wall < 2 ? hv : hu;
+            for (double along = 1 - half; along <= half - 1; along += 0.5) {
+                const double u = wall < 2 ? sign * hu : along, v = wall < 2 ? along : sign * hv;
+                if (!free(u, v, wall < 2 ? sign : 0, wall < 2 ? 0 : sign)) continue;
+                const Point2 p = world(u, v);
+                if (const double away = roadFoot(w, street, p.x, p.y).away; away < least)
+                    least = away, b.doorX = p.x, b.doorY = p.y;
+            }
+        }
+    }
+}
+
 void Simulation::buildMap() {
+    if (w.scenario.layout) return importMap();
     Rng& r = rng(Stream::World);
     const double block = w.scenario.tuning.blockMetres;
     const double gap = block * 3;
@@ -160,10 +284,10 @@ void Simulation::buildMap() {
         }
 
         // Four lots per block. Facilities take lots first; the rest is filled from the district's mix.
-        struct Lot {
+        struct Plot {
             int i, j, quarter;
         };
-        std::vector<Lot> lots;
+        std::vector<Plot> lots;
         for (int j = 0; j < def.blocksY; ++j)
             for (int i = 0; i < def.blocksX; ++i)
                 for (int q = 0; q < 4; ++q) lots.push_back({i, j, q});
@@ -171,7 +295,7 @@ void Simulation::buildMap() {
 
         size_t used = 0;
         auto build = [&](BuildingKind kind, std::string name) {
-            const Lot l = lots[used++];
+            const Plot l = lots[used++];
             Building b;
             b.id = sizeOf(w.buildings);
             b.district = d.id;

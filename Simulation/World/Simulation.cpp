@@ -17,6 +17,8 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     // A new world must never inherit the previous city's derived parking or
     // lane occupancy, particularly while vehicles are being created.
     parking_ = std::make_shared<Parking>();
+    plans_.clear();
+    walled_ = 0;
     taken_.clear();
     reserved_.clear();
     standing_.clear();
@@ -34,8 +36,10 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     for (const auto& c : scenario.contractors)
         w.contractors.push_back({c.name, c.crews, 0, 0, c.crews, c.productivity, c.roads, c.buildings, c.vehicles});
 
+    if (!scenario.map.empty() && !scenario.layout) return "the map '" + scenario.map + "' of this city is not loaded";
     est::Establishment(*this).seed();
     buildMap();
+    w.scenario.layout = nullptr; // the world now holds all of it
     createAgencies();
     createOfficials();
     for (auto& ag : w.agencies) {
@@ -48,6 +52,9 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     est::Establishment(*this).found();
     settle();
     regionalFound();
+    societyFound();
+    lawFound();
+    emergencyFound();
     w.today.day = 0;
 
     schedule(0, EventType::HourTick);
@@ -103,9 +110,11 @@ std::string Simulation::load(const std::string& text) {
     if (loaded.officers.size() != (loaded.individualOfficers ? loaded.people.size() : 0))
         return "save file: officers are missing";
     w = std::move(loaded);
+    layRoads(w);
     stamp_.clear();
     if (w.saveVersion >= 4) layoutParking();
     migrate(root);
+    if (w.emergency.schema == 0) emergencyFound();
     return {};
 }
 
@@ -132,8 +141,8 @@ void Simulation::migrate(const Json& root) {
                 const Edge& e = at(w.edges, d.target);
                 double nearest = 1e18;
                 for (int s = 0; s < kPropSlotCount; ++s) {
-                    if (!hasProp(e.kind, s)) continue;
-                    const StreetPoint p = propPlace(at(w.nodes, e.from), at(w.nodes, e.to), e.kind, s);
+                    if (!hasProp(e, s)) continue;
+                    const StreetPoint p = propPlace(w, e, s);
                     if (const double away = std::hypot(p.x - d.x, p.y - d.y); away < nearest) nearest = away, d.cell = s;
                 }
             }
@@ -165,6 +174,7 @@ void Simulation::migrate(const Json& root) {
         w.log = entries;
         w.logSeq = seq;
     }
+    est::Establishment(*this).extendCatalogue();
     if (from < 4) settle();
     if (from < 5)
         for (const auto& m : w.movers) {
@@ -281,6 +291,79 @@ void Simulation::process(const Event& e) {
     case EventType::TowNext:
         towNext(e.a);
         break;
+    case EventType::AlarmStep:
+        alarmStep(e.a);
+        break;
+    case EventType::CrashSettled:
+        crashSettled(e.a);
+        break;
+    case EventType::SceneStep:
+        sceneStep(e.a);
+        break;
+    case EventType::SearchStep:
+        searchStep(e.a);
+        break;
+    case EventType::Breakdown:
+        breakdown(e.a, e.b);
+        break;
+    case EventType::Arises:
+        arises(e.a, e.b);
+        break;
+    case EventType::IndoorStep:
+        indoorStep();
+        break;
+    case EventType::OperationStep:
+        operationStep(e.a);
+        break;
+    case EventType::BeatStep:
+        beatStep(e.a);
+        break;
+    case EventType::ClashPlanned:
+        clashPlanned(e.a);
+        break;
+    case EventType::ClashStep:
+        clashStep(e.a);
+        break;
+    case EventType::ContactStep:
+        contactStep(e.a);
+        break;
+    case EventType::CrowdStep:
+        crowdStep(e.a);
+        break;
+    case EventType::OffenceStep:
+        offenceStep(e.a);
+        break;
+    case EventType::OffenceKnown:
+        offenceKnown(e.a);
+        break;
+    case EventType::CustodyStep:
+        custodyStep(e.a);
+        break;
+    case EventType::SupportStep:
+        supportStep(e.a);
+        break;
+    case EventType::MissionStep:
+        missionStep(e.a);
+        break;
+    case EventType::BattleStep:
+        battleStep(e.a);
+        break;
+    case EventType::CareStep:
+        careStep(e.a);
+        break;
+    case EventType::MeetingEnd:
+        meetingEnd(e.a);
+        break;
+    case EventType::ErrandOver:
+        if (at(w.civilians, e.a).state == CivilianState::Errand && soul(e.a).errand == Errand::Flee && !inContact(e.a))
+            goHome(e.a);
+        break;
+    case EventType::NetworkActs:
+        offend(static_cast<OffenceKind>(e.b), at(w.regional.networks, e.a).district, w.society.rng.range(0.2, 0.75), e.a);
+        break;
+    case EventType::AssemblyCalled:
+        assemblyCalled(e.a, static_cast<Cause>(e.b));
+        break;
     case EventType::WorksReturn:
     case EventType::Count:
         break;
@@ -297,6 +380,9 @@ void Simulation::hourTick() {
     incidentsHour();
     accountabilityHour();
     regionalHour();
+    societyHour();
+    lawHour();
+    if (w.society.enabled && w.now - w.society.indoors >= kHour) schedule(w.now, EventType::IndoorStep);
     schedule(w.now + kHour, EventType::HourTick);
 }
 
@@ -328,6 +414,8 @@ void Simulation::dayTick() {
     est::Establishment(*this).day();
     investigationsDay();
     regionalDay();
+    societyDay();
+    lawDay();
     trafficDay();
     recoveryDay();
     economyDay();
@@ -392,7 +480,7 @@ std::string Simulation::apply(Command c) {
         const bool boardAppointment =
             c.type == CommandType::AppointLeader && validBoard && c.a == at(w.establishment.searches, board->a).agency;
         const bool physics = c.type == CommandType::ReportPhysicalDamage || c.type == CommandType::ReportImpact ||
-                             directive == est::Directive::ReportImpact;
+                             c.type == CommandType::ReportInjury || directive == est::Directive::ReportImpact;
         const bool worldInput = physics || c.type == CommandType::TriggerIncident || c.type == CommandType::FocusOfficer;
         if (!sameBoard && !boardAppointment && !worldInput)
             return "the minister is attending an appointment board; wait until the scheduled two hours have elapsed";
@@ -510,7 +598,7 @@ std::string Simulation::apply(Command c) {
         if (c.b < 0 || c.b >= count) return "unknown target";
         const int cells = cellsOf(kind, c.b);
         if (c.c < kNone || (c.c != kNone && c.c >= cells)) return "unknown part of the target";
-        if (kind == TargetKind::Prop && (cells == 0 || (c.c != kNone && !hasProp(at(w.edges, c.b).kind, c.c))))
+        if (kind == TargetKind::Prop && (cells == 0 || (c.c != kNone && !hasProp(at(w.edges, c.b), c.c))))
             return "there is no street furniture there";
         const bool blow = c.type == CommandType::ReportImpact;
         if (blow && !(c.x >= 0 && c.x <= 1e6)) return "an impulse must be between 0 and a million";
@@ -519,6 +607,11 @@ std::string Simulation::apply(Command c) {
         if (record == kNone) return "too slight to record, or already out of service";
         if (kind == TargetKind::Vehicle) // an idle crew stands down with its vehicle; a crew at an incident finishes first
             if (const Id u = at(w.vehicles, c.b).unit; u != kNone && at(w.units, u).incident == kNone) standDown(u);
+        break;
+    }
+    case CommandType::ReportInjury: {
+        if (!unit()) return "severity must be between 0 and 1";
+        if (std::string problem = hurtInStreet(c.a, c.x); !problem.empty()) return problem;
         break;
     }
     case CommandType::AdviseOfficial:
@@ -611,6 +704,20 @@ std::string Simulation::apply(Command c) {
             o->directorTrust = clamp01(o->directorTrust - 0.03);
             remember(*o, "mandate_lost", -0.3, 0.5);
         }
+        break;
+    case CommandType::SetProfile:
+        if (c.a < 0 || c.a >= static_cast<Id>(Profile::Count)) return "unknown profile";
+        if (!w.society.enabled) return "this city has no characters whose encounters could become more frequent";
+        w.scenario.tuning.profile = static_cast<Profile>(c.a);
+        break;
+    case CommandType::BeginCampaign:
+        if (std::string problem = beginCampaign(); !problem.empty()) return problem;
+        break;
+    case CommandType::OperationsSetting:
+    case CommandType::OperationsDeploy:
+    case CommandType::OperationsOrder:
+    case CommandType::OperationsRequest:
+        if (std::string problem = campaignCommand(c); !problem.empty()) return problem;
         break;
     case CommandType::Count:
         return "unknown command";

@@ -460,6 +460,16 @@ void traffic() {
     CHECK(free.size() == 2 && trafficDistance(free, 5.5) == 35);
     const auto bus = followTrafficMotion(freeTrafficMotion(4, 18, 43, 105), leader, 14);
     CHECK(trafficDistance(bus, 30) == 91 && trafficDistance(bus, 43) == 105);
+    // Behind a faster vehicle nobody goes faster than their own can; they arrive later and never get closer than allowed.
+    const std::vector<TrafficKnot> quick{{0, 0}, {4, 40}, {14, 390}, {20, 400}};
+    auto slow = quick;
+    CHECK(limitTrafficSpeed(slow, 25) && slow.back().metres == 400 && slow.back().time > 20 - 1e-9);
+    for (double t = 0.25; t < 30; t += 0.25) {
+        CHECK(trafficDistance(slow, t) - trafficDistance(slow, t - 0.25) <= 25 * 0.25 + 1e-6);
+        CHECK(trafficDistance(slow, t) <= trafficDistance(quick, t) + 1e-6);
+    }
+    auto same = quick;
+    CHECK(!limitTrafficSpeed(same, 36) && same.size() == quick.size());
     liveTraffic(500, 21, 5);
 }
 
@@ -842,10 +852,10 @@ void obstructions() {
             Simulation rebuilt;
             CHECK(rebuilt.load(live.save()).empty());
             for (Id id = 0; id < sizeOf(live.w.edges); ++id) {
-                const auto& e = at(live.w.edges, id);
-                for (Id from : {e.from, e.to}) {
-                    const int n = live.stationaryObstructions(id, from);
-                    CHECK(n >= 0 && n == rebuilt.stationaryObstructions(id, from));
+                const auto& way = at(live.w.edges, id);
+                for (Id end : {way.from, way.to}) {
+                    const int n = live.stationaryObstructions(id, end);
+                    CHECK(n >= 0 && n == rebuilt.stationaryObstructions(id, end));
                     indexed += n;
                 }
             }
