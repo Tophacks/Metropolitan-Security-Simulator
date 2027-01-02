@@ -27,7 +27,8 @@ Saved/
 /Game/Plugins/NVIDIA*/
 /Reference/
 
-# Local saves
+# Local saves, and movements made from recordings under other terms
+/clips.json
 *.save.json
 /saves/
 obj/

@@ -219,7 +219,8 @@ void Simulation::sceneBegins(Id incident, Id unit) {
 /// Any crew that arrives joins those of its own service.
 void Simulation::sceneArrived(Id unit) {
     const Unit& u = at(w.units, unit);
-    if (!w.society.enabled || u.incident == kNone || isVessel(at(w.vehicles, u.vehicle).kind)) return;
+    const VehicleKind came = at(w.vehicles, u.vehicle).kind;
+    if (!w.society.enabled || u.incident == kNone || isVessel(came) || isAircraft(came)) return;
     sceneBegins(u.incident, unit);
     ControlledScene* s = controlled(u.incident);
     if (!s || u.crew.empty()) return;
@@ -336,7 +337,7 @@ bool Simulation::sendToScene(ControlledScene& s, Capability cap) {
     for (const auto& u : w.units) {
         if (u.incident != kNone || u.crew.empty() || u.ending || !does(u, cap) || u.shiftEnds - w.now < 40 * kMinute ||
             (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning) ||
-            (u.status == UnitStatus::Station && !crewTogether(u)) || engaged(u.id))
+            (u.status == UnitStatus::Station && !crewTogether(u)) || engaged(u.id) || heldBack(u, s.incident))
             continue;
         double x, y, h;
         vehiclePosition(at(w.vehicles, u.vehicle), x, y, h);

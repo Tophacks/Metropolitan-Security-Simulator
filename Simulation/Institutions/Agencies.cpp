@@ -82,6 +82,7 @@ Id Simulation::createVehicle(Agency& ag, VehicleKind kind) {
     w.vehicles.push_back(v);
     if (!parking_->spaces.empty()) { // while a new city is being built, settle() places everything
         Vehicle& stored = w.vehicles.back();
+        if (isAircraft(kind)) return baseAircraft(stored), v.id;
         assignBay(stored);
         const Id node = homeNode(stored), space = isVessel(kind) ? kNone : findSpace(stored, stored.home, node, true);
         putVehicle(stored, space == kNone ? kerbAt(node, kNone, vehicleLength(kind)) : Place{PlaceKind::Space, space});
@@ -244,6 +245,8 @@ void Simulation::scrap(Id vehicle) {
     if (v.bay != kNone && at(reserved_, v.bay) == vehicle) at(reserved_, v.bay) = kNone;
     v.bay = kNone;
     v.status = VehicleStatus::WrittenOff;
+    auto& fleet = w.aviation.fleet;
+    fleet.erase(std::remove_if(fleet.begin(), fleet.end(), [&](const Aircraft& a) { return a.vehicle == vehicle; }), fleet.end());
     w.towQueue.erase(std::remove(w.towQueue.begin(), w.towQueue.end(), vehicle), w.towQueue.end());
     v.history.push_back("Day " + std::to_string(w.now / kDay) + ": scrapped");
 }

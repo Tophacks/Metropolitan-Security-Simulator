@@ -1,0 +1,483 @@
+[
+ {
+  "seed": 1,
+  "advance_ms": 539,
+  "city": {
+   "person_seconds": 3882,
+   "in_cars": 3,
+   "in_cars:walk": 3,
+   "vehicle_seconds": 1567,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  },
+  "operation": {
+   "person_seconds": 445,
+   "vehicle_seconds": 262,
+   "jumps": 0,
+   "stuck": 0,
+   "cars_in_cars": 0
+  }
+ },
+ {
+  "seed": 2,
+  "advance_ms": 422,
+  "city": {
+   "person_seconds": 3351,
+   "vehicle_seconds": 2591,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 5,
+   "in_cars:walk": 5
+  },
+  "operation": {
+   "person_seconds": 17,
+   "vehicle_seconds": 260,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 3,
+  "advance_ms": 480,
+  "city": {
+   "person_seconds": 1518,
+   "vehicle_seconds": 2884,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 4,
+   "in_cars:walk": 4
+  },
+  "operation": {
+   "person_seconds": 262,
+   "vehicle_seconds": 762,
+   "cars_in_cars": 0,
+   "jumps": 1,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 4,
+  "advance_ms": 431,
+  "city": {
+   "person_seconds": 1792,
+   "in_others": 238,
+   "in_others_moving": 238,
+   "in_others:walk": 238,
+   "vehicle_seconds": 1567,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 2,
+   "in_cars:walk": 2
+  },
+  "operation": {
+   "person_seconds": 242,
+   "vehicle_seconds": 339,
+   "cars_in_cars": 0,
+   "jumps": 2,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 5,
+  "advance_ms": 516,
+  "city": {
+   "person_seconds": 2161,
+   "vehicle_seconds": 1997,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 2,
+   "in_cars:walk": 2
+  },
+  "operation": {
+   "person_seconds": 859,
+   "vehicle_seconds": 810,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 6,
+  "advance_ms": 529,
+  "city": {
+   "person_seconds": 1239,
+   "vehicle_seconds": 1556,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_others": 4,
+   "in_others_moving": 4,
+   "in_others:walk": 4
+  },
+  "operation": {
+   "person_seconds": 663,
+   "in_others": 8,
+   "in_others_moving": 0,
+   "in_others:threaten": 4,
+   "in_others:hold": 4,
+   "vehicle_seconds": 409,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 7,
+  "advance_ms": 518,
+  "city": {
+   "person_seconds": 853,
+   "vehicle_seconds": 1677,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 1,
+   "in_cars:walk": 1
+  },
+  "operation": {
+   "person_seconds": 1381,
+   "vehicle_seconds": 559,
+   "cars_in_cars": 0,
+   "jumps": 1,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 8,
+  "advance_ms": 505,
+  "city": {
+   "person_seconds": 953,
+   "vehicle_seconds": 1226,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 2,
+   "in_cars:walk": 2
+  },
+  "operation": {
+   "person_seconds": 731,
+   "vehicle_seconds": 457,
+   "cars_in_cars": 0,
+   "jumps": 1,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 9,
+  "advance_ms": 503,
+  "city": {
+   "person_seconds": 386,
+   "vehicle_seconds": 1886,
+   "cars_in_cars": 1,
+   "jumps": 0,
+   "stuck": 0
+  },
+  "operation": {
+   "person_seconds": 442,
+   "vehicle_seconds": 98,
+   "jumps": 0,
+   "stuck": 0,
+   "cars_in_cars": 0
+  }
+ },
+ {
+  "seed": 10,
+  "advance_ms": 449,
+  "city": {
+   "person_seconds": 1056,
+   "vehicle_seconds": 870,
+   "jumps": 0,
+   "stuck": 0,
+   "cars_in_cars": 0,
+   "in_cars": 1,
+   "in_cars:walk": 1
+  },
+  "operation": {
+   "person_seconds": 1904,
+   "vehicle_seconds": 373,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 11,
+  "advance_ms": 523,
+  "city": {
+   "person_seconds": 2141,
+   "vehicle_seconds": 375,
+   "jumps": 0,
+   "stuck": 0,
+   "cars_in_cars": 0
+  },
+  "operation": {
+   "person_seconds": 512,
+   "vehicle_seconds": 601,
+   "cars_in_cars": 0,
+   "jumps": 1,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 12,
+  "advance_ms": 562,
+  "city": {
+   "person_seconds": 609,
+   "vehicle_seconds": 1446,
+   "cars_in_cars": 0,
+   "jumps": 1,
+   "stuck": 0,
+   "in_cars": 2,
+   "in_cars:walk": 2
+  },
+  "operation": {
+   "person_seconds": 151,
+   "vehicle_seconds": 160,
+   "jumps": 2,
+   "stuck": 0,
+   "cars_in_cars": 0
+  }
+ },
+ {
+  "seed": 13,
+  "advance_ms": 545,
+  "city": {
+   "person_seconds": 901,
+   "vehicle_seconds": 1396,
+   "jumps": 0,
+   "stuck": 0,
+   "cars_in_cars": 0
+  },
+  "operation": {
+   "person_seconds": 426,
+   "vehicle_seconds": 420,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 14,
+  "advance_ms": 399,
+  "city": {
+   "person_seconds": 517,
+   "vehicle_seconds": 1680,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 1,
+   "in_cars:walk": 1
+  },
+  "operation": {
+   "person_seconds": 158,
+   "vehicle_seconds": 467,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 15,
+  "advance_ms": 430,
+  "city": {
+   "person_seconds": 573,
+   "vehicle_seconds": 1003,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 2,
+   "in_cars:walk": 2
+  },
+  "operation": {
+   "person_seconds": 323,
+   "vehicle_seconds": 367,
+   "cars_in_cars": 1,
+   "jumps": 0,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 16,
+  "advance_ms": 621,
+  "city": {
+   "person_seconds": 1548,
+   "vehicle_seconds": 918,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 1,
+   "in_cars:walk": 1,
+   "in_others": 2,
+   "in_others_moving": 2,
+   "in_others:walk": 2
+  },
+  "operation": {
+   "person_seconds": 900,
+   "vehicle_seconds": 200,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_others": 2,
+   "in_others_moving": 0,
+   "in_others:hold": 2
+  }
+ },
+ {
+  "seed": 17,
+  "advance_ms": 802,
+  "city": {
+   "person_seconds": 2000,
+   "vehicle_seconds": 399,
+   "jumps": 0,
+   "stuck": 0,
+   "cars_in_cars": 0
+  },
+  "operation": {
+   "person_seconds": 1742,
+   "vehicle_seconds": 0,
+   "jumps": 0,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 18,
+  "advance_ms": 627,
+  "city": {
+   "person_seconds": 1496,
+   "vehicle_seconds": 875,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  },
+  "operation": {
+   "person_seconds": 1895,
+   "vehicle_seconds": 907,
+   "cars_in_cars": 1,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 1,
+   "in_cars:walk": 1
+  }
+ },
+ {
+  "seed": 19,
+  "advance_ms": 639,
+  "city": {
+   "person_seconds": 591,
+   "vehicle_seconds": 1091,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  },
+  "operation": {
+   "person_seconds": 1195,
+   "vehicle_seconds": 1203,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 2,
+   "in_cars:walk": 2
+  }
+ },
+ {
+  "seed": 20,
+  "advance_ms": 533,
+  "city": {
+   "person_seconds": 1083,
+   "vehicle_seconds": 1170,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  },
+  "operation": {
+   "person_seconds": 746,
+   "vehicle_seconds": 0,
+   "jumps": 0,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 21,
+  "advance_ms": 711,
+  "city": {
+   "person_seconds": 339,
+   "vehicle_seconds": 1215,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  },
+  "operation": {
+   "person_seconds": 676,
+   "vehicle_seconds": 267,
+   "jumps": 0,
+   "stuck": 0,
+   "cars_in_cars": 0
+  }
+ },
+ {
+  "seed": 22,
+  "advance_ms": 548,
+  "city": {
+   "person_seconds": 1876,
+   "in_others": 568,
+   "in_others_moving": 568,
+   "in_others:walk": 568,
+   "vehicle_seconds": 1224,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  },
+  "operation": {
+   "person_seconds": 342,
+   "vehicle_seconds": 675,
+   "cars_in_cars": 0,
+   "jumps": 1,
+   "stuck": 0
+  }
+ },
+ {
+  "seed": 23,
+  "advance_ms": 666,
+  "city": {
+   "person_seconds": 1253,
+   "vehicle_seconds": 1502,
+   "cars_in_cars": 1,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 2,
+   "in_cars:walk": 2
+  },
+  "operation": {
+   "person_seconds": 405,
+   "vehicle_seconds": 341,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0,
+   "in_cars": 2,
+   "in_cars:walk": 2
+  }
+ },
+ {
+  "seed": 24,
+  "advance_ms": 561,
+  "city": {
+   "person_seconds": 1600,
+   "vehicle_seconds": 1198,
+   "jumps": 0,
+   "stuck": 0,
+   "cars_in_cars": 0
+  },
+  "operation": {
+   "person_seconds": 431,
+   "vehicle_seconds": 239,
+   "cars_in_cars": 0,
+   "jumps": 0,
+   "stuck": 0
+  }
+ }
+]

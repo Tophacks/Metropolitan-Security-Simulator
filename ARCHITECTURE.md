@@ -32,9 +32,11 @@
 | `Simulation/Establishment` | leadership searches, divisions, equipment, procurement, oversight |
 | `Simulation/Events` | incidents, dispatch, jurisdiction, investigations, oversight |
 | `Simulation/{Population,Transportation,Recovery,Economy}` | residents, traffic, repair, money and confidence |
+| `Simulation/Command` | assignments of all units, groups for Operations Mode, fuel |
+| `Simulation/Aviation` | helicopters: tasks, phases, landing places |
 | `Simulation/Data` | scenarios and the incident catalogue |
 | `Intelligence` | officials' and officers' decisions, and the interface for outside models |
-| `Physics` | the abstract damage model, component layouts and bounded debris |
+| `Physics` | the abstract damage model, component layouts, bounded debris, crowds and helicopter flight |
 | `CityAssets` | asset specifications, generators, validation, export and renders |
 | `Tools/metrosim` | command line and the `serve` protocol |
 | `Tools/command_centre` | web server, dashboard, 3D observer and, in `static/physical`, the physical layer |
@@ -56,6 +58,12 @@ Officers use a state machine, utilities, a short plan and an estimate of what th
 `Combat/Engine` is the shared combat core. It depends on `Core` and `World/Basics` only, and must stay so: police, law, budgets and institutions belong to `Events/Engagements.cpp`, which uses it through `Events/BattleGround`. See [Documentation/COMBAT_ENGINE.md](Documentation/COMBAT_ENGINE.md).
 
 `Organisation.cpp` holds posts, branches and command quality, `Operations.cpp` the working day of crews and desks, `Personnel.cpp` careers, and `Events/Oversight.cpp` the oversight commission, protocols and joint operations. Leaders never act on an officer directly. They move `Agency::command`, one number per branch that changes over weeks, and the other systems read it. See [Documentation/POLICE_OPERATIONS.md](Documentation/POLICE_OPERATIONS.md).
+
+## How a unit gets something to do
+
+Dispatch, patrol plans and crews all end in `sendUnit`. There, and nowhere else, an `Assignment` begins; it ends with a result and a reason. `Simulation/Command` watches them (a sixth of the units every ten seconds) and steps in when a crew can no longer go or gets no nearer. Groups of Operations Mode use the same way in, and the crews still decide what to do there. Helicopters are units like the others; only the way between two places is theirs. See [COMMAND.md](Documentation/COMMAND.md) and [AVIATION.md](Documentation/AVIATION.md).
+
+In the viewer, `groups.js` shows groups, `aircraft.js` helicopters, `surfaces.js` the materials of vehicles, `trail.js` dust and spray, `litter.js` stretchers, `meadow.js` grass.
 
 ## The establishment
 

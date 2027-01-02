@@ -34,7 +34,7 @@ AUTOSAVE = "Autosave"
 PROFILES = ("realism", "action", "high_intensity")
 #: what can be chosen for a campaign, in the order of the simulation (CampaignSetting in Simulation/World/Campaign.h)
 SETTINGS = ("control", "intensity", "size", "difficulty", "arms", "kind", "ground", "hour", "sky", "faction")
-TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml", ".json": "application/json", ".webp": "image/webp",
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".svg": "image/svg+xml", ".json": "application/json", ".webp": "image/webp", ".png": "image/png",
          ".gz": "application/octet-stream"}
 
 
@@ -221,6 +221,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/mode":  # for the main menu
             world = json.loads(city.map)
             return self.send({"operations": city.operations, "name": world["name"], "possible": world.get("map") == "town12"})
+        if url.path == "/clips.json":  # movements that the player has brought along (clips.py); usually there are none
+            own = self.saves / "clips.json"
+            return self.send(own.read_bytes() if own.is_file() else b"null", "application/json")
         path = unquote(url.path)
         pack = re.fullmatch(r"/packs/([a-z0-9]{1,20})/(.+)", path)
         if pack and pack[1] not in PACKS:

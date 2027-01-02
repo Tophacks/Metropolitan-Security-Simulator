@@ -35,7 +35,7 @@ Tools/command_centre/static       command.js, battle.js, terrain.js
 ## One second
 
 1. Each side counts itself and gives its squads orders every few seconds: hold, advance, go round, support, gather, withdraw or wait in reserve. The `Will` of a commander limits the choice.
-2. Everybody able looks for whom they see, moves toward a goal, goes into shelter, fires, loads, helps somebody or loses their nerve. Pressure from shots close by, wounds and losses lower the nerve. Whoever has fired from a place for a while changes it.
+2. Everybody able looks for whom they see, moves toward a goal, goes into shelter, fires, loads, helps somebody or loses their nerve. Pressure from shots close by, wounds and losses lower the nerve. Whoever has fired from a place for a while changes it. People keep to one duty until it is done: fight, aid, regroup or dress a wound. Somebody who is hurt in the open is pulled to shelter first. What is left of a squad joins another, and a lost leader is replaced.
 3. A fight ends when only one side is able, when everybody has left, or when it has lasted too long.
 
 The same state and random numbers give the same second, also after a save. The core never reads a clock and never draws from a random stream other than the one it is given.
@@ -57,13 +57,13 @@ Drawing them is a different cost and is not in these numbers.
 
 This list was asked for; none of it has been begun.
 
-1. **A library of its own.** The core is a folder in `metrosim_core`. It needs its own build target and a version number, and `Core/Rng`, `Core/Json` and `World/Basics` have to come along.
+1. **A library of its own.** Done: `metrosim_engine`, see [ENGINE.md](ENGINE.md). It has no version number yet.
 2. **Organisation above the squad.** There is one level: squad and side. Platoons and companies, chains of command and orders that take time need a level between them.
 3. **Vehicles that take part.** Vehicles are shelter. They have no crew, movement, damage or weapons in the core. That needs a `Mount` next to `Combatant` and more in `Environment`.
 4. **Objectives.** There are hold, take and leave for one place. Several places, escorts, time limits and scores are missing.
 5. **Roles from files.** Roles and weapons are C++ tables. A game with content of its own wants them as data, like the incident types.
 6. **Navigation for open country.** `Environment::move` goes round obstacles by the nearest corner. Large terrain with slopes and vegetation needs a search over a mesh or grid.
-7. **More people.** The core compares everybody with everybody. The cost rises with the square of the number; several hundred people need a spatial index.
+7. **More people.** Neighbours are found in a grid, and a fight of 1,000 takes about 9 ms for each second ([measured](../Benchmarks/README.md#people-in-numbers)). Several thousand need plans in turns or several threads.
 8. **Health and supply.** `Society` keeps recovery, and `Establishment` equipment; both belong to the city. A second game needs a small store of its own for people, stocks and recovery between missions.
 9. **Presentation.** `battle.js` and `terrain.js` need only the fields named there. The camera, figures and effects sit in `observer.js`, which also draws the city, and have to be taken out of it.
 10. **Command screen.** `command.js` shows teams, funds and orders and names six kinds of team. The names and kinds have to come from the game.

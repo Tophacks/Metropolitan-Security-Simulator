@@ -2,6 +2,7 @@
 // The simulation: advances World by processing events in (time, sequence) order. Each group of methods is implemented in the
 // folder of its subsystem. Nothing here depends on rendering, wall-clock time or Unreal Engine.
 #pragma once
+#include "Navigation/OnFoot.h"
 #include "Physics/Fracture.h"
 #include "World/Interior.h"
 #include "World/Street.h"
@@ -80,6 +81,15 @@ class Simulation {
     double edgeSeconds(const Edge& e) const;
     void closeEdge(Id edge);
     void openEdge(Id edge);
+    struct StandingCar { ///< with the direction it points in
+        Id vehicle;
+        double x, y, c, s, half;
+        bool covers(double px, double py) const {
+            const double dx = px - x, dy = py - y;
+            return std::abs(dx * c + dy * s) < half && std::abs(dy * c - dx * s) < 1.05;
+        }
+    };
+    void carsAround(double x, double y, double reach, std::vector<StandingCar>& out) const;
     /// Physical position now, in the lane or on the pavement that the trip follows.
     /// `z`, when asked for, is the height of the ground there; it is 0 everywhere in a generated city.
     void moverPosition(const Mover& m, double& x, double& y, double& heading, double* z = nullptr) const;
@@ -100,6 +110,20 @@ class Simulation {
     const Operation* operationInside(Id unit) const;
     Id parkedIn(Id space) const { return at(taken_, space); } ///< vehicle standing in a space or turning into it, or kNone
     bool atBase(const Vehicle& v) const;                      ///< stands on the premises of its home building
+    bool roadworthy(const Vehicle& v) const; ///< dented at most: it stays in service until the workshop has time for it
+
+    // --- Command/ -----------------------------------------------------------------------------------------------------------
+    const Assignment* assignmentOf(Id unit) const;                              ///< what it is doing, or null
+    double fuelOf(Id vehicle) const;                                            ///< 0 to 1
+    std::string cannotGo(Id vehicle, bool& later, bool recalled = false) const; ///< why a player cannot send it now
+
+    // --- Aviation/ ----------------------------------------------------------------------------------------------------------
+    std::vector<LandingSite> landing; ///< of the map this city was built from; not saved, see findSites
+    const Aircraft* aircraftOf(Id vehicle) const;
+    bool aloft(Id vehicle) const; ///< a helicopter that is not simply standing there
+    bool flyable() const;         ///< weather in which crews take off for a new call
+    physics::Wind windNow() const;
+    VehicleKind helicopterFor(const Agency& ag) const; ///< or Count
 
     // --- Institutions/ ------------------------------------------------------------------------------------------------------
     /// Ranks the agencies competent for an incident, best first. Scores within 0.5 of each other mean contested jurisdiction.
@@ -295,6 +319,51 @@ class Simulation {
     void trafficDay();
     void haltVehicle(Id vehicle);
     void scrap(Id vehicle);
+    // Command/Tasking.cpp
+    bool directing_ = false; ///< while an order of a player is carried out
+    std::string openTasking();
+    void refill(Id vehicle);
+    Assignment* openTask(Id unit);
+    void taskBegins(const Unit& u, Id node, UnitStatus status);
+    void taskEnds(Id unit, TaskResult result, TaskReason reason);
+    void finishTask(const Unit& u, TaskReason otherwise);
+    void taskArrived(const Unit& u);
+    void taskAbandoned(const Unit& u);
+    void commandStep(Id share);
+    void checkTask(Id unit);
+    void checkFlight(Id unit, Assignment& a);
+    Id stagingPlace(Id incident, bool boat) const;
+    bool heldBack(const Unit& u, Id incident = kNone) const; ///< waits with its group for another incident
+    void leaveTask(Id unit);
+    bool directUnit(const UnitGroup& g, Id vehicle);
+    Id substituteFor(Id vehicle, const UnitGroup& g, double x, double y) const;
+    std::string groupCommand(const Command& c);
+    void remindGroup(UnitGroup& g);
+    // Aviation/Flight.cpp
+    Aircraft* aircraftOf(Id vehicle);
+    double clearOver(double ax, double ay, double bx, double by, double half) const;
+    void findSites();
+    bool siteFree(Id site, Id vehicle) const;
+    Id siteNear(double x, double y, double reach, Id vehicle) const;
+    Id nodeNear(double x, double y) const;
+    void baseAircraft(Vehicle& v);
+    std::string establishAir(Id agency, bool ready);
+    void turnround(Aircraft& a);
+    bool aircraftDue(const Vehicle& v) const;
+    double fuelHome(const Aircraft& a, double x, double y) const;
+    bool airReady(const Unit& u, const Aircraft& a) const;
+    void askAir(Incident& inc);
+    void watchFrom(Aircraft& a, FlightTask task, double x, double y, Id incident, SimTime length);
+    bool patrolFlight(const Unit& u);
+    void fly(Id unit, Id node, UnitStatus status, SimTime delay);
+    void nextFlightStep(Aircraft& a, SimTime t);
+    void otherCourse(Aircraft& a);
+    void flightStep(Id vehicle, Id what);
+    void watching(Id vehicle);
+    void aircraftStranded(Id vehicle);
+    Id airliftFor(const Patient& p);
+    const Aircraft* carrierOf(Id patient) const;
+    bool onCall(est::DivisionKind k) const;
     void layoutParking();
     void importedParking(std::shared_ptr<Parking> made);
     void indexVehicles();
@@ -558,12 +627,8 @@ class Simulation {
     void contactStep(Id contact);
     // Possible danger (Events/Standoff.cpp)
     void openDoors();
-    void indexWalls() const;
-    void buildingsAround(double x, double y, double reach, std::set<Id>& out) const;
-    bool cornerOf(int64_t corner, Point2& at_) const;
-    std::vector<std::pair<int64_t, double>> cornersFrom(double x, double y) const;
-    Point2 freeGround(double x, double y) const; ///< the place itself, or the nearest one outside the walls
-    bool footpath(const Place& me, double x, double y, Point2& first) const;
+    const nav::OnFoot& ways() const;
+    Point2 freeGround(double x, double y) const;                      ///< the place itself, or the nearest one outside the walls
     double walkTo(Place& me, const Place& goal, double metres) const; ///< on foot, around buildings; returns what is left
     threat::Observer observerOf(Id person) const;
     double expectation(Id person, Id district) const;
@@ -635,16 +700,8 @@ class Simulation {
     Point2 beside(const Place& them, double angle, double reach) const; ///< the nearest clear spot next to somebody
     /// Like stepToward, but around people and cars that are in the way. Returns the distance that is left.
     double stride(Place& me, double x, double y, double metres) const;
+    Place freeSpot(Place wanted, const Place& me, double gap = 0.55) const; ///< there, or as near to it as nobody stands yet
     bool roomAt(double x, double y, const Place& me, double nearest = 0.6) const; ///< no car there and nobody else
-    struct StandingCar {                                                          ///< with the direction it points in
-        Id vehicle;
-        double x, y, c, s, half;
-        bool covers(double px, double py) const {
-            const double dx = px - x, dy = py - y;
-            return std::abs(dx * c + dy * s) < half && std::abs(dy * c - dx * s) < 1.05;
-        }
-    };
-    void carsAround(double x, double y, double reach, std::vector<StandingCar>& out) const;
     Id carAt(double x, double y) const;
     bool clearOfCars(double x, double y) const { return carAt(x, y) == kNone; } ///< nobody can stand where a car is parked
     // Fires in buildings (Events/Evacuation.cpp)
@@ -677,6 +734,7 @@ class Simulation {
     // Planned arrests (Events/PlannedArrest.cpp)
     void applyForArrest(Case& f);
     void operationStep(Id operation);
+    void operationNext(Operation& op, SimTime t);
     /// With a time, the crews are called together at once to leave then, and the danger is taken for at least `risk`.
     void operationPlanned(Operation& op, SimTime leaves = 0, double risk = 0);
     // Operations Mode, see Campaign.cpp
@@ -747,6 +805,7 @@ class Simulation {
     void comeInside(PoliceContact& k);
     void throughBack(PoliceContact& k);
     void enter(Id person, Id building);
+    void followsIn(const Operation& op, Id person);
     bool reachInside(Patient& p, Id person, double side);
     void slipOut(const Operation& op, PoliceContact& k, const std::vector<Id>& there);
 
@@ -817,6 +876,7 @@ class Simulation {
     void estimate(Damage& d);
     void undoWork(const Damage& fresh);
     double openShare(TargetKind kind, Id target, Id except = kNone) const;
+    void workshop(const std::vector<std::pair<double, Id>>& queue);
     void refreshTarget(TargetKind kind, Id target);
     void recoveryStep(Id damage, int visit);
     void recoveryDay();
@@ -837,9 +897,8 @@ class Simulation {
     std::vector<std::array<int, 2>> stationaryLanes_; ///< derived directional occupancy, indexed by edge
     Call call_;                                       ///< only while createIncident runs
     mutable std::unordered_map<Id, Interior> plans_;
-    mutable std::unordered_map<int64_t, std::vector<Id>> walls_; ///< buildings by 60 m square, for lines of sight
-    mutable size_t walled_ = 0;
-    mutable std::unordered_map<int64_t, std::vector<std::pair<int64_t, double>>> corners_; ///< what each corner of a house sees
+    mutable nav::OnFoot ways_; ///< for lines of sight and ways on foot, see ways()
+    mutable bool walled_ = false;
     Id goal_ = kNone;    ///< building that a crew is sent to, only while sendUnit runs
     Id sector_ = kNone;  ///< the same for a street to search
     double along_ = 0.5; ///< and where in it, as a share of its length

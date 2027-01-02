@@ -1,0 +1,27 @@
+{
+ "about": "Made by Tools/surfaces/pack.py. All sources: CC0 1.0, Lennart Demes / ambientCG, by way of github.com/Dynasty9/Frontline",
+ "commit": "c75463b970bfa0bd80838715ea5080b1567bb784",
+ "layers": [
+  "Metal027",
+  "Rubber004",
+  "Fabric036",
+  "Metal009",
+  "DiamondPlate009",
+  "Metal053B"
+ ],
+ "sha256": {
+  "Metal027_1K-JPG_NormalGL.jpg": "afbf8ca3df45111ac5543174582b6b98cb1bf154f7c7ee8f198720042b92d7c8",
+  "Metal027_1K-JPG_Roughness.jpg": "8f01484981a8bf83199d4f4cb435a344294cd80cb4ee623cf8567a7726fb289e",
+  "Rubber004_1K-JPG_NormalGL.jpg": "a22ee35f51fa7bd971f703e8309b533420f965337c989f5e2cdfe1c822892d47",
+  "Rubber004_1K-JPG_Roughness.jpg": "fd8171577db5a593e981ebd3fe487515aea9d20be28e1a6d2cd1e5475eb13e69",
+  "Fabric036_1K-JPG_NormalGL.jpg": "b9c2153b5f78b8d1ee0529b5d8e3174fa25accb4131e425aa18b808efede4feb",
+  "Fabric036_1K-JPG_Roughness.jpg": "9ad01f95163602e6ae63c4ced864edc9b8347936b51e3f49f89e64e868f995fd",
+  "Metal009_1K-JPG_NormalGL.jpg": "45c7c88685e6b44da7e8d25e2cf6d8645d42209793ccc4354e68c16cdae15d62",
+  "Metal009_1K-JPG_Roughness.jpg": "6d06dfe8c240d3b6f33030740110284245bd8aefb2e10e8eb0c563444d9c0c5b",
+  "DiamondPlate009_1K-JPG_NormalGL.jpg": "f4a554eaa50fc08d86813b323f17db7ef05320142db952710a2bab850e8c59a0",
+  "DiamondPlate009_1K-JPG_Roughness.jpg": "55d70f0b8a21983967b815de9ff5c9a9f4756cca3e9fb352b3ff2c2403b82f4f",
+  "Metal053B_1K-JPG_NormalGL.jpg": "e15fdef8ed2b6a225d091b881406bf0ce2d05e7e9e9d555788e7e67245a535b3",
+  "Metal053B_1K-JPG_Roughness.jpg": "d0febdfbc9970dc5c136f19a1669a8caf769a2449670db9c5af4d6f911872cd5",
+  "Metal053B_1K-JPG_Metalness.jpg": "ac2544fe6f24b9d35b379f0dac19e1354e7354c8fa9a3ed4e1e6ae3fdfe36fce"
+ }
+}

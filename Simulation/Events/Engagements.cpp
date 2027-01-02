@@ -60,7 +60,7 @@ bool fitsGround(const Building& b, int ground) {
 /// Whether a street runs through places of that kind.
 bool Simulation::lined(double x, double y, int ground) const {
     std::set<Id> houses;
-    buildingsAround(x, y, 45, houses);
+    ways().around(x, y, 45, houses);
     return std::count_if(houses.begin(), houses.end(), [&](Id b) { return fitsGround(at(w.buildings, b), ground); }) >= 2;
 }
 
@@ -351,7 +351,7 @@ bool Simulation::missionBattle(Mission& m) {
         const RoadSpot near = streetSpot(e.edge, s.length / 2 - (from ? 0.5 : -0.5) * kStandOff, 1.2, true);
         e.x = far.x, e.y = far.y, e.sx = near.x, e.sy = near.y;
         std::set<Id> houses;
-        buildingsAround(e.x, e.y, 55, houses);
+        ways().around(e.x, e.y, 55, houses);
         if (open || houses.size() < 2) openGround(e);
     }
     // Who.
@@ -556,7 +556,12 @@ void Simulation::engagementEvents(Engagement& e, const std::vector<combat::Event
                 tell(MomentKind::Order, q.leader, -1, false, combat::kOrderNames[idx(q.order)]);
             continue;
         }
-        if (v.who < 0) continue;
+        Mission* mission = e.mission != kNone ? &at(w.campaign.missions, e.mission) : nullptr;
+        if (mission) {
+            mission->sheltered += v.kind == EventKind::Drag, mission->dressed += v.kind == EventKind::Dressed;
+            mission->regrouped += v.kind == EventKind::Join;
+        }
+        if (v.who < 0 || v.kind == EventKind::Join) continue; // that is about squads, not about somebody
         const Combatant f = at(b.fighters, v.who);
         switch (v.kind) {
         case EventKind::Shot: {
@@ -582,6 +587,7 @@ void Simulation::engagementEvents(Engagement& e, const std::vector<combat::Event
         case EventKind::TakeCover:
             tell(MomentKind::Cover, v.who, -1);
             break;
+        case EventKind::Drag:
         case EventKind::Aid:
             tell(MomentKind::Aid, v.who, v.target);
             break;
@@ -691,7 +697,7 @@ void Simulation::battleStep(Id id) {
                     for (Combatant& f : b.fighters)
                         if (&at(b.squads, f.squad) == &q && f.able() && f.activity != combat::Activity::FallingBack)
                             f.activity = combat::Activity::FallingBack, f.goal = q.start, f.since = w.now,
-                            f.target = f.patient = -1;
+                            f.target = f.patient = -1, f.duty = combat::Duty::Fight;
         std::vector<combat::Event> events;
         for (Combatant& f : b.fighters) { // somebody may have been hurt by a stray round, or taken away
             const Id who = idOf(f.key);
@@ -700,11 +706,25 @@ void Simulation::battleStep(Id id) {
             if (lost && f.able())
                 f.activity = combat::Activity::Down, f.posture = combat::Posture::Lying, f.since = w.now, f.wound = 0.7;
         }
+        const auto body = [&](const Combatant& f) -> Place& {
+            return isOfficer(f.key) ? at(w.people, idOf(f.key)).body.at : at(w.civilians, idOf(f.key)).body.at;
+        };
+        for (const Patient& p : w.society.patients) { // whom an ambulance crew is busy with is not pulled away from them
+            if (p.stage == CareStage::Waiting || p.stage == CareStage::Over || p.t < b.began) continue;
+            const int64_t who = p.officer != kNone ? officerNo(p.officer) : residentNo(p.civilian);
+            for (Combatant& f : b.fighters)
+                if (f.key == who) f.pulled = true;
+        }
         BattleGround ground(*this, e.x, e.y, kGroundReach, &e.shelters);
         combat::step(b, roles(), ground, k.rng, w.now, events);
+        for (const Combatant& f : b.fighters) // somebody is pulled out of the line of fire
+            if (f.activity == combat::Activity::Dragging && f.patient >= 0) {
+                const Combatant& hurt = at(b.fighters, f.patient);
+                if (Place& p = body(hurt); p.kind == PlaceKind::Point) p.x = hurt.at.x, p.y = hurt.at.y, p.heading = hurt.at.h;
+            }
         for (const Combatant& f : b.fighters) {
             if (!f.able() && f.activity != combat::Activity::Surrendered) continue;
-            Place& p = isOfficer(f.key) ? at(w.people, idOf(f.key)).body.at : at(w.civilians, idOf(f.key)).body.at;
+            Place& p = body(f);
             if (p.kind == PlaceKind::Point) p.x = f.at.x, p.y = f.at.y, p.heading = f.at.h;
         }
         engagementEvents(e, events);
@@ -821,6 +841,11 @@ void Simulation::engagementSecured(Engagement& e) {
             e.held.push_back(f.key), goHome(who);
             continue;
         }
+        if (at(w.civilians, who).state ==
+            CivilianState::AwaitingCare) { // wounded as well: the ambulance takes them, not the police
+            e.held.push_back(f.key);
+            continue;
+        }
         Id unit = kNone;
         double least = 1e18;
         for (Id u : at(w.incidents, e.incident).units) {
@@ -920,7 +945,7 @@ std::string Simulation::campaignCommand(const Command& c) {
         if (!sendTeam(*e, u, c.b == 1)) return "that team cannot leave now";
     } else {
         if (c.a < 0 || c.a >= sizeOf(w.units)) return "unknown team";
-        const bool sent = std::count(e->units.begin(), e->units.end(), c.a) && at(w.units, c.a).incident == e->incident;
+        const bool sent = e->incident != kNone && at(w.units, c.a).incident == e->incident; // or has gone by itself
         if (c.b == 0 || c.b == 1) {
             if (sent) return "that team has been sent already";
             if (!teamFree(at(w.units, c.a))) return "that team is not free";

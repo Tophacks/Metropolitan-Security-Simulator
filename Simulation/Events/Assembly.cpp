@@ -214,7 +214,8 @@ void Simulation::assemblyArrived(Id assembly, Id civilian) {
         if (m.civilian != civilian) continue;
         if (a.phase >= AssemblyPhase::March) break; // too late
         m.presence = Presence::Here;
-        at(w.civilians, civilian).body.at = standing(a, i);
+        Place& me = at(w.civilians, civilian).body.at;
+        me = freeSpot(standing(a, i), me);
         int here = 0;
         for (const auto& k : a.members) here += k.presence == Presence::Here;
         a.peak = std::max(a.peak, here);
@@ -351,8 +352,19 @@ void Simulation::crowdStep(Id id) {
 
 /// One second of walking among each other.
 void Simulation::walkCrowd(Assembly& a, std::vector<physics::Walker>& crowd, const std::vector<int>& who) {
+    // They walk around the crews, who stay where their work is.
+    const Place& first = who.empty() ? a.place : at(w.civilians, at(a.members, who[0]).civilian).body.at;
+    const auto stands = [&](const Body& b) {
+        if (b.mover != kNone || b.at.kind != PlaceKind::Point || std::hypot(b.at.x - first.x, b.at.y - first.y) > 120) return;
+        physics::Walker k;
+        k.x = b.at.x, k.y = b.at.y, k.still = true;
+        crowd.push_back(k);
+    };
+    for (const auto& p : w.people) stands(p.body);
+    for (const auto& c : w.society.contacts)
+        if (c.stage != ContactStage::Over && c.stage != ContactStage::Transport) stands(at(w.civilians, c.civilian).body);
     for (int k = 0; k < 2; ++k) physics::stepCrowd(crowd, 0.5);
-    for (size_t k = 0; k < crowd.size(); ++k) {
+    for (size_t k = 0; k < who.size(); ++k) {
         Attendee& m = at(a.members, who[k]);
         Place& p = at(w.civilians, m.civilian).body.at;
         m.vx = crowd[k].vx, m.vy = crowd[k].vy;
@@ -383,10 +395,16 @@ void Simulation::march(Assembly& a) {
         ++rank;
         Id node = kNone;
         const RoadSpot q = routeSpot(a, a.head - 1.5 * row, -wide + 2 * wide * column / (abreast - 1), &node);
-        const double dx = q.x - p.x, dy = q.y - p.y, away = std::hypot(dx, dy), speed = std::min(1.6, 0.9 * away);
+        double dx = q.x - p.x, dy = q.y - p.y;
+        const double away = std::hypot(dx, dy), speed = std::min(1.6, 0.9 * away);
         physics::Walker k;
         k.x = p.x, k.y = p.y, k.vx = m.vx, k.vy = m.vy;
-        if (away > 0.05) k.wantX = dx / away * speed, k.wantY = dy / away * speed;
+        if (away > 3 && !inSight(p.x, p.y, q.x, q.y)) { // catching up after something held them: round the houses
+            Place ahead = p;
+            walkTo(ahead, {PlaceKind::Point, node, q.x, q.y}, 1);
+            dx = ahead.x - p.x, dy = ahead.y - p.y;
+        }
+        if (const double far = std::hypot(dx, dy); far > 0.05) k.wantX = dx / far * speed, k.wantY = dy / far * speed;
         if (row < 3) behind = std::max(behind, away);
         crowd.push_back(k);
         who.push_back(i);

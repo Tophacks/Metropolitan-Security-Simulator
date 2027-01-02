@@ -24,7 +24,7 @@ FINISHES = {
     "lime": dict(color=(0.48, 0.72, 0.03), rough=0.45),
     "sky": dict(color=(0.22, 0.46, 0.66), rough=0.35, coat=0.4),
     "glass": dict(color=(0.018, 0.026, 0.032), metal=0.0, rough=0.06, spec=0.9),
-    "car_glass": dict(color=(0.012, 0.018, 0.020), rough=0.05, spec=0.9, alpha=0.55),
+    "car_glass": dict(color=(0.012, 0.018, 0.020), rough=0.05, spec=0.9, alpha=0.42),
     "glass_facade": dict(color=(0.05, 0.085, 0.11), metal=0.35, rough=0.10),
     "glass_lit": dict(color=(0.9, 0.62, 0.32), rough=0.3, emit=(1.0, 0.72, 0.40), power=0.9),
     "rubber": dict(color=(0.014, 0.014, 0.015), rough=0.85),
@@ -32,6 +32,9 @@ FINISHES = {
     "steel": dict(color=(0.34, 0.35, 0.36), metal=0.9, rough=0.45),
     "steel_dark": dict(color=(0.07, 0.075, 0.08), metal=0.7, rough=0.5),
     "trim": dict(color=(0.02, 0.02, 0.022), rough=0.6),
+    "cabin": dict(color=(0.085, 0.088, 0.095), rough=0.75),  # dashboards and linings
+    "deck": dict(color=(0.20, 0.22, 0.235), rough=0.9),  # walking decks with a grip surface
+    "screen": dict(color=(0.010, 0.022, 0.030), rough=0.16, emit=(0.10, 0.34, 0.46), power=0.35),  # instruments and displays
     "headlamp": dict(color=(0.85, 0.88, 0.9), rough=0.12, emit=(1, 0.97, 0.9), power=0.6),
     "taillamp": dict(color=(0.45, 0.008, 0.008), rough=0.2, emit=(1, 0.03, 0.02), power=0.35),
     "beacon_blue": dict(color=(0.01, 0.06, 0.75), rough=0.15, emit=(0.02, 0.15, 1.0), power=2.0),
@@ -126,7 +129,7 @@ FINISHES.update({f"{n}_base": {k: v for k, v in f.items() if k not in ("image", 
 
 DEFAULTS = {
     "paint": "silver", "stripe": None, "roof_paint": None, "door_paint": None, "glass": "glass", "trim": "trim", "tyre": "rubber", "rim": "alloy", "head": "headlamp",
-    "tail": "taillamp", "beacon_a": "beacon_blue", "beacon_b": "beacon_red", "amber": "beacon_amber", "go": "go", "metal": "steel", "metal_dark": "steel_dark", "badge": "white",
+    "tail": "taillamp", "beacon_a": "beacon_blue", "beacon_b": "beacon_red", "amber": "beacon_amber", "screen": "screen", "deck": "deck", "cabin": "cabin", "go": "go", "metal": "steel", "metal_dark": "steel_dark", "badge": "white",
     "wall": "concrete", "wall_accent": "concrete_dark", "window": "glass_facade", "window_lit": "glass_lit", "roof": "concrete_dark", "frame": "steel_dark", "door": "steel_dark",
     "ground": "paving", "road": "asphalt", "marking": "road_paint", "concrete": "concrete", "timber": "timber", "sign": "white",
     "skin": "skin_1", "skin_ear": "skin_1", "hair": "hair_dark", "scalp": "hair_dark", "top": "cloth_blue", "legs": "denim", "shoes": "leather", "hat": "cloth_navy", "vest": "webbing", "vest_band": "reflective", "belt": "leather",

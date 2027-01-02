@@ -7171,12 +7171,12 @@
   ],
   "lods": [
    {
-    "triangles": 10840,
-    "digest": "474a0b4b8c46cc2f"
+    "triangles": 10988,
+    "digest": "032f531e70bc5a91"
    },
    {
-    "triangles": 5196,
-    "digest": "ed4daae08bae25cb"
+    "triangles": 5052,
+    "digest": "f986add1a2367c09"
    },
    {
     "triangles": 1364,
@@ -7213,12 +7213,12 @@
   ],
   "lods": [
    {
-    "triangles": 10300,
-    "digest": "f73dc53f3a20de5a"
+    "triangles": 10448,
+    "digest": "9e9f9fc58e3b7bca"
    },
    {
-    "triangles": 4824,
-    "digest": "03dabe3eb678bb8b"
+    "triangles": 4680,
+    "digest": "7de8ba45a6784438"
    },
    {
     "triangles": 1176,
@@ -7255,12 +7255,12 @@
   ],
   "lods": [
    {
-    "triangles": 10980,
-    "digest": "20079711ff6e4611"
+    "triangles": 11152,
+    "digest": "6f81131597f1a075"
    },
    {
-    "triangles": 5068,
-    "digest": "cc327b836a4eece4"
+    "triangles": 4924,
+    "digest": "c2a86e024370f97a"
    },
    {
     "triangles": 1316,
@@ -7284,6 +7284,90 @@
   "bones": 0
  },
  {
+  "id": "pickup",
+  "name": "Pickup truck",
+  "category": "vehicle",
+  "agency": null,
+  "source": "vehicles.json",
+  "generator": "car",
+  "size_m": [
+   5.24,
+   2.32,
+   1.84
+  ],
+  "lods": [
+   {
+    "triangles": 11212,
+    "digest": "62d18c85428ac7e1"
+   },
+   {
+    "triangles": 5104,
+    "digest": "5e0970e7777ab471"
+   },
+   {
+    "triangles": 1472,
+    "digest": "fd695e6150bf3b85"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "driver",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
+  "id": "box_truck",
+  "name": "Logistics box truck",
+  "category": "vehicle",
+  "agency": null,
+  "source": "vehicles.json",
+  "generator": "heavy",
+  "size_m": [
+   6.55,
+   2.48,
+   3.06
+  ],
+  "lods": [
+   {
+    "triangles": 10600,
+    "digest": "c803b77c2a5aa92d"
+   },
+   {
+    "triangles": 4496,
+    "digest": "91f60d6748cd62b3"
+   },
+   {
+    "triangles": 1252,
+    "digest": "f893bf6ccf53668d"
+   }
+  ],
+  "parts": [
+   "body",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "sockets": [
+   "load",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ {
   "id": "delivery_van",
   "name": "Delivery van",
   "category": "vehicle",
@@ -7297,12 +7381,12 @@
   ],
   "lods": [
    {
-    "triangles": 10952,
-    "digest": "d00d22513fcb79c1"
+    "triangles": 11124,
+    "digest": "af893771b49e21f6"
    },
    {
-    "triangles": 5200,
-    "digest": "113bebcf55f7cac6"
+    "triangles": 5056,
+    "digest": "799958baed79a117"
    },
    {
     "triangles": 1340,
@@ -7339,16 +7423,16 @@
   ],
   "lods": [
    {
-    "triangles": 11920,
-    "digest": "bb34d039786a7f97"
+    "triangles": 11968,
+    "digest": "55faa140430f1fd0"
    },
    {
-    "triangles": 5488,
-    "digest": "9a4ccaa38f1c4ba6"
+    "triangles": 5344,
+    "digest": "a64e685ab34ed254"
    },
    {
     "triangles": 1532,
-    "digest": "0655bb8b3cc01792"
+    "digest": "6402f663a165cd00"
    }
   ],
   "parts": [
@@ -7382,16 +7466,16 @@
   ],
   "lods": [
    {
-    "triangles": 11620,
-    "digest": "d8bb6f725c3706ce"
+    "triangles": 11692,
+    "digest": "4862fdcf44cc11fa"
    },
    {
-    "triangles": 5120,
-    "digest": "6602f8a82438e053"
+    "triangles": 4976,
+    "digest": "f2725969b3316364"
    },
    {
     "triangles": 1384,
-    "digest": "92c7334764321ba0"
+    "digest": "224e94b617ea8ead"
    }
   ],
   "parts": [
@@ -7425,12 +7509,12 @@
   ],
   "lods": [
    {
-    "triangles": 10860,
-    "digest": "fa189c5676af3873"
+    "triangles": 11008,
+    "digest": "35c20af69b5a2d11"
    },
    {
-    "triangles": 5196,
-    "digest": "ed4daae08bae25cb"
+    "triangles": 5052,
+    "digest": "f986add1a2367c09"
    },
    {
     "triangles": 1364,
@@ -7467,16 +7551,16 @@
   ],
   "lods": [
    {
-    "triangles": 11516,
-    "digest": "8bb83535b997ca90"
+    "triangles": 11332,
+    "digest": "d554733f907e9a4f"
    },
    {
-    "triangles": 4952,
-    "digest": "2eed0f630247d14f"
+    "triangles": 4808,
+    "digest": "92c7f1f30ba1130e"
    },
    {
     "triangles": 1384,
-    "digest": "8bba57fb08be5108"
+    "digest": "cb2b949a8d2ea0b6"
    }
   ],
   "parts": [
@@ -7504,22 +7588,22 @@
   "source": "vehicles.json",
   "generator": "heavy",
   "size_m": [
-   6.46,
-   2.54,
-   2.85
+   6.79,
+   2.98,
+   3.44
   ],
   "lods": [
    {
-    "triangles": 4936,
-    "digest": "1540703f8e87c533"
+    "triangles": 6596,
+    "digest": "bc0bd99c9ffaec16"
    },
    {
-    "triangles": 2168,
-    "digest": "d2b66daf55ea8f48"
+    "triangles": 2040,
+    "digest": "33a4221fbe569ef1"
    },
    {
     "triangles": 800,
-    "digest": "920249ff47cf139e"
+    "digest": "715af889f0ec7c16"
    }
   ],
   "parts": [
@@ -7551,16 +7635,16 @@
   ],
   "lods": [
    {
-    "triangles": 11076,
-    "digest": "db9365de8a6f3d54"
+    "triangles": 10812,
+    "digest": "8c2c5e7e7b2f6744"
    },
    {
-    "triangles": 4832,
-    "digest": "a97273217fcd4104"
+    "triangles": 4712,
+    "digest": "bbc5c32b5177e118"
    },
    {
     "triangles": 1404,
-    "digest": "0c621df54197b3f0"
+    "digest": "d8a1c244e977b906"
    }
   ],
   "parts": [
@@ -7592,16 +7676,16 @@
   ],
   "lods": [
    {
-    "triangles": 11684,
-    "digest": "aee163056cea8e25"
+    "triangles": 11484,
+    "digest": "511739f8dcbd7468"
    },
    {
-    "triangles": 4880,
-    "digest": "b678a59a1ececfc3"
+    "triangles": 4736,
+    "digest": "7eef1d6af7f2080f"
    },
    {
     "triangles": 1336,
-    "digest": "672fa11816a36e59"
+    "digest": "8bcd852c5fc94860"
    }
   ],
   "parts": [
@@ -7634,16 +7718,16 @@
   ],
   "lods": [
    {
-    "triangles": 11424,
-    "digest": "9cb5097f4ae891e7"
+    "triangles": 11224,
+    "digest": "839149da23453020"
    },
    {
-    "triangles": 4720,
-    "digest": "b012bf6d47cf5aa2"
+    "triangles": 4576,
+    "digest": "278983c4d546dffe"
    },
    {
     "triangles": 1480,
-    "digest": "52cf37a314fda829"
+    "digest": "2e85cce6bfca19d9"
    }
   ],
   "parts": [
@@ -7676,16 +7760,16 @@
   ],
   "lods": [
    {
-    "triangles": 11168,
-    "digest": "81561e2b7d08c743"
+    "triangles": 10904,
+    "digest": "a76b387a78a13d60"
    },
    {
-    "triangles": 4832,
-    "digest": "82d0701bbae4a4b3"
+    "triangles": 4712,
+    "digest": "07eff66f6b9c183c"
    },
    {
     "triangles": 1472,
-    "digest": "be296f8a956386c4"
+    "digest": "a7a79461cd271d07"
    }
   ],
   "parts": [
@@ -7711,22 +7795,22 @@
   "source": "vehicles.json",
   "generator": "heavy",
   "size_m": [
-   7.49,
-   2.74,
+   7.53,
+   2.8,
    3.63
   ],
   "lods": [
    {
-    "triangles": 5168,
-    "digest": "ecb7eddf9c862a4a"
+    "triangles": 10796,
+    "digest": "184e638a47540fb3"
    },
    {
-    "triangles": 2256,
-    "digest": "f8a1438b70adbe38"
+    "triangles": 4444,
+    "digest": "5048ada236f331f8"
    },
    {
-    "triangles": 780,
-    "digest": "8f4b3112a8d89406"
+    "triangles": 1440,
+    "digest": "a5ed4eecbedfa198"
    }
   ],
   "parts": [
@@ -7752,22 +7836,22 @@
   "source": "vehicles.json",
   "generator": "heavy",
   "size_m": [
-   7.26,
-   2.94,
-   3.23
+   7.59,
+   3.08,
+   3.58
   ],
   "lods": [
    {
-    "triangles": 5140,
-    "digest": "62406542477fd315"
+    "triangles": 6800,
+    "digest": "e16e73fa3867df68"
    },
    {
-    "triangles": 2324,
-    "digest": "d78bff493db52397"
+    "triangles": 2196,
+    "digest": "e69db1ea0be81f6e"
    },
    {
     "triangles": 908,
-    "digest": "b07c282d80bb3983"
+    "digest": "abb77ad2556d08e4"
    }
   ],
   "parts": [
@@ -7799,16 +7883,16 @@
   ],
   "lods": [
    {
-    "triangles": 11336,
-    "digest": "df0b6886be8ec110"
+    "triangles": 11364,
+    "digest": "818f3a1f7aeb3529"
    },
    {
-    "triangles": 5324,
-    "digest": "837e856dcf92634a"
+    "triangles": 5180,
+    "digest": "3c7e26b8199dead2"
    },
    {
     "triangles": 1408,
-    "digest": "e7f15419656e0bfc"
+    "digest": "eb26b02305a3cc32"
    }
   ],
   "parts": [
@@ -7842,16 +7926,16 @@
   ],
   "lods": [
    {
-    "triangles": 4640,
-    "digest": "cee6fa5ddfc0bf9b"
+    "triangles": 6131,
+    "digest": "62578ace443b7365"
    },
    {
-    "triangles": 2112,
-    "digest": "cf2e9b5b810fe410"
+    "triangles": 2711,
+    "digest": "3b5ce75c4662a169"
    },
    {
-    "triangles": 688,
-    "digest": "1e78d233d6523368"
+    "triangles": 866,
+    "digest": "b5fa6800dd00ea2f"
    }
   ],
   "parts": [
@@ -7884,12 +7968,12 @@
   ],
   "lods": [
    {
-    "triangles": 11868,
-    "digest": "50ec1e57bc54e958"
+    "triangles": 11724,
+    "digest": "e1cd57ae2887d3fc"
    },
    {
-    "triangles": 5448,
-    "digest": "44a2a73764d0937c"
+    "triangles": 5264,
+    "digest": "c8b4a0d45bd5a989"
    },
    {
     "triangles": 1516,
@@ -7930,12 +8014,12 @@
   ],
   "lods": [
    {
-    "triangles": 9736,
-    "digest": "41d4d0192ac9298d"
+    "triangles": 9804,
+    "digest": "61aa11f47f52eaac"
    },
    {
-    "triangles": 4544,
-    "digest": "9ae8a1fb75529abc"
+    "triangles": 4424,
+    "digest": "d8f3c13e4889454b"
    },
    {
     "triangles": 1352,
@@ -7972,12 +8056,12 @@
   ],
   "lods": [
    {
-    "triangles": 9576,
-    "digest": "9423711732d64be5"
+    "triangles": 9644,
+    "digest": "d62a4d0ba57e5300"
    },
    {
-    "triangles": 4352,
-    "digest": "6d859d0b84d31274"
+    "triangles": 4232,
+    "digest": "b8de922199620170"
    },
    {
     "triangles": 1228,
@@ -8043,22 +8127,22 @@
   "source": "vehicles.json",
   "generator": "vessel",
   "size_m": [
-   10.13,
-   3.1,
-   5.39
+   10.37,
+   3.2,
+   6.0
   ],
   "lods": [
    {
-    "triangles": 2288,
-    "digest": "aa0584227248968d"
+    "triangles": 5702,
+    "digest": "e09549e5f41a7bb9"
    },
    {
-    "triangles": 1088,
-    "digest": "eb1ea8542d5b2afd"
+    "triangles": 1790,
+    "digest": "cd9b9979c9219807"
    },
    {
-    "triangles": 424,
-    "digest": "6aa6d363410adbfa"
+    "triangles": 669,
+    "digest": "31a31e7d287196c0"
    }
   ],
   "parts": [
@@ -8078,22 +8162,22 @@
   "source": "vehicles.json",
   "generator": "vessel",
   "size_m": [
-   38.38,
-   7.6,
-   10.61
+   38.4,
+   7.7,
+   11.09
   ],
   "lods": [
    {
-    "triangles": 2424,
-    "digest": "d7c95121bef96d88"
+    "triangles": 5692,
+    "digest": "9f49cecf45d270ed"
    },
    {
-    "triangles": 1256,
-    "digest": "33266d25cfb0c882"
+    "triangles": 2028,
+    "digest": "bbca2f2aad016bbb"
    },
    {
-    "triangles": 592,
-    "digest": "7918099375090e90"
+    "triangles": 730,
+    "digest": "e9be5c6e893ba822"
    }
   ],
   "parts": [
@@ -8119,16 +8203,16 @@
   ],
   "lods": [
    {
-    "triangles": 1820,
-    "digest": "455d2a7adba22b79"
+    "triangles": 5140,
+    "digest": "157e89702a2659a4"
    },
    {
-    "triangles": 884,
-    "digest": "e231919e991f43b1"
+    "triangles": 1768,
+    "digest": "7feb98a173b9cb89"
    },
    {
-    "triangles": 668,
-    "digest": "44dec4f7c369111b"
+    "triangles": 812,
+    "digest": "f5ae32ff80ffe7cc"
    }
   ],
   "parts": [
@@ -8151,22 +8235,22 @@
   "source": "vehicles.json",
   "generator": "helicopter",
   "size_m": [
-   15.82,
-   12.3,
+   15.83,
+   12.31,
    3.71
   ],
   "lods": [
    {
-    "triangles": 1820,
-    "digest": "f1c71618a713f18b"
+    "triangles": 5216,
+    "digest": "82666c01d03a463e"
    },
    {
-    "triangles": 884,
-    "digest": "243421c03b446829"
+    "triangles": 1844,
+    "digest": "51551128a307b294"
    },
    {
-    "triangles": 668,
-    "digest": "27a6241a2b3e4011"
+    "triangles": 812,
+    "digest": "100c680f50ff7016"
    }
   ],
   "parts": [

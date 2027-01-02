@@ -2,6 +2,73 @@
 
 What a player notices, the newest first. Details and evidence are in [the ledger](Documentation/LEDGER.md).
 
+## People who look after each other
+
+**Added**
+
+- In a fight, somebody who is hit in the open is pulled behind shelter by a colleague and treated there. Light wounds are dressed in a quiet moment.
+- A squad that loses its leader gets another one. People close up, and what is left of a squad joins the next. The report says so.
+- **Wait near** for groups: vehicles stand ready a few streets from an incident until you send them in.
+- Recorded movements that you have a licence for, for example from Mixamo, can be worn by the people of the game. None is included. See [ANIMATION.md](Documentation/ANIMATION.md).
+
+**Changed**
+
+- People in a fight keep to what they are doing. Before, they ran to and fro, stood in each other and got stuck far more often.
+- On long ways on foot, some people turned back and forth between two corners for ever. They arrive now.
+- People who march together go round houses. Before, somebody far behind could walk through one.
+- Agencies repair small damage themselves, and vehicles with dents stay in service. After days of fighting there are still patrol cars.
+- Boats and helicopters that get no nearer are noticed, and others are sent.
+- Saving keeps the mood of a criminal group that has lost its leader. Before, it was forgotten, and the city went another way after loading.
+- Finding a way on foot takes a quarter of the time, with the same ways. The longer ways of this version had made everyday police work half as expensive again.
+- Very large fights cost half as much again.
+- The same city number gives a different city than before. Saved games go on.
+
+See [FRONTLINE.md](Documentation/FRONTLINE.md) and [ENGINE.md](Documentation/ENGINE.md).
+
+## Helicopters and command
+
+**Added**
+
+- Helicopters fly. They start, climb over the roofs, lean into their turns, hover, look for a place to land and go home by themselves. The rescue helicopter fetches badly hurt people and those far from a road; the police helicopter patrols by day, searches for missing people and circles above armed incidents.
+- They need crews, fuel, service, money and weather that allows it. The minister can order one for an agency.
+- A stretcher between two people who carry an injured person. Before, the person slid along the ground.
+- **Groups** in Operations Mode: choose vehicles, put them into a group, send it to an incident or a district, or call it back. Whoever cannot come says why, and somebody else goes.
+- Cars, trucks and boats need fuel and fill up at their station.
+
+**Changed**
+
+- A crew that cannot go on is replaced at once, and one that gets no nearer takes another way.
+- People no longer stand in one another when they talk, protest or work at a scene.
+- Stretchers and people under arrest are brought round the houses to the vehicle. Before, some jumped there when the time was up.
+- Officers relieved in the street go home at once instead of standing there for up to 17 minutes.
+- At planned arrests, each arriving crew made everybody act once more: officers moved too fast, and the person was more likely to open the door the more crews came. Both are fixed. More people now stay inside, so more houses are searched.
+- On Windows, saving a game kept the results of responses but lost those of patrols, watches, transports and returns. New saves are complete; what an older save lost cannot be brought back.
+- Follow no longer loses somebody who was chosen just before the next report.
+- After a fight, wounded people who surrendered wait for the ambulance. Before, the police could take them to a station while a crew went on treating them where they had been.
+- On foot, light blows add up for 20 seconds. Before, several of them more than a second apart were never recorded.
+- Very large fights cost half as much.
+- The same city number gives a slightly different city than before.
+
+See [COMMAND.md](Documentation/COMMAND.md) and [AVIATION.md](Documentation/AVIATION.md).
+
+## Vehicles, streets and grass
+
+**Added**
+
+- Cars, trucks, boats and helicopters have real cabs: seats, steering wheels, dashboards, pedals, door linings. You can look through their windows.
+- Two new vehicles in the traffic: a pickup and a box truck.
+- Vehicles get dirty with the distance they drive, and rust with their condition. Agency vehicles are cleaned in the workshop, private cars now and then by their owners. Rain makes paint shine.
+- Dust behind vehicles on earth and grass, spray on wet roads, foam behind boats.
+- Grass near the camera, where the map has grass.
+
+**Changed**
+
+- People who meet on the pavement step aside instead of walking through one another.
+- From the street, buildings hidden behind others are no longer drawn: about half the triangles in a narrow street, 1 to 37% fewer in wider places, with the same picture.
+- On a slow computer a flight of the camera takes as long as on a fast one.
+
+What came from Frontline, what did not, the measurements and the limits are in [FRONTLINE.md](Documentation/FRONTLINE.md).
+
 ## Cameras for every scale
 
 **Added**

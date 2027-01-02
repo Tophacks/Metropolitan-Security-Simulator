@@ -203,6 +203,27 @@ void week() {
         if (d.kind == TargetKind::Prop) CHECK(hasProp(at(s.w.edges, d.target), d.cell));
 }
 
+/// People who meet on the pavement step aside for one another, and looking at them changes nothing.
+void room() {
+    Simulation s;
+    CHECK(s.create(town(), 3).empty());
+    s.advance(8 * kHour + 30 * kMinute);
+    const World& w = s.w;
+    int walking = 0, within = 0;
+    const uint64_t before = s.stateHash();
+    for (Id n = 0; n < sizeOf(w.nodes); n += 9) {
+        const auto seen = visibleEntities(s, at(w.nodes, n).x, at(w.nodes, n).y, EntityBudget{});
+        for (const auto& a : seen)
+            for (const auto& b : seen)
+                if (a.person && b.person && a.key < b.key && a.moving && b.moving && std::abs(a.z - b.z) < 1.5)
+                    within += std::hypot(a.x - b.x, a.y - b.y) < 0.3;
+        for (const auto& a : seen) walking += a.person && a.moving;
+    }
+    CHECK(walking > 100);
+    CHECK(within == 0);
+    CHECK(s.stateHash() == before); // whoever looks changes nothing
+}
+
 /// A damaged map file is refused with a reason.
 void refusals() {
     const std::string good = slurp("maps/town12.json");
@@ -231,8 +252,8 @@ void refusals() {
 int main(int argc, char** argv) {
     if (argc < 3) return 2;
     dataFolder = argv[1];
-    const std::map<std::string, void (*)()> groups{
-        {"layout", layout}, {"streets", streets}, {"ground", ground}, {"week", week}, {"refusals", refusals}};
+    const std::map<std::string, void (*)()> groups{{"layout", layout}, {"streets", streets}, {"ground", ground},
+                                                   {"week", week},     {"room", room},       {"refusals", refusals}};
     const auto g = groups.find(argv[2]);
     if (g == groups.end()) return 2;
     g->second();

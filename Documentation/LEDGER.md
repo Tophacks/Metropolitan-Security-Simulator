@@ -297,7 +297,7 @@ What exists and how it behaves is in [EMERGENCY.md](EMERGENCY.md). All of it run
 | Searches | Done | `emergency.search`: some are suspended without a result | The child is a plain figure |
 | Command vehicle, forensic van, rescue truck | Done | asset checks, `emergency.scenes` | |
 | Rescue at sea | **Not done** | | Town12 has no water |
-| Helicopters | **Not done** | | The simulation has no flight |
+| Helicopters | Done later | `aviation.*` | See [AVIATION.md](AVIATION.md). No winch and no pilots to be seen |
 | Windows, Unreal | **Not run** in this work | The source list is checked by `test_unreal_sources.py` | A build with MSVC and one in the engine |
 
 ## The training yard's bodies in the city and in Operations Mode
@@ -313,3 +313,16 @@ What is shared and how is in [PHYSICAL.md](PHYSICAL.md#in-the-city-and-in-operat
 | Injuries and dents caused on foot | Done, in the save and in the replay | `emergency.on_foot`, `Tests/command_centre/bodies.mjs` | Your own injuries and cars are not saved. The small default city has no care for residents, so it refuses injuries |
 | Even motion | Done: the picture's clock no longer runs fast and slow once a second | `beat.test.mjs` | |
 | Rendering speed | Measured in software only | [Benchmarks](../Benchmarks/README.md#the-four-places-side-by-side) | Nobody has measured a graphics card |
+
+## People in a fight, ways, staging, recordings and the engine library
+
+| Area | State | Verified by | Missing |
+|---|---|---|---|
+| Duties, aid, pulling to shelter, leaders, squads that join | Done in the one combat core | `combat.core`; 12 cities with 92 fights each, before and after (`Benchmarks/results/behaviour.json`); `bodies.test.mjs` and pictures for the pulling | Danger on the way is not weighed; two services do not plan together |
+| Ways on foot | Done | `navigation.onfoot` without a city, `society.onfoot` in Town12, 1,200 journeys beside a search in two levels | Two of 1,200 journeys begin in a closed yard and do not arrive |
+| Own workshops, dented vehicles in service | Done | `simulation.*` in `tests.cpp`; patrol cars ready after three days of constant operations: 57 of 150 instead of 4 | |
+| Waiting near an incident | Done | `command.staging` | |
+| Boats and helicopters without progress | Done | `command.aloft` | |
+| Recorded movements | The way to bring them is done | `test_clips.py`, `clips.test.mjs`, `operations.mjs` in a browser, all with recordings made by the tests | **No real Mixamo file was available** |
+| Engine library | Done for combat, ways on foot, physics, saves | `test_engine_boundary.py`; equal hashes before and after the move | Command, decisions, rooms and the viewer are still Metropolitan's ([ENGINE.md](ENGINE.md)) |
+| Frame rate | **Not measured** | | Nobody has run it with a graphics card |

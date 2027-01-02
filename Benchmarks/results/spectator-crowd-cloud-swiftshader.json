@@ -1,0 +1,105 @@
+{
+ "name": "now",
+ "detail": "high",
+ "load": "new city",
+ "at": {
+  "x": 0,
+  "y": 0,
+  "yaw": 0,
+  "up": 330.1434631347656
+ },
+ "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+ "hardware_gpu": false,
+ "rows": [
+  {
+   "people": 25,
+   "figures": 18,
+   "far": 7,
+   "heap_mib": 506,
+   "geometries": 404,
+   "textures": 199,
+   "script_ms": 6.5,
+   "script_p95_ms": 8.7,
+   "script_p99_ms": 9.5,
+   "frame_ms": 430.7,
+   "draws": 364,
+   "triangles": 2159916
+  },
+  {
+   "people": 50,
+   "figures": 34,
+   "far": 16,
+   "heap_mib": 665,
+   "geometries": 483,
+   "textures": 314,
+   "script_ms": 10.3,
+   "script_p95_ms": 12.8,
+   "script_p99_ms": 17,
+   "frame_ms": 1424.8,
+   "draws": 583,
+   "triangles": 2786771
+  },
+  {
+   "people": 100,
+   "figures": 58,
+   "far": 42,
+   "heap_mib": 941,
+   "geometries": 609,
+   "textures": 526,
+   "script_ms": 13.4,
+   "script_p95_ms": 17.9,
+   "script_p99_ms": 21,
+   "frame_ms": 1307.9,
+   "draws": 851,
+   "triangles": 3461627
+  },
+  {
+   "people": 250,
+   "figures": 110,
+   "far": 140,
+   "heap_mib": 1073,
+   "geometries": 675,
+   "textures": 717,
+   "script_ms": 29.4,
+   "script_p95_ms": 40.4,
+   "script_p99_ms": 43.4,
+   "frame_ms": 1347.8,
+   "draws": 1433,
+   "triangles": 4318841
+  },
+  {
+   "people": 500,
+   "figures": 110,
+   "far": 390,
+   "heap_mib": 1268,
+   "geometries": 800,
+   "textures": 905,
+   "script_ms": 34.6,
+   "script_p95_ms": 54.4,
+   "script_p99_ms": 62.6,
+   "frame_ms": 1814.9,
+   "draws": 1456,
+   "triangles": 5400797
+  },
+  {
+   "people": 1000,
+   "figures": 110,
+   "far": 400,
+   "heap_mib": 1267,
+   "geometries": 814,
+   "textures": 933,
+   "script_ms": 49.2,
+   "script_p95_ms": 62.3,
+   "script_p99_ms": 69.9,
+   "frame_ms": 2286.4,
+   "draws": 1792,
+   "triangles": 6601330
+  }
+ ],
+ "key_to_movement": {
+  "frames": 1,
+  "ms": 76
+ },
+ "entities_ms": 3.8,
+ "simulated_hour_ms": 78
+}

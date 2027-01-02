@@ -455,6 +455,15 @@ async function officer(id) {
     d.memories.length > 0 && h('h3', {}, 'Remembers'), d.memories.length > 0 && h('ul', { class: 'list' }, d.memories.slice(-8).reverse().map(m => h('li', { class: 'line' }, h('span', {}, recalls(m), m.where ? h('span', { class: 'muted' }, `, ${m.where}`) : null), h('span', { class: 'muted' }, m.clock)))),
     d.conduct.length > 0 && h('h3', {}, 'Conduct file'), d.conduct.length > 0 && h('ul', { class: 'list' }, [...d.conduct].reverse().map(x => h('li', { class: 'line' }, h('span', {}, `${words(x.kind)}: ${x.result}${x.self_reported ? ', reported by the officer' : ''}`), h('span', { class: 'muted' }, x.clock)))));
 }
+/** The helicopters of one service, or what the minister can do about having none. */
+function airService(a) {
+  const mine = S.aviation?.fleet.filter(f => f.agency === a.id) || [], can = a.helicopter;
+  if (!mine.length && !can) return [];
+  const says = h('p', { class: 'muted' });
+  return [h('h3', {}, 'Air service'), ...mine.map(f => h('p', {}, `${f.callsign}, ${words(f.kind).toLowerCase()}: ${f.phase === 'parked' ? f.crewed ? 'ready on its pad or at a scene' : 'no crew on duty' : `${words(f.phase).toLowerCase()}, ${words(f.task).toLowerCase()}, ${f.height} m up at ${Math.round(f.speed * 3.6)} km/h`}. Fuel ${pct(f.fuel)}, condition ${pct(f.condition)}, ${f.hours} hours flown.`)),
+    !mine.length && h('p', {}, 'This service has no helicopter. One is paid for from its own budget, with a base and a division to fly it, and arrives after three months.'),
+    !mine.length && h('button', { onclick: async () => { const r = await post('/api/command', { type: 'establish_air_service', a: a.id }); says.textContent = r.error ? `Not done: ${r.error}.` : 'The helicopter is on order.'; } }, 'Order a helicopter'), says].filter(Boolean);
+}
 async function record(a) {
   const d = await get('/api/detail?kind=agency&id=' + a.id);
   const list = (title, v) => v.length ? [h('h3', {}, title), h('ul', { class: 'list' }, v.map(x => h('li', {}, x)))] : [];
@@ -471,6 +480,7 @@ async function record(a) {
     h('h3', {}, 'Operations and careers so far'), table(Object.entries(d.operations).map(([k, v]) => [words(k), v])),
     h('h3', {}, 'Spending so far'), table(['payroll', 'fleet', 'training', 'recruitment_drives', 'community_outreach', 'joint_operations', 'legacy_training_ledger', 'welfare', 'equipment', 'overhead', 'oversight', 'reform'].filter(k => k !== 'legacy_training_ledger' || d[k] > 0).filter(k => Number.isFinite(d[k])).map(k => [words(k), money(d[k])])),
     h('p', { class: 'muted' }, `Academy ${d.academy_days} days, probation ${d.probation_days} days, retirement at ${d.retirement_age}.`),
+    ...airService(a),
     h('h3', {}, 'Vehicles'),
     h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Callsign'), h('th', {}, 'Type'), h('th', {}, 'Status'), h('th', { class: 'r' }, 'Condition'), h('th', { class: 'r' }, 'km'))), h('tbody', {}, d.vehicles.map(v => h('tr', {}, h('td', {}, v.callsign), h('td', {}, words(v.kind)), h('td', {}, words(v.status)), h('td', { class: 'r' }, pct(v.condition)), h('td', { class: 'r' }, String(v.km)))))),
     ...list('Record', [...d.history].reverse()));

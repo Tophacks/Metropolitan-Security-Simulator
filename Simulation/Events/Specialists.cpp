@@ -159,7 +159,7 @@ Id Simulation::freeTeam(const Incident& inc, Specialism kind) {
     Id best = kNone;
     double score = -1e18;
     for (const auto& u : w.units) {
-        if (u.incident != kNone || u.ending || specialistOf(u) != static_cast<int>(kind)) continue;
+        if (u.incident != kNone || u.ending || specialistOf(u) != static_cast<int>(kind) || heldBack(u, inc.id)) continue;
         if (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning) continue;
         if (u.status == UnitStatus::Station && !crewTogether(u)) continue;
         const Agency& ag = at(w.agencies, u.agency);

@@ -17,6 +17,10 @@ export function results(o) {
     o.officers_hurt && `${many(o.officers_hurt, 'officer')} hurt`,
     o.others_hurt && `${many(o.others_hurt, 'other person', 'other people')} hurt`,
     o.treated && `${many(o.treated, 'person', 'people')} treated by ambulance crews`,
+    o.sheltered && `${many(o.sheltered, 'person', 'people')} pulled out of the line of fire`,
+    o.dressed && `${many(o.dressed, 'light wound')} seen to on the spot`,
+    o.regrouped && `${many(o.regrouped, 'team')} joined another after losses`,
+    (o.vehicles_dented || o.vehicles_out || o.vehicles_lost) && `Vehicles: ${[o.vehicles_dented && `${o.vehicles_dented} dented and still in service`, o.vehicles_out && `${o.vehicles_out} out of service`, o.vehicles_lost && `${o.vehicles_lost} written off`].filter(Boolean).join(', ')}`,
     o.cost && `Cost ${Math.round(o.cost).toLocaleString('en')}`,
     o.deaths && `${many(o.deaths, 'death')}`,
   ].filter(Boolean);

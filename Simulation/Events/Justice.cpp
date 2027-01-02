@@ -29,6 +29,9 @@ bool Simulation::atDoor(Id unit) const {
 }
 
 bool Simulation::engaged(Id unit, bool battles) const {
+    if (w.aviation.enabled) // somebody is being carried to the helicopter
+        if (const Aircraft* a = aircraftOf(at(w.units, unit).vehicle); a && a->patient != kNone && carrierOf(a->patient))
+            return true;
     if (const Engagement* e = battles ? engagementNow() : nullptr; e && e->fighting)
         for (const auto& q : e->battle.squads)
             if (q.host == unit) return true;
@@ -422,7 +425,7 @@ void Simulation::contactStep(Id id) {
         double x, y, h;
         vehiclePosition(v, x, y, h);
         const double gx = x + 1.5 * std::sin(h), gy = y - 1.5 * std::cos(h);
-        const double left = stride(them, gx, gy, 1.15);
+        const double left = walkTo(them, {PlaceKind::Point, nodeOf(v.place), gx, gy, h}, 1.15); // round the houses if need be
         me.x = them.x - 0.45 * std::cos(them.heading) - 0.45 * std::sin(them.heading);
         me.y = them.y - 0.45 * std::sin(them.heading) + 0.45 * std::cos(them.heading);
         me.heading = them.heading;
@@ -537,7 +540,7 @@ void Simulation::crewLooks(Id unit) {
     if (engagementAt(u.incident)) return; // see Engagements.cpp
     const Id incident = u.incident;
     if (Operation* op = operationAt(incident); op && !provides(at(w.vehicles, u.vehicle).kind, Capability::Medical)) {
-        if (op->stage == OpStage::Travel) schedule(w.now + 1, EventType::OperationStep, op->id);
+        if (op->stage == OpStage::Travel) operationNext(*op, w.now + 1);
         return;
     }
     if (provides(at(w.vehicles, u.vehicle).kind, Capability::Medical) && at(w.agencies, u.agency).can[idx(Capability::Medical)]) {

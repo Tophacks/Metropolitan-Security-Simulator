@@ -17,6 +17,8 @@ test('whoever lies hurt in the city lies here too, without a second wind, and ge
 });
 test('one scuffle is one report, and a slight one is none', () => {
   const h = new Harm(); h.add(5, 20, 0); h.add(5, 20, 30); h.add(9, 5, 30); assert.deepEqual(h.due(60), []); assert.deepEqual(h.due(110), [[5, 0.36]]); assert.deepEqual(h.due(999), []);
+  const slow = new Harm(); slow.add(5, 9, 0); assert.deepEqual(slow.due(200), [], 'one light blow'); slow.add(5, 9, 200); assert.deepEqual(slow.due(280), [[5, 0.172]], 'a second one a little later counts together with it');
+  const late = new Harm(); late.add(5, 9, 0); assert.deepEqual(late.due(1300), []); late.add(5, 9, 1400); assert.deepEqual(late.due(1500), [], 'by then they have recovered');
 });
 test('harm by a vehicle names who drove it, and does not make them an opponent', () => {
   const w = world(), me = person(w, 20, 0), c = person(w, 0, 0); w.index?.(); w.tick(); w.events.length = 0;

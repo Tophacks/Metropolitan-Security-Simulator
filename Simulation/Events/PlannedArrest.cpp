@@ -98,10 +98,20 @@ void Simulation::operationStep(Id id) {
     case OpStage::Travel:
     case OpStage::Encounter:
     case OpStage::Searching:
+        if (op.next && op.next != w.now) return; // something else was arranged since
+        op.next = 0;
         return operationEncounter(op);
     default:
         return;
     }
+}
+
+/// Each crew that arrives hurries the operation along. There is still only one next step, or everybody would move once for each
+/// crew.
+void Simulation::operationNext(Operation& op, SimTime t) {
+    if (op.next > w.now && op.next <= t) return;
+    op.next = t;
+    schedule(t, EventType::OperationStep, op.id);
 }
 
 /// Somebody answers for it. They judge the risk from the file, choose the hour and say how many crews it takes.
@@ -203,7 +213,7 @@ void Simulation::operationBriefing(Operation& op) {
         if (u.agency != op.agency || u.status == UnitStatus::OffDuty || u.crew.empty()) continue;
         if (!provides(at(w.vehicles, u.vehicle).kind, Capability::Patrol)) continue;
         ++onDuty, late += u.shiftEnds - w.now < 2 * kHour;
-        if (u.incident != kNone || u.ending || u.shiftEnds - w.now < 2 * kHour || engaged(u.id) ||
+        if (u.incident != kNone || u.ending || u.shiftEnds - w.now < 2 * kHour || engaged(u.id) || heldBack(u) ||
             (u.status != UnitStatus::Station && u.status != UnitStatus::Patrolling && u.status != UnitStatus::Returning))
             continue;
         double skill = 0;
@@ -301,7 +311,7 @@ void Simulation::operationEncounter(Operation& op) {
     }
     if (op.stage == OpStage::Travel) {
         if (there.empty() || (!coming.empty() && w.now - inc.arrived < kLatecomers)) {
-            if (!there.empty()) schedule(w.now + 10, EventType::OperationStep, op.id);
+            if (!there.empty()) operationNext(op, w.now + 10);
             return;
         }
         op.stage = OpStage::Encounter;
@@ -332,7 +342,7 @@ void Simulation::operationEncounter(Operation& op) {
     if (op.contact != kNone) { // somebody has come out; from here on it is between them and the officers
         const PoliceContact& k = at(w.society.contacts, op.contact);
         if (k.stage != ContactStage::Transport && k.stage != ContactStage::Over && k.stage != ContactStage::Aid)
-            return schedule(w.now + 5, EventType::OperationStep, op.id);
+            return operationNext(op, w.now + 5);
         const bool detained = k.stage == ContactStage::Transport || c.state == CivilianState::Custody;
         const bool hurt = k.stage == ContactStage::Aid || (k.stage == ContactStage::Over && k.hurt && !detained);
         op.result = detained ? (k.force == 0 && !k.ran ? OpResult::Surrendered : OpResult::Arrested)
@@ -356,15 +366,15 @@ void Simulation::operationEncounter(Operation& op) {
             if (u != k.unit && !provides(at(w.vehicles, at(w.units, u).vehicle).kind, Capability::Medical))
                 for (Id p : at(w.units, u).crew)
                     if (at(w.people, p).body.at.kind == PlaceKind::Point) walkIn(p, op.building);
-        return schedule(w.now + r.between(6, 14) * kMinute, EventType::OperationStep, op.id);
+        return operationNext(op, w.now + r.between(6, 14) * kMinute);
     }
 
     if (op.inside) return entryStep(op, there);
     if (op.entrant != kNone && op.contact == kNone) {
         if (!startsSearch(op)) return operationEnds(op, OpResult::BrokenOff, "the crews come out again");
-        return schedule(w.now + 1, EventType::OperationStep, op.id);
+        return operationNext(op, w.now + 1);
     }
-    if (there.empty()) return schedule(w.now + 30, EventType::OperationStep, op.id);
+    if (there.empty()) return operationNext(op, w.now + 30);
     std::stable_partition(there.begin(), there.end(),
                           [&](Id u) { return provides(at(w.vehicles, at(w.units, u).vehicle).kind, Capability::Patrol); });
     operationPositions(op, there);
@@ -372,7 +382,7 @@ void Simulation::operationEncounter(Operation& op) {
     const Unit& first = at(w.units, there[0]);
     const Place door = doorstep(op.building);
     const Place& lead = at(w.people, first.crew[0]).body.at;
-    const auto again = [&] { schedule(w.now + kStep, EventType::OperationStep, op.id); };
+    const auto again = [&] { operationNext(op, w.now + kStep); };
     if (std::hypot(lead.x - door.x, lead.y - door.y) > 2.5 && waited < 4 * kMinute) return again();
     if (waited % 4 > 1) return again(); // calls, and listens
 

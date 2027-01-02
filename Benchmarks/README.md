@@ -35,6 +35,17 @@ the same city to the last byte. A day costs 8% more than before the update, with
 
 Individual officers cost time and memory. Without them (`--officers off`) the same cases take 11, 22, 76, 137 and 472 ms, with a peak of 15 to 89 MiB. The two are not the same city, because officers change what happens, so part of each difference is not cost; the largest case was even slower without them. Saves grow from 0.6 to 1.0 MiB for the prototype and from 1.6 to 3.2 MiB for the region with 3000 civilians.
 
+## Many characters at once
+
+```bash
+cmake --build build --target metrosim_agent_benchmark metrosim_combat_benchmark metrosim_character_audit
+build/metrosim_agent_benchmark Simulation/Data 60    # 10 to 500 characters outdoors, one hour
+build/metrosim_combat_benchmark 12                   # fights of 10 to 500 people, 12 of each
+build/metrosim_character_audit Simulation/Data 24 4  # jumps, overlaps, flickering actions: 24 hours, 4 seeds
+```
+
+Results before and after: [COMMAND.md](../Documentation/COMMAND.md#performance).
+
 ## Officers
 
 ```bash
@@ -194,3 +205,30 @@ See [the recorded results](results/obstruction-v9.json).
 ## Spectator view
 
 `Benchmarks/spectator.mjs` measures the 3D view with 10 to 250 people in front of one camera, and can compare two checkouts with `--root`. The comparison of before and after the spectator cameras is in [CAMERA.md](../Documentation/CAMERA.md#measurements).
+
+## People in numbers
+
+Two different things, measured apart. **Simulation**: `metrosim_combat_behaviour 8 1000`, the processor time of one simulated second of one fight; nothing is drawn. **Picture**: `spectator.mjs`, the time that the page itself needs for one frame, with the drawing calls switched off. Both on one shared 4-core cloud machine without a graphics card.
+
+| People | Simulation before, median (95 %) | Simulation now | Picture: script | Figures with a skeleton + light models | Drawing calls |
+|---|---|---|---|---|---|
+| 25 | 0.06 ms (0.14) | 0.07 ms (0.15) | 6 ms (9) | 18 + 7 | 364 |
+| 50 | 0.19 ms (0.34) | 0.27 ms (0.46) | 10 ms (13) | 34 + 16 | 583 |
+| 100 | 0.49 ms (0.74) | 0.47 ms (0.68) | 13 ms (18) | 58 + 42 | 851 |
+| 250 | 1.87 ms (3.21) | 1.30 ms (1.76) | 29 ms (40) | 110 + 140 | 1,433 |
+| 500 | 6.18 ms (9.24) | 3.18 ms (4.30) | 35 ms (54) | 110 + 390 | 1,456 |
+| 1,000 | 17.25 ms (26.53) | 8.71 ms (12.52) | 49 ms (62) | 110 + 400 | 1,792 |
+
+- One second of a fight of 1,000 now takes less than 1 % of a second. With 25 or 50 people it costs slightly more than before, because they do more.
+- **No frame rate is given.** The pictures were drawn by the processor (SwiftShader), which took 0.4 to 2.3 seconds for each. That says nothing about a graphics card, and nobody has measured one yet.
+- At "high", at most 110 figures and 400 light models are drawn. So of 1,000 people in the picture, 490 are not drawn, and the last row does not show what 1,000 would cost. The simulation is not affected by that.
+- From about 250 people on, the script alone takes longer than a frame at 60 pictures a second has (16.7 ms).
+
+`metrosim_operations_behaviour` counts how people behave in the city's own operations, and `metrosim_ways_on_foot` compares ways through Town12. Results: [`behaviour.json`](results/behaviour.json), [`ways-on-foot.json`](results/ways-on-foot.json), [`spectator-crowd-cloud-swiftshader.json`](results/spectator-crowd-cloud-swiftshader.json). What they mean is in [FRONTLINE.md](../Documentation/FRONTLINE.md#the-audit).
+
+```bash
+cmake --build build --target metrosim_combat_behaviour metrosim_operations_behaviour metrosim_ways_on_foot
+build/metrosim_combat_behaviour 8 1000
+build/metrosim_operations_behaviour Simulation/Data 1 12 8
+build/metrosim_ways_on_foot Simulation/Data 300
+```

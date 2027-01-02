@@ -46,6 +46,15 @@ test('somebody who is hit falls with limbs of their own, away from the blow, and
   go(b, a, 4, true); assert.equal(a.fell.doll, null, 'once it lies it costs nothing'); for (const n of ['hand_l', 'hand_r', 'foot_l', 'foot_r']) { const y = a.object.getObjectByName(n).getWorldPosition(new T.Vector3()).y; assert.ok(y < 0.35, `${n} is held up at ${y}`); } assert.equal(b.stats.falls, 1);
 });
 
+test('somebody who is pulled away goes along, lying, with the head first', async () => {
+  const { b, figure } = await make({ boxes: [] }), a = figure(); fall(a, { x: 0, z: 1, hard: true }); b.take(a); go(b, a, 0.3, true); const was = head(a); // not yet on the ground
+  a.v = 1.2; a.gx = -1.2; a.gz = 0;
+  for (let t = 0; t < 5; t += 1 / 60) { a.object.position.x -= 1.2 / 60; b.frame(1 / 60, { x: 0, z: 0 }); b.drive(a, true, 1 / 60); }
+  const at = head(a), hips = a.object.getObjectByName('pelvis').getWorldPosition(new T.Vector3()); assert.ok(at.y < 0.45, `head at ${at.y}`); assert.ok(at.x < was.x - 5);
+  assert.ok(Math.hypot(hips.x - a.object.position.x, hips.z - a.object.position.z) < 1, 'left behind'); assert.ok(hips.x - at.x > 0.35, `the head is ${hips.x - at.x} m ahead`);
+  a.v = 0; for (let t = 0; t < 4 && a.fell; t += 1 / 60) { b.frame(1 / 60, { x: 0, z: 0 }); b.drive(a, false, 1 / 60); } assert.equal(a.fell, null);
+});
+
 test('they get up from the way they lie, without a jump, and the clips get their bones back', async () => {
   const { b, figure } = await make(), a = figure(1, 1, 0.4); a.object.traverse(() => {}); fall(a, { x: 1, z: 0 }); b.take(a); go(b, a, 7, true);
   let was = head(a), most = 0, ends = 0; const first = a.object.getObjectByName('spine_01') || a.object.getObjectByName('pelvis');

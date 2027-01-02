@@ -94,7 +94,8 @@ export class Spectator {
     if (item.unit >= 0) { /* whoever got into a vehicle is where it is */ for (const v of actors.values()) if (!v.person && v.p?.unit === item.unit && v.x !== undefined) return { x: v.object.position.x, y: v.object.position.y, z: v.object.position.z, yaw: v.v > 0.6 ? -v.yaw : undefined }; const m = this.units.get(item.unit); if (m) { const s = this.spot(m); return { ...s, y: ground(s.x, s.z) }; } }
     return null;
   }
-  item(k, p) { return p.person ? { key: k, person: true, id: p.id, officer: !!p.officer, unit: p.unit ?? -1 } : p.unit !== undefined ? { key: k, unit: p.unit, id: p.id } : { key: k, id: p.id, unit: -1 }; }
+  /** What is chosen, with its place at that moment: the camera may be gone before the next report comes. */
+  item(k, p) { const last = { x: p.x, y: this.o.ground(p.x, p.z, p.up), z: p.z }; return p.person ? { key: k, last, person: true, id: p.id, officer: !!p.officer, unit: p.unit ?? -1 } : p.unit !== undefined ? { key: k, last, unit: p.unit, id: p.id } : { key: k, last, id: p.id, unit: -1 }; }
   /** Things on the screen that can be chosen. */
   things() {
     const out = [], { ground } = this.o, S = this.o.state();
@@ -122,7 +123,7 @@ export class Spectator {
       if (f.officer) rows.push(['Service', agency(d?.agency)], ['Rank', words(d?.rank)], ['Division', d?.division_name], ['Unit', u?.callsign]); else rows.push(['Age', d?.age], ['On the way to', d?.destination]);
       rows.push(['Doing', words(p?.doing) || (p ? 'Walking or waiting' : 'Out of sight')], ['Condition', d?.health === undefined ? '' : d.health >= 0.995 ? 'Well' : d.health > 0.7 ? 'Lightly hurt' : d.health > 0 ? 'Hurt' : 'Dead'], ['Fatigue', d?.fatigue]);
     } else {
-      const c = u && await ask('crew', u.id); title = u?.callsign || p?.callsign || words(p?.vehicle) || 'Vehicle'; rows.push(['Service', u && agency(u.agency)], ['Status', u ? STATUS[u.status] || words(u.status) : p?.moving ? 'Driving' : 'Standing'], ['Vehicle', words(u?.vehicle || p?.vehicle)], ['Readiness', c?.readiness === undefined ? '' : Math.round(c.readiness * 100) + ' %']); people = c?.officers || [];
+      const c = u && await ask('crew', u.id); title = u?.callsign || p?.callsign || words(p?.vehicle) || 'Vehicle'; rows.push(['Service', u && agency(u.agency)], ['Status', u ? STATUS[u.status] || words(u.status) : p?.airborne ? 'In the air' : p?.moving ? 'Driving' : 'Standing'], ['Vehicle', words(u?.vehicle || p?.vehicle)], ['Readiness', c?.readiness === undefined ? '' : Math.round(c.readiness * 100) + ' %']); people = c?.officers || [];
     }
     if (this.picked.first !== f) return;
     const key = JSON.stringify([title, rows, people.map(o => [o.name, o.health])]); if (key === this.told) return; this.told = key;

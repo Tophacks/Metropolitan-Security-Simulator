@@ -216,21 +216,28 @@ class Town12AlphaPlaythrough(CityTestCase):
               f"with disorder, {p['arrests']} arrests, {p['admitted']} admitted, {p['deaths']} died")
 
     def test_decisions_have_consequences(self):
-        self.command("set_budget_share", a=0, x=0.02)
-        self.command("dismiss_leader", a=0, b=0)
-        for _ in range(7):
-            self.assertNotIn("error", self.call("api/skip", {"hours": 24}))
-        cut = self.state()
-        self.assertTrue(cut["agencies"][0]["positions"][0]["acting"])
-        self.assertTrue([q for q in cut["establishment"]["searches"] if q["agency"] == 0])
-        self.stop_server()
-        self.setUp()
-        for _ in range(7):
-            self.assertNotIn("error", self.call("api/skip", {"hours": 24}))
-        left = self.state()
-        self.assertLess(cut["agencies"][0]["balance"], left["agencies"][0]["balance"])
-        self.assertLess(cut["agencies"][0]["command"], left["agencies"][0]["command"])
-        self.assertNotEqual(cut["public_safety"], left["public_safety"])
+        # Three cities, each with and without the decisions. What the dismissal costs at once shows in their sum after a week;
+        # in a single one a wrecked vehicle can cost more. test_budget.py looks at each decision alone, and at the monthly payment.
+        balance = {"cut": 0, "left": 0}
+        for seed in (20, 21, 22):
+            after = {}
+            for what in ("cut", "left"):
+                self.stop_server()
+                self.seed = seed
+                self.setUp()
+                if what == "cut":
+                    self.command("set_budget_share", a=0, x=0.02)
+                    self.command("dismiss_leader", a=0, b=0)
+                for _ in range(7):
+                    self.assertNotIn("error", self.call("api/skip", {"hours": 24}))
+                after[what] = self.state()
+                balance[what] += after[what]["agencies"][0]["balance"]
+            cut, left = after["cut"], after["left"]
+            self.assertTrue(cut["agencies"][0]["positions"][0]["acting"])
+            self.assertTrue([q for q in cut["establishment"]["searches"] if q["agency"] == 0])
+            self.assertLess(cut["agencies"][0]["command"], left["agencies"][0]["command"])
+            self.assertNotEqual(cut["public_safety"], left["public_safety"])
+        self.assertLess(balance["cut"], balance["left"])
 
 
 class RegionalAlphaPlaythrough(CityTestCase):

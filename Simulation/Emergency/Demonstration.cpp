@@ -26,6 +26,10 @@ const std::vector<Demonstration>& demonstrations() {
          "traffic_collision", "residential", 0.5, 120, 10},
         {"rescue", "Multi-agency rescue", "A building has collapsed; several services look for people under the rubble",
          "building_collapse", "downtown", 0.8, 0, 10},
+        {"air_rescue", "Rescue helicopter", "It takes off, lands near somebody who is badly hurt and brings them to hospital",
+         "medical_emergency", "residential", 0.95, 0, 10},
+        {"air_search", "Search from the air", "A police helicopter circles over the streets while crews search them on foot",
+         "missing_person", "residential", 0.6, 0, 10},
     };
     return all;
 }
@@ -106,6 +110,14 @@ std::string worthWatching(const Simulation& sim, const std::string& key, Id inci
     } else if (key == "rescue") {
         if (s && services.size() >= 2 && workingAt(w, incident, {Chore::Free, Chore::Hose, Chore::Carry, Chore::Inside}) >= 1)
             return scene;
+    } else if (key == "air_rescue" || key == "air_search") {
+        for (const auto& a : w.aviation.fleet) {
+            const Id unit = at(w.vehicles, a.vehicle).unit;
+            if (a.body.ground || unit == kNone) continue;
+            if (key == "air_rescue" ? at(w.units, unit).incident == incident && a.phase == FlightPhase::Climbing
+                                    : a.incident == incident && a.phase == FlightPhase::Orbiting)
+                return "vehicle:" + std::to_string(a.vehicle);
+        }
     }
     return {};
 }
@@ -114,6 +126,15 @@ std::string worthWatching(const Simulation& sim, const std::string& key, Id inci
 Staged stageDemonstration(Simulation& sim, const Demonstration& d, const std::function<void()>& each) {
     World& w = sim.w;
     Staged out;
+    const bool air = std::string(d.key).starts_with("air_");
+    if (air && w.now == 0)
+        for (const char* key : {"metropolitan_police", "fire_ems"})
+            for (Id a = 0; a < sizeOf(w.agencies); ++a)
+                if (at(w.agencies, a).key == key) {
+                    Command order;
+                    order.type = CommandType::EstablishAirService, order.a = a, order.b = 1;
+                    sim.apply(order); // refused when it has one already
+                }
     const SimTime begin = kDay + static_cast<SimTime>(d.hour * static_cast<double>(kHour));
     if (w.now < begin) sim.advanceTo(begin);
     Command c;
@@ -142,8 +163,9 @@ Staged stageDemonstration(Simulation& sim, const Demonstration& d, const std::fu
     for (const SimTime end = w.now + 4 * kHour; w.now < end && !out.reached;) {
         sim.advance(5);
         if (each) each();
-        // Everybody was round the corner: another call, for which somebody may have to come from further away.
-        if (std::string(d.key) == "response" && w.now - at(w.incidents, out.incident).created > 25 * kMinute) {
+        // Everybody was round the corner, or nobody needed a helicopter: another call, for which somebody may have to come from
+        // further away.
+        if ((air || std::string(d.key) == "response") && w.now - at(w.incidents, out.incident).created > 25 * kMinute) {
             const Id another = sizeOf(w.incidents);
             if (sim.apply(c).empty()) out.incident = another;
         }

@@ -12,6 +12,7 @@ import math
 import numpy as np
 
 from ..core.mesh import interpolate
+from . import fittings
 
 
 def mix(a, b, t):
@@ -52,6 +53,7 @@ class Coach:
         self.rake = g.get("rake", (1.0, 1.0))
         self.x_front, self.x_rear = self.nose - 0.125 * self.rake[0] - self.bow[0] - self.corner[0], self.tail + 0.12 * self.rake[1] + self.bow[1] + self.corner[1]
         self.tub = tub and lod < 2
+        self.bed = (self.tail + 0.07, X(g["bed"])) if "bed" in g else None  # open load bed behind the cab
         self.floor = self.clear + 0.14
 
     belt = lambda self, x: interpolate(self.beltline, x)
@@ -119,6 +121,8 @@ class Coach:
             if self.x_rear - 0.05 < c < self.x_front + 0.05:
                 xs |= {c + s * (self.arch + 0.003) for s in (-1, 1)} | {c + self.arch * math.cos(math.pi * k / (10, 6, 4)[lod]) for k in range((10, 6, 4)[lod] + 1)}
         xs |= {self.cowl, self.cowl - 0.02, self.deck, self.deck + 0.02}
+        if self.bed:
+            xs |= {self.x_rear + 0.012, self.bed[1], self.bed[1] - 0.02}
         if lod < 2:
             xs |= {p for p in self.edges}
         steps = (12, 7, 4)[lod]
@@ -138,7 +142,8 @@ class Coach:
             zf = self.clear + 0.05 * max(0.0, 1 - min(x - self.tail, self.nose - x) / 0.55) ** 2
             under = [(x, 0.0, zf + 0.02), (x, deep, zf + 0.02), (x, deep, max(p[0][2], zf + 0.02))]
             inside = self.tub and self.deck < x < self.cowl and 2 <= u <= 3
-            over = [np.array((x, p[-1][1] * f, self.floor)) if inside and f < 0.95 else self.top(u, f) for f in fs]
+            loads = self.bed and 2 <= u <= 3 and self.x_rear + 0.006 < x < self.bed[1] - 0.01
+            over = [np.array((x, p[-1][1] * f, self.floor if inside else self.belt(x) - 0.52)) if (inside or loads) and f < 0.95 else self.top(u, f) for f in fs]
             rows.append([tuple(q) for q in under + p + over])
         k_side = len(rows[0])
         kinds = lambda u, k: "trim" if k < 3 else role(u, (vs[k - 3] + vs[k - 2]) / 2) if k < 3 + len(vs) - 1 else None
@@ -152,7 +157,7 @@ class Coach:
                 for k in range(k_side - 1):
                     a, b, c, d = (base + i * k_side + k, base + (i + 1) * k_side + k, base + (i + 1) * k_side + k + 1, base + i * k_side + k + 1)
                     faces.append((a, b, c, d) if side < 0 else (d, c, b, a))
-                    roles.append(kinds(u, k) or ("trim" if self.deck < x < self.cowl and 2 <= u <= 3 and k >= 3 + len(vs) else "paint"))
+                    roles.append(kinds(u, k) or ("trim" if 2 <= u <= 3 and k >= 3 + len(vs) and (self.deck < x < self.cowl or self.bed and x < self.bed[1]) else "paint"))
         # Both halves share the centre line and the points at front and rear.
         keep, seen, where = [], {}, []
         for p in verts:
@@ -309,30 +314,31 @@ def pebble(m, centre, size, role, n=(10, 6), power=0.55, lean=0.0):
     m.loft(rings, role)
 
 
-def interior(m, c, lod, rows=2):
-    """What is seen through the windows: seats, wheel and dashboard."""
+def interior(m, c, lod, rows=2, terminal=False):
+    """The cab: seats in front and a bench behind, dashboard with instruments, steering wheel, pedals, console and door linings."""
     z, w = c.floor, c.half(c.cowl - 0.6)
-    front = c.cowl - (c.cowl - c.header) - 0.42
-    front = min(front, c.cowl - 0.95)
-    grid = (7, 5) if lod == 0 else (4, 3)
-    for r in range(rows):
+    front = min(c.cowl - (c.cowl - c.header) - 0.42, c.cowl - 0.95)
+    for s in (1, -1):
+        fittings.seat(m, front, s * w * 0.44, z, lod)
+    for r in range(1, rows):
         x = front - r * 0.88
         if x < c.deck + 0.25:
             break
-        for s in (1, -1):
-            pebble(m, (x, s * w * 0.44, z + 0.22), (0.52, 0.50, 0.22), "seat", (6, 4) if lod == 0 else grid)
-            pebble(m, (x - 0.30, s * w * 0.44, z + 0.52), (0.16, 0.48, 0.62), "seat", grid, lean=0.30)
-            if lod == 0 and r == 0:
-                pebble(m, (x - 0.42, s * w * 0.44, z + 0.90), (0.10, 0.26, 0.17), "seat", (6, 4))
+        fittings.seat(m, x, 0, z, lod, w * 1.50, head=False, belt=False)
+        for s in (1, -1) if lod == 0 and c.roof(x - 0.55) > z + 1.10 else ():
+            m.box((x - 0.49, s * w * 0.44, z + 0.94), (0.09, 0.24, 0.15), "seat", shift=-0.03)
     top = c.belt(c.cowl) - 0.02
-    m.box((c.cowl - 0.32, 0, top - 0.16), (0.50, w * 1.70, 0.30), "trim", 0.05 if lod == 0 else 0)
-    if lod == 0:  # the steering wheel on its column
-        centre, k = np.array((front + 0.42, w * 0.44, top - 0.02)), 14
-        axis = np.array((-0.88, 0, 0.47))
-        a, b = np.array((0, 1.0, 0)), np.cross(axis, (0, 1.0, 0))
-        ring = [centre + 0.185 * (math.cos(t) * a + math.sin(t) * b) for t in (2 * math.pi * i / k for i in range(k))]
-        rings = [[p + 0.013 * (math.cos(q) * (p - centre) / 0.185 + math.sin(q) * axis) for q in (0, 2.1, 4.2)] for p in ring]
-        verts = [tuple(p) for r in rings for p in r]
-        m.add(verts, [(i * 3 + j, i * 3 + (j + 1) % 3, (i + 1) % k * 3 + (j + 1) % 3, (i + 1) % k * 3 + j) for i in range(k) for j in range(3)], "trim", True)
-        m.beam(centre - axis * 0.02, centre - axis * 0.30, 0.05, "trim")
-        m.beam(ring[0], ring[k // 2], 0.03, "trim", 0.012)
+    fittings.dashboard(m, c.cowl - 0.56, w * 0.86, top, lod, w * 0.44)
+    if lod:
+        return
+    fittings.steering_wheel(m, (front + 0.44, w * 0.44, top - 0.03), (0.88, 0, -0.47))
+    fittings.pedals(m, c.cowl - 0.34, w * 0.44, z)
+    m.box((front + 0.10, 0, z + 0.13), (0.86, 0.19, 0.26), "cabin", 0.03)  # console with the selector
+    m.cylinder((front + 0.24, 0, z + 0.26), (front + 0.22, 0, z + 0.36), 0.022, "trim", 6)
+    m.box((c.header + 0.02, 0, c.roof(c.header) - 0.13), (0.03, 0.23, 0.065), "trim")  # mirror on the windscreen
+    if len(c.doors) > 1:
+        ends = sorted(c.doors)
+        spots = [((a + b) / 2, c.half((a + b) / 2) * 0.97, c.belt((a + b) / 2), s) for a, b in zip(ends, ends[1:]) if b - a < 1.5 for s in (1, -1)]
+        fittings.doors_inside(m, spots[-4:], lod)
+    if terminal:
+        fittings.terminal(m, front + 0.34, z + 0.26)

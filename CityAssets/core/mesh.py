@@ -96,8 +96,8 @@ class Mesh:
         self.smooth[start:start + 2] = [False, False]
         return self
 
-    def loft(self, rings, role, smooth=True, bone=None):
-        """Skin a list of closed rings with the same number of points and cap both ends. `role` may be a function (ring, point)."""
+    def loft(self, rings, role, smooth=True, bone=None, caps=(True, True)):
+        """Skin a list of closed rings with the same number of points and cap the ends that are wanted. `role` may be a function (ring, point)."""
         n = len(rings[0])
         verts = [p for r in rings for p in r]
         faces, roles = [], []
@@ -107,11 +107,12 @@ class Mesh:
                 j = (i + 1) % n
                 faces.append((k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i))
                 roles.append(pick(k, i))
-        faces += [tuple(range(n))[::-1], tuple(range((len(rings) - 1) * n, len(rings) * n))]
-        roles += [pick(-1, 0), pick(len(rings) - 1, 0)]
+        ends = [(tuple(range(n))[::-1], -1), (tuple(range((len(rings) - 1) * n, len(rings) * n)), len(rings) - 1)]
+        faces += [f for (f, _), wanted in zip(ends, caps) if wanted]
+        roles += [pick(k, 0) for (_, k), wanted in zip(ends, caps) if wanted]
         start = len(self.smooth)
         self.add(verts, faces, roles, smooth, bone)
-        self.smooth[start + len(faces) - 2:] = [False, False]
+        self.smooth[start + len(faces) - sum(caps):] = [False] * sum(caps)
         return self
 
     def prism(self, outline, z0, z1, role):

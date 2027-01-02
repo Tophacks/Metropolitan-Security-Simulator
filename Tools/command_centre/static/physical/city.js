@@ -14,7 +14,7 @@ import { down, firstAid, severity } from './health.js';
 
 const REACH = 240, NEAR = 70, FAR = 85, BODIES = 45, FACADE = [6, 60], TARGET_BUILDING = 1, TARGET_VEHICLE = 2, BODYWORK = [2, 26]; // FACADE and BODYWORK follow Physics/DamageModel.h, the targets TargetKind
 const SIZE = { city_bus: [12.6, 2.6, 3.2], fire_engine: [9, 2.6, 3.2], ambulance: [6.7, 2.2, 2.7], armoured_response: [6.4, 2.4, 2.8], delivery_van: [5.9, 2.1, 2.5], repair_van: [6.5, 2.3, 2.8], rescue_truck: [8.2, 2.6, 3.2], command_vehicle: [6.7, 2.2, 2.8], support_van: [7.3, 2.3, 3], armoured_rescue: [7.2, 2.6, 2.9], forensic_van: [5.9, 2.1, 2.5] };
-const SLIGHT = 0.12, SETTLES = 72; // harm that the core does not take down; ticks without another blow, after which one report covers them all
+const SLIGHT = 0.12, SETTLES = 72, FADES = 1200; // harm that the core does not take down; ticks without another blow, after which one report covers them all, and after which a slight one is forgotten
 
 /** Gives a body the condition that the core has for its owner: how well they walk, and whether they lie on the ground. */
 export function condition(world, c, p, low) {
@@ -28,7 +28,7 @@ export class Harm {
   constructor() { this.owed = new Map(); }
   add(key, amount, now) { const o = this.owed.get(key) || { harm: 0, at: 0 }, s = Math.max(0, Math.min(1, amount / 100)); o.harm += s - o.harm * s; o.at = now; this.owed.set(key, o); }
   /** Reports that are due, as [key, severity]. */
-  due(now) { const out = []; for (const [k, o] of this.owed) if (now - o.at >= SETTLES) { this.owed.delete(k); if (o.harm > SLIGHT) out.push([k, Math.round(o.harm * 1000) / 1000]); } return out; }
+  due(now) { const out = []; for (const [k, o] of this.owed) if (now - o.at >= SETTLES) { if (o.harm > SLIGHT) out.push([k, Math.round(o.harm * 1000) / 1000]); else if (now - o.at < FADES) continue; this.owed.delete(k); } return out; }
 }
 
 export class CityWalk {

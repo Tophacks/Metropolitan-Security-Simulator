@@ -280,6 +280,8 @@ void Simulation::collide(Incident& inc, Id mover) {
             const auto& body = w.scenario.damageModel.materials.of[idx(physics::Material::Bodywork)];
             const double loss = std::max(0.05, physics::severity(body.toughness, a.struck));
             addDamage(TargetKind::Vehicle, a.vehicle, loss, incident, DamageCause::Impact, a.side);
+            if (Vehicle& v = at(w.vehicles, a.vehicle); v.status < VehicleStatus::AwaitingRepair)
+                v.status = VehicleStatus::AwaitingRepair; // nobody drives on from a crash before somebody has looked at it
         }
         if (a.civilian != kNone) {
             // What the belt and the bodywork leave of it. Abstract: it only sets how long somebody needs care.

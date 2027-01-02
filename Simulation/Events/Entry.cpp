@@ -43,6 +43,18 @@ void Simulation::enter(Id person, Id building) {
     auto& all = w.society.stays;
     all.erase(std::remove_if(all.begin(), all.end(), [&](const Stay& s) { return s.who == 4 * int64_t{person} + 2; }), all.end());
     at(w.people, person).body.at = {PlaceKind::Building, building};
+    for (const Operation& op : w.society.operations)
+        if (op.inside && op.building == building && op.contact == kNone && op.stage != OpStage::Over) followsIn(op, person);
+}
+
+/// Whoever has just come through the door goes after the rest of the crew, to the room where they look now.
+void Simulation::followsIn(const Operation& op, Id person) {
+    const auto& crew = at(w.units, op.entrant).crew;
+    const auto mine = std::find(crew.begin(), crew.end(), person);
+    const Stay* s = stayOf(4 * int64_t{person} + 2);
+    if (mine == crew.end() || op.room == kNone || (s && s->building == op.building)) return;
+    if (at(w.people, person).body.at.is(PlaceKind::Building, op.building))
+        walkInside(4 * int64_t{person} + 2, op.building, op.room, static_cast<int>(mine - crew.begin()) + 1, w.now);
 }
 
 /// Sends somebody to a room, from where they are inside or from the main door.
@@ -151,16 +163,11 @@ void Simulation::crewOut(Id unit, Id building) {
 void Simulation::entryStep(Operation& op, const std::vector<Id>& there) {
     Rng& r = w.society.rng;
     const Id id = op.id;
-    const auto again = [&] { schedule(w.now + 1, EventType::OperationStep, id); };
+    const auto again = [&] { operationNext(at(w.society.operations, id), w.now + 1); };
     const Civilian& c = at(w.civilians, op.suspect);
     Id lead = kNone;
     const Unit& u = at(w.units, op.entrant);
-    for (int n = 0; Id q : u.crew) { // whoever has just come through the door follows
-        const Stay* s = stayOf(4 * int64_t{q} + 2);
-        if (++n; op.room != kNone && at(w.people, q).body.at.is(PlaceKind::Building, op.building) &&
-                 (!s || s->building != op.building))
-            walkInside(4 * int64_t{q} + 2, op.building, op.room, n, w.now);
-    }
+    for (Id q : u.crew) followsIn(op, q);
     for (Id q : u.crew)
         if (lead == kNone && at(w.people, q).status == PersonStatus::Active &&
             at(w.people, q).body.at.is(PlaceKind::Building, op.building) && stayOf(4 * int64_t{q} + 2))

@@ -1,0 +1,400 @@
+{
+ "note": "Operations Mode, 12 cities (seeds 1 to 12), 8 operations each; metrosim_operations_behaviour. before: cb844c654",
+ "before": {
+  "all": {
+   "fights": 92,
+   "won": 73,
+   "person_seconds": 178097,
+   "jumps": 0,
+   "fell": 935,
+   "reached_by_help": 72,
+   "seconds_until_help": 47.1,
+   "per_1000": {
+    "overlap": 7.93,
+    "hindered": 31.44,
+    "flicker": 15.3,
+    "under_fire_in_the_open": 11.02,
+    "far_from_leader": 65.87
+   }
+  },
+  "building": {
+   "fights": 35,
+   "won": 29,
+   "person_seconds": 50719,
+   "per_1000": {
+    "overlap": 6.98,
+    "hindered": 12.78,
+    "flicker": 9.66,
+    "under_fire_in_the_open": 15.54,
+    "far_from_leader": 21.6
+   },
+   "jumps": 0,
+   "fell": 199,
+   "reached_by_help": 27,
+   "seconds_until_help": 18
+  },
+  "open_ground": {
+   "fights": 9,
+   "won": 6,
+   "person_seconds": 12231,
+   "per_1000": {
+    "overlap": 2.45,
+    "hindered": 4.33,
+    "flicker": 18.56,
+    "under_fire_in_the_open": 2.53,
+    "far_from_leader": 101.8
+   },
+   "jumps": 0,
+   "fell": 92,
+   "reached_by_help": 12,
+   "seconds_until_help": 26
+  },
+  "street": {
+   "fights": 20,
+   "won": 12,
+   "person_seconds": 43110,
+   "per_1000": {
+    "overlap": 0.6,
+    "hindered": 2.85,
+    "flicker": 9.9,
+    "under_fire_in_the_open": 9.97,
+    "far_from_leader": 114.9
+   },
+   "jumps": 0,
+   "fell": 223,
+   "reached_by_help": 26,
+   "seconds_until_help": 95
+  },
+  "three_sides": {
+   "fights": 28,
+   "won": 26,
+   "person_seconds": 72037,
+   "per_1000": {
+    "overlap": 13.92,
+    "hindered": 66.3,
+    "flicker": 21.95,
+    "under_fire_in_the_open": 9.9,
+    "far_from_leader": 61.6
+   },
+   "jumps": 0,
+   "fell": 421,
+   "reached_by_help": 7,
+   "seconds_until_help": 18
+  }
+ },
+ "after": {
+  "all": {
+   "fights": 92,
+   "won": 76,
+   "person_seconds": 169336,
+   "jumps": 0,
+   "fell": 868,
+   "reached_by_help": 498,
+   "seconds_until_help": 9.5,
+   "per_1000": {
+    "overlap": 0.72,
+    "hindered": 1.46,
+    "flicker": 8.23,
+    "under_fire_in_the_open": 7.8,
+    "far_from_leader": 18.63
+   }
+  },
+  "building": {
+   "fights": 28,
+   "won": 23,
+   "person_seconds": 33758,
+   "per_1000": {
+    "overlap": 3.5,
+    "hindered": 4.89,
+    "flicker": 8.26,
+    "under_fire_in_the_open": 7.88,
+    "far_from_leader": 10.9
+   },
+   "jumps": 0,
+   "fell": 115,
+   "reached_by_help": 26,
+   "seconds_until_help": 17
+  },
+  "open_ground": {
+   "fights": 7,
+   "won": 7,
+   "person_seconds": 4109,
+   "per_1000": {
+    "overlap": 0.0,
+    "hindered": 0.0,
+    "flicker": 23.61,
+    "under_fire_in_the_open": 3.89,
+    "far_from_leader": 32.9
+   },
+   "jumps": 0,
+   "fell": 55,
+   "reached_by_help": 26,
+   "seconds_until_help": 7
+  },
+  "street": {
+   "fights": 18,
+   "won": 12,
+   "person_seconds": 25814,
+   "per_1000": {
+    "overlap": 0.12,
+    "hindered": 0.5,
+    "flicker": 13.05,
+    "under_fire_in_the_open": 9.14,
+    "far_from_leader": 19.2
+   },
+   "jumps": 0,
+   "fell": 140,
+   "reached_by_help": 88,
+   "seconds_until_help": 10
+  },
+  "three_sides": {
+   "fights": 39,
+   "won": 34,
+   "person_seconds": 105655,
+   "per_1000": {
+    "overlap": 0.01,
+    "hindered": 0.66,
+    "flicker": 6.45,
+    "under_fire_in_the_open": 7.6,
+    "far_from_leader": 20.4
+   },
+   "jumps": 0,
+   "fell": 558,
+   "reached_by_help": 358,
+   "seconds_until_help": 9
+  }
+ },
+ "core_note": "metrosim_combat_behaviour 8 1000: the combat core alone, processor time of one simulated second, one core of a shared 4-core cloud machine; nothing is drawn",
+ "core_before": [
+  {
+   "people": 25,
+   "median_us": 56.4,
+   "p95_us": 143.9,
+   "max_us": 524.0,
+   "seconds_per_fight": 399,
+   "person_seconds": 66815,
+   "per_1000": {
+    "overlap": 5.49,
+    "hindered": 52.55,
+    "flicker": 91.01,
+    "under_fire_in_the_open": 1.56,
+    "far_from_leader": 176.6
+   },
+   "jumps": 0,
+   "fell": 39,
+   "reached_by_help": 5,
+   "seconds_until_help": 11
+  },
+  {
+   "people": 50,
+   "median_us": 192.3,
+   "p95_us": 335.6,
+   "max_us": 948.6,
+   "seconds_per_fight": 399,
+   "person_seconds": 145360,
+   "per_1000": {
+    "overlap": 12.77,
+    "hindered": 36.95,
+    "flicker": 113.54,
+    "under_fire_in_the_open": 0.46,
+    "far_from_leader": 133.6
+   },
+   "jumps": 0,
+   "fell": 75,
+   "reached_by_help": 17,
+   "seconds_until_help": 23
+  },
+  {
+   "people": 100,
+   "median_us": 485.6,
+   "p95_us": 739.5,
+   "max_us": 2071.5,
+   "seconds_per_fight": 399,
+   "person_seconds": 275089,
+   "per_1000": {
+    "overlap": 4.31,
+    "hindered": 44.53,
+    "flicker": 83.13,
+    "under_fire_in_the_open": 0.65,
+    "far_from_leader": 143.8
+   },
+   "jumps": 0,
+   "fell": 192,
+   "reached_by_help": 40,
+   "seconds_until_help": 29
+  },
+  {
+   "people": 250,
+   "median_us": 1874.4,
+   "p95_us": 3213.7,
+   "max_us": 8501.1,
+   "seconds_per_fight": 399,
+   "person_seconds": 677662,
+   "per_1000": {
+    "overlap": 10.76,
+    "hindered": 46.39,
+    "flicker": 62.1,
+    "under_fire_in_the_open": 0.73,
+    "far_from_leader": 153.2
+   },
+   "jumps": 0,
+   "fell": 523,
+   "reached_by_help": 118,
+   "seconds_until_help": 36
+  },
+  {
+   "people": 500,
+   "median_us": 6177.6,
+   "p95_us": 9240.6,
+   "max_us": 23967.7,
+   "seconds_per_fight": 399,
+   "person_seconds": 1348899,
+   "per_1000": {
+    "overlap": 17.58,
+    "hindered": 47.72,
+    "flicker": 51.76,
+    "under_fire_in_the_open": 0.73,
+    "far_from_leader": 154.4
+   },
+   "jumps": 0,
+   "fell": 1041,
+   "reached_by_help": 284,
+   "seconds_until_help": 42
+  },
+  {
+   "people": 1000,
+   "median_us": 17245.6,
+   "p95_us": 26528.2,
+   "max_us": 64351.7,
+   "seconds_per_fight": 399,
+   "person_seconds": 2644024,
+   "per_1000": {
+    "overlap": 25.05,
+    "hindered": 48.43,
+    "flicker": 47.04,
+    "under_fire_in_the_open": 0.82,
+    "far_from_leader": 158.8
+   },
+   "jumps": 0,
+   "fell": 2238,
+   "reached_by_help": 546,
+   "seconds_until_help": 46
+  }
+ ],
+ "core_after": [
+  {
+   "people": 25,
+   "median_us": 65.4,
+   "p95_us": 146.0,
+   "max_us": 301.2,
+   "seconds_per_fight": 395,
+   "person_seconds": 64944,
+   "per_1000": {
+    "overlap": 0.4,
+    "hindered": 10.1,
+    "flicker": 10.49,
+    "under_fire_in_the_open": 3.16,
+    "far_from_leader": 113.6
+   },
+   "jumps": 0,
+   "fell": 49,
+   "reached_by_help": 22,
+   "seconds_until_help": 19
+  },
+  {
+   "people": 50,
+   "median_us": 266.3,
+   "p95_us": 460.2,
+   "max_us": 1568.5,
+   "seconds_per_fight": 399,
+   "person_seconds": 142508,
+   "per_1000": {
+    "overlap": 0.61,
+    "hindered": 9.15,
+    "flicker": 9.2,
+    "under_fire_in_the_open": 0.45,
+    "far_from_leader": 88.6
+   },
+   "jumps": 0,
+   "fell": 77,
+   "reached_by_help": 31,
+   "seconds_until_help": 19
+  },
+  {
+   "people": 100,
+   "median_us": 466.5,
+   "p95_us": 677.4,
+   "max_us": 1097.2,
+   "seconds_per_fight": 399,
+   "person_seconds": 273343,
+   "per_1000": {
+    "overlap": 0.49,
+    "hindered": 11.4,
+    "flicker": 10.14,
+    "under_fire_in_the_open": 0.9,
+    "far_from_leader": 92.2
+   },
+   "jumps": 0,
+   "fell": 185,
+   "reached_by_help": 90,
+   "seconds_until_help": 35
+  },
+  {
+   "people": 250,
+   "median_us": 1303.4,
+   "p95_us": 1764.2,
+   "max_us": 2967.0,
+   "seconds_per_fight": 399,
+   "person_seconds": 666099,
+   "per_1000": {
+    "overlap": 0.4,
+    "hindered": 10.7,
+    "flicker": 9.96,
+    "under_fire_in_the_open": 0.68,
+    "far_from_leader": 84.4
+   },
+   "jumps": 0,
+   "fell": 570,
+   "reached_by_help": 284,
+   "seconds_until_help": 33
+  },
+  {
+   "people": 500,
+   "median_us": 3180.8,
+   "p95_us": 4300.4,
+   "max_us": 7207.9,
+   "seconds_per_fight": 399,
+   "person_seconds": 1315169,
+   "per_1000": {
+    "overlap": 0.49,
+    "hindered": 10.97,
+    "flicker": 10.56,
+    "under_fire_in_the_open": 0.67,
+    "far_from_leader": 94.9
+   },
+   "jumps": 0,
+   "fell": 1162,
+   "reached_by_help": 595,
+   "seconds_until_help": 32
+  },
+  {
+   "people": 1000,
+   "median_us": 8714.2,
+   "p95_us": 12524.2,
+   "max_us": 23597.8,
+   "seconds_per_fight": 399,
+   "person_seconds": 2609303,
+   "per_1000": {
+    "overlap": 0.52,
+    "hindered": 11.55,
+    "flicker": 10.67,
+    "under_fire_in_the_open": 1.2,
+    "far_from_leader": 108.2
+   },
+   "jumps": 0,
+   "fell": 2251,
+   "reached_by_help": 1155,
+   "seconds_until_help": 34
+  }
+ ]
+}

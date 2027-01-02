@@ -38,7 +38,7 @@ export function focusOf(people, was, now) {
   const foe = p => able.filter(q => q.side !== p.side).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
   const old = was && now < was.until && able.find(p => p.id === was.id);
   if (old) return { ...was, who: old, foe: foe(old) };
-  const worth = p => ({ fire: 5, run: 4, walk: 3, reload: 3, treat: 3, fall_back: 3, aim: 2 }[p.act] || 0) + Math.min(3, able.filter(q => q.side === p.side && q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 9).length) + (p.side === 0 ? 1 : 0) - (p.id === was?.id ? 3 : 0) - Math.min(3, Math.hypot(p.x - (foe(p)?.x ?? p.x), p.z - (foe(p)?.z ?? p.z)) / 25);
+  const worth = p => ({ fire: 5, run: 4, walk: 3, reload: 3, treat: 3, drag: 5, fall_back: 3, aim: 2 }[p.act] || 0) + Math.min(3, able.filter(q => q.side === p.side && q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 9).length) + (p.side === 0 ? 1 : 0) - (p.id === was?.id ? 3 : 0) - Math.min(3, Math.hypot(p.x - (foe(p)?.x ?? p.x), p.z - (foe(p)?.z ?? p.z)) / 25);
   const who = able.reduce((a, b) => worth(b) > worth(a) ? b : a);
   return { id: who.id, who, foe: foe(who), until: now + 7000 };
 }

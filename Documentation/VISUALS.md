@@ -33,7 +33,8 @@ Judged from the same saved cities and cameras before and after, in the order of 
 | Walk, run and sprint | made again | the other clips are blended instead of jumped |
 | City map and buildings (Town12) | kept, new surfaces | geography must not change |
 | Patrol car (CARLA, CC BY 4.0) | kept | already the best model in the city |
-| Armoured vehicles, city bus, support van, excavator | kept | flat plates suit them; the bus deserves more |
+| Armoured vehicles, city bus, support van, boats, helicopters | made again or fitted out, see [FRONTLINE.md](FRONTLINE.md) | windows were painted plates and there was nothing inside |
+| Excavator | kept | flat plates suit it |
 
 ## Three.js or Unreal
 
@@ -58,6 +59,8 @@ An engine change would bring the lower half of this table. It would also need a 
 | Ambient occlusion, glow | no | no | yes | finer |
 | Lamps that light the street | none | 4 | 6 | 10 |
 | Rain and snow in the air | no | light | full | dense |
+| Dust, spray and foam, pieces at most | none | 400 | 900 | 1600 |
+| Grass around the camera | none | 18 m | 28 m | 38 m |
 
 Low keeps the plain light of before and is meant for computers without a graphics card.
 
@@ -65,7 +68,7 @@ The cost is measured together with the cameras, by software drawing only: see [C
 
 ## Still open in this update
 
-- Comparison pictures of before and after from the same cameras are not in this document yet.
+- Comparison pictures of people, before and after from the same cameras, are not in this document yet. Those of vehicles are in [FRONTLINE.md](FRONTLINE.md).
 - The soft shadow below standing people can lie up to 0.4 m beside their feet.
 - Injuries, marks and sounds of a hit are in and have tests, but have not been looked at indoors or with blood switched off.
 - Wet pavement can show a hard blue spot beside a beacon, and the underside of some vehicles is too bright.

@@ -112,7 +112,9 @@ def test_a_player_commands_a_sandbox(game):
     c = game.campaign()
     assert c["operations"][-1]["kind"] == "stronghold" and c["settings"]["ground"] == 4 and e["stage"] == "planning" and not e["delegated"]
     assert int(game.get("/api/state")["state"]["now"] % 86400 // 3600) == 13
-    team = min((t for t in c["ready"] if t["kind"] == "response"), key=lambda t: t["away"])
+    team = min((t for t in c["ready"] if t["kind"] == "response" and not t["sent"]), key=lambda t: t["away"])
+    for t in c["ready"]:  # a crew that was close by may have gone there by itself
+        assert not t["sent"] or "already" in order("operations_deploy", a=t["unit"], b=1)["error"]
     assert order("operations_deploy", a=team["unit"], b=1) == {"ok": True} and "error" in order("operations_deploy", a=team["unit"], b=0)
     assert order("operations_request", a=2) == {"ok": True}
     now = game.campaign()

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 namespace metro {
 
@@ -84,6 +85,17 @@ std::string campaignJson(const Simulation& sim) {
             o.integer("crews", m->crews), o.integer("specialists", m->specialists), o.integer("services", m->services);
             o.num("cost", m->cost, 0);
             counts(o, *m);
+            o.integer("sheltered", m->sheltered), o.integer("dressed", m->dressed), o.integer("regrouped", m->regrouped);
+            int dented = 0, broken = 0, lost = 0; // vehicles of the services, each once, by the worst of it
+            std::map<Id, int> worst;
+            for (const auto& d : w.damages)
+                if (m->incident != kNone && d.incident == m->incident && d.kind == TargetKind::Vehicle &&
+                    at(w.vehicles, d.target).agency != kNone) {
+                    int& how = worst[d.target];
+                    how = std::max(how, d.replacement ? 3 : d.severity >= 0.3 ? 2 : 1);
+                }
+            for (const auto& [vehicle, how] : worst) dented += how == 1, broken += how == 2, lost += how == 3;
+            o.integer("vehicles_dented", dented), o.integer("vehicles_out", broken), o.integer("vehicles_lost", lost);
         });
         j.num("funds", k.funds, 0), j.num("spent", k.spent, 0);
         {

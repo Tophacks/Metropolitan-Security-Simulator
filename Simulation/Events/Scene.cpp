@@ -119,6 +119,14 @@ template <class Each> bool anybodyOutside(const World& w, Each each) {
     const auto here = [&](const Place& p) { return p.kind == PlaceKind::Point && each(p); };
     for (const auto& b : s.beats)
         if (here(at(w.people, b.person).body.at)) return true;
+    for (const auto& m : s.meetings)
+        if (!m.over)
+            for (const Id c : {m.a, m.b})
+                if (const auto& q = at(w.civilians, c); q.mover == kNone && here(q.body.at)) return true;
+    for (const auto& a : s.assemblies)
+        if (a.phase != AssemblyPhase::Over)
+            for (const auto& m : a.members)
+                if (m.presence == Presence::Here && here(at(w.civilians, m.civilian).body.at)) return true;
     for (size_t i = s.contacts.size(); i > 0 && i + kRecent > s.contacts.size(); --i)
         if (const auto& k = s.contacts[i - 1]; k.stage != ContactStage::Over && k.stage != ContactStage::Transport &&
                                                k.building == kNone && here(at(w.civilians, k.civilian).body.at))
@@ -145,6 +153,29 @@ template <class Each> bool anybodyOutside(const World& w, Each each) {
 bool Simulation::roomAt(double x, double y, const Place& me, double nearest) const {
     return clearOfCars(x, y) &&
            !anybodyOutside(w, [&](const Place& p) { return &p != &me && std::hypot(p.x - x, p.y - y) < nearest; });
+}
+
+Place Simulation::freeSpot(Place wanted, const Place& me, double gap) const {
+    if (wanted.kind != PlaceKind::Point || !w.society.enabled) return wanted;
+    constexpr double kFar = 4;
+    std::vector<Point2> others;
+    const auto note = [&](const Body& b) {
+        if (&b.at == &me || b.mover != kNone || b.at.kind != PlaceKind::Point) return;
+        if (std::hypot(b.at.x - wanted.x, b.at.y - wanted.y) < kFar + gap) others.push_back({b.at.x, b.at.y});
+    };
+    for (const auto& c : w.civilians) note(c.body);
+    for (const auto& p : w.people) note(p.body);
+    const auto taken = [&](double x, double y) {
+        return std::any_of(others.begin(), others.end(), [&](const Point2& o) { return std::hypot(o.x - x, o.y - y) < gap; });
+    };
+    if (!taken(wanted.x, wanted.y)) return wanted;
+    const bool open = outside(wanted.x, wanted.y);
+    for (int k = 1; 0.4 * std::sqrt(k) < kFar; ++k) { // further and further out, all around
+        const double r = 0.4 * std::sqrt(k), x = wanted.x + r * std::cos(2.4 * k), y = wanted.y + r * std::sin(2.4 * k);
+        if (taken(x, y) || !clearOfCars(x, y) || (open && !inSight(wanted.x, wanted.y, x, y))) continue;
+        return wanted.x = x, wanted.y = y, wanted;
+    }
+    return wanted;
 }
 
 double Simulation::stride(Place& me, double x, double y, double metres) const {
@@ -515,13 +546,13 @@ SimTime Simulation::walkBack(Id unit) {
     SimTime slow = 0;
     for (Id p : u.crew) {
         const Place here = at(w.people, p).body.at;
-        if (here.kind != PlaceKind::Point || atBase(v)) continue;
+        if (here.kind != PlaceKind::Point || (atBase(v) && !isAircraft(v.kind))) continue;
         const double away = std::hypot(here.x - x, here.y - y);
         if (away < 2 || away > 600) continue;
         if (!outside(here.x, here.y))
             slow = std::max<SimTime>(slow, 45); // still in a building
         else if (!inSight(here.x, here.y, x, y))
-            slow = std::max(slow, static_cast<SimTime>(0.4 * away)); // has to go round it
+            slow = std::max(slow, static_cast<SimTime>(15 + 0.8 * away)); // has to go round it
         out.push_back({p, here});
         furthest = std::max(furthest, away);
     }

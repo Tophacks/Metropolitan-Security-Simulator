@@ -18,7 +18,7 @@ std::string Simulation::create(const Scenario& scenario, uint64_t seed, bool off
     // lane occupancy, particularly while vehicles are being created.
     parking_ = std::make_shared<Parking>();
     plans_.clear();
-    walled_ = 0;
+    walled_ = false;
     taken_.clear();
     reserved_.clear();
     standing_.clear();
@@ -112,6 +112,7 @@ std::string Simulation::load(const std::string& text) {
     w = std::move(loaded);
     layRoads(w);
     stamp_.clear();
+    walled_ = false;
     if (w.saveVersion >= 4) layoutParking();
     migrate(root);
     if (w.emergency.schema == 0) emergencyFound();
@@ -287,6 +288,12 @@ void Simulation::process(const Event& e) {
         break;
     case EventType::OfficerMoves:
         officerMoves(e.a);
+        break;
+    case EventType::CommandStep:
+        commandStep(e.a);
+        break;
+    case EventType::FlightStep:
+        flightStep(e.a, e.b);
         break;
     case EventType::TowNext:
         towNext(e.a);
@@ -606,7 +613,9 @@ std::string Simulation::apply(Command c) {
         const Id record = blow ? addImpact(kind, c.b, c.x, c.c) : addDamage(kind, c.b, c.x, kNone, DamageCause::Impact, c.c);
         if (record == kNone) return "too slight to record, or already out of service";
         if (kind == TargetKind::Vehicle) // an idle crew stands down with its vehicle; a crew at an incident finishes first
-            if (const Id u = at(w.vehicles, c.b).unit; u != kNone && at(w.units, u).incident == kNone) standDown(u);
+            if (const Id u = at(w.vehicles, c.b).unit;
+                u != kNone && at(w.units, u).incident == kNone && at(w.vehicles, c.b).status >= VehicleStatus::AwaitingRepair)
+                standDown(u);
         break;
     }
     case CommandType::ReportInjury: {
@@ -718,6 +727,17 @@ std::string Simulation::apply(Command c) {
     case CommandType::OperationsOrder:
     case CommandType::OperationsRequest:
         if (std::string problem = campaignCommand(c); !problem.empty()) return problem;
+        break;
+    case CommandType::CommandTogether:
+        if (std::string problem = openTasking(); !problem.empty()) return problem;
+        break;
+    case CommandType::GroupMember:
+    case CommandType::GroupTask:
+        if (std::string problem = groupCommand(c); !problem.empty()) return problem;
+        break;
+    case CommandType::EstablishAirService:
+        if (!agencyOk(c.a)) return "unknown agency";
+        if (std::string problem = establishAir(c.a, c.b == 1); !problem.empty()) return problem;
         break;
     case CommandType::Count:
         return "unknown command";

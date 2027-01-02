@@ -46,6 +46,16 @@
           "belt": [[0, 0.40], [0.04, 0.52], [0.10, 0.59], [0.25, 0.65], [0.55, 0.67], [0.90, 0.69], [0.97, 0.66], [1, 0.50]],
           "glass": [0.26, 0.43, 0.86, 0.97], "pillars": [0.36, 0.53, 0.55, 0.74], "doors": [0.33, 0.54, 0.77]}}},
     {"id": "suv", "name": "Civilian SUV", "base": "suv", "livery": {"paint": "wine"}, "colours": ["wine", "graphite", "white", "olive"], "equipment": ["roof_rack"]},
+    {"id": "pickup", "name": "Pickup truck", "base": "suv", "livery": {"paint": "wine"}, "colours": ["wine", "graphite", "white", "sky"],
+      "geometry": {"length": 5.12, "width": 1.98, "height": 1.84, "wheelbase": 3.15, "axle_offset": 0.02, "wheel_radius": 0.395, "wheel_width": 0.27, "clearance": 0.26, "tumblehome": 0.83, "spokes": 6, "bed": 0.655,
+        "tail_lamps": [0.58, 0.90],
+        "profile": {
+          "top": [[0, 0.47], [0.03, 0.575], [0.09, 0.625], [0.23, 0.655], [0.255, 0.68], [0.385, 0.975], [0.48, 1.0], [0.60, 0.985], [0.635, 0.70], [0.66, 0.655], [1, 0.655]],
+          "belt": [[0, 0.45], [0.04, 0.555], [0.10, 0.61], [0.24, 0.64], [0.55, 0.655], [1, 0.655]],
+          "plan": [[0, 0.78], [0.04, 0.92], [0.12, 0.98], [0.30, 1.0], [0.90, 1.0], [0.97, 0.985], [1, 0.96]],
+          "glass": [0.245, 0.385, 0.60, 0.645], "pillars": [0.325, 0.445, 0.465, 0.575], "lamp": 0.49, "doors": [0.305, 0.455, 0.60]
+        }}},
+    {"id": "box_truck", "name": "Logistics box truck", "category": "vehicle", "generator": "heavy", "body": "cargo", "geometry": {"length": 6.35, "width": 2.12, "height": 3.05, "wheel_radius": 0.38, "wheel_width": 0.24, "axles": [0.155, 0.76]}, "livery": {"paint": "white", "stripe": "sky"}},
     {"id": "delivery_van", "name": "Delivery van", "base": "van", "livery": {"paint": "white", "stripe": "teal"}},
     {"id": "patrol_car", "name": "Metropolitan Police patrol car", "base": "sedan", "agency": "metropolitan_police", "geometry": {"stripe": [0.34, 0.62], "spokes": 8},
       "livery": {"paint": "white", "stripe": "metro_blue", "roof_paint": "white", "badge": "metro_blue", "rim": "steel_dark"}, "equipment": ["light_bar", "badge", "push_bar", "antenna"]},
@@ -85,7 +95,7 @@
       "geometry": {"length": 38, "beam": 7.6, "draft": 2.1, "freeboard": 2.9, "cabin_length": 0.32, "cabin_x": 0.05}, "livery": {"paint": "white", "stripe": "teal", "roof_paint": "white", "metal_dark": "steel_dark"}},
     {"id": "police_helicopter", "name": "Provincial Police helicopter", "category": "aircraft", "generator": "helicopter", "agency": "provincial_police",
       "geometry": {"length": 11.0, "width": 1.85, "height": 3.30, "rotor_radius": 5.2}, "livery": {"paint": "graphite", "stripe": "ochre"}},
-    {"id": "rescue_helicopter", "name": "Coast Guard rescue helicopter", "category": "aircraft", "generator": "helicopter", "agency": "coast_guard",
+    {"id": "rescue_helicopter", "equipment": ["hoist"], "name": "Coast Guard rescue helicopter", "category": "aircraft", "generator": "helicopter", "agency": "coast_guard",
       "geometry": {"length": 13.2, "width": 2.25, "height": 3.90, "rotor_radius": 6.4}, "livery": {"paint": "white", "stripe": "teal"}}
   ]
 }

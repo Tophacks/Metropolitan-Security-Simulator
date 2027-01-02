@@ -37,10 +37,16 @@ The same beginning does not follow itself while another is possible, and the dis
 
 ## What stays
 
-A campaign is an ordinary city with a record of its operations. Injured officers are away until they recover, vehicles go to repair, ammunition and budgets are used up, people in custody are missing from their group,
+A campaign is an ordinary city with a record of its operations. Injured officers are away until they recover, vehicles go to repair, some with dents stay in service, ammunition and budgets are used up, people in custody are missing from their group,
 and groups remember their fights. The record is `World::campaign` (`Simulation/World/Campaign.h`) and is only written to saves of a campaign.
 
 Campaigns are saved in the folder `operations` inside the folder of the saves. A campaign cannot be loaded as a living city or the other way round. The game saves a campaign by itself after each operation, and the city that is left when the other mode opens; both are called *Autosave*.
+
+## What people do for each other
+
+They keep to one thing until it is done. Somebody who is hit in the open is pulled behind shelter by a colleague who can, and then treated. Light wounds are dressed in a quiet moment. A squad that loses its leader gets another one; one that has only a few people left joins the next. The report counts who was brought to shelter, whose wounds were dressed, which squads came together again, and which vehicles have dents, are out of service or lost. What this changed is measured in [FRONTLINE.md](FRONTLINE.md#people-who-decide).
+
+![An officer who was hit is pulled behind a vehicle by a colleague](images/pulled-to-shelter.jpg)
 
 ## Places
 
@@ -112,6 +118,7 @@ All of them are from the running game, drawn without a graphics card.
 - An armed person, two groups who only meet and a planned arrest still rarely come to a firefight, and that is meant. They are the rest of the campaign, and there are more of them in Realism.
 - Living City has its own rules for encounters. It does not use the combat core yet.
 - Vehicles are shelter and transport. They have no weapons and are not destroyed.
+- Squads keep their people together, but two services do not plan together.
 - Smoke indoors has its effect but is not drawn.
 - Services do not command an operation together; the first commander leads the side.
 - Figures, faces, wounds, sounds and the setting for blood belong to the visual overhaul, which is a separate change.
