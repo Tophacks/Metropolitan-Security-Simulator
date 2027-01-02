@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { selectionReady } from './camera_ready.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const home = process.env.METRO_INSTALLED_HOME, serverPath = home ? join(home, 'Tools/command_centre/server.py') : fileURLToPath(new URL('../../Tools/command_centre/server.py', import.meta.url));
@@ -56,7 +57,12 @@ try {
   await page.keyboard.press('h'); assert.equal(await page.locator('#stats').isVisible(), false); assert.equal(await page.locator('#clock').isVisible(), true); await page.keyboard.press('h'); for (const id of ['top', 'bottom', 'marks']) assert.equal(await page.locator('#' + id).isVisible(), false, id); await page.keyboard.press('Escape'); assert.equal(await page.locator('#bottom').isVisible(), true);
   // Choosing by a click, the panel, following and coming back, while the city runs
   await page.keyboard.press('4'); await page.waitForFunction(() => observer.spectator.picked.first); await post('api/speed', { speed: 1 }); await page.waitForFunction(() => { const w = observer.spectator.where(observer.spectator.picked.first), a = observer.rig.at; return w && Math.hypot(w.x - a.x, w.z - a.z) < 12; }); await rest(); await post('api/speed', { speed: 0 });
-  await page.waitForFunction(() => { const s = observer.spectator, w = s.where(s.picked.first), p = w && s.project(w.x, w.y + 0.9, w.z), still = p && window.__at && Math.hypot(p.px - window.__at.px, p.py - window.__at.py) < 1; window.__at = p; return still; }, null, { polling: 1500 }); // the view arrives a moment after the city has stopped
+  // Wait for the paused server tick to be rendered, then for three distinct
+  // pictures with a stable projection. Two timer samples of the same stale
+  // picture are not evidence that the person is stationary.
+  const pausedAt = (await state()).now;
+  await page.evaluate(() => { window.__metroSelectionStable = null; });
+  await page.waitForFunction(selectionReady, pausedAt, { polling: 1500 });
   const spot = await page.evaluate(() => { const s = observer.spectator, w = s.where(s.picked.first), p = s.project(w.x, w.y + 0.9, w.z); s.clear(); return [p.px, p.py]; }); await page.mouse.click(...spot, { delay: 700 }); await page.waitForFunction(() => observer.spectator.picked.first); await page.locator('#picked dl').waitFor(); await page.keyboard.press('h'); assert.equal(await page.locator('#picked').isVisible(), false, 'nothing about the selection in the minimal display'); await page.keyboard.press('h'); await page.keyboard.press('h'); assert.ok((await page.locator('#picked h2').textContent()).length > 1);
   await page.keyboard.press('5'); await rest(); await hold('e', 60); await page.keyboard.press('g'); await rest(); await page.waitForFunction(() => { const w = observer.spectator.where(observer.spectator.picked.first), a = observer.rig.at; return w && Math.hypot(w.x - a.x, w.z - a.z) < 5; });
   // Somebody chosen from the last report is followed although the next reports would be about a place too far from them
