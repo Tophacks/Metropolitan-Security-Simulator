@@ -29,16 +29,19 @@ export const held = (a, high, span, w) => 4 * a * high / (span * span * w * w);
  */
 export function ride(c, dt, go, yaw, bumps = null, given = null) {
   if (c.yaw !== null && !(dt > 0)) return c; // time stands still, and so does everything
-  if (c.yaw === null || dt <= 0 || dt > 0.5) { c.v = go; c.yaw = yaw; if (dt > 0.5 || c.yaw === null) Object.assign(c, { ax: 0, az: 0, heave: 0, pitch: 0, roll: 0, dh: 0, dp: 0, dr: 0 }); if (!(dt > 0)) return c; }
+  if (c.yaw === null || dt > 0.5) {
+    Object.assign(c, { v: go, yaw, ax: 0, az: 0, heave: 0, pitch: 0, roll: 0, dh: 0, dp: 0, dr: 0, steer: 0, owed: 0 });
+    c.drop.fill(0); if (!(dt > 0)) return c;
+  }
   else { // what is seen is a position, so the push is smoothed a little before the springs feel it
     const k = 1 - Math.exp(-dt * 9), along = clamp((go - c.v) / dt, 11), across = clamp(-go * turnOf(yaw - c.yaw) / dt, 9); c.ax += (along - c.ax) * k; c.az += (across - c.az) * k; c.v = go; c.yaw = yaw;
-    if (Math.abs(go) > 0.5) c.steer += (clamp(Math.atan(-c.long * c.az / (go * go)), 0.56) - c.steer) * Math.min(1, dt * 8); // what the front wheels must do for this bend
+    if (Math.abs(go) > 0.5) c.steer += (clamp(Math.atan(-c.long * c.az / (go * go)), 0.56) - c.steer) * (1 - Math.exp(-dt * 8)); // what the front wheels must do for this bend
   }
   const lift = bumps ? bumps.reduce((s, b) => s + b, 0) / (bumps.length || 1) : 0; let front = 0, right = 0;
   if (bumps) c.wheels.forEach(([x, z], i) => { front += bumps[i] * Math.sign(x - c.middle); right += bumps[i] * Math.sign(z); });
   const n = c.wheels.length || 1, pitch = held(c.ax, c.high, c.long, c.w) + front * 2 / n / c.long, roll = -held(c.az, c.high, c.wide, c.w) - right * 2 / n / c.wide;
   for (c.owed = Math.min(0.5, c.owed + dt); c.owed >= STEP; c.owed -= STEP) for (const [q, d, goal] of (given ? [['heave', 'dh', lift]] : [['heave', 'dh', lift], ['pitch', 'dp', pitch], ['roll', 'dr', roll]])) { c[d] += (c.w * c.w * (goal - c[q]) - 2 * DAMPING * c.w * c[d]) * STEP; c[q] += c[d] * STEP; }
-  if (given) { const k = Math.min(1, dt * 12); c.pitch += (-given[0] - c.pitch) * k; c.roll += (-given[1] - c.roll) * k; c.dp = c.dr = 0; }
+  if (given) { const k = 1 - Math.exp(-dt * 12); c.pitch += (-given[0] - c.pitch) * k; c.roll += (-given[1] - c.roll) * k; c.dp = c.dr = 0; }
   c.heave = clamp(c.heave, TRAVEL);
   // The road does not move with the body: what the body does at a wheel, the spring there takes back, as far as it goes.
   c.wheels.forEach(([x, z], i) => { c.drop[i] = clamp((bumps?.[i] || 0) - c.heave - Math.sin(c.pitch) * (x - c.middle) + Math.sin(c.roll) * z, TRAVEL); });
