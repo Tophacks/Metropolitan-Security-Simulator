@@ -13,6 +13,16 @@ InstallDir "$LOCALAPPDATA\Programs\MetropolitanSecurityPreview"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
+; Use the same original artwork for Setup, uninstaller, wizard and installed links.
+!define MUI_ICON "${STAGE}\branding\MetropolitanSecurity.ico"
+!define MUI_UNICON "${STAGE}\branding\MetropolitanSecurity.ico"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "${STAGE}\branding\header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "${STAGE}\branding\header.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${STAGE}\branding\wizard.bmp"
+
+!insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${STAGE}\LICENSE"
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN
@@ -21,6 +31,14 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+
+VIProductVersion "0.1.1.0"
+VIAddVersionKey /LANG=1033 "ProductName" "${NAME}"
+VIAddVersionKey /LANG=1033 "CompanyName" "TopHacks"
+VIAddVersionKey /LANG=1033 "FileDescription" "Metropolitan Security Simulator Setup"
+VIAddVersionKey /LANG=1033 "ProductVersion" "${VERSION}"
+VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=1033 "OriginalFilename" "MetropolitanSecurityPreview-Setup.exe"
 
 ; The folder is fixed, so removing it can never touch files of somebody else. Saved cities live outside it and are kept.
 !define DISTRICT_ARGUMENTS '"$INSTDIR\Tools\command_centre\server.py" --open --port 0 --saves "$LOCALAPPDATA\MetropolitanSecurity\saves"'
@@ -86,13 +104,15 @@ Section
   RMDir /r "$INSTDIR${BACKUP_SUFFIX}"
   SetOutPath "$INSTDIR"
   CreateDirectory "$SMPROGRAMS\${NAME}"
-  CreateShortCut "$SMPROGRAMS\${NAME}\Command centre.lnk" "$INSTDIR\runtime\python.exe" '${TOWN_ARGUMENTS}'
-  CreateShortCut "$SMPROGRAMS\${NAME}\Greater Harrowgate (generated city).lnk" "$INSTDIR\runtime\python.exe" '${REGION_ARGUMENTS}'
-  CreateShortCut "$SMPROGRAMS\${NAME}\First district.lnk" "$INSTDIR\runtime\python.exe" '${DISTRICT_ARGUMENTS}'
-  CreateShortCut "$SMPROGRAMS\${NAME}\Training yard.lnk" "$INSTDIR\runtime\python.exe" '${DISTRICT_ARGUMENTS} --yard'
-  CreateShortCut "$SMPROGRAMS\${NAME}\Uninstall.lnk" "$INSTDIR\uninstall.exe"
-  CreateShortCut "$DESKTOP\${NAME}.lnk" "$INSTDIR\runtime\python.exe" '${TOWN_ARGUMENTS}'
+  CreateShortCut "$SMPROGRAMS\${NAME}\Command centre.lnk" "$INSTDIR\runtime\python.exe" '${TOWN_ARGUMENTS}' "$INSTDIR\branding\MetropolitanSecurity.ico" 0
+  CreateShortCut "$SMPROGRAMS\${NAME}\Greater Harrowgate (generated city).lnk" "$INSTDIR\runtime\python.exe" '${REGION_ARGUMENTS}' "$INSTDIR\branding\MetropolitanSecurity.ico" 0
+  CreateShortCut "$SMPROGRAMS\${NAME}\First district.lnk" "$INSTDIR\runtime\python.exe" '${DISTRICT_ARGUMENTS}' "$INSTDIR\branding\MetropolitanSecurity.ico" 0
+  CreateShortCut "$SMPROGRAMS\${NAME}\Training yard.lnk" "$INSTDIR\runtime\python.exe" '${DISTRICT_ARGUMENTS} --yard' "$INSTDIR\branding\MetropolitanSecurity.ico" 0
+  CreateShortCut "$SMPROGRAMS\${NAME}\Uninstall.lnk" "$INSTDIR\uninstall.exe" '' "$INSTDIR\branding\MetropolitanSecurity.ico" 0
+  CreateShortCut "$DESKTOP\${NAME}.lnk" "$INSTDIR\runtime\python.exe" '${TOWN_ARGUMENTS}' "$INSTDIR\branding\MetropolitanSecurity.ico" 0
   WriteRegStr HKCU "${KEY}" "DisplayName" "${NAME}"
+  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\branding\MetropolitanSecurity.ico,0"
+  WriteRegStr HKCU "${KEY}" "Publisher" "TopHacks"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegDWORD HKCU "${KEY}" "NoModify" 1
